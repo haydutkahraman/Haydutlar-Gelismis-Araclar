@@ -9,6 +9,11 @@ import android.provider.ContactsContract;
 import android.database.Cursor;
 import org.json.JSONObject;
 import android.os.Build;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.Color;
 
 import com.google.appinventor.components.annotations.*;
 import com.google.appinventor.components.common.ComponentCategory;
@@ -403,52 +408,59 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleEvent public void RehberHatasi(String hata) { EventDispatcher.dispatchEvent(this, "RehberHatasi", hata); }
 
-  // PROFIL GORUNUMU: profil fotografi yoksa isim bas harfi ve sabit renk kullanilir.
-  // Harf icin ilk renk rastgele secilir ve SharedPreferences icinde saklanir.
+  // WHATSAPP / TELEGRAM TARZI VARSAYILAN PROFIL GORUNUMU
+  // Profil fotografi yoksa isim bas harfleri dairesel avatar icinde gosterilir.
+  // Varsayilan renk harften deterministik uretilir; kullanici isterse harfe ozel renk atayabilir.
   private String profilHarfiniBul(String isim) {
     if (isim == null) return "?";
     String temiz = isim.trim();
     if (temiz.length() == 0) return "?";
-    String ilk = temiz.substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
-    return ilk;
+    return temiz.substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+  }
+
+  private String profilBasHarfleri(String isim) {
+    if (isim == null || isim.trim().length() == 0) return "?";
+    String[] parcalar = isim.trim().split("\\s+");
+    String ilk = parcalar[0].substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+    if (parcalar.length < 2 || parcalar[parcalar.length - 1].length() == 0) return ilk;
+    String son = parcalar[parcalar.length - 1].substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+    return ilk + son;
   }
 
   private String harfRenkAnahtari(String harf) {
-    String h = profilHarfiniBul(harf);
-    return "profil_harf_renk_" + h;
+    return "profil_harf_renk_" + profilHarfiniBul(harf);
   }
 
   private int[] varsayilanProfilRenkleri() {
     return new int[] {
       0xFFE91E63, 0xFF2196F3, 0xFF4CAF50, 0xFFFF9800,
       0xFF9C27B0, 0xFF009688, 0xFFFF5722, 0xFF3F51B5,
-      0xFF795548, 0xFF607D8B, 0xFFCDDC39, 0xFF00BCD4
+      0xFF795548, 0xFF607D8B, 0xFF00ACC1, 0xFF8BC34A
     };
   }
 
-  @SimpleFunction(description = "Ismin ilk harfini buyuk harf olarak verir")
+  @SimpleFunction(description = "Ismin profil avatarinda gosterilecek bas harflerini verir")
   public String ProfilBasHarfiGetir(String isim) {
-    return profilHarfiniBul(isim);
+    return profilBasHarfleri(isim);
   }
 
-  @SimpleFunction(description = "Ismin ilk harfine ait sabit profil rengini verir; ilk kullanimda rastgele secilir")
+  @SimpleFunction(description = "Ismin ilk harfine ait sabit profil rengini verir")
   public int ProfilRenginiGetir(String isim) {
     String harf = profilHarfiniBul(isim);
     String anahtar = harfRenkAnahtari(harf);
     if (kayit.contains(anahtar)) return kayit.getInt(anahtar, 0xFF9E9E9E);
     int[] renkler = varsayilanProfilRenkleri();
-    int renk = renkler[rastgele.nextInt(renkler.length)];
-    kayit.edit().putInt(anahtar, renk).apply();
-    return renk;
+    int indeks = Math.abs(harf.charAt(0)) % renkler.length;
+    return renkler[indeks];
   }
 
-  @SimpleFunction(description = "Bir harfin profil rengini belirler. Renk degeri ARGB tam sayisidir")
+  @SimpleFunction(description = "Bir harfin profil rengini ARGB renk degeriyle belirler")
   public void HarfRenginiAyarla(String harf, int renk) {
     if (harf == null || harf.trim().length() == 0) return;
     kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
   }
 
-  @SimpleFunction(description = "Bir harfin rengini HEX koduyla belirler. Ornek: #E91E63")
+  @SimpleFunction(description = "Bir harfin profil rengini HEX koduyla belirler. Ornek: #E91E63")
   public void HarfRenginiHexAyarla(String harf, String renkHex) {
     if (harf == null || harf.trim().length() == 0 || renkHex == null) return;
     try {
@@ -460,13 +472,46 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception ignored) {}
   }
 
-  @SimpleFunction(description = "Bir harfin kaydedilmis profil rengini siler; sonraki istekte yeniden rastgele secilir")
+  @SimpleFunction(description = "Bir harfin ozel profil rengini siler ve varsayilan renge doner")
   public void HarfRenginiSifirla(String harf) {
     if (harf == null || harf.trim().length() == 0) return;
     kayit.edit().remove(harfRenkAnahtari(harf)).apply();
   }
 
-  // KONUM VE ADRES: cihaz konumu izne bagli
+  @SimpleFunction(description = "WhatsApp ve Telegram tarzi dairesel profil resmi dosyasi olusturur. Resim yoksa bu dosyayi Image.Picture ozelligine verin")
+  public String ProfilAvatarDosyasiOlustur(String isim, int boyut) {
+    try {
+      int px = Math.max(64, Math.min(1024, boyut));
+      String harfler = profilBasHarfleri(isim);
+      int arkaPlan = ProfilRenginiGetir(isim);
+      Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+      Canvas canvas = new Canvas(bitmap);
+      Paint boya = new Paint(Paint.ANTI_ALIAS_FLAG);
+      boya.setColor(arkaPlan);
+      canvas.drawCircle(px / 2f, px / 2f, px / 2f, boya);
+      boya.setColor(Color.WHITE);
+      boya.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+      boya.setTextAlign(Paint.Align.CENTER);
+      boya.setTextSize(px * (harfler.length() > 1 ? 0.36f : 0.48f));
+      Paint.FontMetrics fm = boya.getFontMetrics();
+      float y = (px - (fm.ascent + fm.descent)) / 2f;
+      canvas.drawText(harfler, px / 2f, y, boya);
+
+      File klasor = new File(context.getCacheDir(), "haydutlar_profil");
+      if (!klasor.exists()) klasor.mkdirs();
+      String dosyaAdi = Integer.toHexString((isim == null ? "?" : isim.trim().toLowerCase(new java.util.Locale("tr", "TR"))).hashCode());
+      File hedef = new File(klasor, dosyaAdi + "_" + px + ".png");
+      FileOutputStream cikti = new FileOutputStream(hedef);
+      bitmap.compress(Bitmap.CompressFormat.PNG, 100, cikti);
+      cikti.flush();
+      cikti.close();
+      bitmap.recycle();
+      return hedef.getAbsolutePath();
+    } catch (Exception e) {
+      return "";
+    }
+  }
+
   @SimpleFunction(description = "Konum izni ister")
   public void KonumIzniIste() {
     if (Build.VERSION.SDK_INT >= 23) {
