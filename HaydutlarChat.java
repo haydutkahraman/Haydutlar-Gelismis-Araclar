@@ -4,6 +4,10 @@ import android.app.*;
 import android.content.*;
 import android.net.TrafficStats;
 import android.net.Uri;
+import android.location.*;
+import android.provider.ContactsContract;
+import android.database.Cursor;
+import org.json.JSONObject;
 import android.os.Build;
 
 import com.google.appinventor.components.annotations.*;
@@ -24,13 +28,17 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 1, description = "HAYDUTLAR CHAT SOHBET SISTEMLERI",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS")
+@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
   private final SharedPreferences kayit;
   private final SecureRandom rastgele = new SecureRandom();
   private int resimKodu;
+  private int resimModu = 1;
+  private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
+  private final String[] profilAdlari = {"Deniz", "Ege", "Mert", "Ada", "Eylül", "Arda", "Duru", "Kerem", "Selin", "Emir"};
+  private final String[] profilSoyadlari = {"Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Aydın", "Öztürk", "Arslan"};
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
@@ -118,41 +126,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(numara);
   }
 
-  @SimpleFunction(description = "Galeriden resim secer (depolama izni gerekmez)")
-  public void ResimSec() {
-    if (resimKodu == 0) resimKodu = form.registerForActivityResult(this);
-    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-    i.setType("image/*");
-    i.addCategory(Intent.CATEGORY_OPENABLE);
-    form.startActivityForResult(i, resimKodu);
+  @SimpleFunction(description = "Galeriden tek resim secer")
+  public void ResimSec() { resimSeciciAc(false); }
+
+  @SimpleFunction(description = "Galeriden birden fazla resim secer")
+  public void CokluResimSec() { resimSeciciAc(true); }
+
+  private void resimSeciciAc(boolean coklu) {
+    try {
+      if (resimKodu == 0) resimKodu = form.registerForActivityResult(this);
+      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("image/*");
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, coklu);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      resimModu = coklu ? 2 : 1;
+      form.startActivityForResult(i, resimKodu);
+    } catch (Exception e) { ResimHatasi("Secici acilamadi: " + e.getMessage()); }
   }
 
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
     if (istek != resimKodu) return;
-    if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
-      ResimHatasi("Resim secilmedi");
-      return;
-    }
-    final Uri uri = veri.getData();
+    if (sonuc != Activity.RESULT_OK || veri == null) { ResimHatasi("Resim secilmedi"); return; }
+    secilenResimler.clear();
+    if (veri.getClipData() != null) {
+      android.content.ClipData clip = veri.getClipData();
+      for (int n = 0; n < clip.getItemCount(); n++) secilenResimler.add(clip.getItemAt(n).getUri());
+    } else if (veri.getData() != null) secilenResimler.add(veri.getData());
+    if (secilenResimler.isEmpty()) { ResimHatasi("Secilen resim bulunamadi"); return; }
+    final ArrayList<Uri> kopya = new ArrayList<Uri>(secilenResimler);
     new Thread(new Runnable() {
       public void run() {
+        final ArrayList<String> yollar = new ArrayList<String>();
+        final ArrayList<String> uriler = new ArrayList<String>();
         try {
-          final File hedef = new File(context.getExternalFilesDir(null),
-              "resim_" + System.currentTimeMillis() + ".jpg");
-          InputStream giris = context.getContentResolver().openInputStream(uri);
-          OutputStream cikis = new FileOutputStream(hedef);
-          try { kopyala(giris, cikis); } finally { giris.close(); cikis.close(); }
+          for (Uri uri : kopya) {
+            String mime = context.getContentResolver().getType(uri);
+            String uzanti = (mime != null && mime.contains("/")) ? mime.substring(mime.indexOf("/") + 1) : "img";
+            if ("jpeg".equals(uzanti)) uzanti = "jpg";
+            File hedef = new File(context.getExternalFilesDir(null),
+                "resim_" + System.currentTimeMillis() + "_" + yollar.size() + "." + uzanti);
+            InputStream giris = context.getContentResolver().openInputStream(uri);
+            OutputStream cikis = new FileOutputStream(hedef);
+            try { kopyala(giris, cikis); } finally { if (giris != null) giris.close(); cikis.close(); }
+            yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
+          }
           form.runOnUiThread(new Runnable() {
-            public void run() { ResimSecildi(hedef.getAbsolutePath(), uri.toString()); }
+            public void run() {
+              for (int n=0; n<yollar.size(); n++) ResimSecildi(yollar.get(n), uriler.get(n));
+              ResimlerSecildi(yollar.toString(), uriler.toString(), yollar.size());
+            }
           });
         } catch (final Exception e) {
-          form.runOnUiThread(new Runnable() {
-            public void run() { ResimHatasi(String.valueOf(e.getMessage())); }
-          });
+          form.runOnUiThread(new Runnable() { public void run() { ResimHatasi(String.valueOf(e.getMessage())); }});
         }
       }
     }).start();
+  }
+
+  @SimpleEvent public void ResimlerSecildi(String dosyaYollari, String uriListesi, int adet) {
+    EventDispatcher.dispatchEvent(this, "ResimlerSecildi", dosyaYollari, uriListesi, adet);
   }
 
   @SimpleEvent
@@ -285,6 +319,168 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent
   public void GenelIPSonucu(boolean basarili, String ip, String hata) {
     EventDispatcher.dispatchEvent(this, "GenelIPSonucu", basarili, ip, hata);
+  }
+
+ 
+  // GELISMIS BILDIRIM YONETIMI
+  @SimpleFunction(description = "Bildirim kanali olusturur: dusuk, varsayilan, yuksek")
+  public void BildirimKanaliOlustur(String kanalId, String kanalAdi, String aciklama, int onem) {
+    if (Build.VERSION.SDK_INT >= 26) {
+      int seviye = onem <= 1 ? NotificationManager.IMPORTANCE_LOW :
+          (onem >= 3 ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
+      NotificationChannel kanal = new NotificationChannel(kanalId, kanalAdi, seviye);
+      kanal.setDescription(aciklama);
+      kanal.enableVibration(true);
+      ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(kanal);
+    }
+  }
+
+  @SimpleFunction(description = "Sesli ve titreşimli gelismis bildirim gosterir")
+  public void GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
+    NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+    Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, kanalId) : new Notification.Builder(context);
+    Intent ac = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+    if (ac != null) b.setContentIntent(PendingIntent.getActivity(context, numara, ac, flags));
+    b.setSmallIcon(context.getApplicationInfo().icon).setContentTitle(baslik)
+      .setContentText(icerik).setStyle(new Notification.BigTextStyle().bigText(icerik))
+      .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true);
+    if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
+    nm.notify(numara, b.build());
+  }
+
+  @SimpleFunction(description = "Tum bildirimleri temizler")
+  public void TumBildirimleriSil() {
+    ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();
+  }
+
+  @SimpleFunction(description = "Bildirim kanalini devre disi birakmaz; sistem ayarlarini acar")
+  public void BildirimAyarlariAc() {
+    try {
+      Intent i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+      i.putExtra("android.provider.extra.APP_PACKAGE", context.getPackageName());
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(i);
+    } catch(Exception e) { ResimHatasi("Bildirim ayarlari acilamadi"); }
+  }
+
+  // REHBER: yalnizca kullanici izni ile okunur
+  @SimpleFunction(description = "Rehber okuma izni ister")
+  public void RehberIzniIste() {
+    form.askPermission("android.permission.READ_CONTACTS", new PermissionResultHandler() {
+      public void HandlePermissionResponse(String izin, boolean verildi) { RehberIzniSonucu(verildi); }
+    });
+  }
+  @SimpleEvent public void RehberIzniSonucu(boolean verildi) {
+    EventDispatcher.dispatchEvent(this, "RehberIzniSonucu", verildi);
+  }
+
+  @SimpleFunction(description = "Rehberdeki kisileri okur; sonuc JSON olarak doner")
+  public void RehberiOku() {
+    if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      RehberHatasi("Once RehberIzniIste blogunu calistirin"); return;
+    }
+    new Thread(new Runnable() { public void run() {
+      org.json.JSONArray liste = new org.json.JSONArray();
+      Cursor c = null;
+      try {
+        c = context.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+          new String[]{ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE},
+          null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
+        if (c != null) while(c.moveToNext()) {
+          JSONObject kisi = new JSONObject();
+          kisi.put("id", c.getString(0)); kisi.put("ad", c.getString(1));
+          kisi.put("telefon", c.getString(2)); kisi.put("telefonTuru", c.getInt(3));
+          liste.put(kisi);
+        }
+        final String json = liste.toString();
+        form.runOnUiThread(new Runnable(){ public void run(){ RehberOkundu(json, liste.length()); }});
+      } catch(final Exception e) {
+        form.runOnUiThread(new Runnable(){ public void run(){ RehberHatasi(e.getMessage()); }});
+      } finally { if(c != null) c.close(); }
+    }}).start();
+  }
+  @SimpleEvent public void RehberOkundu(String kisilerJSON, int kisiSayisi) {
+    EventDispatcher.dispatchEvent(this, "RehberOkundu", kisilerJSON, kisiSayisi);
+  }
+  @SimpleEvent public void RehberHatasi(String hata) { EventDispatcher.dispatchEvent(this, "RehberHatasi", hata); }
+
+  // PROFIL URETICI: test verisi; gercek kisi verisi oldugu iddia edilmez
+  @SimpleFunction(description = "Test icin rastgele profil JSON'u uretir")
+  public String ProfilOlustur() {
+    String ad = profilAdlari[rastgele.nextInt(profilAdlari.length)];
+    String soyad = profilSoyadlari[rastgele.nextInt(profilSoyadlari.length)];
+    int no = 1000000 + rastgele.nextInt(8999999);
+    JSONObject p = new JSONObject();
+    try { p.put("ad", ad); p.put("soyad", soyad); p.put("tamAd", ad + " " + soyad);
+      p.put("kullaniciAdi", (ad + soyad + no).toLowerCase(java.util.Locale.US));
+      p.put("telefonTest", "+90555" + no); p.put("ePostaTest", (ad + "." + soyad + no + "@example.com").toLowerCase(java.util.Locale.US));
+      p.put("testVerisi", true); } catch(Exception ignored) {}
+    return p.toString();
+  }
+
+  // KONUM VE ADRES: cihaz konumu izne bagli
+  @SimpleFunction(description = "Konum izni ister")
+  public void KonumIzniIste() {
+    if (Build.VERSION.SDK_INT >= 23) {
+      form.askPermission("android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
+        public void HandlePermissionResponse(String izin, boolean verildi) { KonumIzniSonucu(verildi); }
+      });
+    } else KonumIzniSonucu(true);
+  }
+  @SimpleEvent public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
+
+  @SimpleFunction(description = "Son bilinen cihaz konumunu adres bilgileriyle getirir")
+  public void KonumuGetir() {
+    if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+        context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      KonumHatasi("Once KonumIzniIste blogunu calistirin"); return;
+    }
+    new Thread(new Runnable(){ public void run(){
+      try {
+        LocationManager lm = (LocationManager)context.getSystemService(Context.LOCATION_SERVICE);
+        Location loc = null;
+        try { loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch(Exception ignored) {}
+        try { Location gps = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); if(gps != null && (loc == null || gps.getTime() > loc.getTime())) loc = gps; } catch(Exception ignored) {}
+        if(loc == null) throw new Exception("Son bilinen konum yok. Cihaz konumunu acip tekrar deneyin.");
+        final double lat = loc.getLatitude(), lon = loc.getLongitude();
+        String adres = "", sehir = "", ulke = "", posta = "";
+        if (Build.VERSION.SDK_INT >= 21 && Geocoder.isPresent()) {
+          try {
+            List<Address> a = new Geocoder(context, java.util.Locale.getDefault()).getFromLocation(lat, lon, 1);
+            if(a != null && !a.isEmpty()) { Address x=a.get(0); adres=String.valueOf(x.getAddressLine(0));
+              sehir=String.valueOf(x.getLocality()); if("null".equals(sehir)) sehir=String.valueOf(x.getAdminArea());
+              ulke=String.valueOf(x.getCountryName()); posta=String.valueOf(x.getPostalCode()); }
+          } catch(Exception ignored) {}
+        }
+        final String fa=adres, fs=sehir, fu=ulke, fp=posta;
+        form.runOnUiThread(new Runnable(){ public void run(){ KonumSonucu(lat,lon,fa,fs,fu,fp); }});
+      } catch(final Exception e) { form.runOnUiThread(new Runnable(){ public void run(){ KonumHatasi(e.getMessage()); }}); }
+    }}).start();
+  }
+  @SimpleEvent public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
+    EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
+  }
+  @SimpleEvent public void KonumHatasi(String hata) { EventDispatcher.dispatchEvent(this, "KonumHatasi", hata); }
+
+  @SimpleFunction(description = "Genel IP icin ulke, sehir ve bolge bilgisi sorgular; GPS konumu degildir")
+  public void IPKonumunuSorgula() {
+    new Thread(new Runnable(){ public void run(){
+      try {
+        HttpURLConnection h=(HttpURLConnection)new URL("https://ipapi.co/json/").openConnection();
+        h.setConnectTimeout(10000); h.setReadTimeout(10000);
+        BufferedReader r=new BufferedReader(new InputStreamReader(h.getInputStream(),"UTF-8"));
+        StringBuilder sb=new StringBuilder(); String line; while((line=r.readLine())!=null) sb.append(line); r.close();
+        JSONObject j=new JSONObject(sb.toString());
+        final String ip=j.optString("ip"), ulke=j.optString("country_name"), kod=j.optString("country_code"),
+          sehir=j.optString("city"), bolge=j.optString("region"), posta=j.optString("postal"),
+          org=j.optString("org"), saat=j.optString("timezone");
+        form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(true,ip,ulke,kod,sehir,bolge,posta,org,saat,""); }});
+      } catch(final Exception e) { form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(false,"","","","","","","","","",e.getMessage()); }}); }
+    }}).start();
+  }
+  @SimpleEvent public void IPKonumSonucu(boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata) {
+    EventDispatcher.dispatchEvent(this,"IPKonumSonucu",basarili,ip,ulke,ulkeKodu,sehir,bolge,posta,servisSaglayici,saatDilimi,hata);
   }
 
   private static void kopyala(InputStream giris, OutputStream cikis) throws IOException {
