@@ -555,22 +555,87 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleEvent public void KonumHatasi(String hata) { EventDispatcher.dispatchEvent(this, "KonumHatasi", hata); }
 
-  @SimpleFunction(description = "Genel IP icin ulke, sehir ve bolge bilgisi sorgular; GPS konumu degildir")
+  @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
   public void IPKonumunuSorgula() {
     new Thread(new Runnable(){ public void run(){
+      String ip = "", ulke = "", kod = "", sehir = "", bolge = "", posta = "", org = "", saat = "";
+      String hata1 = "", hata2 = "";
       try {
-        HttpURLConnection h=(HttpURLConnection)new URL("https://ipapi.co/json/").openConnection();
-        h.setConnectTimeout(10000); h.setReadTimeout(10000);
-        BufferedReader r=new BufferedReader(new InputStreamReader(h.getInputStream(),"UTF-8"));
-        StringBuilder sb=new StringBuilder(); String line; while((line=r.readLine())!=null) sb.append(line); r.close();
-        JSONObject j=new JSONObject(sb.toString());
-        final String ip=j.optString("ip"), ulke=j.optString("country_name"), kod=j.optString("country_code"),
-          sehir=j.optString("city"), bolge=j.optString("region"), posta=j.optString("postal"),
-          org=j.optString("org"), saat=j.optString("timezone");
-        form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(true,ip,ulke,kod,sehir,bolge,posta,org,saat,""); }});
-      } catch(final Exception e) { form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(false,"","","","","","","","",e.getMessage()); }}); }
+        JSONObject j = ipJsonOku("https://ipapi.co/json/");
+        ip = ipDeger(j, "ip");
+        ulke = ipDeger(j, "country_name");
+        kod = ipDeger(j, "country_code");
+        sehir = ipDeger(j, "city");
+        bolge = ipDeger(j, "region");
+        posta = ipDeger(j, "postal");
+        org = ipDeger(j, "org");
+        saat = ipDeger(j, "timezone");
+      } catch (Exception e) { hata1 = String.valueOf(e.getMessage()); }
+
+      // Ilk servis eksik veya hatali donerse ikinci kaynaktan eksik alanlari tamamla.
+      if (ip.length() == 0 || ulke.length() == 0 || kod.length() == 0 ||
+          sehir.length() == 0 || bolge.length() == 0 || org.length() == 0 || saat.length() == 0) {
+        try {
+          JSONObject j = ipJsonOku("https://ipwho.is/");
+          JSONObject baglanti = j.optJSONObject("connection");
+          JSONObject zaman = j.optJSONObject("timezone");
+          if (ip.length() == 0) ip = ipDeger(j, "ip");
+          if (ulke.length() == 0) ulke = ipDeger(j, "country");
+          if (kod.length() == 0) kod = ipDeger(j, "country_code");
+          if (sehir.length() == 0) sehir = ipDeger(j, "city");
+          if (bolge.length() == 0) bolge = ipDeger(j, "region");
+          if (posta.length() == 0) posta = ipDeger(j, "postal");
+          if (org.length() == 0 && baglanti != null) org = ipDeger(baglanti, "isp");
+          if (saat.length() == 0 && zaman != null) saat = ipDeger(zaman, "id");
+          if (j.has("success") && !j.optBoolean("success", true) && ip.length() == 0)
+            throw new Exception(ipDeger(j, "message"));
+        } catch (Exception e) { hata2 = String.valueOf(e.getMessage()); }
+      }
+
+      final String fIp=ip, fUlke=ulke, fKod=kod, fSehir=sehir, fBolge=bolge,
+        fPosta=posta, fOrg=org, fSaat=saat;
+      String hata = "";
+      if (fIp.length() == 0) {
+        hata = "IP konum servislerinden veri alinamadi. " + hata1 + " " + hata2;
+      }
+      final String fHata = hata;
+      form.runOnUiThread(new Runnable(){ public void run(){
+        IPKonumSonucu(fIp.length() > 0, fIp, fUlke, fKod, fSehir, fBolge, fPosta, fOrg, fSaat, fHata);
+      }});
     }}).start();
   }
+
+  private JSONObject ipJsonOku(String adres) throws Exception {
+    HttpURLConnection baglanti = null;
+    try {
+      baglanti = (HttpURLConnection)new URL(adres).openConnection();
+      baglanti.setRequestMethod("GET");
+      baglanti.setConnectTimeout(12000);
+      baglanti.setReadTimeout(12000);
+      baglanti.setRequestProperty("Accept", "application/json");
+      baglanti.setRequestProperty("User-Agent", "HaydutlarChat-Android");
+      int kod = baglanti.getResponseCode();
+      InputStream akis = (kod >= 200 && kod < 300) ? baglanti.getInputStream() : baglanti.getErrorStream();
+      if (akis == null) throw new IOException("HTTP " + kod + " yaniti alindi");
+      StringBuilder metin = new StringBuilder();
+      BufferedReader okuyucu = new BufferedReader(new InputStreamReader(akis, "UTF-8"));
+      try {
+        String satir;
+        while ((satir = okuyucu.readLine()) != null) metin.append(satir);
+      } finally { okuyucu.close(); }
+      if (kod < 200 || kod >= 300) throw new IOException("HTTP " + kod + ": " + metin.toString());
+      return new JSONObject(metin.toString());
+    } finally {
+      if (baglanti != null) baglanti.disconnect();
+    }
+  }
+
+  private String ipDeger(JSONObject nesne, String anahtar) {
+    if (nesne == null || !nesne.has(anahtar) || nesne.isNull(anahtar)) return "";
+    String deger = nesne.optString(anahtar, "").trim();
+    return ("null".equalsIgnoreCase(deger) || "N/A".equalsIgnoreCase(deger)) ? "" : deger;
+  }
+
   @SimpleEvent public void IPKonumSonucu(boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata) {
     EventDispatcher.dispatchEvent(this,"IPKonumSonucu",basarili,ip,ulke,ulkeKodu,sehir,bolge,posta,servisSaglayici,saatDilimi,hata);
   }
