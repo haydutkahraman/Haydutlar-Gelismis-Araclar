@@ -568,7 +568,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           sehir=j.optString("city"), bolge=j.optString("region"), posta=j.optString("postal"),
           org=j.optString("org"), saat=j.optString("timezone");
         form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(true,ip,ulke,kod,sehir,bolge,posta,org,saat,""); }});
-      } catch(final Exception e) { form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(false,"","","","","","","","","",e.getMessage()); }}); }
+      } catch(final Exception e) { form.runOnUiThread(new Runnable(){ public void run(){ IPKonumSonucu(false,"","","","","","","","",e.getMessage()); }}); }
     }}).start();
   }
   @SimpleEvent public void IPKonumSonucu(boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata) {
