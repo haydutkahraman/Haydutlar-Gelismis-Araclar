@@ -1,5 +1,6 @@
 package com.haydutlar.araclar;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -130,7 +131,7 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent impleme
   @Override
   public void resultReturned(int requestCode, int resultCode, Intent data) {
     if (requestCode != imageRequestCode) return;
-    if (resultCode == Form.RESULT_OK && data != null && data.getData() != null) {
+    if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
       selectedImageUri = data.getData();
       try { context.getContentResolver().takePersistableUriPermission(selectedImageUri,
           Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
