@@ -37,8 +37,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private int resimKodu;
   private int resimModu = 1;
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
-  private final String[] profilAdlari = {"Deniz", "Ege", "Mert", "Ada", "Eylül", "Arda", "Duru", "Kerem", "Selin", "Emir"};
-  private final String[] profilSoyadlari = {"Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Aydın", "Öztürk", "Arslan"};
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
@@ -405,18 +403,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleEvent public void RehberHatasi(String hata) { EventDispatcher.dispatchEvent(this, "RehberHatasi", hata); }
 
-  // PROFIL URETICI: test verisi; gercek kisi verisi oldugu iddia edilmez
-  @SimpleFunction(description = "Test icin rastgele profil JSON'u uretir")
-  public String ProfilOlustur() {
-    String ad = profilAdlari[rastgele.nextInt(profilAdlari.length)];
-    String soyad = profilSoyadlari[rastgele.nextInt(profilSoyadlari.length)];
-    int no = 1000000 + rastgele.nextInt(8999999);
-    JSONObject p = new JSONObject();
-    try { p.put("ad", ad); p.put("soyad", soyad); p.put("tamAd", ad + " " + soyad);
-      p.put("kullaniciAdi", (ad + soyad + no).toLowerCase(java.util.Locale.US));
-      p.put("telefonTest", "+90555" + no); p.put("ePostaTest", (ad + "." + soyad + no + "@example.com").toLowerCase(java.util.Locale.US));
-      p.put("testVerisi", true); } catch(Exception ignored) {}
-    return p.toString();
+  // PROFIL GORUNUMU: profil fotografi yoksa isim bas harfi ve sabit renk kullanilir.
+  // Harf icin ilk renk rastgele secilir ve SharedPreferences icinde saklanir.
+  private String profilHarfiniBul(String isim) {
+    if (isim == null) return "?";
+    String temiz = isim.trim();
+    if (temiz.length() == 0) return "?";
+    String ilk = temiz.substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+    return ilk;
+  }
+
+  private String harfRenkAnahtari(String harf) {
+    String h = profilHarfiniBul(harf);
+    return "profil_harf_renk_" + h;
+  }
+
+  private int[] varsayilanProfilRenkleri() {
+    return new int[] {
+      0xFFE91E63, 0xFF2196F3, 0xFF4CAF50, 0xFFFF9800,
+      0xFF9C27B0, 0xFF009688, 0xFFFF5722, 0xFF3F51B5,
+      0xFF795548, 0xFF607D8B, 0xFFCDDC39, 0xFF00BCD4
+    };
+  }
+
+  @SimpleFunction(description = "Ismin ilk harfini buyuk harf olarak verir")
+  public String ProfilBasHarfiGetir(String isim) {
+    return profilHarfiniBul(isim);
+  }
+
+  @SimpleFunction(description = "Ismin ilk harfine ait sabit profil rengini verir; ilk kullanimda rastgele secilir")
+  public int ProfilRenginiGetir(String isim) {
+    String harf = profilHarfiniBul(isim);
+    String anahtar = harfRenkAnahtari(harf);
+    if (kayit.contains(anahtar)) return kayit.getInt(anahtar, 0xFF9E9E9E);
+    int[] renkler = varsayilanProfilRenkleri();
+    int renk = renkler[rastgele.nextInt(renkler.length)];
+    kayit.edit().putInt(anahtar, renk).apply();
+    return renk;
+  }
+
+  @SimpleFunction(description = "Bir harfin profil rengini belirler. Renk degeri ARGB tam sayisidir")
+  public void HarfRenginiAyarla(String harf, int renk) {
+    if (harf == null || harf.trim().length() == 0) return;
+    kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
+  }
+
+  @SimpleFunction(description = "Bir harfin rengini HEX koduyla belirler. Ornek: #E91E63")
+  public void HarfRenginiHexAyarla(String harf, String renkHex) {
+    if (harf == null || harf.trim().length() == 0 || renkHex == null) return;
+    try {
+      String kod = renkHex.trim();
+      if (!kod.startsWith("#")) kod = "#" + kod;
+      long sayi = Long.parseLong(kod.substring(1), 16);
+      int renk = kod.length() == 7 ? (int)(0xFF000000L | sayi) : (int)sayi;
+      kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
+    } catch (Exception ignored) {}
+  }
+
+  @SimpleFunction(description = "Bir harfin kaydedilmis profil rengini siler; sonraki istekte yeniden rastgele secilir")
+  public void HarfRenginiSifirla(String harf) {
+    if (harf == null || harf.trim().length() == 0) return;
+    kayit.edit().remove(harfRenkAnahtari(harf)).apply();
   }
 
   // KONUM VE ADRES: cihaz konumu izne bagli
