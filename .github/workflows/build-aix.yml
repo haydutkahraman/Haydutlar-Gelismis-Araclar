@@ -41,8 +41,8 @@ jobs:
 
       - name: AIX çıktısını doğrula
         run: |
-          test -f appinventor-sources/appinventor/components/build/extensions/HaydutlarGelismisAraclar.aix
-          ls -lh appinventor-sources/appinventor/components/build/extensions/HaydutlarGelismisAraclar.aix
+          test -f appinventor-sources/appinventor/components/build/extensions/com.haydutlar.araclar.aix
+          ls -lh appinventor-sources/appinventor/components/build/extensions/com.haydutlar.araclar.aix
 
       - name: AIX dosyasını ve derleme günlüklerini yükle
         uses: actions/upload-artifact@v4
