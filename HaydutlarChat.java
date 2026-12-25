@@ -27,6 +27,7 @@ import java.io.*;
 import java.net.*;
 import java.security.SecureRandom;
 import java.util.*;
+import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
@@ -41,6 +42,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final SecureRandom rastgele = new SecureRandom();
   private int resimKodu;
   private int resimModu = 1;
+  private int yedekKodu;
+  private int yedekIslem = 0;
+  private String bekleyenYedek = "";
+  private String bekleyenParola = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
 
   public HaydutlarChat(ComponentContainer container) {
@@ -150,6 +155,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
+    if (yedekKodu != 0 && istek == yedekKodu) {
+      if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
+        durumBildir(false, "Yedek dosyasi secilmedi", null); return;
+      }
+      final Uri hedefUri = veri.getData();
+      final int islem = yedekIslem;
+      final String mesaj = bekleyenYedek, parola = bekleyenParola;
+      yedekIslem = 0; bekleyenYedek = ""; bekleyenParola = "";
+      new Thread(new Runnable() { public void run() {
+        try {
+          if (islem == 1) {
+            byte[] arsiv = yedekZipOlustur(mesaj);
+            byte[] tuz = new byte[16], iv = new byte[12];
+            rastgele.nextBytes(tuz); rastgele.nextBytes(iv);
+            byte[] sifreli = sifreci(Cipher.ENCRYPT_MODE, parola, tuz, iv).doFinal(arsiv);
+            OutputStream cikti = context.getContentResolver().openOutputStream(hedefUri, "wt");
+            if (cikti == null) throw new IOException("Secilen konuma yazilamadi");
+            try {
+              cikti.write("HCHAT01".getBytes("UTF-8"));
+              cikti.write(tuz); cikti.write(iv); cikti.write(sifreli); cikti.flush();
+            } finally { cikti.close(); }
+            durumBildir(true, "Haydutlar Chat yedegi TXT ve JSON icerikleriyle olusturuldu", null);
+          } else if (islem == 2) {
+            InputStream giris = context.getContentResolver().openInputStream(hedefUri);
+            if (giris == null) throw new IOException("Yedek dosyasi okunamadi");
+            ByteArrayOutputStream tampon = new ByteArrayOutputStream();
+            try { kopyala(giris, tampon); } finally { giris.close(); }
+            byte[] d = tampon.toByteArray();
+            byte[] imza = "HCHAT01".getBytes("UTF-8");
+            if (d.length < 35 || !Arrays.equals(imza, Arrays.copyOfRange(d,0,7)))
+              throw new IOException("Bu dosya Haydutlar Chat yedegi degil veya bozuk");
+            byte[] acik = sifreci(Cipher.DECRYPT_MODE, parola,
+                Arrays.copyOfRange(d,7,23), Arrays.copyOfRange(d,23,35))
+                .doFinal(d,35,d.length-35);
+            String metin = yedekZipOku(acik);
+            durumBildir(true, "Yedek dosyasi acildi", metin);
+          }
+        } catch (Exception e) {
+          durumBildir(false, "Yedekleme/geri yukleme hatasi: " + e.getMessage(), null);
+        }
+      }}).start();
+      return;
+    }
     if (istek != resimKodu) return;
     if (sonuc != Activity.RESULT_OK || veri == null) { ResimHatasi("Resim secilmedi"); return; }
     secilenResimler.clear();
@@ -208,59 +256,81 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return (int) (alt + (long) (rastgele.nextDouble() * (ust - alt + 1)));
   }
 
-  private File yedekDosyasi() {
-    return new File(context.getExternalFilesDir(null), "mesaj_yedegi.hyd");
-  }
-
   private Cipher sifreci(int mod, String parola, byte[] tuz, byte[] iv) throws Exception {
     byte[] anahtar = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
-        .generateSecret(new PBEKeySpec(parola.toCharArray(), tuz, 100000, 256)).getEncoded();
+        .generateSecret(new PBEKeySpec(parola.toCharArray(), tuz, 150000, 256)).getEncoded();
     Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
     c.init(mod, new SecretKeySpec(anahtar, "AES"), new GCMParameterSpec(128, iv));
     return c;
   }
 
-  @SimpleFunction(description = "Mesaj metnini (ornegin JSON) parolayla sifreleyip yedekler")
-  public void MesajlariYedekle(final String mesajlar, final String parola) {
-    if (parola.length() < 6) { YedekDurumu(false, "Parola en az 6 karakter olmali"); return; }
-    new Thread(new Runnable() {
-      public void run() {
-        try {
-          byte[] tuz = new byte[16], iv = new byte[12];
-          rastgele.nextBytes(tuz);
-          rastgele.nextBytes(iv);
-          byte[] sifreli = sifreci(Cipher.ENCRYPT_MODE, parola, tuz, iv)
-              .doFinal(mesajlar.getBytes("UTF-8"));
-          File gecici = new File(yedekDosyasi().getPath() + ".tmp");
-          OutputStream o = new FileOutputStream(gecici);
-          try { o.write(tuz); o.write(iv); o.write(sifreli); } finally { o.close(); }
-          if (!gecici.renameTo(yedekDosyasi())) throw new IOException("Dosya kaydedilemedi");
-          durumBildir(true, "Yedekleme tamamlandi", null);
-        } catch (Exception e) {
-          durumBildir(false, "Yedekleme basarisiz: " + e.getMessage(), null);
-        }
-      }
-    }).start();
+  private byte[] yedekZipOlustur(String mesajlar) throws Exception {
+    ByteArrayOutputStream tampon = new ByteArrayOutputStream();
+    ZipOutputStream zip = new ZipOutputStream(tampon);
+    try {
+      zip.putNextEntry(new ZipEntry("Haydutlar Chat.txt"));
+      zip.write(mesajlar.getBytes("UTF-8"));
+      zip.closeEntry();
+      String json;
+      try { json = new org.json.JSONTokener(mesajlar).nextValue().toString(); }
+      catch (Exception e) { json = new JSONObject().put("mesajlar", mesajlar).toString(); }
+      zip.putNextEntry(new ZipEntry("Haydutlar Chat.json"));
+      zip.write(json.getBytes("UTF-8"));
+      zip.closeEntry();
+    } finally { zip.close(); }
+    return tampon.toByteArray();
   }
 
-  @SimpleFunction(description = "Yedegi parolayla geri yukler")
-  public void YedegiGeriYukle(final String parola) {
-    new Thread(new Runnable() {
-      public void run() {
-        try {
-          ByteArrayOutputStream tampon = new ByteArrayOutputStream();
-          InputStream i = new FileInputStream(yedekDosyasi());
-          try { kopyala(i, tampon); } finally { i.close(); }
-          byte[] d = tampon.toByteArray();
-          byte[] acik = sifreci(Cipher.DECRYPT_MODE, parola,
-              Arrays.copyOfRange(d, 0, 16), Arrays.copyOfRange(d, 16, 28))
-              .doFinal(d, 28, d.length - 28);
-          durumBildir(true, "Geri yukleme tamamlandi", new String(acik, "UTF-8"));
-        } catch (Exception e) {
-          durumBildir(false, "Yedek yok, parola yanlis veya dosya bozuk", null);
-        }
+  private String yedekZipOku(byte[] arsiv) throws Exception {
+    ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
+    String txt = null, json = null;
+    try {
+      ZipEntry entry;
+      while ((entry = zip.getNextEntry()) != null) {
+        ByteArrayOutputStream veri = new ByteArrayOutputStream();
+        kopyala(zip, veri);
+        String ad = entry.getName();
+        if ("Haydutlar Chat.txt".equals(ad)) txt = new String(veri.toByteArray(), "UTF-8");
+        else if ("Haydutlar Chat.json".equals(ad)) json = new String(veri.toByteArray(), "UTF-8");
+        zip.closeEntry();
       }
-    }).start();
+    } finally { zip.close(); }
+    if (txt != null) return txt;
+    if (json != null) return json;
+    throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
+  }
+
+  @SimpleFunction(description = "Mesajlari tek Haydutlar Chat.hcb dosyasinda sifreli ZIP olarak yedekler; icinde TXT ve JSON bulunur")
+  public void MesajlariYedekle(final String mesajlar, final String parola) {
+    if (parola == null || parola.length() < 6) { YedekDurumu(false, "Parola en az 6 karakter olmali"); return; }
+    try {
+      if (yedekKodu == 0) yedekKodu = form.registerForActivityResult(this);
+      bekleyenYedek = mesajlar == null ? "" : mesajlar;
+      bekleyenParola = parola;
+      yedekIslem = 1;
+      Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("application/octet-stream");
+      i.putExtra(Intent.EXTRA_TITLE, "Haydutlar Chat.hcb");
+      i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      form.startActivityForResult(i, yedekKodu);
+    } catch (Exception e) { YedekDurumu(false, "Yedek kaydetme ekrani acilamadi: " + e.getMessage()); }
+  }
+
+  @SimpleFunction(description = "Secilen Haydutlar Chat yedegini parola ile geri yukler")
+  public void YedegiGeriYukle(final String parola) {
+    if (parola == null || parola.length() < 1) { YedekDurumu(false, "Yedek parolasi girilmeli"); return; }
+    try {
+      if (yedekKodu == 0) yedekKodu = form.registerForActivityResult(this);
+      bekleyenParola = parola;
+      bekleyenYedek = "";
+      yedekIslem = 2;
+      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("*/*");
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      form.startActivityForResult(i, yedekKodu);
+    } catch (Exception e) { YedekDurumu(false, "Yedek secme ekrani acilamadi: " + e.getMessage()); }
   }
 
   private void durumBildir(final boolean tamam, final String mesaj, final String veri) {
