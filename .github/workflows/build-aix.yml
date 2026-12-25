@@ -1,0 +1,53 @@
+name: AIX derleme
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - ".github/workflows/build-aix.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-aix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@v4
+
+      - name: Java 11 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+
+      - name: Ant kur
+        run: sudo apt-get update && sudo apt-get install -y ant
+
+      - name: MIT App Inventor kaynaklarını indir
+        run: git clone --depth 1 --recurse-submodules https://github.com/mit-cml/appinventor-sources.git appinventor-sources
+
+      - name: Uzantı Java dosyasını derleme ağacına kopyala
+        run: |
+          mkdir -p appinventor-sources/appinventor/components/src/com/haydutlar/araclar
+          cp src/com/haydutlar/araclar/HaydutlarGelismisAraclar.java appinventor-sources/appinventor/components/src/com/haydutlar/araclar/
+
+      - name: AIX derle
+        working-directory: appinventor-sources/appinventor/components
+        run: ant extensions
+
+      - name: AIX çıktısını doğrula
+        run: |
+          test -f appinventor-sources/appinventor/components/build/extensions/HaydutlarGelismisAraclar.aix
+          ls -lh appinventor-sources/appinventor/components/build/extensions/HaydutlarGelismisAraclar.aix
+
+      - name: AIX dosyasını ve derleme günlüklerini yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: HaydutlarGelismisAraclar-AIX
+          path: appinventor-sources/appinventor/components/build/extensions/*.aix
+          if-no-files-found: error
+          retention-days: 30
