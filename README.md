@@ -1,63 +1,79 @@
-# Haydutlar Gelişmiş Araçlar — kaynak başlangıç paketi
+# Haydutlar Gelişmiş Araçlar
 
-Bu paket, tek bir Kodular/App Inventor uzantısına dönüştürülmek üzere hazırlanmış Java kaynak taslağıdır. **Henüz derlenmiş `.aix` değildir.**
+Tek bir Kodular/App Inventor AIX uzantısında Türkçe bloklarla sunulması hedeflenen araçlar.
 
-## İçerik
-- Uygulama UID'si için gönderilen/alınan bayt sayaçları
-- Bildirim gösterme (Android 13+ için kullanıcı izni gerekir)
-- Sistem dosya seçicisiyle resim seçme
-- Rastgele tam sayı üretme
-- Yerel IPv4, yerel IPv4/IPv6 adres listesi, genel IPv4 ve internet bağlantısı kontrolü
-- JSON dosyasına yedekleme ve JSON dosyasından okuma
-- Firebase Realtime Database REST `.json` uç noktasına JSON PUT/GET
+## Kaynak
+- `src/com/haydutlar/araclar/HaydutlarGelismisAraclar.java`: birleşik uzantı sınıfı.
 
-## Önemli teknik sınırlar
-1. Ağ sayaçları Android'in `TrafficStats` sayaçlarıdır; uygulamanın UID'sine ait toplamları verir. Bazı cihazlarda sayaç `0` dönebilir.
-2. Genel IP için `https://api.ipify.org` servisine HTTPS isteği yapılır; bu nedenle internet bağlantısı gerekir.
-3. Firebase işlemleri REST üzerinden yapılır. Veritabanı kuralları ve kimlik doğrulama doğru yapılandırılmalıdır. Token'ı uygulama içine sabit gömmeyin.
-4. JSON geri yükleme işlemi Firebase'e otomatik yazmaz. Önce JSON içeriği `JSONYedegiOkundu` olayında alınır; ardından uygulama kendi veri şemasına göre kontrol ederek `FirebaseJSONYedekle` çağırmalıdır.
-5. Android 13+ bildirim izni uygulama tarafından ayrıca istenmeli/verilmelidir. Bu taslak izinsiz bildirimi sessizce zorlamaz.
-6. Android 8–16 ve sonrası hedeflenmiştir; gerçek uyumluluk Kodular'ın kullandığı AndroidX/SDK ve derleme zincirinde test edilmelidir.
-7. Kodular AIX derlemesi için App Inventor/Kodular uzantı derleyicisi ve uyumlu Android SDK gereklidir. Bu kaynak tek başına AIX değildir.
+## Planlanan bloklar
 
-## Blok listesi (Türkçe)
-### Fonksiyonlar
-- GonderilenVeriBayt
-- AlinanVeriBayt
-- VeriBoyutunuYaz(bayt)
-- BildirimGoster(baslik, icerik)
-- ResimSec
-- RastgeleSayiUret(minimum, maksimum)
-- YerelIPAdresi
-- GenelIPAl
-- InternetBaglantisiVarMi
-- JSONYedegiKaydet(jsonMetni, dosyaAdi)
-- JSONYedegiSec
-- FirebaseJSONYedekle(jsonAdres, jsonMetni, token)
-- FirebaseJSONYukle(jsonAdres, token)
+### Ağ kullanımı
+- `GonderilenVeriBayt()`: uygulama UID'sinin gönderdiği toplam bayt.
+- `AlinanVeriBayt()`: uygulama UID'sinin aldığı toplam bayt.
+- `VeriBoyutunuYaz(bayt)`: B/KB/MB/GB biçimlendirme.
 
-### Olaylar
-- ResimSecildi(uri)
-- ResimSecimiIptal
-- BildirimSonucu(basarili, mesaj)
-- GenelIPAlindi(ip)
-- JSONYedegiKaydedildi(uri)
-- JSONYedegiOkundu(json)
-- JSONIslemiIptal
-- FirebaseYedeklemeSonucu(basarili, httpKodu, cevap)
-- Hata(aciklama)
+Sayaçlar WhatsApp'ın ağ kullanımı ekranındaki gibi uygulamanın UID toplamlarıdır; Android sayaçları sıfırlanırsa veya cihaz desteklemiyorsa değerler sıfır dönebilir. Bunlar yalnızca bu eklenti çağrılarının değil, uygulamanın toplam trafiğidir.
 
-## Derleme öncesi yapılacaklar
-- Kodular uzantı derleyicisinin desteklediği Java/Android API seviyesine göre derlemek.
-- `android.permission.INTERNET` ve ağ durumu izinlerini uzantı manifestine eklemek.
-- `android.permission.POST_NOTIFICATIONS` iznini Android 13+ için manifestte tanımlamak ve uygulamada çalışma zamanı izni istemek.
-- Rastgele sayı üretimindeki `Random.nextLong(bound)` API uyumluluğunu derleyici/minSdk seviyesine göre doğrulamak.
-- Gerçek cihazlarda Android 8, 10, 13, 15 ve 16 üzerinde test etmek.
-- Firebase REST kuralları, token ve veri şemasıyla entegrasyon testi yapmak.
+### Bildirim
+- `BildirimGoster(baslik, icerik)`
+- `BildirimSonucu(basarili, mesaj)`
 
-## İkinci kaynak revizyonu
-- Rastgele sayı üretimi, eski Android çalışma ortamlarında bulunmayabilecek `Random.nextLong(bound)` çağrısı yerine uyumlu bir yönteme geçirildi.
-- Yerel IP adresleri için IPv4/IPv6 liste fonksiyonu eklendi.
+Android 13 ve sonrasında uygulamanın POST_NOTIFICATIONS çalışma zamanı iznini ayrıca istemesi gerekir. Eklenti izni kendiliğinden veremez.
 
-## Derleme durumu
-Bu ortamda Kodular AIX uzantı derleyicisi ve App Inventor uzantı derleme bağımlılıkları kurulu değil. Bu nedenle kaynak paketi doğrulanmış bir `.aix` olarak sunulmuyor. AIX üretimi için Kodular/App Inventor uzantı derleyicisi gerekir.
+### Resim seçici
+- `ResimSec()`
+- `SecilenResimUri()`
+- `ResimSecildi(uri)`
+- `ResimSecimiIptal()`
+
+Android sistem dosya seçicisini kullanır; seçilen görsel URI'si döndürülür.
+
+### Rastgele sayı
+- `RastgeleSayiUret(minimum, maksimum)`
+- Sınırlar dahildir; güvenli rastgele sayı üreteci kullanılır.
+
+### JSON mesaj yedeği
+- `JSONYedegiKaydet(jsonMetni, dosyaAdi)`
+- `JSONYedegiOku(dosyaAdi)`
+- `JSONYedegiKaydedildi(dosyaYolu)`
+- `JSONYedegiOkundu(json)`
+
+Bu ilk sürüm JSON'u uygulamanın özel dosya alanına yazar. Bu, Android uygulaması kaldırılırsa veya uygulama verileri temizlenirse silinebilir. Kullanıcının seçtiği harici konuma dışa aktarma/geri yükleme, sonraki aşamada Storage Access Framework ile eklenmelidir. JSON'u geri yüklemeden önce uygulamanın kendi mesaj şemasıyla doğrulayın.
+
+### IP ve bağlantı
+- `YerelIPAdresi()`
+- `GenelIPAl()`
+- `InternetBaglantisiVarMi()`
+- `GenelIPAlindi(ip)`
+
+Genel IP sorgusu HTTPS ile api.ipify.org servisine gider. Yerel IP adresleri cihazın ağ arayüzlerinden okunur. IP sorgusu üçüncü taraf servise ağ isteği yapar.
+
+### Firebase JSON REST
+- `FirebaseJSONYedekle(jsonAdres, jsonMetni, token)`
+- `FirebaseJSONYukle(jsonAdres, token)`
+- `FirebaseIslemSonucu(basarili, httpKodu, cevap)`
+
+Firebase Realtime Database REST uç noktası HTTPS ve `.json` biçiminde olmalıdır. Token'ı uygulama içine sabit gömmeyin. Veritabanı kuralları kullanıcı kimliğine göre en az ayrıcalıkla yapılandırılmalıdır. Mesajları anonim, herkese açık bir veritabanı yoluna yedeklemeyin.
+
+## Derleme ve doğrulama durumu
+
+**Bu depo henüz doğrulanmış bir AIX içermez.** Java kaynak dosyasının GitHub'a eklenmiş olması, derlendiği veya Android cihazlarda çalıştığı anlamına gelmez.
+
+AIX üretmek için Kodular/App Inventor uzantı derleme zinciri, uyumlu Android SDK ve App Inventor bileşen API bağımlılıkları gerekir. Bu depoya derleme betiği/CI eklenmeden ve çıktı gerçek Kodular projesine yüklenip test edilmeden AIX hazır olarak ilan edilmeyecektir.
+
+## Test matrisi
+- Android 8 / 10 / 13 / 15 / 16
+- Ağ sayaçları: Wi-Fi ve mobil veri, sayaçların desteklenmediği durum
+- Bildirim: izin verilmiş / reddedilmiş / Android 13+
+- Resim seçici: iptal, seçme, URI erişim sürekliliği
+- JSON: Türkçe karakter, büyük dosya, bozuk JSON, uygulama verisi temizleme
+- Rastgele sayı: min=max, negatif aralık, tam sayı sınırları
+- IP: çevrimdışı, VPN, IPv4/IPv6
+- Firebase: geçerli/geçersiz token, yetkisiz yol, ağ kesintisi
+
+## Bilinen sonraki işler
+1. Kodular uzantı derleyicisiyle derleme betiği ve CI oluşturmak.
+2. Android 13+ bildirim izni isteme akışını ana uygulama tarafında örneklemek.
+3. JSON yedeğini kullanıcı seçtiği dosyaya dışa aktarma/geri yükleme eklemek.
+4. Firebase yanıt/HTTP hata olaylarını ve veri boyutu sınırlarını test etmek.
+5. AIX dosyasını gerçek cihazlarda test edip sürümlemek.
