@@ -1,0 +1,44 @@
+name: HaydutlarChat AIX Derleme
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'HaydutlarChat.java'
+      - '.github/workflows/aix.yml'
+  workflow_dispatch:
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v5
+
+      - name: App Inventor kaynaklarini al
+        uses: actions/checkout@v5
+        with:
+          repository: mit-cml/appinventor-sources
+          path: ai2
+
+      - name: Java 11 kur
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: AIX derle
+        run: |
+          hedef=ai2/appinventor/components/src/com/haydutlar/chat
+          mkdir -p "$hedef"
+          cp HaydutlarChat.java "$hedef/"
+          cd ai2/appinventor
+          ant extensions
+
+      - name: AIX dosyasini yukle
+        uses: actions/upload-artifact@v6
+        with:
+          name: HaydutlarChat-aix
+          path: ai2/appinventor/components/build/extensions/com.haydutlar*.aix
+          if-no-files-found: error
+          retention-days: 30
