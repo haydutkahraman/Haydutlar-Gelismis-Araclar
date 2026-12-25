@@ -1,4 +1,0 @@
-<!-- Bilgi amaçlı izin listesi. Java sınıfındaki @UsesPermissions anotasyonu da bu izinleri bildirir. -->
-<uses-permission android:name="android.permission.INTERNET" />
-<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
