@@ -64,7 +64,7 @@ import java.util.concurrent.Executors;
 @UsesPermissions(permissionNames =
     "android.permission.INTERNET,android.permission.ACCESS_NETWORK_STATE,android.permission.POST_NOTIFICATIONS")
 public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent implements ActivityResultListener {
-  private static final String TAG = "HaydutlarAraclar";
+  // Tek bileşen: tüm bloklar bu sınıfta Türkçe adlarla sunulur.\n  private static final String TAG = "HaydutlarAraclar";
   private static final String CHANNEL_ID = "haydutlar_araclar";
   private final Context context;
   private final Form form;
