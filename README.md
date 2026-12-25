@@ -75,3 +75,9 @@ Firebase Realtime Database REST uç noktası HTTPS ve `.json` biçiminde olmalı
 2. Android 13+ bildirim izni isteme akışını ana uygulama tarafında örneklemek.
 3. Firebase token yenileme ve büyük yedek dosyaları için güvenli akış testi.
 4. Android cihazlarda gerçek test yapıp AIX dosyasını sürümlemek.
+
+## GitHub Actions ile AIX derleme
+
+Depoda `.github/workflows/build-aix.yml` iş akışı bulunur. Kaynak değiştiğinde otomatik çalışır. Ayrıca GitHub deposunda **Actions → AIX derleme → Run workflow** yoluyla elle başlatılabilir. Başarılı derlemede `HaydutlarGelismisAraclar-AIX` adlı 30 gün saklanan artifact oluşur. Artifact, GitHub Actions çalıştırmasının sayfasından indirilebilir.
+
+İş akışı MIT App Inventor kaynaklarını indirir ve `ant extensions` komutunu çalıştırır. Kodular'ın kendi derleyici/SDK farklılıkları ayrıca doğrulanmalıdır; MIT derlemesinin başarılı olması Kodular'da bütün blokların ve Android API davranışlarının test edildiği anlamına gelmez.
