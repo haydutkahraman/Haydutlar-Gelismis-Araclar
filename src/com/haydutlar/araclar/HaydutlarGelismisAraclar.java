@@ -71,6 +71,9 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent impleme
   private final ExecutorService executor = Executors.newSingleThreadExecutor();
   private final SecureRandom secureRandom = new SecureRandom();
   private final int imageRequestCode;
+  private final int backupExportRequestCode;
+  private final int backupImportRequestCode;
+  private String pendingBackupJson;
   private Uri selectedImageUri;
 
   public HaydutlarGelismisAraclar(ComponentContainer container) {
@@ -78,6 +81,8 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent impleme
     form = container.$form();
     context = container.$context();
     imageRequestCode = form.registerForActivityResult(this);
+    backupExportRequestCode = form.registerForActivityResult(this);
+    backupImportRequestCode = form.registerForActivityResult(this);
   }
 
   @SimpleFunction(description = "Bu uygulamanın gönderdiği toplam ağ verisini bayt cinsinden verir.")
@@ -130,14 +135,43 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent impleme
 
   @Override
   public void resultReturned(int requestCode, int resultCode, Intent data) {
-    if (requestCode != imageRequestCode) return;
-    if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-      selectedImageUri = data.getData();
-      try { context.getContentResolver().takePersistableUriPermission(selectedImageUri,
-          Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
-      ResimSecildi(selectedImageUri.toString());
-    } else {
-      ResimSecimiIptal();
+    if (requestCode == imageRequestCode) {
+      if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+        selectedImageUri = data.getData();
+        try { context.getContentResolver().takePersistableUriPermission(selectedImageUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
+        ResimSecildi(selectedImageUri.toString());
+      } else ResimSecimiIptal();
+      return;
+    }
+    if (requestCode == backupExportRequestCode) {
+      if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+        JSONIslemiIptal(); return;
+      }
+      Uri uri = data.getData();
+      try {
+        OutputStream stream = context.getContentResolver().openOutputStream(uri, "w");
+        if (stream == null) throw new IllegalStateException("Dosya açılamadı.");
+        stream.write((pendingBackupJson == null ? "" : pendingBackupJson).getBytes(StandardCharsets.UTF_8));
+        stream.close();
+        pendingBackupJson = null;
+        JSONYedegiDisariAktarildi(uri.toString());
+      } catch (Exception e) { Hata("Yedek dışa aktarılamadı: " + e.getMessage()); }
+      return;
+    }
+    if (requestCode == backupImportRequestCode) {
+      if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+        JSONIslemiIptal(); return;
+      }
+      try {
+        InputStream stream = context.getContentResolver().openInputStream(data.getData());
+        if (stream == null) throw new IllegalStateException("Dosya okunamadı.");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192]; int count;
+        while ((count = stream.read(buffer)) != -1) out.write(buffer, 0, count);
+        stream.close();
+        JSONYedegiIceriAktarildi(new String(out.toByteArray(), StandardCharsets.UTF_8), data.getData().toString());
+      } catch (Exception e) { Hata("Yedek içe aktarılamadı: " + e.getMessage()); }
     }
   }
 
@@ -258,6 +292,28 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent impleme
     } catch (Exception e) { Hata("JSON yedeği okunamadı: " + e.getMessage()); }
   }
 
+  @SimpleFunction(description = "JSON yedeğini Android dosya kaydetme penceresiyle kullanıcı tarafından seçilen konuma aktarır.")
+  public void JSONYedeginiDisariAktar(String jsonMetni) {
+    try {
+      pendingBackupJson = jsonMetni == null ? "" : jsonMetni;
+      Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+      intent.addCategory(Intent.CATEGORY_OPENABLE);
+      intent.setType("application/json");
+      intent.putExtra(Intent.EXTRA_TITLE, "haydutlar_mesaj_yedegi.json");
+      form.startActivityForResult(intent, backupExportRequestCode);
+    } catch (Exception e) { pendingBackupJson = null; Hata("Dosya kaydetme penceresi açılamadı: " + e.getMessage()); }
+  }
+
+  @SimpleFunction(description = "Android dosya seçicisini açarak JSON mesaj yedeği seçtirir.")
+  public void JSONYedeginiIceriAktar() {
+    try {
+      Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      intent.addCategory(Intent.CATEGORY_OPENABLE);
+      intent.setType("application/json");
+      form.startActivityForResult(intent, backupImportRequestCode);
+    } catch (Exception e) { Hata("Dosya seçme penceresi açılamadı: " + e.getMessage()); }
+  }
+
   @SimpleFunction(description = "Firebase Realtime Database JSON adresine yedek gönderir. Adres .json ile bitmelidir; erişim kuralları ayrıca güvenli yapılandırılmalıdır.")
   public void FirebaseJSONYedekle(String jsonAdres, String jsonMetni, String token) {
     firebaseIstek("PUT", jsonAdres, jsonMetni, token);
@@ -312,6 +368,9 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent impleme
   @SimpleEvent public void GenelIPAlindi(String ip) { EventDispatcher.dispatchEvent(this, "GenelIPAlindi", ip); }
   @SimpleEvent public void JSONYedegiKaydedildi(String dosyaYolu) { EventDispatcher.dispatchEvent(this, "JSONYedegiKaydedildi", dosyaYolu); }
   @SimpleEvent public void JSONYedegiOkundu(String json) { EventDispatcher.dispatchEvent(this, "JSONYedegiOkundu", json); }
+  @SimpleEvent public void JSONYedegiDisariAktarildi(String uri) { EventDispatcher.dispatchEvent(this, "JSONYedegiDisariAktarildi", uri); }
+  @SimpleEvent public void JSONYedegiIceriAktarildi(String json, String uri) { EventDispatcher.dispatchEvent(this, "JSONYedegiIceriAktarildi", json, uri); }
+  @SimpleEvent public void JSONIslemiIptal() { EventDispatcher.dispatchEvent(this, "JSONIslemiIptal"); }
   @SimpleEvent public void FirebaseIslemSonucu(boolean basarili, int httpKodu, String cevap) { EventDispatcher.dispatchEvent(this, "FirebaseIslemSonucu", basarili, httpKodu, cevap); }
   @SimpleEvent public void Hata(String aciklama) { EventDispatcher.dispatchEvent(this, "Hata", aciklama); }
 }
