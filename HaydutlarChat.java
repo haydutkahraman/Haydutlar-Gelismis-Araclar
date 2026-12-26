@@ -2355,7 +2355,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(k.getEncoded(),"AES"),new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),2)));
       plain=gunzipBytes(c.doFinal(android.util.Base64.decode(j.getString("data"),2)),70L*1024L*1024L);JSONObject check=new JSONObject(new String(plain,"UTF-8"));
       String fmt=check.optString("format");if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt))return false;
-      File dst=new File(hedefYolu);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
+      File dst=new File(hedefYol);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
       FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.getFD().sync();}finally{out.close();}return true;
     }catch(Exception e){return false;}finally{if(plain!=null)Arrays.fill(plain,(byte)0);}
   }
