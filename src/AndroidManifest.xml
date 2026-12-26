@@ -18,7 +18,7 @@
 <intent-filter><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE"/></intent-filter>
 <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/com_haydutlar_chat_haydutlar_nfc_apdu"/>
 </service>
-<receiver android:name="com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlıcısı" android:exported="false">
+<receiver android:name="com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi" android:exported="false">
 <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
 </receiver>
 </application>
