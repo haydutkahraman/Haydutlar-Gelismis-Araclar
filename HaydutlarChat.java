@@ -60,7 +60,7 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@DesignerComponent(version = 4, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
+@DesignerComponent(version = 5, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @UsesXmls(xmls = {
   @XmlElement(dir = "xml", name = "haydutlar_nfc_apdu.xml",
@@ -1790,7 +1790,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String fmt=j.optString("format");
       if(j.optInt("version",-1)!=1)return false;
       if("HAYDUTLAR-AUTO-1".equals(fmt)){aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));return true;}
-      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)){return OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu)!=null;}
+      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)){String restored=OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu);return restored.length()>0||j.optLong("totalBytes",-1)==0;}
       return false;
     } catch(Exception e) { return false; }
   }
