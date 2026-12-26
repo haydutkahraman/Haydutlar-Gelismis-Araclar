@@ -2274,8 +2274,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Aktarim yuzdesini 0-100 araliginda kaydeder; aktarimi gerceklestirmez, arayuz ilerleme durumunu tutar")
   public boolean CihazlarArasiAktarimYuzdesiAyarla(int yuzde){
-    if(yuzde<0||yuzde>100||!new JSONObject(kayit.getString("ortakSifreliOturum","{}")).optBoolean("aktif",false))return false;
-    kayit.edit().putInt("aktarimYuzdesi",yuzde).apply(); return true;
+    try {
+      if(yuzde<0||yuzde>100||!new JSONObject(kayit.getString("ortakSifreliOturum","{}")).optBoolean("aktif",false))return false;
+      kayit.edit().putInt("aktarimYuzdesi",yuzde).apply(); return true;
+    } catch(Exception e) { return false; }
   }
   @SimpleFunction(description="Ortak oturumun kaydedilmis aktarim yuzdesini verir")
   public int CihazlarArasiAktarimYuzdesiniGetir(){return kayit.getInt("aktarimYuzdesi",0);}
