@@ -395,6 +395,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       super.onTaskRemoved(rootIntent);
     }
 
+    @Override public void onTimeout(int startId, int fgsType) {
+      // Android 15+ dataSync hizmet suresi dolunca hizmeti kontrollu kapat.
+      durdur();
+    }
+
     @Override public void onDestroy() {
       calisiyor = false;
       handler.removeCallbacks(olcumDongusu);
