@@ -34,7 +34,7 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@DesignerComponent(version = 1, description = "HAYDUTLAR CHAT SOHBET SISTEMLERI",
+@DesignerComponent(version = 2, description = "Haydutlar Sohbet icin ag, bildirim, dosya, yedekleme, rehber, profil ve konum araclari",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED")
@@ -136,6 +136,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     long ayMobilTx = yeniAy ? 0 : kayit.getLong("ayMobilGiden", 0);
     long ayMobilRx = yeniAy ? 0 : kayit.getLong("ayMobilGelen", 0);
 
+    // Son olcum tarihi ile yeni olcum tarihi farkliysa ara donem trafigini yeni gun/aya yazma.
+    // Boylece gece yarisi veya ay degisiminde eski trafigin yeni doneme eklenmesi engellenir.
+    boolean ayniGun = gun.equals(kayit.getString("sonAgGun", ""));
+    boolean ayniAy = ay.equals(kayit.getString("sonAgAy", ""));
+    long gunDeltaTx = ayniGun ? deltaTx : 0;
+    long gunDeltaRx = ayniGun ? deltaRx : 0;
+    long ayDeltaTx = ayniAy ? deltaTx : 0;
+    long ayDeltaRx = ayniAy ? deltaRx : 0;
+
     android.content.SharedPreferences.Editor e = kayit.edit()
       .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
       .putLong("gelen", kayit.getLong("gelen", 0) + deltaRx)
@@ -143,19 +152,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .putLong("sonOlcumZamani", System.currentTimeMillis())
       .putString("sonBaglantiTuru", tur)
       .putString("agGun", gun).putString("agAy", ay)
-      .putLong("gunGiden", gunTx + deltaTx).putLong("gunGelen", gunRx + deltaRx)
-      .putLong("ayGiden", ayTx + deltaTx).putLong("ayGelen", ayRx + deltaRx);
+      .putString("sonAgGun", gun).putString("sonAgAy", ay)
+      .putLong("gunGiden", gunTx + gunDeltaTx).putLong("gunGelen", gunRx + gunDeltaRx)
+      .putLong("ayGiden", ayTx + ayDeltaTx).putLong("ayGelen", ayRx + ayDeltaRx);
 
     if ("wifi".equals(tur)) {
       e.putLong("wifiGiden", kayit.getLong("wifiGiden", 0) + deltaTx)
        .putLong("wifiGelen", kayit.getLong("wifiGelen", 0) + deltaRx)
-       .putLong("gunWifiGiden", gunWifiTx + deltaTx).putLong("gunWifiGelen", gunWifiRx + deltaRx)
-       .putLong("ayWifiGiden", ayWifiTx + deltaTx).putLong("ayWifiGelen", ayWifiRx + deltaRx);
+       .putLong("gunWifiGiden", gunWifiTx + gunDeltaTx).putLong("gunWifiGelen", gunWifiRx + gunDeltaRx)
+       .putLong("ayWifiGiden", ayWifiTx + ayDeltaTx).putLong("ayWifiGelen", ayWifiRx + ayDeltaRx);
     } else if ("mobil".equals(tur)) {
       e.putLong("mobilGiden", kayit.getLong("mobilGiden", 0) + deltaTx)
        .putLong("mobilGelen", kayit.getLong("mobilGelen", 0) + deltaRx)
-       .putLong("gunMobilGiden", gunMobilTx + deltaTx).putLong("gunMobilGelen", gunMobilRx + deltaRx)
-       .putLong("ayMobilGiden", ayMobilTx + deltaTx).putLong("ayMobilGelen", ayMobilRx + deltaRx);
+       .putLong("gunMobilGiden", gunMobilTx + gunDeltaTx).putLong("gunMobilGelen", gunMobilRx + gunDeltaRx)
+       .putLong("ayMobilGiden", ayMobilTx + ayDeltaTx).putLong("ayMobilGelen", ayMobilRx + ayDeltaRx);
     }
     e.apply();
   }
@@ -234,6 +244,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       j.put("sonOlcumZamani", kayit.getLong("sonOlcumZamani", 0));
       j.put("olcumKapsami", "uygulama_UID_toplam_trafigi");
       j.put("wifiMobilDagilimi", "aktif_baglanti_turune_gore_tahmini");
+      j.put("donemSayaciNotu", "Olcum araligi gun veya ay sinirini asarsa ara donem trafigi yeni doneme eklenmez; gunluk ve aylik degerler ornekleme sirasina baglidir.");
       return j.toString();
     } catch (Exception e) { return "{}"; }
   }
@@ -466,11 +477,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Bayti uygun B, KB, MB, GB veya TB biriminde yazar")
   public String VeriBicimlendir(long bayt) {
-    if (bayt < 0) return bayt + " B";
+    if (bayt < 0) return "Bilinmiyor";
     if (bayt < 1024L) return bayt + " B";
-    double deger = bayt; String[] birimler = {"B", "KB", "MB", "GB", "TB", "PB"}; int i = 0;
+    double deger = bayt;
+    String[] birimler = {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
+    int i = 0;
     while (deger >= 1024.0 && i < birimler.length - 1) { deger /= 1024.0; i++; }
-    return String.format(java.util.Locale.US, deger >= 100 ? "%.0f %s" : (deger >= 10 ? "%.1f %s" : "%.2f %s"), deger, birimler[i]);
+    return String.format(java.util.Locale.US,
+        deger >= 100 ? "%.0f %s" : (deger >= 10 ? "%.1f %s" : "%.2f %s"), deger, birimler[i]);
   }
 
   @SimpleFunction(description = "Android 13+ icin bildirim izni ister")
@@ -484,7 +498,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     });
   }
 
-  @SimpleEvent
+  @SimpleEvent(description = "Android bildirim izninin verilip verilmedigini bildirir")
   public void BildirimIzniSonucu(boolean verildi) {
     EventDispatcher.dispatchEvent(this, "BildirimIzniSonucu", verildi);
   }
@@ -546,7 +560,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       resimModu = coklu ? 2 : 1;
       form.startActivityForResult(i, resimKodu);
-    } catch (Exception e) { /* Secici acilamadi */ }
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Resim secici acilamadi", e);
+    }
   }
 
   @Override
@@ -568,8 +584,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           out = context.getContentResolver().openOutputStream(hedef, "wt");
           if(out == null) throw new IOException("Hedef dosya acilamadi");
           kopyala(in,out); out.flush();
-          IndirmeDurumu(true, "Dosya kaydedildi", ad);
-        } catch(Exception e){ IndirmeDurumu(false, "Kaydetme hatasi: "+e.getMessage(), ad); }
+          indirmeDurumuBildir(true, "Dosya kaydedildi", ad);
+        } catch(Exception e){ indirmeDurumuBildir(false, "Kaydetme hatasi: "+e.getMessage(), ad); }
         finally {
           try { if(in != null) in.close(); } catch(Exception ignored) {}
           try { if(out != null) out.close(); } catch(Exception ignored) {}
@@ -580,6 +596,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     if (yedekKodu != 0 && istek == yedekKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
+        yedekIslem = 0; bekleyenYedek = ""; bekleyenParola = "";
         durumBildir(false, "Yedek dosyasi secilmedi", null); return;
       }
       final Uri hedefUri = veri.getData();
@@ -674,11 +691,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }).start();
   }
 
-  @SimpleEvent public void ResimlerSecildi(String dosyaYollari, String uriListesi, int adet) {
+  @SimpleEvent(description = "Secilen resim dosya yollarini ve URI degerlerini JSON dizileri olarak verir")
+  public void ResimlerSecildi(String dosyaYollari, String uriListesi, int adet) {
     EventDispatcher.dispatchEvent(this, "ResimlerSecildi", dosyaYollari, uriListesi, adet);
   }
 
-  @SimpleEvent
+  @SimpleEvent(description = "Tek bir secilen resmin kopya dosya yolunu ve kaynak URI degerini verir")
   public void ResimSecildi(String dosyaYolu, String uri) {
     EventDispatcher.dispatchEvent(this, "ResimSecildi", dosyaYolu, uri);
   }
@@ -705,7 +723,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }});
   }
 
-  @SimpleEvent public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, long tarihUnixMs, String tarihKaynagi) {
+  @SimpleEvent(description = "Secilen resmin dosya boyutu ve mevcut belge tarih bilgisini verir; cekim tarihi garanti edilmez")
+  public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, long tarihUnixMs, String tarihKaynagi) {
     EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihUnixMs, tarihKaynagi);
   }
 
@@ -811,7 +830,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
     }}).start();
   }
-  @SimpleEvent public void IndirmeDurumu(boolean basarili,String mesaj,String dosyaAdi){EventDispatcher.dispatchEvent(this,"IndirmeDurumu",basarili,mesaj,dosyaAdi);}
+  @SimpleEvent(description = "Dosya indirme ve kullanicinin sectigi konuma kaydetme sonucunu bildirir")
+  public void IndirmeDurumu(boolean basarili,String mesaj,String dosyaAdi){EventDispatcher.dispatchEvent(this,"IndirmeDurumu",basarili,mesaj,dosyaAdi);}
 
   @SimpleFunction(description = "Mesajlari tek Haydutlar Chat.hcb dosyasinda sifreli ZIP olarak yedekler; icinde TXT ve JSON bulunur")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
@@ -855,12 +875,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     });
   }
 
-  @SimpleEvent
+  @SimpleEvent(description = "Yedekleme veya geri yukleme isleminin sonucunu bildirir")
   public void YedekDurumu(boolean basarili, String mesaj) {
     EventDispatcher.dispatchEvent(this, "YedekDurumu", basarili, mesaj);
   }
 
-  @SimpleEvent
+  @SimpleEvent(description = "Sifre acildiktan sonra yedek icindeki mesaj verisini verir")
   public void YedekGeriYuklendi(String mesajlar) {
     EventDispatcher.dispatchEvent(this, "YedekGeriYuklendi", mesajlar);
   }
@@ -909,6 +929,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String kanal = "haydutlar_" + tur;
     if(Build.VERSION.SDK_INT>=26) {
       NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+      if(nm == null) return;
       if(nm.getNotificationChannel(kanal)==null) {
         NotificationChannel ch=new NotificationChannel(kanal, tur.equals("sesli")?"Sesli mesajlar":tur.equals("resim")?"Resimli mesajlar":tur.equals("sistem")?"Sistem duyurulari":"Normal mesajlar", NotificationManager.IMPORTANCE_HIGH);
         ch.enableVibration(true);
@@ -923,9 +944,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Normal metin mesaji bildirimi") public void NormalMesajBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"normal",baslik,icerik,true);}
   @SimpleFunction(description = "Tum kullanicilara sistem duyurusu bildirimi") public void SistemMesajiBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"sistem",baslik,icerik,true);}
 
-  @SimpleFunction(description = "Tum bildirimleri temizler")
+  @SimpleFunction(description = "Tum uygulama bildirimlerini temizler")
   public void TumBildirimleriSil() {
-    ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();
+    NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+    if (nm != null) nm.cancelAll();
   }
 
   // REHBER: yalnizca kullanici izni ile okunur
@@ -935,7 +957,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       public void HandlePermissionResponse(String izin, boolean verildi) { RehberIzniSonucu(verildi); }
     });
   }
-  @SimpleEvent public void RehberIzniSonucu(boolean verildi) {
+  @SimpleEvent(description = "Rehber okuma izninin sonucunu bildirir")
+  public void RehberIzniSonucu(boolean verildi) {
     EventDispatcher.dispatchEvent(this, "RehberIzniSonucu", verildi);
   }
 
@@ -978,7 +1001,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } finally { if(c != null) c.close(); }
     }}).start();
   }
-  @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir")
+  @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir; her telefon numarasi ayri satirdir")
   public void RehberListesiHazir(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
     EventDispatcher.dispatchEvent(this, "RehberListesiHazir", kisiler, kisiSayisi);
   }
@@ -988,19 +1011,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // WHATSAPP / TELEGRAM TARZI VARSAYILAN PROFIL GORUNUMU
   // Profil fotografi yoksa isim bas harfleri dairesel avatar icinde gosterilir.
   // Varsayilan renk harften deterministik uretilir; kullanici isterse harfe ozel renk atayabilir.
+  private String ilkUnicodeHarf(String metin) {
+    if (metin == null || metin.length() == 0) return "?";
+    int kodNoktasi = metin.codePointAt(0);
+    return new String(Character.toChars(kodNoktasi)).toUpperCase(new java.util.Locale("tr", "TR"));
+  }
+
   private String profilHarfiniBul(String isim) {
-    if (isim == null) return "?";
-    String temiz = isim.trim();
-    if (temiz.length() == 0) return "?";
-    return temiz.substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+    if (isim == null || isim.trim().length() == 0) return "?";
+    return ilkUnicodeHarf(isim.trim());
   }
 
   private String profilBasHarfleri(String isim) {
     if (isim == null || isim.trim().length() == 0) return "?";
     String[] parcalar = isim.trim().split("\\s+");
-    String ilk = parcalar[0].substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+    String ilk = ilkUnicodeHarf(parcalar[0]);
     if (parcalar.length < 2 || parcalar[parcalar.length - 1].length() == 0) return ilk;
-    String son = parcalar[parcalar.length - 1].substring(0, 1).toUpperCase(new java.util.Locale("tr", "TR"));
+    String son = ilkUnicodeHarf(parcalar[parcalar.length - 1]);
     return ilk + son;
   }
 
@@ -1027,7 +1054,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String anahtar = harfRenkAnahtari(harf);
     if (kayit.contains(anahtar)) return kayit.getInt(anahtar, 0xFF9E9E9E);
     int[] renkler = varsayilanProfilRenkleri();
-    int indeks = Math.abs(harf.charAt(0)) % renkler.length;
+    int indeks = harf.codePointAt(0) % renkler.length;
     return renkler[indeks];
   }
 
@@ -1043,8 +1070,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       String kod = renkHex.trim();
       if (!kod.startsWith("#")) kod = "#" + kod;
-      long sayi = Long.parseLong(kod.substring(1), 16);
-      int renk = kod.length() == 7 ? (int)(0xFF000000L | sayi) : (int)sayi;
+      String hex = kod.substring(1);
+      if (!hex.matches("[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")) return;
+      long sayi = Long.parseLong(hex, 16);
+      int renk = hex.length() == 6 ? (int)(0xFF000000L | sayi) : (int)sayi;
       kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
     } catch (Exception ignored) {}
   }
@@ -1097,7 +1126,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       });
     } else KonumIzniSonucu(true);
   }
-  @SimpleEvent public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
+  @SimpleEvent(description = "Konum izninin sonucunu bildirir")
+  public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
 
   @SimpleFunction(description = "Son bilinen cihaz konumunu adres bilgileriyle getirir")
   public void KonumuGetir() {
@@ -1117,9 +1147,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (Build.VERSION.SDK_INT >= 21 && Geocoder.isPresent()) {
           try {
             List<Address> a = new Geocoder(context, java.util.Locale.getDefault()).getFromLocation(lat, lon, 1);
-            if(a != null && !a.isEmpty()) { Address x=a.get(0); adres=String.valueOf(x.getAddressLine(0));
-              sehir=String.valueOf(x.getLocality()); if("null".equals(sehir)) sehir=String.valueOf(x.getAdminArea());
-              ulke=String.valueOf(x.getCountryName()); posta=String.valueOf(x.getPostalCode()); }
+            if (a != null && !a.isEmpty()) {
+              Address x = a.get(0);
+              adres = x.getAddressLine(0) == null ? "" : x.getAddressLine(0);
+              sehir = x.getLocality();
+              if (sehir == null || sehir.trim().length() == 0) sehir = x.getSubAdminArea();
+              if (sehir == null || sehir.trim().length() == 0) sehir = x.getAdminArea();
+              ulke = x.getCountryName() == null ? "" : x.getCountryName();
+              posta = x.getPostalCode() == null ? "" : x.getPostalCode();
+            }
           } catch(Exception ignored) {}
         }
         final String fa=adres, fs=sehir, fu=ulke, fp=posta;
@@ -1127,7 +1163,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } catch(final Exception e) { /* Konum alinamadi: kullanilmayan hata olayi kaldirildi */ }
     }}).start();
   }
-  @SimpleEvent public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
+  @SimpleEvent(description = "Son bilinen konumun koordinat ve adres bilgilerini verir")
+  public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
     EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
   }
 
@@ -1212,8 +1249,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return ("null".equalsIgnoreCase(deger) || "N/A".equalsIgnoreCase(deger)) ? "" : deger;
   }
 
-  @SimpleEvent public void IPKonumSonucu(boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata) {
+  @SimpleEvent(description = "Genel IP adresi ve IP konum servislerinden gelen alanlari verir; bos alanlar servis tarafinda bulunamamis olabilir")
+  public void IPKonumSonucu(boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata) {
     EventDispatcher.dispatchEvent(this,"IPKonumSonucu",basarili,ip,ulke,ulkeKodu,sehir,bolge,posta,servisSaglayici,saatDilimi,hata);
+  }
+
+  private void indirmeDurumuBildir(final boolean basarili, final String mesaj, final String dosyaAdi) {
+    form.runOnUiThread(new Runnable() {
+      public void run() { IndirmeDurumu(basarili, mesaj, dosyaAdi); }
+    });
   }
 
   private static void kopyala(InputStream giris, OutputStream cikis) throws IOException {
