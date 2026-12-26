@@ -37,7 +37,11 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 1, description = "HAYDUTLAR CHAT SOHBET SISTEMLERI",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE")
+@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC")
+@com.google.appinventor.components.annotations.UsesServices(services = {
+  @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
+    name = "com.haydutlar.chat.HaydutlarChat$AgTakipServisi", exported = "false", foregroundServiceType = "dataSync")
+})
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
@@ -59,10 +63,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     agGuncelle();
-    if (kayit.getBoolean("agTakibiEtkin", false)) ArkaPlanAgTakibiniBaslat(60);
+    if (kayit.getBoolean("agTakibiEtkin", false)) agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
   }
 
-  private String agBaglantiTuru() {
+  private static String agBaglantiTuru(Context context) {
     try {
       android.net.ConnectivityManager cm = (android.net.ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
       if (Build.VERSION.SDK_INT >= 23) {
@@ -80,14 +84,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return "bilinmiyor"; }
   }
 
-  private String agGunAnahtari() {
+  private static String agGunAnahtari() {
     return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
   }
-  private String agAyAnahtari() {
+  private static String agAyAnahtari() {
     return new java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(new java.util.Date());
   }
 
-  private synchronized void agGuncelle() {
+  private void agGuncelle() { agGuncelle(context); }
+
+  private static synchronized void agGuncelle(Context context) {
+    SharedPreferences kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     int uid = android.os.Process.myUid();
     long tx = TrafficStats.getUidTxBytes(uid), rx = TrafficStats.getUidRxBytes(uid);
     if (tx < 0 || rx < 0) return;
@@ -96,7 +103,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // Sayaç yeniden başladıysa (ör. telefon yeniden başlatıldıysa) yeni açılıştan beri biriken değer eklenir.
     long deltaTx = ilkOlcum ? 0 : (tx >= sonTx ? tx - sonTx : tx);
     long deltaRx = ilkOlcum ? 0 : (rx >= sonRx ? rx - sonRx : rx);
-    String tur = agBaglantiTuru();
+    String tur = agBaglantiTuru(context);
     String gun = agGunAnahtari(), ay = agAyAnahtari();
     boolean yeniGun = !gun.equals(kayit.getString("agGun", ""));
     boolean yeniAy = !ay.equals(kayit.getString("agAy", ""));
@@ -147,7 +154,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public long ToplamVeri() { return GonderilenVeri() + AlinanVeri(); }
   @SimpleFunction(description = "Aktif baglanti turunu Wi-Fi, Mobil, Diger veya Bilinmiyor olarak verir")
   public String BaglantiTuruGetir() {
-    String t = agBaglantiTuru();
+    String t = agBaglantiTuru(context);
     return "wifi".equals(t) ? "Wi-Fi" : ("mobil".equals(t) ? "Mobil veri" :
         ("diger".equals(t) ? "Diger" : "Bilinmiyor"));
   }
@@ -217,34 +224,125 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return "{}"; }
   }
 
-  private final android.os.Handler agHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-  private boolean agTakibiAcik = false;
-  private int agTakipAraligiMs = 60000;
-  private final Runnable agTakipDongusu = new Runnable() {
-    public void run() {
-      if (!agTakibiAcik) return;
-      agGuncelle();
-      agHandler.postDelayed(this, agTakipAraligiMs);
+  private static void agServisiniBaslat(Context context, int aralikMs) {
+    try {
+      Intent i = new Intent(context, AgTakipServisi.class);
+      i.setAction(AgTakipServisi.EYLEM_BASLAT);
+      i.putExtra("aralikMs", Math.max(15000, Math.min(3600000, aralikMs)));
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i);
+      else context.startService(i);
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Ag takip servisi baslatilamadi", e);
     }
-  };
-  @SimpleFunction(description = "Kalici ag sayacini arka planda uygulama islemi calisirken takip eder; aralik saniye")
-  public void ArkaPlanAgTakibiniBaslat(int aralikSaniye) {
-    agTakipAraligiMs = Math.max(15, Math.min(3600, aralikSaniye)) * 1000;
-    agTakibiAcik = true;
-    kayit.edit().putBoolean("agTakibiEtkin", true).apply();
-    agHandler.removeCallbacks(agTakipDongusu);
-    agGuncelle();
-    agHandler.postDelayed(agTakipDongusu, agTakipAraligiMs);
   }
-  @SimpleFunction(description = "Arka plan ag sayaci takibini durdurur")
+
+  @SimpleFunction(description = "Ag trafigini Android on plan hizmetiyle uygulama ekrani kapaliyken takip etmeye baslar. Aralik saniyedir.")
+  public void ArkaPlanAgTakibiniBaslat(int aralikSaniye) {
+    int ms = Math.max(15, Math.min(3600, aralikSaniye)) * 1000;
+    kayit.edit().putBoolean("agTakibiEtkin", true).putInt("agTakipAraligiMs", ms).apply();
+    agGuncelle();
+    agServisiniBaslat(context, ms);
+  }
+
+  @SimpleFunction(description = "Arka plan ag trafigi hizmetini durdurur ve otomatik yeniden baslamayi kapatir.")
   public void ArkaPlanAgTakibiniDurdur() {
-    agTakibiAcik = false;
     kayit.edit().putBoolean("agTakibiEtkin", false).apply();
-    agHandler.removeCallbacks(agTakipDongusu);
+    try { context.stopService(new Intent(context, AgTakipServisi.class)); }
+    catch (Exception e) { android.util.Log.e("HaydutlarChat", "Ag takip servisi durdurulamadi", e); }
     agGuncelle();
   }
 
-  @SimpleFunction(description = "Durumun paylasildigi Unix milisaniye zamanindan beri gecen sureyi milisaniye olarak verir")
+  /**
+   * Android hizmeti Activity yasam dongusunden bagimsiz calisir.
+   * Sistem sureci sonlandirirsa START_STICKY ile uygun oldugunda yeniden olusturulur.
+   */
+  public static class AgTakipServisi extends Service {
+    static final String EYLEM_BASLAT = "com.haydutlar.chat.AG_TAKIP_BASLAT";
+    private static final int BILDIRIM_ID = 74021;
+    private static final String KANAL_ID = "haydutlar_ag_takip";
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean calisiyor = false;
+    private int aralikMs = 60000;
+    private final Runnable olcumDongusu = new Runnable() {
+      @Override public void run() {
+        if (!calisiyor) return;
+        agGuncelle(getApplicationContext());
+        handler.postDelayed(this, aralikMs);
+      }
+    };
+
+    @Override public void onCreate() {
+      super.onCreate();
+      bildirimKanaliOlustur();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+      SharedPreferences p = getSharedPreferences("haydutlar_chat", MODE_PRIVATE);
+      if (!p.getBoolean("agTakibiEtkin", false)) {
+        durdur();
+        return START_NOT_STICKY;
+      }
+      if (intent != null) aralikMs = intent.getIntExtra("aralikMs", p.getInt("agTakipAraligiMs", 60000));
+      else aralikMs = p.getInt("agTakipAraligiMs", 60000);
+      aralikMs = Math.max(15000, Math.min(3600000, aralikMs));
+      p.edit().putInt("agTakipAraligiMs", aralikMs).apply();
+      startForeground(BILDIRIM_ID, takipBildirimi());
+      calisiyor = true;
+      handler.removeCallbacks(olcumDongusu);
+      agGuncelle(getApplicationContext());
+      handler.postDelayed(olcumDongusu, aralikMs);
+      return START_STICKY;
+    }
+
+    private void bildirimKanaliOlustur() {
+      if (Build.VERSION.SDK_INT >= 26) {
+        NotificationManager nm = (NotificationManager)getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm.getNotificationChannel(KANAL_ID) == null) {
+          NotificationChannel ch = new NotificationChannel(KANAL_ID, "Haydutlar Sohbet arka plan hizmeti", NotificationManager.IMPORTANCE_LOW);
+          ch.setDescription("Ag trafigi sayacinin arka planda calismasi icin surekli bildirim.");
+          ch.setShowBadge(false);
+          nm.createNotificationChannel(ch);
+        }
+      }
+    }
+
+    private Notification takipBildirimi() {
+      Notification.Builder b = Build.VERSION.SDK_INT >= 26
+          ? new Notification.Builder(this, KANAL_ID) : new Notification.Builder(this);
+      Intent ac = getPackageManager().getLaunchIntentForPackage(getPackageName());
+      if (ac != null) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        b.setContentIntent(PendingIntent.getActivity(this, BILDIRIM_ID, ac, flags));
+      }
+      int icon = getApplicationInfo().icon;
+      if (icon == 0) icon = android.R.drawable.stat_notify_sync_noanim;
+      return b.setSmallIcon(icon).setContentTitle("Haydutlar Sohbet")
+          .setContentText("Arka plan ag trafigi takibi etkin")
+          .setOngoing(true).setCategory(Notification.CATEGORY_SERVICE)
+          .setOnlyAlertOnce(true).build();
+    }
+
+    private void durdur() {
+      calisiyor = false;
+      handler.removeCallbacks(olcumDongusu);
+      stopForeground(true);
+      stopSelf();
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+      // Gorev son uygulamalar ekranindan kaldirilsa bile hizmeti bilerek durdurmuyoruz.
+      super.onTaskRemoved(rootIntent);
+    }
+
+    @Override public void onDestroy() {
+      calisiyor = false;
+      handler.removeCallbacks(olcumDongusu);
+      super.onDestroy();
+    }
+
+    @Override public android.os.IBinder onBind(Intent intent) { return null; }
+  }
+
   @SimpleFunction(description = "Baslangic zamanina sure ekleyerek bitis zamanini Unix milisaniye olarak hesaplar. Uygulama kapali olsa da sonuc degismez.")
   public long SureBitisZamaniHesapla(long baslangicUnixMs, long sureMilisaniye) {
     if (baslangicUnixMs <= 0 || sureMilisaniye < 0) return 0;
