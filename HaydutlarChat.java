@@ -37,7 +37,7 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 1, description = "HAYDUTLAR CHAT SOHBET SISTEMLERI",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION")
+@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
@@ -61,26 +61,131 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     agGuncelle();
   }
 
-  private synchronized void agGuncelle() {
-    int uid = android.os.Process.myUid();
-    long tx = Math.max(0, TrafficStats.getUidTxBytes(uid));
-    long rx = Math.max(0, TrafficStats.getUidRxBytes(uid));
-    long sonTx = kayit.getLong("sonTx", tx);
-    long sonRx = kayit.getLong("sonRx", rx);
-    kayit.edit()
-        .putLong("giden", kayit.getLong("giden", 0) + (tx >= sonTx ? tx - sonTx : tx))
-        .putLong("gelen", kayit.getLong("gelen", 0) + (rx >= sonRx ? rx - sonRx : rx))
-        .putLong("sonTx", tx).putLong("sonRx", rx).apply();
+  private String agBaglantiTuru() {
+    try {
+      android.net.ConnectivityManager cm = (android.net.ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+      if (Build.VERSION.SDK_INT >= 23) {
+        android.net.Network n = cm.getActiveNetwork();
+        android.net.NetworkCapabilities c = n == null ? null : cm.getNetworkCapabilities(n);
+        if (c == null) return "bilinmiyor";
+        if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) return "wifi";
+        if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "mobil";
+        return "diger";
+      }
+      android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+      if (ni == null || !ni.isConnected()) return "bilinmiyor";
+      return ni.getType() == android.net.ConnectivityManager.TYPE_WIFI ? "wifi" :
+          (ni.getType() == android.net.ConnectivityManager.TYPE_MOBILE ? "mobil" : "diger");
+    } catch (Exception e) { return "bilinmiyor"; }
   }
 
-  @SimpleFunction(description = "Gonderilen veri (bayt)")
+  private String agGunAnahtari() {
+    return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+  }
+
+  private synchronized void agGuncelle() {
+    int uid = android.os.Process.myUid();
+    long tx = TrafficStats.getUidTxBytes(uid), rx = TrafficStats.getUidRxBytes(uid);
+    if (tx < 0 || rx < 0) return;
+    long sonTx = kayit.getLong("sonTx", tx), sonRx = kayit.getLong("sonRx", rx);
+    long deltaTx = tx >= sonTx ? tx - sonTx : tx;
+    long deltaRx = rx >= sonRx ? rx - sonRx : rx;
+    String tur = agBaglantiTuru();
+    android.content.SharedPreferences.Editor e = kayit.edit()
+        .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
+        .putLong("gelen", kayit.getLong("gelen", 0) + deltaRx)
+        .putLong("sonTx", tx).putLong("sonRx", rx);
+    if ("wifi".equals(tur) || "mobil".equals(tur)) {
+      e.putLong(tur + "Giden", kayit.getLong(tur + "Giden", 0) + deltaTx)
+       .putLong(tur + "Gelen", kayit.getLong(tur + "Gelen", 0) + deltaRx);
+    }
+    String gun = agGunAnahtari();
+    if (!gun.equals(kayit.getString("agGun", ""))) {
+      e.putString("agGun", gun).putLong("gunGiden", 0).putLong("gunGelen", 0)
+       .putLong("gunWifiGiden", 0).putLong("gunWifiGelen", 0)
+       .putLong("gunMobilGiden", 0).putLong("gunMobilGelen", 0);
+    }
+    e.putLong("gunGiden", kayit.getLong("gunGiden", 0) + deltaTx)
+     .putLong("gunGelen", kayit.getLong("gunGelen", 0) + deltaRx);
+    if ("wifi".equals(tur) || "mobil".equals(tur)) {
+      e.putLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Giden",
+          kayit.getLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Giden", 0) + deltaTx)
+       .putLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Gelen",
+          kayit.getLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Gelen", 0) + deltaRx);
+    }
+    e.apply();
+  }
+
+  @SimpleFunction(description = "Gonderilen toplam veri bayt")
   public long GonderilenVeri() { agGuncelle(); return kayit.getLong("giden", 0); }
-
-  @SimpleFunction(description = "Alinan veri (bayt)")
+  @SimpleFunction(description = "Alinan toplam veri bayt")
   public long AlinanVeri() { agGuncelle(); return kayit.getLong("gelen", 0); }
-
-  @SimpleFunction(description = "Toplam veri (bayt)")
+  @SimpleFunction(description = "Toplam alinan ve gonderilen veri bayt")
   public long ToplamVeri() { return GonderilenVeri() + AlinanVeri(); }
+  @SimpleFunction(description = "Aktif baglanti turunu Wi-Fi, Mobil, Diger veya Bilinmiyor olarak verir")
+  public String BaglantiTuruGetir() {
+    String t = agBaglantiTuru();
+    return "wifi".equals(t) ? "Wi-Fi" : ("mobil".equals(t) ? "Mobil veri" :
+        ("diger".equals(t) ? "Diger" : "Bilinmiyor"));
+  }
+  @SimpleFunction(description = "Wi-Fi uzerinden gonderilen toplam veri bayt")
+  public long WifiGonderilenVeri() { agGuncelle(); return kayit.getLong("wifiGiden", 0); }
+  @SimpleFunction(description = "Wi-Fi uzerinden alinan toplam veri bayt")
+  public long WifiAlinanVeri() { agGuncelle(); return kayit.getLong("wifiGelen", 0); }
+  @SimpleFunction(description = "Mobil veri uzerinden gonderilen toplam veri bayt")
+  public long MobilGonderilenVeri() { agGuncelle(); return kayit.getLong("mobilGiden", 0); }
+  @SimpleFunction(description = "Mobil veri uzerinden alinan toplam veri bayt")
+  public long MobilAlinanVeri() { agGuncelle(); return kayit.getLong("mobilGelen", 0); }
+  @SimpleFunction(description = "Bugun gonderilen veri bayt")
+  public long GunlukGonderilenVeri() { agGuncelle(); return kayit.getLong("gunGiden", 0); }
+  @SimpleFunction(description = "Bugun alinan veri bayt")
+  public long GunlukAlinanVeri() { agGuncelle(); return kayit.getLong("gunGelen", 0); }
+  @SimpleFunction(description = "Bugun Wi-Fi uzerinden gonderilen veri bayt")
+  public long GunlukWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("gunWifiGiden", 0); }
+  @SimpleFunction(description = "Bugun Wi-Fi uzerinden alinan veri bayt")
+  public long GunlukWifiAlinanVeri() { agGuncelle(); return kayit.getLong("gunWifiGelen", 0); }
+  @SimpleFunction(description = "Bugun mobil veri uzerinden gonderilen veri bayt")
+  public long GunlukMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("gunMobilGiden", 0); }
+  @SimpleFunction(description = "Bugun mobil veri uzerinden alinan veri bayt")
+  public long GunlukMobilAlinanVeri() { agGuncelle(); return kayit.getLong("gunMobilGelen", 0); }
+
+  private final android.os.Handler agHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+  private boolean agTakibiAcik = false;
+  private int agTakipAraligiMs = 60000;
+  private final Runnable agTakipDongusu = new Runnable() {
+    public void run() {
+      if (!agTakibiAcik) return;
+      agGuncelle();
+      agHandler.postDelayed(this, agTakipAraligiMs);
+    }
+  };
+  @SimpleFunction(description = "Uygulama islemi yasarken ag sayacini arka planda belirlenen saniyede bir gunceller")
+  public void ArkaPlanAgTakibiniBaslat(int aralikSaniye) {
+    agTakipAraligiMs = Math.max(15, Math.min(3600, aralikSaniye)) * 1000;
+    agTakibiAcik = true;
+    agHandler.removeCallbacks(agTakipDongusu);
+    agGuncelle();
+    agHandler.postDelayed(agTakipDongusu, agTakipAraligiMs);
+  }
+  @SimpleFunction(description = "Arka plan ag sayaci takibini durdurur")
+  public void ArkaPlanAgTakibiniDurdur() {
+    agTakibiAcik = false;
+    agHandler.removeCallbacks(agTakipDongusu);
+    agGuncelle();
+  }
+
+  @SimpleFunction(description = "Durumun paylasildigi Unix milisaniye zamanindan beri gecen sureyi milisaniye olarak verir")
+  public long DurumdanGecenSure(long paylasimZamaniUnixMs) {
+    return paylasimZamaniUnixMs <= 0 ? 0 : Math.max(0, System.currentTimeMillis() - paylasimZamaniUnixMs);
+  }
+  @SimpleFunction(description = "Durumun paylasildigi zamandan beri gecen sureyi gun saat dakika saniye olarak verir")
+  public String DurumSuresiniYaz(long paylasimZamaniUnixMs) {
+    long saniye = DurumdanGecenSure(paylasimZamaniUnixMs) / 1000L;
+    long gun = saniye / 86400L; saniye %= 86400L;
+    long saat = saniye / 3600L; saniye %= 3600L;
+    long dakika = saniye / 60L; saniye %= 60L;
+    return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
+  }
 
   @SimpleFunction(description = "Bayti uygun B, KB, MB, GB veya TB biriminde yazar")
   public String VeriBicimlendir(long bayt) {
@@ -410,34 +515,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "YedekGeriYuklendi", mesajlar);
   }
 
-  @SimpleFunction(description = "Genel IP adresini internetten sorar")
-  public void GenelIPKontrol() {
-    new Thread(new Runnable() {
-      public void run() {
-        String ip = "", hata = "";
-        try {
-          HttpURLConnection b = (HttpURLConnection) new URL("https://api.ipify.org").openConnection();
-          b.setConnectTimeout(10000);
-          b.setReadTimeout(10000);
-          BufferedReader r = new BufferedReader(new InputStreamReader(b.getInputStream()));
-          try { ip = r.readLine(); } finally { r.close(); }
-        } catch (Exception e) {
-          hata = String.valueOf(e.getMessage());
-        }
-        final String sonIp = ip, sonHata = hata;
-        form.runOnUiThread(new Runnable() {
-          public void run() { GenelIPSonucu(sonHata.length() == 0, sonIp, sonHata); }
-        });
-      }
-    }).start();
-  }
-
-  @SimpleEvent
-  public void GenelIPSonucu(boolean basarili, String ip, String hata) {
-    EventDispatcher.dispatchEvent(this, "GenelIPSonucu", basarili, ip, hata);
-  }
-
- 
   // GELISMIS BILDIRIM YONETIMI
   @SimpleFunction(description = "Bildirim kanali olusturur: dusuk, varsayilan, yuksek")
   public void BildirimKanaliOlustur(String kanalId, String kanalAdi, String aciklama, int onem) {
