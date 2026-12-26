@@ -477,7 +477,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
   }
 
-  @SimpleFunction(description = "Bayti uygun B, KB, MB, GB veya TB biriminde yazar")
+  @SimpleFunction(description = "Bayti uygun B, KB, MB, GB, TB, PB veya EB biriminde yazar; negatif degerde Bilinmiyor doner")
   public String VeriBicimlendir(long bayt) {
     if (bayt < 0) return "Bilinmiyor";
     if (bayt < 1024L) return bayt + " B";
@@ -1012,6 +1012,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Rehberdeki kisileri ad ve telefon numarasi eslesik alt listeler halinde A-Z okur")
   public void RehberiOku() {
     if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      RehberIzniSonucu(false);
       return;
     }
     new Thread(new Runnable() { public void run() {
@@ -1111,7 +1112,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
   }
 
-  @SimpleFunction(description = "Bir harfin profil rengini HEX koduyla belirler. Ornek: #E91E63")
+  @SimpleFunction(description = "Bir harfin profil rengini #RRGGBB veya #AARRGGBB HEX koduyla belirler")
   public void HarfRenginiHexAyarla(String harf, String renkHex) {
     if (harf == null || harf.trim().length() == 0 || renkHex == null) return;
     try {
@@ -1195,6 +1196,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void KonumuGetir() {
     if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED &&
         context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      KonumIzniSonucu(false);
       return;
     }
     new Thread(new Runnable(){ public void run(){
