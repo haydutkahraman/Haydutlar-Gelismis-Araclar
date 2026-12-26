@@ -10,6 +10,7 @@ import android.provider.OpenableColumns;
 import android.provider.DocumentsContract;
 import android.database.Cursor;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import android.os.Build;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -122,6 +123,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if (kayit.getBoolean("agTakibiEtkin", false)) {
       agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
       agZamanliIsiniPlanla(context);
+    }
+    SharedPreferences auto = context.getSharedPreferences("haydutlar_auto_backup", Context.MODE_PRIVATE);
+    if (auto.getBoolean("enabled", false) && auto.contains("payload")) {
+      otomatikYedekIsiniPlanla(context, auto.getInt("interval", 60));
     }
   }
 
