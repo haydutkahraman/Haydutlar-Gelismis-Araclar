@@ -35,15 +35,15 @@ jobs:
               root="com.haydutlar.chat/"
               components=json.loads(z.read(root+"components.json"))
               print("COMPONENT_METADATA_DEBUG:",json.dumps(components,ensure_ascii=False))
-              comp=next((c for c in components if len(c.get("methods", []))>=153),None)
+              comp=next((c for c in components if len(c.get("methods", []))>=170),None)
               if comp is None: raise SystemExit("HaydutlarChat bileseninin eski bloklari bulunamadi")
               methods=comp.get("methods", [])
               events=comp.get("events", [])
               if len(methods)<153: raise SystemExit(f"Eski bloklar eksik: {len(methods)}")
-              if len(events)!=18: raise SystemExit(f"Mevcut olay sayisi degisti: {len(events)}")
+              if len(events)!=19: raise SystemExit(f"Mevcut 18 olaya ek olarak HavaEfektiDegisti bekleniyordu: {len(events)}")
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
-              required_weather=["HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON"]
+              required_weather=["HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
@@ -70,7 +70,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("AIX temel yapisi dogrulandi; blok metadata kontrolu tamamlandi.")
+              print("Dogrulandi: eski 153 blok korunmus, 4 akilli bildirim + 13 cevrimdisi hava blogu ve 18 eski + 1 yeni olay mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
