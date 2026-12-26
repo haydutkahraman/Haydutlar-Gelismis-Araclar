@@ -60,7 +60,7 @@ public class HavaEfektleri extends AndroidViewComponent {
       gunes=k.equals("gunes")||k.equals("güneş")||k.equals("gunesli")||k.equals("sun");
       firtina=k.equals("firtina")||k.equals("fırtına")||k.equals("simsek")||k.equals("şimşek")||k.equals("storm");
       if(k.equals("temiz")||k.equals("clear")){kar=false;yagmur=false;sis=false;bulut=false;gunes=false;firtina=false;}
-      invalidate();post(new Runnable(){public void run(){HavaEfektleri.this.HavaEfektiDegisti(k);}});
+      final String secim=k;invalidate();post(new Runnable(){public void run(){HavaEfektleri.this.HavaEfektiDegisti(secim);}});
     }
     String json(){return "{\"kar\":"+kar+",\"yagmur\":"+yagmur+",\"sis\":"+sis+",\"bulut\":"+bulut+",\"gunes\":"+gunes+",\"firtina\":"+firtina+",\"tema\":\""+(gece()?"gece":"gunduz")+"\"}";}
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();attached=true;h.removeCallbacks(anim);h.post(anim);}
