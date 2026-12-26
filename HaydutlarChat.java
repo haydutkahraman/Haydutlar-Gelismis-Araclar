@@ -1637,13 +1637,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     byte[] secret=ka.generateSecret(); byte[] key=MessageDigest.getInstance("SHA-256").digest(secret); Arrays.fill(secret,(byte)0);
     String fp=hexDizisi(MessageDigest.getInstance("SHA-256").digest(key));
     String alias="haydutlar_nfc_"+fp.substring(0,24);
-    KeyStore ks=androidKeyStore(); if(ks.containsAlias(alias)) ks.deleteEntry(alias);
-    KeyProtection protection=new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-      .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build();
-    ks.setEntry(alias,new KeyStore.SecretKeyEntry(new javax.crypto.spec.SecretKeySpec(key,"AES")),protection);
+    // ECDH sirri dogrudan Android Keystore'a import edilmez; cihaz anahtariyla sarilip saklanir.
+    String wrapped=aesSifrele("haydut_nfc_wrap_key",android.util.Base64.encodeToString(key,android.util.Base64.NO_WRAP));
+    if(wrapped.length()==0) throw new IllegalStateException("NFC ortak anahtari korunamadi");
     int code=(java.nio.ByteBuffer.wrap(key).getInt() & 0x7fffffff)%1000000;
     nfcBekleyenKod=String.format(Locale.US,"%06d",code); nfcBekleyenParmakIzi=fp;
-    kayit.edit().putString("nfc_peer_alias",alias).putString("nfc_peer_code",nfcBekleyenKod)
+    kayit.edit().putString("nfc_peer_alias",alias).putString("nfc_peer_wrapped_key",wrapped).putString("nfc_peer_code",nfcBekleyenKod)
       .putString("nfc_peer_fingerprint",fp).putBoolean("nfc_peer_approved",false).apply();
     Arrays.fill(key,(byte)0);
   }
@@ -1666,16 +1665,30 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return kayit.getBoolean("nfc_peer_approved",false)?kayit.getString("nfc_peer_fingerprint",""):"";
   }
 
-  @SimpleFunction(description="Onaylanmis NFC eslesmesinin Keystore anahtariyla veri sifreler")
-  public String NFCGuvenliVeriyiSifrele(String veri) {
-    if(!kayit.getBoolean("nfc_peer_approved",false)) return "";
-    try { return aesSifrele(kayit.getString("nfc_peer_alias",""),veri); } catch(Exception e) { return ""; }
+  private byte[] nfcOrtakAnahtariniCoz() throws Exception {
+    if(!kayit.getBoolean("nfc_peer_approved",false)) throw new SecurityException("NFC eslesmesi onayli degil");
+    String b64=aesCoz("haydut_nfc_wrap_key",kayit.getString("nfc_peer_wrapped_key",""));
+    byte[] key=android.util.Base64.decode(b64,android.util.Base64.DEFAULT);
+    if(key.length!=32) throw new SecurityException("Gecersiz NFC anahtari");
+    return key;
   }
-
-  @SimpleFunction(description="Onaylanmis NFC eslesmesinin Keystore anahtariyla gelen veriyi acar")
+  @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla AES-256-GCM sifreli paket olusturur")
+  public String NFCGuvenliVeriyiSifrele(String veri) {
+    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+      c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));JSONObject j=new JSONObject();j.put("format","HCHAT-NFC-GCM-1");
+      j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
+      j.put("data",android.util.Base64.encodeToString(c.doFinal((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP));
+      j.put("fingerprint",kayit.getString("nfc_peer_fingerprint",""));return j.toString();
+    }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
+  }
+  @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla gelen AES-256-GCM paketi acar")
   public String NFCGuvenliVeriyiCoz(String paketJSON) {
-    if(!kayit.getBoolean("nfc_peer_approved",false)) return "";
-    try { return aesCoz(kayit.getString("nfc_peer_alias",""),paketJSON); } catch(Exception e) { return ""; }
+    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();JSONObject j=new JSONObject(paketJSON);
+      if(!"HCHAT-NFC-GCM-1".equals(j.optString("format"))||!kayit.getString("nfc_peer_fingerprint","").equals(j.optString("fingerprint")))return "";
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),
+        new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),android.util.Base64.DEFAULT)));
+      return new String(c.doFinal(android.util.Base64.decode(j.getString("data"),android.util.Base64.DEFAULT)),"UTF-8");
+    }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
   }
 
   @SimpleEvent(description="NFC anahtar anlasmasi sonucunu ve iki cihazda karsilastirilacak guvenlik kodunu verir")
