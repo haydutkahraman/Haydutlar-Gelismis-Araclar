@@ -165,3 +165,12 @@ Tema ve animasyon bloklari sistem ayarlarini okur. `TemaTercihiniAyarla`, Androi
 - Sistem dili, koyu tema, animasyon olcegi ve profil renk paleti.
 
 CI derlemesi ve AIX paketlemesi bu testlerin yerine gecmez. Gercek iki cihazli NFC testi ve cihaz uzerinde Keystore dogrulamasi ayri yapilmalidir.
+
+
+### Bagimsiz Unix zaman damgasi donusturme
+- `UnixZamanDamgasiniMilisaniyeYap`: saniye/milisaniye birimini acik secenekle milisaniyeye cevirir.
+- `UnixZamanDamgasiniTarihSaatYap`: Unix zaman damgasini secilen saat dilimi ve tarih deseniyle bicimlendirir.
+- `TarihSaattenUnixZamanDamgasiYap`: tarih-saat metnini saniye veya milisaniye Unix zaman damgasina cevirir.
+- `VarsayilanSaatDiliminiGetir`, `SaatDilimiGecerliMi`.
+
+Bu bes blok mevcut sure, tarih ve saat bloklarindan bagimsizdir. Eski bloklarin adlari, parametreleri, davranislari ve sirasina dokunulmaz. Varsayilan desen `yyyy-MM-dd HH:mm:ss`; varsayilan saat dilimi cihaz saat dilimidir. Hata durumunda metin fonksiyonlari bos metin, sayisal fonksiyonlar -1 dondurur. Ornek saat dilimi: `Europe/Istanbul`.
