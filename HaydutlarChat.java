@@ -67,6 +67,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String bekleyenYedek = "";
   private String bekleyenParola = "";
   private int indirmeKodu;
+  private volatile boolean indirmeDevamEdiyor = false;
+  private boolean resimSecimiDevamEdiyor = false;
   private File bekleyenIndirme;
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
@@ -553,8 +555,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void CokluResimSec() { resimSeciciAc(true); }
 
   private void resimSeciciAc(boolean coklu) {
+    if (resimSecimiDevamEdiyor) return;
     try {
       if (resimKodu == 0) resimKodu = form.registerForActivityResult(this);
+      resimSecimiDevamEdiyor = true;
       Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
       i.addCategory(Intent.CATEGORY_OPENABLE);
       i.setType("image/*");
@@ -562,6 +566,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       form.startActivityForResult(i, resimKodu);
     } catch (Exception e) {
+      resimSecimiDevamEdiyor = false;
       android.util.Log.e("HaydutlarChat", "Resim secici acilamadi", e);
     }
   }
@@ -570,6 +575,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void resultReturned(int istek, int sonuc, Intent veri) {
     if (indirmeKodu != 0 && istek == indirmeKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
+        indirmeDevamEdiyor = false;
         File bekleyen = bekleyenIndirme;
         bekleyenIndirme = null; bekleyenIndirmeAdi = "";
         if (bekleyen != null) bekleyen.delete();
@@ -591,6 +597,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try { if(in != null) in.close(); } catch(Exception ignored) {}
           try { if(out != null) out.close(); } catch(Exception ignored) {}
           if(kaynak != null) kaynak.delete();
+          indirmeDevamEdiyor = false;
         }
       }}).start();
       return;
@@ -643,6 +650,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return;
     }
     if (istek != resimKodu) return;
+    resimSecimiDevamEdiyor = false;
     if (sonuc != Activity.RESULT_OK || veri == null) { return; }
     secilenResimler.clear();
     if (veri.getClipData() != null) {
@@ -820,9 +828,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "URL adresindeki resmi, videoyu veya dosyayi orijinal uzantisiyla cihaza kaydetmek icin indirir")
   public void DosyaIndir(final String adres) {
+    if (indirmeDevamEdiyor) {
+      IndirmeDurumu(false, "Baska bir indirme islemi devam ediyor", ""); return;
+    }
     if (adres == null || !(adres.startsWith("https://") || adres.startsWith("http://"))) {
       IndirmeDurumu(false, "Gecerli HTTP/HTTPS URL girilmeli", ""); return;
     }
+    indirmeDevamEdiyor = true;
     new Thread(new Runnable(){ public void run(){
       HttpURLConnection c = null;
       File tmp = null;
@@ -864,12 +876,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             form.startActivityForResult(i, indirmeKodu);
           } catch(Exception e) {
             indirilen.delete(); bekleyenIndirme = null; bekleyenIndirmeAdi = "";
+            indirmeDevamEdiyor = false;
             IndirmeDurumu(false, "Kaydetme penceresi acilamadi: " + e.getMessage(), dosyaAdi);
           }
         }});
       } catch(final Exception e) {
         if (tmp != null) tmp.delete();
         form.runOnUiThread(new Runnable(){ public void run(){
+          indirmeDevamEdiyor = false;
           IndirmeDurumu(false, "Indirme hatasi: " + e.getMessage(), "");
         }});
       } finally {
@@ -883,6 +897,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Mesajlari tek Haydutlar Chat.hcb dosyasinda sifreli ZIP olarak yedekler; icinde TXT ve JSON bulunur")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
     if (parola == null || parola.length() < 6) { YedekDurumu(false, "Parola en az 6 karakter olmali"); return; }
+    if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
     try {
       if (yedekKodu == 0) yedekKodu = form.registerForActivityResult(this);
       bekleyenYedek = mesajlar == null ? "" : mesajlar;
@@ -894,12 +909,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.putExtra(Intent.EXTRA_TITLE, "Haydutlar Chat.hcb");
       i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
       form.startActivityForResult(i, yedekKodu);
-    } catch (Exception e) { YedekDurumu(false, "Yedek kaydetme ekrani acilamadi: " + e.getMessage()); }
+    } catch (Exception e) {
+      yedekIslem = 0; bekleyenYedek = ""; bekleyenParola = "";
+      YedekDurumu(false, "Yedek kaydetme ekrani acilamadi: " + e.getMessage());
+    }
   }
 
   @SimpleFunction(description = "Secilen Haydutlar Chat yedegini parola ile geri yukler")
   public void YedegiGeriYukle(final String parola) {
     if (parola == null || parola.length() < 1) { YedekDurumu(false, "Yedek parolasi girilmeli"); return; }
+    if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
     try {
       if (yedekKodu == 0) yedekKodu = form.registerForActivityResult(this);
       bekleyenParola = parola;
@@ -910,7 +929,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.setType("*/*");
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
       form.startActivityForResult(i, yedekKodu);
-    } catch (Exception e) { YedekDurumu(false, "Yedek secme ekrani acilamadi: " + e.getMessage()); }
+    } catch (Exception e) {
+      yedekIslem = 0; bekleyenYedek = ""; bekleyenParola = "";
+      YedekDurumu(false, "Yedek secme ekrani acilamadi: " + e.getMessage());
+    }
   }
 
   private void durumBildir(final boolean tamam, final String mesaj, final String veri) {
