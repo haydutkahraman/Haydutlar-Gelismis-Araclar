@@ -1058,11 +1058,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
   }
 
-
-      }
-    } catch (Exception e) { android.util.Log.e("HaydutlarChat", "Yerel IP okunamadi", e); }
-    return ipv6;
-  }
   @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
   public void IPKonumunuSorgula() {
     new Thread(new Runnable(){ public void run(){
