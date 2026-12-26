@@ -2289,5 +2289,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return false;}
   }
 
+  // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
+  @SimpleFunction(description="Veriyi SHA-256 parcalarina ayirip yalnizca yeni parcalari sifreli saklar; manifest yolu dondurur")
+  public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
+    try{byte[] all=(veri==null?"":veri).getBytes("UTF-8");if(all.length>64L*1024L*1024L)return "";
+      int chunk=Math.max(16384,Math.min(262144,parcaBoyutu));
+      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())return "";
+      File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!backups.exists()&&!backups.mkdirs())return "";
+      JSONArray refs=new JSONArray();int count=0;
+      for(int off=0;off<all.length;off+=chunk){int len=Math.min(chunk,all.length-off);byte[] part=Arrays.copyOfRange(all,off,off+len);
+        String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File cf=new File(root,hash+".chunk");
+        if(!cf.isFile()){String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
+          FileOutputStream out=new FileOutputStream(cf);try{out.write(enc.getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}}
+        refs.put(hash);count++;Arrays.fill(part,(byte)0);
+      }
+      JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
+      m.put("chunkSize",chunk);m.put("totalBytes",all.length);m.put("chunkCount",count);m.put("chunks",refs);
+      File mf=new File(backups,"artimli_"+System.currentTimeMillis()+".hca");FileOutputStream out=new FileOutputStream(mf);
+      try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return mf.getAbsolutePath();
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
+  }
+  @SimpleFunction(description="Artimli HCA manifestini ve sifreli parcalarini SHA-256 ile dogrulayarak UTF-8 veriyi geri kurar")
+  public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
+    ByteArrayOutputStream all=new ByteArrayOutputStream();try{JSONObject m=new JSONObject(dosyaOkuSinirli(new File(manifestYolu),4L*1024L*1024L));
+      if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
+      JSONArray refs=m.getJSONArray("chunks");if(refs.length()>4096)return "";File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
+        String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,enc),android.util.Base64.DEFAULT);
+        if(!hexDizisi(MessageDigest.getInstance("SHA-256").digest(part)).equals(hash))return "";
+        if(all.size()+part.length>64L*1024L*1024L)return "";all.write(part);Arrays.fill(part,(byte)0);}
+      if(all.size()!=m.optLong("totalBytes",-1))return "";return all.toString("UTF-8");
+    }catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="HCA yedegini kullanici parolasi ile AES-GCM ikinci katmanda kilitleyip hedefe yazar; parola en az 12 karakter")
+  public boolean OtomatikYedeklemeParolaylaKilitle(String kaynakYolu,String hedefYolu,String parola){
+    byte[] raw=null;try{if(parola==null||parola.length()<12)return false;File src=new File(kaynakYolu);if(!src.isFile()||src.length()>70L*1024L*1024L)return false;
+      raw=dosyaOkuSinirli(src,70L*1024L*1024L).getBytes("UTF-8");byte[] salt=new byte[16];rastgele.nextBytes(salt);byte[] compressed=gzipBytes(raw);
+      javax.crypto.SecretKey k=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(parola.toCharArray(),salt,210000,256));
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(k.getEncoded(),"AES"));byte[] encrypted=c.doFinal(compressed);
+      JSONObject j=new JSONObject();j.put("format","HAYDUTLAR-HCA-LOCK-1");j.put("version",1);j.put("salt",android.util.Base64.encodeToString(salt,2));
+      j.put("iv",android.util.Base64.encodeToString(c.getIV(),2));j.put("data",android.util.Base64.encodeToString(encrypted,2));
+      File dst=new File(hedefYolu);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
+      FileOutputStream out=new FileOutputStream(dst);try{out.write(j.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return true;
+    }catch(Exception e){return false;}finally{if(raw!=null)Arrays.fill(raw,(byte)0);}
+  }
+  @SimpleFunction(description="Parola kilitli HCA paketini acar, HCA icerik turunu dogrular ve hedef dosyaya yazar")
+  public boolean OtomatikYedeklemeKilidiniAc(String kilitliYol,String parola,String hedefYol){
+    byte[] plain=null;try{if(parola==null||parola.length()<12)return false;JSONObject j=new JSONObject(dosyaOkuSinirli(new File(kilitliYol),90L*1024L*1024L));
+      if(!"HAYDUTLAR-HCA-LOCK-1".equals(j.optString("format"))||j.optInt("version")!=1)return false;
+      javax.crypto.SecretKey k=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(parola.toCharArray(),android.util.Base64.decode(j.getString("salt"),2),210000,256));
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(k.getEncoded(),"AES"),new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),2)));
+      plain=gunzipBytes(c.doFinal(android.util.Base64.decode(j.getString("data"),2)),70L*1024L*1024L);JSONObject check=new JSONObject(new String(plain,"UTF-8"));
+      String fmt=check.optString("format");if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt))return false;
+      File dst=new File(hedefYolu);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
+      FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.getFD().sync();}finally{out.close();}return true;
+    }catch(Exception e){return false;}finally{if(plain!=null)Arrays.fill(plain,(byte)0);}
+  }
+  @SimpleFunction(description="HCA dosyasinin SHA-256 ozetini verir")
+  public String OtomatikYedeklemeSHA256Getir(String dosyaYolu){try{File f=new File(dosyaYolu);if(!f.isFile()||f.length()>90L*1024L*1024L)return "";
+    MessageDigest md=MessageDigest.getInstance("SHA-256");InputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;try{while((n=in.read(b))!=-1)md.update(b,0,n);}finally{in.close();}return hexDizisi(md.digest());
+    }catch(Exception e){return "";}}
+
 }
 
