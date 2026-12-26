@@ -676,8 +676,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             }
             yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
           }
-          // Once tum kopyalama islemleri basarili olsun; sonra metadata olaylarini yayinla.
-          for (int n = 0; n < yollar.size(); n++) resimBilgisiniBildir(uriler.get(n), yollar.get(n));
           final org.json.JSONArray yolJson = new org.json.JSONArray();
           final org.json.JSONArray uriJson = new org.json.JSONArray();
           for (String yol : yollar) yolJson.put(yol);
@@ -688,6 +686,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               ResimlerSecildi(yolJson.toString(), uriJson.toString(), yollar.size());
             }
           });
+          // Metadata sorgulari arka planda yapilir; secim olaylari once gonderilir.
+          for (int n = 0; n < yollar.size(); n++) resimBilgisiniBildir(uriler.get(n), yollar.get(n));
         } catch (final Exception e) {
           for (String yol : yollar) try { new File(yol).delete(); } catch (Exception ignored) {}
           android.util.Log.e("HaydutlarChat", "Resim secimi tamamlanamadi", e);
@@ -777,9 +777,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       zip.putNextEntry(new ZipEntry("Haydutlar Chat.txt"));
       zip.write(txt);
       zip.closeEntry();
+      String hamMesaj = mesajlar == null ? "" : mesajlar;
       String json;
-      try { json = new org.json.JSONTokener(mesajlar == null ? "" : mesajlar).nextValue().toString(); }
-      catch (Exception e) { json = new JSONObject().put("mesajlar", mesajlar == null ? "" : mesajlar).toString(); }
+      try { json = new JSONObject(hamMesaj).toString(); }
+      catch (Exception nesneDegil) {
+        try { json = new org.json.JSONArray(hamMesaj).toString(); }
+        catch (Exception diziDegil) {
+          json = new JSONObject().put("mesajlar", hamMesaj).toString();
+        }
+      }
       byte[] jsonBayt = json.getBytes("UTF-8");
       if (jsonBayt.length > MAKS_YEDEK_KAYIT_BAYT)
         throw new IOException("JSON yedegi 64 MB sinirini asiyor");
@@ -828,7 +834,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
         String ad = URLUtil.guessFileName(adres, c.getHeaderField("Content-Disposition"), c.getContentType());
         if (ad == null) ad = "";
-        ad = ad.replace('/', '_').replace('\\', '_').replace(':', '_')
+        StringBuilder temizAd = new StringBuilder();
+        for (int i = 0; i < ad.length(); i++) {
+          char ch = ad.charAt(i);
+          temizAd.append(Character.isISOControl(ch) ? '_' : ch);
+        }
+        ad = temizAd.toString().replace('/', '_').replace('\\', '_').replace(':', '_')
             .replace('*', '_').replace('?', '_').replace('"', '_')
             .replace('<', '_').replace('>', '_').replace('|', '_').trim();
         if (ad.length() == 0 || ".".equals(ad) || "..".equals(ad)) ad = "indirilen_dosya";
@@ -1122,11 +1133,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "WhatsApp ve Telegram tarzi dairesel profil resmi dosyasi olusturur. Resim yoksa bu dosyayi Image.Picture ozelligine verin")
   public String ProfilAvatarDosyasiOlustur(String isim, int boyut) {
+    Bitmap bitmap = null;
+    FileOutputStream cikti = null;
     try {
       int px = Math.max(64, Math.min(1024, boyut));
       String harfler = profilBasHarfleri(isim);
+      int harfAdedi = harfler.codePointCount(0, harfler.length());
       int arkaPlan = ProfilRenginiGetir(isim);
-      Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+      bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
       Canvas canvas = new Canvas(bitmap);
       Paint boya = new Paint(Paint.ANTI_ALIAS_FLAG);
       boya.setColor(arkaPlan);
@@ -1134,23 +1148,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boya.setColor(Color.WHITE);
       boya.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
       boya.setTextAlign(Paint.Align.CENTER);
-      boya.setTextSize(px * (harfler.length() > 1 ? 0.36f : 0.48f));
+      boya.setTextSize(px * (harfAdedi > 1 ? 0.36f : 0.48f));
       Paint.FontMetrics fm = boya.getFontMetrics();
       float y = (px - (fm.ascent + fm.descent)) / 2f;
       canvas.drawText(harfler, px / 2f, y, boya);
 
       File klasor = new File(context.getCacheDir(), "haydutlar_profil");
-      if (!klasor.exists()) klasor.mkdirs();
-      String dosyaAdi = Integer.toHexString((isim == null ? "?" : isim.trim().toLowerCase(new java.util.Locale("tr", "TR"))).hashCode());
+      if (!klasor.exists() && !klasor.mkdirs()) throw new IOException("Profil klasoru olusturulamadi");
+      String ad = isim == null ? "?" : isim.trim().toLowerCase(new java.util.Locale("tr", "TR"));
+      String dosyaAdi;
+      try {
+        byte[] ozet = java.security.MessageDigest.getInstance("SHA-256").digest(ad.getBytes("UTF-8"));
+        StringBuilder hex = new StringBuilder();
+        for (int i = 0; i < 12; i++) hex.append(String.format(java.util.Locale.US, "%02x", ozet[i] & 0xff));
+        dosyaAdi = hex.toString();
+      } catch (Exception e) {
+        dosyaAdi = Integer.toHexString(ad.hashCode());
+      }
       File hedef = new File(klasor, dosyaAdi + "_" + px + ".png");
-      FileOutputStream cikti = new FileOutputStream(hedef);
-      bitmap.compress(Bitmap.CompressFormat.PNG, 100, cikti);
+      cikti = new FileOutputStream(hedef);
+      if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, cikti))
+        throw new IOException("Profil resmi PNG olarak kaydedilemedi");
       cikti.flush();
-      cikti.close();
-      bitmap.recycle();
       return hedef.getAbsolutePath();
     } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Profil avatar dosyasi olusturulamadi", e);
       return "";
+    } finally {
+      try { if (cikti != null) cikti.close(); } catch (Exception ignored) {}
+      if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
     }
   }
 
