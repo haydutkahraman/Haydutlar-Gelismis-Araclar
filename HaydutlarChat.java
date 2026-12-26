@@ -1432,5 +1432,115 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     return toplam;
   }
+
+  // ANDROID KEYSTORE: cihazda kalan anahtarlar ve diger cihaza sifreli zarf.
+  private KeyStore androidKeyStore() throws Exception {
+    KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks;
+  }
+  private void aesAnahtariOlustur(String alias) throws Exception {
+    if(alias==null || !alias.matches("[A-Za-z0-9._-]{1,80}")) throw new IllegalArgumentException("Gecersiz anahtar adi");
+    KeyStore ks=androidKeyStore(); if(ks.containsAlias(alias)) return;
+    KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+    g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+      .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+      .setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
+  }
+  private String aesSifrele(String alias,String veri) throws Exception {
+    aesAnahtariOlustur(alias); javax.crypto.SecretKey k=(javax.crypto.SecretKey)androidKeyStore().getKey(alias,null);
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,k);
+    JSONObject j=new JSONObject(); j.put("v",1);
+    j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
+    j.put("data",android.util.Base64.encodeToString(c.doFinal((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP));
+    return j.toString();
+  }
+  private String aesCoz(String alias,String paket) throws Exception {
+    JSONObject j=new JSONObject(paket); KeyStore ks=androidKeyStore();
+    if(!ks.containsAlias(alias)) throw new SecurityException("Bu cihazda gerekli Keystore anahtari yok");
+    javax.crypto.SecretKey k=(javax.crypto.SecretKey)ks.getKey(alias,null);
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),android.util.Base64.DEFAULT)));
+    return new String(c.doFinal(android.util.Base64.decode(j.getString("data"),android.util.Base64.DEFAULT)),"UTF-8");
+  }
+  private static String hexDizisi(byte[] b) {
+    StringBuilder s=new StringBuilder(); for(byte x:b) s.append(String.format(Locale.US,"%02X",x&255)); return s.toString();
+  }
+
+  @SimpleFunction(description="Android Keystore icinde cihaza ozel AES-256-GCM anahtari olusturur veya mevcut anahtari korur")
+  public boolean KeystoreAESAnahtariOlustur(String anahtarAdi) {
+    try { aesAnahtariOlustur(anahtarAdi); return true; } catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Metni Android Keystore AES-GCM anahtariyla sifreleyip IV ve veri alanli JSON verir")
+  public String KeystoreIleSifrele(String anahtarAdi,String metin) {
+    try { return aesSifrele(anahtarAdi,metin); } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Keystore ile sifrelenmis JSON verisini yalnizca ayni cihazdaki anahtarla acar")
+  public String KeystoreIleSifreCoz(String anahtarAdi,String sifreliJSON) {
+    try { return aesCoz(anahtarAdi,sifreliJSON); } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Belirtilen Keystore anahtarinin mevcut olup olmadigini kontrol eder")
+  public boolean KeystoreAnahtariVarMi(String anahtarAdi) {
+    try { return androidKeyStore().containsAlias(anahtarAdi); } catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Belirtilen Keystore anahtarini siler; bu anahtarla sifrelenen eski veriler artik acilamaz")
+  public boolean KeystoreAnahtariniSil(String anahtarAdi) {
+    try { KeyStore ks=androidKeyStore(); if(ks.containsAlias(anahtarAdi)) ks.deleteEntry(anahtarAdi); return true; } catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Bu cihaz icin Android Keystore icinde RSA-2048 alici kimligi olusturur")
+  public boolean CihazRSAKimligiOlustur(String anahtarAdi) {
+    try {
+      if(Build.VERSION.SDK_INT<23) return false;
+      KeyStore ks=androidKeyStore(); if(ks.containsAlias(anahtarAdi)) return true;
+      KeyPairGenerator g=KeyPairGenerator.getInstance("RSA","AndroidKeyStore");
+      g.initialize(new KeyGenParameterSpec.Builder(anahtarAdi,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        .setKeySize(2048).setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA1)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP).build());
+      g.generateKeyPair(); return true;
+    } catch(Exception e) { android.util.Log.e("HaydutlarChat","RSA kimlik olusturma hatasi",e); return false; }
+  }
+  @SimpleFunction(description="Cihaz RSA acik anahtarini Base64 olarak verir; ozel anahtar Keystore disina cikmaz")
+  public String CihazAcikAnahtariniGetir(String anahtarAdi) {
+    try { KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
+      return android.util.Base64.encodeToString(ks.getCertificate(anahtarAdi).getPublicKey().getEncoded(),android.util.Base64.NO_WRAP);
+    } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Cihaz RSA acik anahtarinin SHA-256 parmak izini verir")
+  public String CihazKimlikParmakIziniGetir(String anahtarAdi) {
+    try { String p=CihazAcikAnahtariniGetir(anahtarAdi); if(p.length()==0) return "";
+      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(android.util.Base64.decode(p,android.util.Base64.DEFAULT)));
+    } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Veriyi alici cihazin RSA acik anahtariyla AES-GCM ve RSA-OAEP hibrit sifreleme kullanarak paketler")
+  public String VeriyiCihazAnahtariylaSifrele(String aliciAcikAnahtarBase64,String veri) {
+    try {
+      PublicKey pub=KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(android.util.Base64.decode(aliciAcikAnahtarBase64,android.util.Base64.DEFAULT)));
+      KeyGenerator kg=KeyGenerator.getInstance("AES"); kg.init(256); javax.crypto.SecretKey sk=kg.generateKey();
+      Cipher aes=Cipher.getInstance("AES/GCM/NoPadding"); aes.init(Cipher.ENCRYPT_MODE,sk);
+      byte[] body=aes.doFinal((veri==null?"":veri).getBytes("UTF-8"));
+      Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+      rsa.init(Cipher.ENCRYPT_MODE,pub,new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
+      JSONObject out=new JSONObject(); out.put("format","HCHAT-PEER-1");
+      out.put("iv",android.util.Base64.encodeToString(aes.getIV(),android.util.Base64.NO_WRAP));
+      out.put("key",android.util.Base64.encodeToString(rsa.doFinal(sk.getEncoded()),android.util.Base64.NO_WRAP));
+      out.put("data",android.util.Base64.encodeToString(body,android.util.Base64.NO_WRAP)); return out.toString();
+    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Alici cihaza sifreleme hatasi",e); return ""; }
+  }
+  @SimpleFunction(description="Alici cihaza hazirlanan HCHAT-PEER-1 paketini bu cihazdaki RSA ozel anahtariyla acar")
+  public String CihazAnahtariylaVeriyiCoz(String anahtarAdi,String paketJSON) {
+    byte[] raw=null;
+    try {
+      JSONObject j=new JSONObject(paketJSON); if(!"HCHAT-PEER-1".equals(j.optString("format"))) return "";
+      KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
+      PrivateKey priv=(PrivateKey)ks.getKey(anahtarAdi,null);
+      Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+      rsa.init(Cipher.DECRYPT_MODE,priv,new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
+      raw=rsa.doFinal(android.util.Base64.decode(j.getString("key"),android.util.Base64.DEFAULT));
+      Cipher aes=Cipher.getInstance("AES/GCM/NoPadding");
+      aes.init(Cipher.DECRYPT_MODE,new javax.crypto.spec.SecretKeySpec(raw,"AES"),
+        new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),android.util.Base64.DEFAULT)));
+      return new String(aes.doFinal(android.util.Base64.decode(j.getString("data"),android.util.Base64.DEFAULT)),"UTF-8");
+    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Cihaz verisi acilamadi",e); return ""; }
+    finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
+  }
+
 }
 
