@@ -436,6 +436,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
   }
 
+  @SimpleFunction(description = "Durumun paylasildigi andan simdiye kadar gecen sureyi milisaniye olarak verir")
   public long DurumdanGecenSure(long paylasimZamaniUnixMs) {
     return paylasimZamaniUnixMs <= 0 ? 0 : Math.max(0, System.currentTimeMillis() - paylasimZamaniUnixMs);
   }
