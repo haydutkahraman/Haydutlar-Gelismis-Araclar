@@ -2458,7 +2458,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       java.net.URL u=new java.net.URL(base);String host=u.getHost().toLowerCase(Locale.US);
       if(!(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))return "{\"basarili\":false,\"hata\":\"Yalnizca Firebase Realtime Database HTTPS adresi kabul edilir\"}";
       String path=dugumYolu==null?"":dugumYolu.trim();while(path.startsWith("/"))path=path.substring(1);while(path.endsWith("/"))path=path.substring(0,path.length()-1);if(path.length()==0)return "{\"basarili\":false,\"hata\":\"Guvenlik icin veritabani kokune geri yukleme engellendi; hedef dugum belirtin\"}";
-      StringBuilder full=new StringBuilder(base).append("/");if(path.length()>0)full.append(android.net.Uri.encode(path,"/")).append("/");full.append(".json");
+      StringBuilder full=new StringBuilder(base).append("/");if(path.length()>0)full.append(android.net.Uri.encode(path,"/"));full.append(".json");
       if(kimlikTokeni!=null&&kimlikTokeni.length()>0)full.append("?auth=").append(java.net.URLEncoder.encode(kimlikTokeni,"UTF-8"));
       conn=(HttpURLConnection)new java.net.URL(full.toString()).openConnection();conn.setRequestMethod("PUT");conn.setConnectTimeout(15000);conn.setReadTimeout(30000);conn.setDoOutput(true);
       conn.setRequestProperty("Content-Type","application/json; charset=utf-8");byte[] bytes=content.getBytes("UTF-8");
@@ -2469,6 +2469,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject result=new JSONObject();result.put("basarili",status>=200&&status<300);result.put("httpKodu",status);result.put("hedef",path.length()==0?"/":path);result.put("yanit",body);return result.toString();
     }catch(Exception e){try{JSONObject j=new JSONObject();j.put("basarili",false);j.put("hata",e.getMessage());return j.toString();}catch(Exception ignored){return "{\"basarili\":false}";}}
     finally{if(conn!=null)conn.disconnect();}
+  }
+
+
+
+  @SimpleFunction(description="Firebase Realtime Database geri yuklemesini arka planda baslatir; sonuc OtomatikYedeklemeVeritabaniSonucu olayiyla bildirilir")
+  public boolean OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat(final String yedekYolu,final String veritabaniURL,final String dugumYolu,final String kimlikTokeni){
+    if(yedekYolu==null||veritabaniURL==null||dugumYolu==null)return false;
+    new Thread(new Runnable(){public void run(){
+      final String result=OtomatikYedeklemeVeritabaninaGeriYukle(yedekYolu,veritabaniURL,dugumYolu,kimlikTokeni);
+      try{final JSONObject j=new JSONObject(result);form.runOnUiThread(new Runnable(){public void run(){
+        OtomatikYedeklemeVeritabaniSonucu(j.optBoolean("basarili",false),result);
+      }});}catch(Exception e){form.runOnUiThread(new Runnable(){public void run(){OtomatikYedeklemeVeritabaniSonucu(false,result);}});}
+    }},"Haydutlar-DB-GeriYukleme").start();return true;
+  }
+  @SimpleEvent(description="Arka planda calisan Firebase Realtime Database geri yuklemesinin JSON sonucunu bildirir")
+  public void OtomatikYedeklemeVeritabaniSonucu(boolean basarili,String sonucJSON){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeritabaniSonucu",basarili,sonucJSON);
   }
 
 
