@@ -1691,5 +1691,196 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     @Override public void onDeactivated(int reason) {}
   }
 
+
+  // BAGIMSIZ OTOMATIK YEDEKLEME: eski .hcb bloklarina dokunmaz.
+  private static void otomatikYedekIsiniPlanla(Context c,int dakika) {
+    try {
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if(js==null) return;
+      android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
+      long ms=Math.max(15,Math.min(10080,dakika))*60L*1000L;
+      android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true).setPeriodic(ms).build();
+      js.schedule(info);
+    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik yedek planlanamadi",e); }
+  }
+
+  @SimpleFunction(description="Eski .hcb sisteminden bagimsiz otomatik yedek gorevi kurar; veri bu cihazin Keystore anahtariyla sifrelenir. Aralik dakika, en az 15")
+  public boolean OtomatikYedeklemeZamanla(String veri,int aralikDakika) {
+    try {
+      String payload=aesSifrele(AUTO_BACKUP_ALIAS,veri==null?"":veri);
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      int interval=Math.max(15,Math.min(10080,aralikDakika));
+      p.edit().putString("payload",payload).putInt("interval",interval).putBoolean("enabled",true).apply();
+      otomatikYedekIsiniPlanla(context,interval); return true;
+    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik yedek kurulumu basarisiz",e); return false; }
+  }
+
+  @SimpleFunction(description="Bagimsiz otomatik yedek gorevini duraklatir; dosya ve gecmis korunur")
+  public boolean OtomatikYedeklemeyiDurdur() {
+    try {
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if(js!=null) js.cancel(74110); return true;
+    } catch(Exception e) { return false; }
+  }
+
+  @SimpleFunction(description="Kaydedilmis bagimsiz otomatik yedek gorevini devam ettirir")
+  public boolean OtomatikYedeklemeyeDevamEt() {
+    SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(!p.contains("payload")) return false;
+    p.edit().putBoolean("enabled",true).apply(); otomatikYedekIsiniPlanla(context,p.getInt("interval",60)); return true;
+  }
+
+  @SimpleFunction(description="Otomatik yedekleme gorev durumunu Etkin, Duraklatildi veya Tanimlanmadi olarak verir")
+  public String OtomatikYedeklemeDurumunuGetir() {
+    SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    return !p.contains("payload")?"Tanimlanmadi":(p.getBoolean("enabled",false)?"Etkin":"Duraklatildi");
+  }
+
+  @SimpleFunction(description="Otomatik yedekleme gecmisini tarih, saat, dosya, sonuc ve boyut alanlariyla JSON olarak verir")
+  public String OtomatikYedeklemeGecmisiGetir() {
+    return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getString("history","[]");
+  }
+
+  @SimpleFunction(description="Otomatik .hca dosyasinin surumunu verir; desteklenmeyen veya bozuk dosyada -1")
+  public int OtomatikYedeklemeSurumunuGetir(String dosyaYolu) {
+    try { JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L)); return j.optInt("version",-1); }
+    catch(Exception e) { return -1; }
+  }
+
+  private String dosyaOkuSinirli(File f,long max) throws Exception {
+    if(!f.isFile() || f.length()>max) throw new IOException("Dosya bulunamadi veya boyut sinirini asti");
+    ByteArrayOutputStream out=new ByteArrayOutputStream(); InputStream in=new FileInputStream(f);
+    try { kopyala(in,out); } finally { in.close(); } return out.toString("UTF-8");
+  }
+
+  @SimpleFunction(description="Otomatik .hca yedegini Keystore ile acarak surum ve sifreli icerik dogrulamasi yapar")
+  public boolean OtomatikYedeklemeDogrula(String dosyaYolu) {
+    try {
+      JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
+      if(!"HAYDUTLAR-AUTO-1".equals(j.optString("format")) || j.optInt("version",-1)!=1) return false;
+      aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")); return true;
+    } catch(Exception e) { return false; }
+  }
+
+  @SimpleEvent(description="Bagimsiz otomatik yedek gorevinin sonucunu, dosya yolunu ve zamanini bildirir")
+  public void OtomatikYedeklemeSonucu(boolean basarili,String mesaj,String dosyaYolu,long zaman) {
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",basarili,mesaj,dosyaYolu,zaman);
+  }
+
+  public static class OtomatikYedekServisi extends JobService {
+    @Override public boolean onStartJob(final JobParameters params) {
+      new Thread(new Runnable(){ public void run(){
+        Context c=getApplicationContext();
+        SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        boolean ok=false; String msg=""; String path=""; long now=System.currentTimeMillis();
+        try {
+          if(!p.getBoolean("enabled",false) || !p.contains("payload")) throw new IllegalStateException("Gorev etkin degil");
+          File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+          if(!dir.exists() && !dir.mkdirs()) throw new IOException("Yedek klasoru olusturulamadi");
+          String name="otomatik_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date(now))+".hca";
+          File out=new File(dir,name);
+          JSONObject j=new JSONObject(); j.put("format","HAYDUTLAR-AUTO-1"); j.put("version",1);
+          j.put("timestamp",now); j.put("payload",p.getString("payload",""));
+          FileOutputStream fos=new FileOutputStream(out);
+          try { fos.write(j.toString().getBytes("UTF-8")); fos.flush(); fos.getFD().sync(); } finally { fos.close(); }
+          path=out.getAbsolutePath(); ok=true; msg="Otomatik yedek olusturuldu";
+        } catch(Exception e) { msg="Otomatik yedek basarisiz: "+e.getMessage(); }
+        try {
+          JSONArray hist=new JSONArray(p.getString("history","[]")); JSONObject rec=new JSONObject();
+          rec.put("timestamp",now); rec.put("file",path); rec.put("success",ok); rec.put("message",msg);
+          rec.put("size",path.length()==0?0:new File(path).length()); hist.put(rec);
+          while(hist.length()>100) { JSONArray trim=new JSONArray(); for(int i=1;i<hist.length();i++) trim.put(hist.get(i)); hist=trim; }
+          SharedPreferences.Editor ed=p.edit().putString("history",hist.toString());
+          if(ok) ed.putString("lastPath",path).putLong("lastTime",now);
+          ed.apply();
+        } catch(Exception ignored) {}
+        final boolean fOk=ok; final String fMsg=msg; final String fPath=path; final long fNow=now;
+        final HaydutlarChat active=etkinBilesen;
+        if(active!=null) active.form.runOnUiThread(new Runnable(){ public void run(){ active.OtomatikYedeklemeSonucu(fOk,fMsg,fPath,fNow); }});
+        jobFinished(params,false);
+      }}).start(); return true;
+    }
+    @Override public boolean onStopJob(JobParameters params) { return true; }
+  }
+
+  // UYGULAMA OZELI DOSYA SISTEMI: yalnizca filesDir altinda erisim.
+  private File guvenliDosya(String goreli) throws IOException {
+    if(goreli==null || goreli.trim().length()==0 || new File(goreli).isAbsolute()) throw new IOException("Gecersiz goreli yol");
+    File root=new File(context.getFilesDir(),"haydutlar_dosyalar");
+    if(!root.exists() && !root.mkdirs()) throw new IOException("Dosya alani olusturulamadi");
+    File f=new File(root,goreli); String base=root.getCanonicalPath()+File.separator;
+    if(!f.getCanonicalPath().startsWith(base)) throw new SecurityException("Uygulama dosya alani disina cikilamaz");
+    return f;
+  }
+
+  @SimpleFunction(description="Uygulamaya ozel dosya alaninda klasor olusturur")
+  public boolean DosyaKlasoruOlustur(String goreliKlasor) {
+    try { File f=guvenliDosya(goreliKlasor); return f.mkdirs() || f.isDirectory(); } catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Uygulamaya ozel dosya alanina UTF-8 metin yazar")
+  public boolean DosyaYaz(String goreliYol,String icerik) {
+    try { File f=guvenliDosya(goreliYol); File p=f.getParentFile(); if(p!=null && !p.exists()) p.mkdirs();
+      FileOutputStream o=new FileOutputStream(f); try { o.write((icerik==null?"":icerik).getBytes("UTF-8")); o.flush(); o.getFD().sync(); } finally { o.close(); } return true;
+    } catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Uygulamaya ozel dosya alanindaki UTF-8 metin dosyasini okur; en fazla 16 MB")
+  public String DosyaOku(String goreliYol) {
+    try { return dosyaOkuSinirli(guvenliDosya(goreliYol),16L*1024L*1024L); } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Uygulamaya ozel dosyanin varligini kontrol eder")
+  public boolean DosyaVarMi(String goreliYol) { try { return guvenliDosya(goreliYol).isFile(); } catch(Exception e) { return false; } }
+  @SimpleFunction(description="Uygulamaya ozel dosyanin bayt cinsinden boyutunu verir")
+  public long DosyaBoyutunuGetir(String goreliYol) { try { File f=guvenliDosya(goreliYol); return f.isFile()?f.length():0; } catch(Exception e) { return 0; } }
+  @SimpleFunction(description="Uygulamaya ozel dosyayi siler")
+  public boolean DosyaSil(String goreliYol) { try { return guvenliDosya(goreliYol).delete(); } catch(Exception e) { return false; } }
+  @SimpleFunction(description="Uygulamaya ozel dosyayi yeni goreli yola tasir veya yeniden adlandirir")
+  public boolean DosyaYenidenAdlandir(String eskiYol,String yeniYol) {
+    try { File a=guvenliDosya(eskiYol),b=guvenliDosya(yeniYol); if(!a.exists()||b.exists()) return false;
+      File p=b.getParentFile(); if(p!=null&&!p.exists()) p.mkdirs(); return a.renameTo(b);
+    } catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Uygulamaya ozel klasor icerigini ad, tur ve boyut alanlariyla JSON olarak verir")
+  public String DosyaListesiGetir(String goreliKlasor) {
+    try { File d=guvenliDosya(goreliKlasor); if(!d.isDirectory()) return "[]"; JSONArray a=new JSONArray();
+      File[] fs=d.listFiles(); if(fs!=null) for(File f:fs) { JSONObject j=new JSONObject(); j.put("ad",f.getName()); j.put("klasor",f.isDirectory()); j.put("boyut",f.isFile()?f.length():0); a.put(j); } return a.toString();
+    } catch(Exception e) { return "[]"; }
+  }
+  @SimpleFunction(description="Uygulamaya ozel dosyanin SHA-256 ozetini hesaplar; en fazla 128 MB")
+  public String DosyaSHA256Getir(String goreliYol) {
+    try { File f=guvenliDosya(goreliYol); if(!f.isFile()||f.length()>128L*1024L*1024L) return "";
+      MessageDigest md=MessageDigest.getInstance("SHA-256"); InputStream in=new FileInputStream(f); byte[] b=new byte[8192]; int n;
+      try { while((n=in.read(b))!=-1) md.update(b,0,n); } finally { in.close(); } return hexDizisi(md.digest());
+    } catch(Exception e) { return ""; }
+  }
+
+  // SISTEM TEMA/DIL VE PROFIL RENK PALETI
+  @SimpleFunction(description="Android sistem koyu tema kullaniyorsa true dondurur")
+  public boolean SistemKoyuTemaMi() {
+    try { return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES; }
+    catch(Exception e) { return false; }
+  }
+  @SimpleFunction(description="Android sistem animasyon ayarlarindan pencere ve gecis animasyonlarinin acikligini bildirir")
+  public boolean SistemAnimasyonlariEtkinMi() {
+    try { float a=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f);
+      float t=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.TRANSITION_ANIMATION_SCALE,1f); return a>0f || t>0f;
+    } catch(Exception e) { return true; }
+  }
+  @SimpleFunction(description="Android sistem dilini BCP-47 etiketinde verir; ornek tr-TR")
+  public String SistemDiliniGetir() {
+    try { if(Build.VERSION.SDK_INT>=24) return context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+      return Locale.getDefault().toString(); } catch(Exception e) { return Locale.getDefault().toString(); }
+  }
+  @SimpleFunction(description="Profil renk paletini HEX renk dizisi olarak JSON verir")
+  public String ProfilRenkPaletiGetir() {
+    try { JSONArray a=new JSONArray(); for(int c:varsayilanProfilRenkleri()) a.put(String.format(Locale.US,"#%08X",c)); return a.toString(); }
+    catch(Exception e) { return "[]"; }
+  }
+  @SimpleFunction(description="Profil harfine varsayilan paletten 0 tabanli renk atar")
+  public boolean ProfilRenkPaletiUygula(String harf,int indeks) {
+    int[] p=varsayilanProfilRenkleri(); if(harf==null||harf.trim().length()==0||indeks<0||indeks>=p.length) return false;
+    kayit.edit().putInt(harfRenkAnahtari(harf),p[indeks]).apply(); return true;
+  }
+
 }
 
