@@ -2230,5 +2230,64 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Yeni otomatik yedekleme sisteminin son veri SHA-256 ozetini verir")
   public String OtomatikYedeklemeVeriOzetiniGetir(){return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getString("lastInputHash","");}
 
+
+  // NFC SONRASI ORTAK OTURUM VE AKTARIM DURUMU. GERCEK TASIMA ICIN UYGULAMA TASIMA KANALINI SAGLAMALIDIR.
+  @SimpleFunction(description="Wi-Fi, mobil ag veya Bluetooth baglanti durumunu JSON olarak bildirir; NFC eslesmesini tek basina aktarim kanali saymaz")
+  public String CihazlarArasiBaglantiDurumuGetir(){
+    try{
+      JSONObject j=new JSONObject(); j.put("ag",agBaglantiTuru(context));
+      android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+      android.net.NetworkInfo ni=cm==null?null:cm.getActiveNetworkInfo();
+      j.put("internet",ni!=null&&ni.isConnected());
+      j.put("nfc",NFCEtkinMi());
+      j.put("bluetooth",context.getPackageManager().hasSystemFeature("android.hardware.bluetooth"));
+      j.put("wifiDirect",context.getPackageManager().hasSystemFeature("android.hardware.wifi.direct"));
+      return j.toString();
+    }catch(Exception e){return "{\"internet\":false}";}
+  }
+  @SimpleFunction(description="Onayli NFC eslesmesi ve ag erisimi varsa ortak oturum kaydi acar; veri tasima soketi kurmaz")
+  public String OrtakSifreliOturumBaslat(String oturumEtiketi){
+    try{
+      if(!kayit.getBoolean("nfc_peer_approved",false)||kayit.getString("nfc_peer_alias","").length()==0)return "";
+      String network=agBaglantiTuru(context); if("bilinmiyor".equals(network))return "";
+      String id=UUID.randomUUID().toString();
+      JSONObject j=new JSONObject(); j.put("id",id); j.put("etiket",oturumEtiketi==null?"":oturumEtiketi);
+      j.put("baslangic",System.currentTimeMillis()); j.put("aktif",true); j.put("parmakIzi",kayit.getString("nfc_peer_fingerprint",""));
+      j.put("ag",network);
+      kayit.edit().putString("ortakSifreliOturum",j.toString()).apply(); return id;
+    }catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Ortak sifreli oturumun aktiflik ve eslesme bilgilerini JSON olarak verir")
+  public String OrtakSifreliOturumDurumunuGetir(){
+    try{
+      JSONObject j=new JSONObject(kayit.getString("ortakSifreliOturum","{}"));
+      boolean active=j.optBoolean("aktif",false)&&kayit.getBoolean("nfc_peer_approved",false);
+      j.put("aktif",active); j.put("baglanti",agBaglantiTuru(context)); return j.toString();
+    }catch(Exception e){return "{\"aktif\":false}";}
+  }
+  @SimpleFunction(description="Ortak sifreli oturumu kapatir ve aktarim durumunu sifirlar")
+  public boolean OrtakSifreliOturumuKapat(){
+    try{
+      JSONObject j=new JSONObject(kayit.getString("ortakSifreliOturum","{}")); j.put("aktif",false); j.put("bitis",System.currentTimeMillis());
+      kayit.edit().putString("ortakSifreliOturum",j.toString()).putInt("aktarimYuzdesi",0).apply(); return true;
+    }catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Aktarim yuzdesini 0-100 araliginda kaydeder; aktarimi gerceklestirmez, arayuz ilerleme durumunu tutar")
+  public boolean CihazlarArasiAktarimYuzdesiAyarla(int yuzde){
+    if(yuzde<0||yuzde>100||!new JSONObject(kayit.getString("ortakSifreliOturum","{}")).optBoolean("aktif",false))return false;
+    kayit.edit().putInt("aktarimYuzdesi",yuzde).apply(); return true;
+  }
+  @SimpleFunction(description="Ortak oturumun kaydedilmis aktarim yuzdesini verir")
+  public int CihazlarArasiAktarimYuzdesiniGetir(){return kayit.getInt("aktarimYuzdesi",0);}
+  @SimpleFunction(description="Alinan aktarim verisinin SHA-256 ozetini beklenen ozetle karsilastirir; basariliysa oturum aktarimini tamamlandi isaretler")
+  public boolean CihazlarArasiAktarimTamamlandiDogrula(String alinanVeri,String beklenenSHA256){
+    try{
+      if(!new JSONObject(kayit.getString("ortakSifreliOturum","{}")).optBoolean("aktif",false))return false;
+      boolean ok=VeriSHA256Dogrula(alinanVeri,beklenenSHA256);
+      if(ok)kayit.edit().putInt("aktarimYuzdesi",100).putLong("aktarimTamamlanmaZamani",System.currentTimeMillis()).apply();
+      return ok;
+    }catch(Exception e){return false;}
+  }
+
 }
 
