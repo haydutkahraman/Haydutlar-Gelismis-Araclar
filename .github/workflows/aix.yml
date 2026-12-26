@@ -69,7 +69,7 @@ jobs:
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
-              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlıcısı","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
+              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               aars=[n for n in z.namelist() if n.endswith(".aar")]
