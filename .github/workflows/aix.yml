@@ -55,6 +55,16 @@ jobs:
           hedef=ai2/appinventor/components/src/com/haydutlar/chat
           mkdir -p "$hedef"
           cp HaydutlarChat.java "$hedef/"
+          mkdir -p "$hedef/res/xml"
+          cat > "$hedef/res/xml/haydutlar_nfc_apdu.xml" <<'XML'
+          <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:description="@string/app_name"
+              android:requireDeviceUnlock="true">
+              <aid-group android:description="@string/app_name" android:category="other">
+                  <aid-filter android:name="F0010203040506" />
+              </aid-group>
+          </host-apdu-service>
+          XML
           cd ai2/appinventor
           ant extensions
 
@@ -89,7 +99,21 @@ jobs:
               "SureBitisZamaniHesapla", "SureDolduMu", "KalanSureMilisaniye",
               "KalanSureyiYaz", "DurumdanGecenSure", "DurumSuresiniYaz",
               "IkiMesajArasiSure", "IkiMesajArasiSureyiYaz",
-              "VeriBicimlendir", "RastgeleSayi"
+              "VeriBicimlendir", "RastgeleSayi",
+              "KeystoreAESAnahtariOlustur", "KeystoreIleSifrele", "KeystoreIleSifreCoz",
+              "KeystoreAnahtariVarMi", "KeystoreAnahtariniSil", "CihazRSAKimligiOlustur",
+              "CihazAcikAnahtariniGetir", "CihazKimlikParmakIziniGetir",
+              "VeriyiCihazAnahtariylaSifrele", "CihazAnahtariylaVeriyiCoz",
+              "NFCDestegiVarMi", "NFCEtkinMi", "NFCEslesmeHazirla", "NFCOkuyucuModunuBaslat",
+              "NFCOkuyucuModunuDurdur", "NFCGuvenlikOnayla", "NFCEslesmeParmakIziniGetir",
+              "NFCGuvenliVeriyiSifrele", "NFCGuvenliVeriyiCoz",
+              "OtomatikYedeklemeZamanla", "OtomatikYedeklemeyiDurdur", "OtomatikYedeklemeyeDevamEt",
+              "OtomatikYedeklemeDurumunuGetir", "OtomatikYedeklemeGecmisiGetir",
+              "OtomatikYedeklemeSurumunuGetir", "OtomatikYedeklemeDogrula",
+              "DosyaKlasoruOlustur", "DosyaYaz", "DosyaOku", "DosyaVarMi",
+              "DosyaBoyutunuGetir", "DosyaSil", "DosyaYenidenAdlandir", "DosyaListesiGetir",
+              "DosyaSHA256Getir", "SistemKoyuTemaMi", "SistemAnimasyonlariEtkinMi",
+              "SistemDiliniGetir", "ProfilRenkPaletiGetir", "ProfilRenkPaletiUygula"
           ]
           event_order = [
               "BildirimIzniSonucu",
@@ -98,7 +122,8 @@ jobs:
               "IndirmeDurumu",
               "YedekDurumu", "YedekGeriYuklendi",
               "KonumIzniSonucu", "KonumSonucu",
-              "IPKonumSonucu"
+              "IPKonumSonucu",
+              "NFCEslesmeSonucu", "NFCGuvenlikOnaySonucu", "OtomatikYedeklemeSonucu"
           ]
 
           aix_dir = Path("ai2/appinventor/components/build/extensions")
