@@ -120,7 +120,8 @@ jobs:
               "CihazlarArasiAktarimTamamlandiDogrula",
               "OtomatikYedeklemeArtimliYedekOlustur", "OtomatikYedeklemeArtimliYedegiGeriKur",
               "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
-              "UnixZamanDamgasiniMilisaniyeYap, "UnixZamanDamgasiniTarihSaatYap",
+              "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
+              "UnixZamanDamgasiniMilisaniyeYap", "UnixZamanDamgasiniTarihSaatYap",
               "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
           ]
           event_order = [
