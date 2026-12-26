@@ -762,7 +762,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           u, new String[]{DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
       if (tarihCursor != null && tarihCursor.moveToFirst()) {
         int ti = tarihCursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
-        if (ti >= 0 && !tarihCursor.isNull(ti)) tarih = tarihCursor.getLong(ti) * 1000L;
+        if (ti >= 0 && !tarihCursor.isNull(ti)) tarih = tarihCursor.getLong(ti);
       }
     } catch (Exception ignored) {
     } finally {
@@ -1256,7 +1256,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Konum izni ister")
   public void KonumIzniIste() {
     if (Build.VERSION.SDK_INT >= 23) {
-      form.askPermission("android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
+      form.askPermission("android.permission.ACCESS_COARSE_LOCATION", new PermissionResultHandler() {
         public void HandlePermissionResponse(String izin, boolean verildi) { KonumIzniSonucu(verildi); }
       });
     } else KonumIzniSonucu(true);
@@ -1296,13 +1296,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         final String fa=adres, fs=sehir, fu=ulke, fp=posta;
         form.runOnUiThread(new Runnable(){ public void run(){ KonumSonucu(lat,lon,fa,fs,fu,fp); }});
-      } catch(final Exception e) { /* Konum alinamadi: kullanilmayan hata olayi kaldirildi */ }
+      } catch(final Exception e) {
+        final String mesaj = e.getMessage()==null ? "Konum alinamadi" : e.getMessage();
+        form.runOnUiThread(new Runnable(){ public void run(){ KonumAlinamadi(mesaj); }});
+      }
     }}).start();
   }
   @SimpleEvent(description = "Son bilinen konumun koordinat ve adres bilgilerini verir")
   public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
     EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
   }
+  @SimpleEvent(description = "Konum alinamadiginda hata nedenini bildirir")
+  public void KonumAlinamadi(String mesaj) { EventDispatcher.dispatchEvent(this, "KonumAlinamadi", mesaj); }
 
   @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
   public void IPKonumunuSorgula() {
@@ -1962,7 +1967,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         android.app.UiModeManager ui=(android.app.UiModeManager)context.getSystemService(Context.UI_MODE_SERVICE);
         if(ui!=null) {
           int mode=t.equals("koyu")?android.app.UiModeManager.MODE_NIGHT_YES:
-            (t.equals("acik")?android.app.UiModeManager.MODE_NIGHT_NO:-1);
+            (t.equals("acik")?android.app.UiModeManager.MODE_NIGHT_NO:android.app.UiModeManager.MODE_NIGHT_AUTO);
           ui.setApplicationNightMode(mode);
         }
       }
@@ -2106,15 +2111,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String CihazGuvenlikPuaniniGetir() {
     int score=100; JSONArray issues=new JSONArray();
     try {
-      boolean lock=android.app.KeyguardManager.class.cast(context.getSystemService(Context.KEYGUARD_SERVICE)).isDeviceSecure();
+      android.app.KeyguardManager km=(android.app.KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE);
+      boolean lock=Build.VERSION.SDK_INT>=23 ? km.isDeviceSecure() : km.isKeyguardSecure();
       if(!lock){score-=35;issues.put("Ekran kilidi guclu degil");}
-      if(Build.VERSION.SDK_INT<23 || Build.VERSION.SECURITY_PATCH==null || Build.VERSION.SECURITY_PATCH.length()==0){score-=10;issues.put("Guvenlik yama bilgisi yok");}
+      String yama=Build.VERSION.SDK_INT>=23 ? Build.VERSION.SECURITY_PATCH : "";
+      if(yama==null || yama.length()==0){score-=10;issues.put("Guvenlik yama bilgisi yok");}
       int adb=Settings.Global.getInt(context.getContentResolver(),Settings.Global.ADB_ENABLED,0);
       if(adb==1){score-=15;issues.put("USB hata ayiklama acik");}
       int dev=Settings.Global.getInt(context.getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0);
       if(dev==1){score-=5;issues.put("Gelistirici secenekleri acik");}
     } catch(Exception e){score-=10;issues.put("Bazi guvenlik kontrolleri okunamadi");}
-    try { JSONObject j=new JSONObject(); j.put("puan",Math.max(0,score)); j.put("kontrol","yerel_gostergeler"); j.put("uyarilar",issues); j.put("yama",Build.VERSION.SECURITY_PATCH); j.put("android",Build.VERSION.SDK_INT); return j.toString(); }
+    try { JSONObject j=new JSONObject(); j.put("puan",Math.max(0,score)); j.put("kontrol","yerel_gostergeler"); j.put("uyarilar",issues); j.put("yama",Build.VERSION.SDK_INT>=23?Build.VERSION.SECURITY_PATCH:""); j.put("android",Build.VERSION.SDK_INT); return j.toString(); }
     catch(Exception e){return "{\"puan\":0}";}
   }
   @SimpleFunction(description="Yeni bir uygulama oturumu kaydi acar ve oturum kimligini verir")
@@ -2420,6 +2427,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Dogrulanmis .hca tam veya artimli yedegini Firebase Realtime Database REST adresine JSON PUT ile geri yukler")
   public String OtomatikYedeklemeVeritabaninaGeriYukle(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
+    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()) return "{\"basarili\":false,\"hata\":\"Ana is parcaciginda ag istegi engellendi; OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat blogunu kullanin\"}";
     HttpURLConnection conn=null;
     try{
       if(veritabaniURL==null||!veritabaniURL.startsWith("https://"))return "{\"basarili\":false,\"hata\":\"HTTPS Firebase RTDB adresi gerekli\"}";
@@ -2637,6 +2645,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       final int n=Math.max(5,Math.min(90,d*9/10));
       boolean snow=havaEtkin("kar"), rain=havaEtkin("yagmur"), fog=havaEtkin("sis");
       boolean cloud=havaEtkin("bulut"), sun=havaEtkin("gunes"), storm=havaEtkin("firtina");
+      if(!snow&&!rain&&!fog&&!cloud&&!sun&&!storm) return;
       String tema=kayit.getString("yerel_hava_tema","otomatik");
       boolean dinamikTema=kayit.getBoolean("yerel_hava_dinamik_tema",true);
       int yerelSaat=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
