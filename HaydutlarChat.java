@@ -2401,7 +2401,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return false;
         String encrypted=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
         byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,encrypted),2);
-        if(!sha256Hex(part).equals(hash))return false;total+=part.length;if(total>64L*1024L*1024L)return false;
+        if(!sha256Hex(part).equals(hash))return false;total+=part.length;if(total>48L*1024L*1024L)return false;
         JSONObject item=new JSONObject();item.put("hash",hash);item.put("data",android.util.Base64.encodeToString(part,2));packed.put(item);Arrays.fill(part,(byte)0);
       }
       if(total!=manifest.optLong("totalBytes",-1))return false;
@@ -2456,9 +2456,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(content.length()==0||!isJsonMetin(content))return "{\"basarili\":false,\"hata\":\"Yedek icerigi gecerli JSON degil veya acilamadi\"}";
       String base=veritabaniURL.trim();while(base.endsWith("/"))base=base.substring(0,base.length()-1);
       java.net.URL u=new java.net.URL(base);String host=u.getHost().toLowerCase(Locale.US);
-      if(!(host.endsWith("firebasedatabase.app")||host.endsWith("firebaseio.com")))return "{\"basarili\":false,\"hata\":\"Yalnizca Firebase Realtime Database HTTPS adresi kabul edilir\"}";
-      String path=dugumYolu==null?"":dugumYolu.trim();while(path.startsWith("/"))path=path.substring(1);while(path.endsWith("/"))path=path.substring(0,path.length()-1);
-      StringBuilder full=new StringBuilder(base).append("/");if(path.length()>0)full.append(path).append("/");full.append(".json");
+      if(!(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))return "{\"basarili\":false,\"hata\":\"Yalnizca Firebase Realtime Database HTTPS adresi kabul edilir\"}";
+      String path=dugumYolu==null?"":dugumYolu.trim();while(path.startsWith("/"))path=path.substring(1);while(path.endsWith("/"))path=path.substring(0,path.length()-1);if(path.length()==0)return "{\"basarili\":false,\"hata\":\"Guvenlik icin veritabani kokune geri yukleme engellendi; hedef dugum belirtin\"}";
+      StringBuilder full=new StringBuilder(base).append("/");if(path.length()>0)full.append(android.net.Uri.encode(path,"/")).append("/");full.append(".json");
       if(kimlikTokeni!=null&&kimlikTokeni.length()>0)full.append("?auth=").append(java.net.URLEncoder.encode(kimlikTokeni,"UTF-8"));
       conn=(HttpURLConnection)new java.net.URL(full.toString()).openConnection();conn.setRequestMethod("PUT");conn.setConnectTimeout(15000);conn.setReadTimeout(30000);conn.setDoOutput(true);
       conn.setRequestProperty("Content-Type","application/json; charset=utf-8");byte[] bytes=content.getBytes("UTF-8");
@@ -2508,7 +2508,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if(plain.length!=plainLen||!sha256Hex(plain).equals(expected))throw new SecurityException("SHA-256 veya uzunluk dogrulamasi basarisiz");
           File dst=guvenliDosya(hedefGoreliYol);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("Hedef klasor olusturulamadi");
           FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.flush();out.getFD().sync();}finally{out.close();Arrays.fill(plain,(byte)0);}
-          size=plainLen;ok=true;message="Sifreli aktarim alindi ve SHA-256 dogrulandi";kayit.edit().putInt("aktarimYuzdesi",100).apply();socket.close();
+          size=plainLen;DataOutputStream ack=new DataOutputStream(socket.getOutputStream());ack.writeUTF("OK:"+expected);ack.flush();ok=true;message="Sifreli aktarim alindi, SHA-256 dogrulandi ve gondericiye onay verildi";kayit.edit().putInt("aktarimYuzdesi",100).apply();socket.close();
         }catch(Exception e){message="Aktarim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
         finally{cihazAktarimSunucusuCalisiyor=false;try{server.close();}catch(Exception ignored){}cihazAktarimSunucusu=null;aktarimOlay(ok,message,ok?hedefGoreliYol:"",size);}
       }},"Haydutlar-Cihaz-Alici").start();return true;
@@ -2533,7 +2533,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           DataOutputStream out=new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
           out.writeUTF("HCHAT-FILE-1");out.writeLong(plain.length);out.writeUTF(hash);out.writeInt(iv.length);out.write(iv);out.writeLong(encrypted.length);
           int off=0;while(off<encrypted.length){int n=Math.min(8192,encrypted.length-off);out.write(encrypted,off,n);off+=n;kayit.edit().putInt("aktarimYuzdesi",(int)(off*100L/encrypted.length)).apply();}
-          out.flush();socket.shutdownOutput();socket.close();size=plain.length;ok=true;msg="Dosya sifreli olarak gonderildi; alici SHA-256 dogrulamasi bekleniyor";
+          out.flush();socket.shutdownOutput();DataInputStream ack=new DataInputStream(socket.getInputStream());String ackText=ack.readUTF();socket.close();if(!("OK:"+hash).equals(ackText))throw new SecurityException("Alici dogrulama onayi vermedi");size=plain.length;ok=true;msg="Dosya sifreli gonderildi ve alicida SHA-256 dogrulandi";
           Arrays.fill(plain,(byte)0);Arrays.fill(encrypted,(byte)0);
         }catch(Exception e){msg="Gonderim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
         aktarimOlay(ok,msg,hedefIP+":"+port,size);
