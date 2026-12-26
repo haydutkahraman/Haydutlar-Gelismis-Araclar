@@ -117,8 +117,8 @@ jobs:
               "OtomatikYedegiDisariAktar", "OtomatikYedeklemeSonDegisiklikZamani", "OtomatikYedeklemeVeriOzetiniGetir",
               "CihazlarArasiBaglantiDurumuGetir", "OrtakSifreliOturumBaslat", "OrtakSifreliOturumDurumunuGetir",
               "OrtakSifreliOturumuKapat", "CihazlarArasiAktarimYuzdesiAyarla", "CihazlarArasiAktarimYuzdesiniGetir",
-              "CihazlarArasiAktarimTamamlandiDogrula",
-              "OtomatikYedeklemeArtimliYedekOlustur", "OtomatikYedeklemeArtimliYedegiGeriKur",
+              "CihazlarArasiAktarimTamamlandiDogrula", "CihazlarArasiSunucuyuBaslat", "CihazlarArasiDosyaGonder", "CihazlarArasiSunucuyuDurdur",
+              "OtomatikYedeklemeArtimliYedekOlustur", "OtomatikYedeklemeArtimliYedegiGeriKur", "OtomatikYedeklemeTasinabilirArtimliPaketiOlustur", "OtomatikYedeklemeVeritabaninaGeriYukle",
               "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
               "UnixZamanDamgasiniMilisaniyeYap", "UnixZamanDamgasiniTarihSaatYap",
               "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
@@ -132,7 +132,7 @@ jobs:
               "KonumIzniSonucu", "KonumSonucu",
               "IPKonumSonucu",
               "NFCEslesmeSonucu", "NFCGuvenlikOnaySonucu", "OtomatikYedeklemeSonucu",
-              "TemaTercihiDegisti"
+              "TemaTercihiDegisti", "CihazlarArasiAktarimSonucu"
           ]
 
           aix_dir = Path("ai2/appinventor/components/build/extensions")
