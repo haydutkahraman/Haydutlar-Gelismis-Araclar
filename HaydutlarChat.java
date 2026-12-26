@@ -37,10 +37,19 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 1, description = "HAYDUTLAR CHAT SOHBET SISTEMLERI",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC")
+@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED")
 @com.google.appinventor.components.annotations.UsesServices(services = {
   @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
     name = "com.haydutlar.chat.HaydutlarChat$AgTakipServisi", exported = "false", foregroundServiceType = "dataSync")
+})
+@com.google.appinventor.components.annotations.UsesBroadcastReceivers(receivers = {
+  @com.google.appinventor.components.annotations.androidmanifest.ReceiverElement(
+    name = "com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlıcısı",
+    exported = "false",
+    intentFilters = {@com.google.appinventor.components.annotations.androidmanifest.IntentFilterElement(
+      actionElements = {@com.google.appinventor.components.annotations.androidmanifest.ActionElement(name = "android.intent.action.BOOT_COMPLETED")}
+    )}
+  )
 })
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
@@ -250,6 +259,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try { context.stopService(new Intent(context, AgTakipServisi.class)); }
     catch (Exception e) { android.util.Log.e("HaydutlarChat", "Ag takip servisi durdurulamadi", e); }
     agGuncelle();
+  }
+
+  /** Cihaz yeniden baslatildiginda kullanicinin etkinlestirdigi ag takibini geri acar. */
+  public static class AgTakipBaslatmaAlıcısı extends BroadcastReceiver {
+    @Override public void onReceive(Context context, Intent intent) {
+      if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+      SharedPreferences p = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
+      if (!p.getBoolean("agTakibiEtkin", false)) return;
+      Intent service = new Intent(context, AgTakipServisi.class);
+      service.setAction(AgTakipServisi.EYLEM_BASLAT);
+      service.putExtra("aralikMs", p.getInt("agTakipAraligiMs", 60000));
+      try {
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service);
+        else context.startService(service);
+      } catch (Exception e) {
+        android.util.Log.e("HaydutlarChat", "Yeniden baslatma sonrasi ag hizmeti baslatilamadi", e);
+      }
+    }
   }
 
   /**
