@@ -41,8 +41,8 @@ jobs:
               events=comp.get("events", [])
               source=pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
               import re
-              source_methods=set(re.findall(r'@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\]]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
-              source_events=set(re.findall(r'@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\]]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+              source_methods=set(re.findall(r'@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
+              source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
               if len(source_methods)!=172: raise SystemExit(f"Kaynakta 172 fonksiyon bekleniyordu: {len(source_methods)}")
