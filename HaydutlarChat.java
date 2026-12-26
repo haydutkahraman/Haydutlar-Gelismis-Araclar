@@ -1712,7 +1712,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js==null) return;
       android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
-      long ms=Math.max(15,Math.min(10080,dakika))*60L*1000L;
+      long ms=Math.max(15,Math.min(525600,dakika))*60L*1000L;
       android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true).setPeriodic(ms).build();
       js.schedule(info);
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik yedek planlanamadi",e); }
@@ -1725,7 +1725,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(kaynak.getBytes("UTF-8").length>64L*1024L*1024L) return false;
       String payload=aesSifrele(AUTO_BACKUP_ALIAS,kaynak);
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      int interval=Math.max(15,Math.min(10080,aralikDakika));
+      int interval=Math.max(15,Math.min(525600,aralikDakika));
       p.edit().putString("payload",payload).putInt("interval",interval).putBoolean("enabled",true).apply();
       otomatikYedekIsiniPlanla(context,interval); return true;
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik yedek kurulumu basarisiz",e); return false; }
@@ -2162,8 +2162,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     else if("haftalik".equalsIgnoreCase(takvim)) dakika=10080;
     else if("aylik".equalsIgnoreCase(takvim)) dakika=43200;
     else return false;
-    // JobScheduler periyodik gorev ust siniri 10080 dakikadir; aylik plan haftalik kontrol olarak kaydedilir.
-    if(dakika>10080) dakika=10080;
     return OtomatikYedeklemeZamanla(veri,dakika);
   }
   @SimpleFunction(description="Yeni otomatik yedekleme sistemine veri verisini yalnizca SHA-256 ozeti degistiyse kaydeder")
