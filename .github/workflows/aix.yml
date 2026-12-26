@@ -42,7 +42,7 @@ jobs:
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
               required_smart=["AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
               missing_smart=set(required_smart)-all_methods
-              if missing_smart: raise SystemExit("Eksik akilli bildirim blogu: "+", ".join(sorted(missing_smart))
+              if missing_smart: raise SystemExit("Eksik akilli bildirim blogu: "+", ".join(sorted(missing_smart)))
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
