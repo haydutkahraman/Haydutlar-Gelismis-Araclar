@@ -75,7 +75,7 @@ jobs:
               "AylikWifiAlinanVeri", "AylikMobilGonderilenVeri", "AylikMobilAlinanVeri",
               "SonAgOlcumZamani", "AgIstatistikleriniJSON",
               "ArkaPlanAgTakibiniBaslat", "ArkaPlanAgTakibiniDurdur",
-              "BildirimIzniIste", "BildirimIzniSonucu", "BildirimGoster", "BildirimSil",
+              "BildirimIzniIste", "BildirimGoster", "BildirimSil",
               "BildirimKanaliOlustur", "GelismisBildirimGoster", "SesliMesajBildirimiGoster",
               "ResimBildirimiGoster", "NormalMesajBildirimiGoster",
               "SistemMesajiBildirimiGoster", "TumBildirimleriSil",
