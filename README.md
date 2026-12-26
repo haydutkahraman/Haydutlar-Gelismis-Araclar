@@ -123,7 +123,7 @@ Gerçek cihaz testi yapılmadan bir özelliğin tüm Android sürümlerinde kesi
 AES anahtarlari ve RSA ozel anahtarlari Android Keystore icinde tutulur. Cihazlar arasi aktarimda gonderen, alicinin acik anahtariyla AES-GCM veri anahtarini RSA-OAEP ile sarar; alici kendi Keystore ozel anahtariyla acar. Ozel anahtar disari aktarilmaz. Ayni cihazdaki Keystore anahtari baska telefona kopyalanamaz.
 
 ### NFC cihaz eslestirme
-- `NFCDestegiVarMi`, `NFCEtkinMi`, `NFCEslesmeHazirla`
+- `NFCDestegiVarMi`, `NFCHCEDestegiVarMi`, `NFCEtkinMi`, `NFCEslesmeHazirla`
 - `NFCOkuyucuModunuBaslat`, `NFCOkuyucuModunuDurdur`
 - `NFCGuvenlikOnayla`, `NFCEslesmeParmakIziniGetir`
 - `NFCGuvenliVeriyiSifrele`, `NFCGuvenliVeriyiCoz`
