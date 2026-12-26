@@ -2048,60 +2048,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try { String root=guvenliEtiket(anahtarKokAdi); int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,1);
       return root+"_v"+v; } catch(Exception e) { return ""; }
   }
-  @SimpleFunction(description="Veriyi kullanici parolasindan turetilen anahtarla kurtarma paketi olarak sarar; cihaz Keystore ozel anahtarini disa aktarmaz")
+
+  @SimpleFunction(description="Uygulama verileri icin parola korumali tasinabilir AES anahtari paketi olusturur; Android Keystore cihaz anahtarini disa aktarmaz")
   public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
-    byte[] raw=null,salt=new byte[16],iv=null;
     try {
       if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
-      KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
-      javax.crypto.SecretKey key=(javax.crypto.SecretKey)ks.getKey(anahtarAdi,null);
-      // Yalnizca uygulamanin kendi AES veri anahtari icin sarma destegi; donanim destekli Keystore anahtari export edilmez.
-      raw=key.getEncoded(); if(raw==null) return "";
-      rastgele.nextBytes(salt);
+      String alias=guvenliEtiket(anahtarAdi);
+      byte[] raw=new byte[32],salt=new byte[16]; rastgele.nextBytes(raw); rastgele.nextBytes(salt);
       javax.crypto.SecretKey wrap=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         .generateSecret(new PBEKeySpec(kurtarmaParolasi.toCharArray(),salt,210000,256));
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrap.getEncoded(),"AES"));
-      iv=c.getIV(); byte[] enc=c.doFinal(raw);
-      JSONObject j=new JSONObject(); j.put("format","HCHAT-KEY-RECOVERY-1");
-      j.put("alias",anahtarAdi); j.put("salt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));
-      j.put("iv",android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP));
-      j.put("key",android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP)); return j.toString();
-    } catch(Exception e) { return ""; }
-    finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
+      byte[] enc=c.doFinal(raw);
+      JSONObject j=new JSONObject(); j.put("format","HCHAT-PORTABLE-KEY-1"); j.put("name",alias);
+      j.put("salt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));
+      j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
+      j.put("key",android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP));
+      Arrays.fill(raw,(byte)0); return j.toString();
+    }catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Kurtarma paketini parola ile acar ve bu cihazda yeni Keystore AES anahtari olarak kaydeder")
-  public boolean AnahtarYedegindenGeriYukle(String paket,String yeniAnahtarAdi,String kurtarmaParolasi) {
+  @SimpleFunction(description="Parola korumali tasinabilir AES anahtar paketini acar ve Base64 anahtar malzemesini verir; parola en az 12 karakter")
+  public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
     byte[] raw=null;
     try {
-      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return false;
-      JSONObject j=new JSONObject(paket); if(!"HCHAT-KEY-RECOVERY-1".equals(j.optString("format"))) return false;
+      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
+      JSONObject j=new JSONObject(paket); if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
       javax.crypto.SecretKey wrap=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         .generateSecret(new PBEKeySpec(kurtarmaParolasi.toCharArray(),android.util.Base64.decode(j.getString("salt"),0),210000,256));
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrap.getEncoded(),"AES"),
         new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),0)));
       raw=c.doFinal(android.util.Base64.decode(j.getString("key"),0));
-      String alias=guvenliEtiket(yeniAnahtarAdi);
-      KeyGenerator g=KeyGenerator.getInstance("AES","AndroidKeyStore");
-      g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
-      // Keystore anahtarlari export edilemez; paket yalnizca uygulama tarafindan export edilebilir anahtar malzemesi icin uygundur.
-      return false;
-    } catch(Exception e) { return false; }
-    finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
+      return android.util.Base64.encodeToString(raw,android.util.Base64.NO_WRAP);
+    }catch(Exception e){return "";} finally{if(raw!=null)Arrays.fill(raw,(byte)0);}
   }
   @SimpleFunction(description="Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle JSON verir; kesin guvenlik sertifikasi degildir")
   public String CihazGuvenlikPuaniniGetir() {
     int score=100; JSONArray issues=new JSONArray();
     try {
-      boolean secure=android.provider.Settings.Secure.getInt(context.getContentResolver(),android.provider.Settings.Secure.ACCESSIBILITY_ENABLED,0)==0;
       boolean lock=android.app.KeyguardManager.class.cast(context.getSystemService(Context.KEYGUARD_SERVICE)).isDeviceSecure();
       if(!lock){score-=35;issues.put("Ekran kilidi guclu degil");}
-      if(Build.VERSION.SDK_INT>=23 && !android.os.Build.VERSION.SECURITY_PATCH.isEmpty()){} else {score-=10;issues.put("Guvenlik yama bilgisi yok");}
+      if(Build.VERSION.SDK_INT<23 || Build.VERSION.SECURITY_PATCH==null || Build.VERSION.SECURITY_PATCH.length()==0){score-=10;issues.put("Guvenlik yama bilgisi yok");}
       int adb=Settings.Global.getInt(context.getContentResolver(),Settings.Global.ADB_ENABLED,0);
       if(adb==1){score-=15;issues.put("USB hata ayiklama acik");}
       int dev=Settings.Global.getInt(context.getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0);
       if(dev==1){score-=5;issues.put("Gelistirici secenekleri acik");}
-      if(!secure){score-=5;issues.put("Erisilebilirlik ayari kontrol edilemedi");}
     } catch(Exception e){score-=10;issues.put("Bazi guvenlik kontrolleri okunamadi");}
     try { JSONObject j=new JSONObject(); j.put("puan",Math.max(0,score)); j.put("kontrol","yerel_gostergeler"); j.put("uyarilar",issues); j.put("yama",Build.VERSION.SECURITY_PATCH); j.put("android",Build.VERSION.SDK_INT); return j.toString(); }
     catch(Exception e){return "{\"puan\":0}";}
