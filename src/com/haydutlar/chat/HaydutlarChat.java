@@ -60,6 +60,7 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
+@Extension(description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari")
 @DesignerComponent(version = 6, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
