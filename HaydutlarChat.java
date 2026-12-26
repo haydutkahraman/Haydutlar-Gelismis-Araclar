@@ -1,6 +1,8 @@
 package com.haydutlar.chat;
 
 import android.app.*;
+import android.app.job.JobService;
+import android.app.job.JobParameters;
 import android.content.*;
 import android.net.TrafficStats;
 import android.net.Uri;
