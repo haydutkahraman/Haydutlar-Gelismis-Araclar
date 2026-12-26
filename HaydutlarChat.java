@@ -548,10 +548,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if (yonetici != null) yonetici.cancel(numara);
   }
 
-  @SimpleFunction(description = "Galeriden tek resim secer")
+  @SimpleFunction(description = "Android sistem resim secicisini acarak tek resim secer")
   public void ResimSec() { resimSeciciAc(false); }
 
-  @SimpleFunction(description = "Galeriden birden fazla resim secer")
+  @SimpleFunction(description = "Android sistem resim secicisinden birden fazla resim secer")
   public void CokluResimSec() { resimSeciciAc(true); }
 
   private void resimSeciciAc(boolean coklu) {
@@ -1011,7 +1011,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Sesli mesaj turune ozel bildirim") public void SesliMesajBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"sesli",baslik,icerik,true);}
   @SimpleFunction(description = "Resim mesaji turune ozel bildirim") public void ResimBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"resim",baslik,icerik,true);}
   @SimpleFunction(description = "Normal metin mesaji bildirimi") public void NormalMesajBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"normal",baslik,icerik,true);}
-  @SimpleFunction(description = "Tum kullanicilara sistem duyurusu bildirimi") public void SistemMesajiBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"sistem",baslik,icerik,true);}
+  @SimpleFunction(description = "Bu cihazda sistem duyurusu turunde yerel bildirim gosterir") public void SistemMesajiBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"sistem",baslik,icerik,true);}
 
   @SimpleFunction(description = "Tum uygulama bildirimlerini temizler")
   public void TumBildirimleriSil() {
@@ -1071,7 +1071,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } finally { if(c != null) c.close(); }
     }}).start();
   }
-  @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir; her telefon numarasi ayri satirdir")
+  @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir; her telefon numarasi ayri satirdir ve kisiSayisi satir sayisidir")
   public void RehberListesiHazir(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
     EventDispatcher.dispatchEvent(this, "RehberListesiHazir", kisiler, kisiSayisi);
   }
