@@ -2597,7 +2597,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String HavaEfektiHTMLGetir(){
     boolean snow=havaEtkin("kar"),rain=havaEtkin("yagmur"),fog=havaEtkin("sis"),cloud=havaEtkin("bulut"),sun=havaEtkin("gunes"),storm=havaEtkin("firtina");
     String theme=kayit.getString("yerel_hava_tema","otomatik");
-    boolean dinamik=kayit.getBoolean("yerel_hava_dinamik_tema",true);\n    int yerelSaat=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);\n    boolean night="gece".equals(theme)||(dinamik&&"otomatik".equals(theme)&&(yerelSaat>=19||yerelSaat<6));
+    boolean dinamik=kayit.getBoolean("yerel_hava_dinamik_tema",true);
+    int yerelSaat=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+    boolean night="gece".equals(theme)||(dinamik&&"otomatik".equals(theme)&&(yerelSaat>=19||yerelSaat<6));
     int density=kayit.getInt("yerel_hava_yogunluk",45);
     String bg=night?"#081326":"#78b8e0";
     StringBuilder h=new StringBuilder(12000);
