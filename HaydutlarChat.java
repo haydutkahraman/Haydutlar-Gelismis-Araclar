@@ -59,6 +59,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     agGuncelle();
+    if (kayit.getBoolean("agTakibiEtkin", false)) ArkaPlanAgTakibiniBaslat(60);
   }
 
   private String agBaglantiTuru() {
@@ -82,46 +83,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String agGunAnahtari() {
     return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
   }
+  private String agAyAnahtari() {
+    return new java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(new java.util.Date());
+  }
 
   private synchronized void agGuncelle() {
     int uid = android.os.Process.myUid();
     long tx = TrafficStats.getUidTxBytes(uid), rx = TrafficStats.getUidRxBytes(uid);
     if (tx < 0 || rx < 0) return;
+    boolean ilkOlcum = !kayit.contains("sonTx") || !kayit.contains("sonRx");
     long sonTx = kayit.getLong("sonTx", tx), sonRx = kayit.getLong("sonRx", rx);
-    long deltaTx = tx >= sonTx ? tx - sonTx : tx;
-    long deltaRx = rx >= sonRx ? rx - sonRx : rx;
+    // Sayaç yeniden başladıysa (ör. telefon yeniden başlatıldıysa) yeni açılıştan beri biriken değer eklenir.
+    long deltaTx = ilkOlcum ? 0 : (tx >= sonTx ? tx - sonTx : tx);
+    long deltaRx = ilkOlcum ? 0 : (rx >= sonRx ? rx - sonRx : rx);
     String tur = agBaglantiTuru();
-    android.content.SharedPreferences.Editor e = kayit.edit()
-        .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
-        .putLong("gelen", kayit.getLong("gelen", 0) + deltaRx)
-        .putLong("sonTx", tx).putLong("sonRx", rx);
-    if ("wifi".equals(tur) || "mobil".equals(tur)) {
-      e.putLong(tur + "Giden", kayit.getLong(tur + "Giden", 0) + deltaTx)
-       .putLong(tur + "Gelen", kayit.getLong(tur + "Gelen", 0) + deltaRx);
-    }
-    String gun = agGunAnahtari();
+    String gun = agGunAnahtari(), ay = agAyAnahtari();
     boolean yeniGun = !gun.equals(kayit.getString("agGun", ""));
+    boolean yeniAy = !ay.equals(kayit.getString("agAy", ""));
+
     long gunTx = yeniGun ? 0 : kayit.getLong("gunGiden", 0);
     long gunRx = yeniGun ? 0 : kayit.getLong("gunGelen", 0);
     long gunWifiTx = yeniGun ? 0 : kayit.getLong("gunWifiGiden", 0);
     long gunWifiRx = yeniGun ? 0 : kayit.getLong("gunWifiGelen", 0);
     long gunMobilTx = yeniGun ? 0 : kayit.getLong("gunMobilGiden", 0);
     long gunMobilRx = yeniGun ? 0 : kayit.getLong("gunMobilGelen", 0);
-    e.putString("agGun", gun).putLong("gunGiden", gunTx + deltaTx)
-     .putLong("gunGelen", gunRx + deltaRx);
+
+    long ayTx = yeniAy ? 0 : kayit.getLong("ayGiden", 0);
+    long ayRx = yeniAy ? 0 : kayit.getLong("ayGelen", 0);
+    long ayWifiTx = yeniAy ? 0 : kayit.getLong("ayWifiGiden", 0);
+    long ayWifiRx = yeniAy ? 0 : kayit.getLong("ayWifiGelen", 0);
+    long ayMobilTx = yeniAy ? 0 : kayit.getLong("ayMobilGiden", 0);
+    long ayMobilRx = yeniAy ? 0 : kayit.getLong("ayMobilGelen", 0);
+
+    android.content.SharedPreferences.Editor e = kayit.edit()
+      .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
+      .putLong("gelen", kayit.getLong("gelen", 0) + deltaRx)
+      .putLong("sonTx", tx).putLong("sonRx", rx)
+      .putLong("sonOlcumZamani", System.currentTimeMillis())
+      .putString("sonBaglantiTuru", tur)
+      .putString("agGun", gun).putString("agAy", ay)
+      .putLong("gunGiden", gunTx + deltaTx).putLong("gunGelen", gunRx + deltaRx)
+      .putLong("ayGiden", ayTx + deltaTx).putLong("ayGelen", ayRx + deltaRx);
+
     if ("wifi".equals(tur)) {
-      e.putLong("gunWifiGiden", gunWifiTx + deltaTx).putLong("gunWifiGelen", gunWifiRx + deltaRx);
+      e.putLong("wifiGiden", kayit.getLong("wifiGiden", 0) + deltaTx)
+       .putLong("wifiGelen", kayit.getLong("wifiGelen", 0) + deltaRx)
+       .putLong("gunWifiGiden", gunWifiTx + deltaTx).putLong("gunWifiGelen", gunWifiRx + deltaRx)
+       .putLong("ayWifiGiden", ayWifiTx + deltaTx).putLong("ayWifiGelen", ayWifiRx + deltaRx);
     } else if ("mobil".equals(tur)) {
-      e.putLong("gunMobilGiden", gunMobilTx + deltaTx).putLong("gunMobilGelen", gunMobilRx + deltaRx);
+      e.putLong("mobilGiden", kayit.getLong("mobilGiden", 0) + deltaTx)
+       .putLong("mobilGelen", kayit.getLong("mobilGelen", 0) + deltaRx)
+       .putLong("gunMobilGiden", gunMobilTx + deltaTx).putLong("gunMobilGelen", gunMobilRx + deltaRx)
+       .putLong("ayMobilGiden", ayMobilTx + deltaTx).putLong("ayMobilGelen", ayMobilRx + deltaRx);
     }
     e.apply();
   }
 
-  @SimpleFunction(description = "Gonderilen toplam veri bayt")
+  @SimpleFunction(description = "Uygulamanin bu kurulumdan beri gonderdigi toplam bayt")
   public long GonderilenVeri() { agGuncelle(); return kayit.getLong("giden", 0); }
-  @SimpleFunction(description = "Alinan toplam veri bayt")
+  @SimpleFunction(description = "Uygulamanin bu kurulumdan beri aldigi toplam bayt")
   public long AlinanVeri() { agGuncelle(); return kayit.getLong("gelen", 0); }
-  @SimpleFunction(description = "Toplam alinan ve gonderilen veri bayt")
+  @SimpleFunction(description = "Uygulamanin bu kurulumdan beri toplam ag trafigi bayt")
   public long ToplamVeri() { return GonderilenVeri() + AlinanVeri(); }
   @SimpleFunction(description = "Aktif baglanti turunu Wi-Fi, Mobil, Diger veya Bilinmiyor olarak verir")
   public String BaglantiTuruGetir() {
@@ -129,26 +151,63 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return "wifi".equals(t) ? "Wi-Fi" : ("mobil".equals(t) ? "Mobil veri" :
         ("diger".equals(t) ? "Diger" : "Bilinmiyor"));
   }
-  @SimpleFunction(description = "Wi-Fi uzerinden gonderilen toplam veri bayt")
+  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac")
   public long WifiGonderilenVeri() { agGuncelle(); return kayit.getLong("wifiGiden", 0); }
-  @SimpleFunction(description = "Wi-Fi uzerinden alinan toplam veri bayt")
+  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi uzerinden alinan bayt; baglanti turu bazli tahmini sayac")
   public long WifiAlinanVeri() { agGuncelle(); return kayit.getLong("wifiGelen", 0); }
-  @SimpleFunction(description = "Mobil veri uzerinden gonderilen toplam veri bayt")
+  @SimpleFunction(description = "Bu kurulumdan beri mobil veri uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac")
   public long MobilGonderilenVeri() { agGuncelle(); return kayit.getLong("mobilGiden", 0); }
-  @SimpleFunction(description = "Mobil veri uzerinden alinan toplam veri bayt")
+  @SimpleFunction(description = "Bu kurulumdan beri mobil veri uzerinden alinan bayt; baglanti turu bazli tahmini sayac")
   public long MobilAlinanVeri() { agGuncelle(); return kayit.getLong("mobilGelen", 0); }
   @SimpleFunction(description = "Bugun gonderilen veri bayt")
   public long GunlukGonderilenVeri() { agGuncelle(); return kayit.getLong("gunGiden", 0); }
   @SimpleFunction(description = "Bugun alinan veri bayt")
   public long GunlukAlinanVeri() { agGuncelle(); return kayit.getLong("gunGelen", 0); }
-  @SimpleFunction(description = "Bugun Wi-Fi uzerinden gonderilen veri bayt")
+  @SimpleFunction(description = "Bugun Wi-Fi gonderilen veri bayt")
   public long GunlukWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("gunWifiGiden", 0); }
-  @SimpleFunction(description = "Bugun Wi-Fi uzerinden alinan veri bayt")
+  @SimpleFunction(description = "Bugun Wi-Fi alinan veri bayt")
   public long GunlukWifiAlinanVeri() { agGuncelle(); return kayit.getLong("gunWifiGelen", 0); }
-  @SimpleFunction(description = "Bugun mobil veri uzerinden gonderilen veri bayt")
+  @SimpleFunction(description = "Bugun mobil veri gonderilen bayt")
   public long GunlukMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("gunMobilGiden", 0); }
-  @SimpleFunction(description = "Bugun mobil veri uzerinden alinan veri bayt")
+  @SimpleFunction(description = "Bugun mobil veri alinan bayt")
   public long GunlukMobilAlinanVeri() { agGuncelle(); return kayit.getLong("gunMobilGelen", 0); }
+  @SimpleFunction(description = "Bu ay gonderilen toplam bayt")
+  public long AylikGonderilenVeri() { agGuncelle(); return kayit.getLong("ayGiden", 0); }
+  @SimpleFunction(description = "Bu ay alinan toplam bayt")
+  public long AylikAlinanVeri() { agGuncelle(); return kayit.getLong("ayGelen", 0); }
+  @SimpleFunction(description = "Bu ay Wi-Fi gonderilen bayt")
+  public long AylikWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("ayWifiGiden", 0); }
+  @SimpleFunction(description = "Bu ay Wi-Fi alinan bayt")
+  public long AylikWifiAlinanVeri() { agGuncelle(); return kayit.getLong("ayWifiGelen", 0); }
+  @SimpleFunction(description = "Bu ay mobil veri gonderilen bayt")
+  public long AylikMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("ayMobilGiden", 0); }
+  @SimpleFunction(description = "Bu ay mobil veri alinan bayt")
+  public long AylikMobilAlinanVeri() { agGuncelle(); return kayit.getLong("ayMobilGelen", 0); }
+  @SimpleFunction(description = "Son ag sayaci olcum zamanini Unix milisaniye olarak verir")
+  public long SonAgOlcumZamani() { return kayit.getLong("sonOlcumZamani", 0); }
+  @SimpleFunction(description = "Ag istatistiklerini Firebase veya baska veri tabanina kaydetmek icin JSON metni verir")
+  public String AgIstatistikleriniJSON() {
+    agGuncelle();
+    try {
+      JSONObject j = new JSONObject();
+      j.put("gidenBayt", kayit.getLong("giden", 0));
+      j.put("alinanBayt", kayit.getLong("gelen", 0));
+      j.put("toplamBayt", kayit.getLong("giden", 0) + kayit.getLong("gelen", 0));
+      j.put("wifiGidenBayt", kayit.getLong("wifiGiden", 0));
+      j.put("wifiAlinanBayt", kayit.getLong("wifiGelen", 0));
+      j.put("mobilGidenBayt", kayit.getLong("mobilGiden", 0));
+      j.put("mobilAlinanBayt", kayit.getLong("mobilGelen", 0));
+      j.put("gunlukGidenBayt", kayit.getLong("gunGiden", 0));
+      j.put("gunlukAlinanBayt", kayit.getLong("gunGelen", 0));
+      j.put("aylikGidenBayt", kayit.getLong("ayGiden", 0));
+      j.put("aylikAlinanBayt", kayit.getLong("ayGelen", 0));
+      j.put("sonBaglantiTuru", kayit.getString("sonBaglantiTuru", "bilinmiyor"));
+      j.put("sonOlcumZamani", kayit.getLong("sonOlcumZamani", 0));
+      j.put("olcumKapsami", "uygulama_UID_toplam_trafigi");
+      j.put("wifiMobilDagilimi", "aktif_baglanti_turune_gore_tahmini");
+      return j.toString();
+    } catch (Exception e) { return "{}"; }
+  }
 
   private final android.os.Handler agHandler = new android.os.Handler(android.os.Looper.getMainLooper());
   private boolean agTakibiAcik = false;
@@ -160,10 +219,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       agHandler.postDelayed(this, agTakipAraligiMs);
     }
   };
-  @SimpleFunction(description = "Uygulama islemi yasarken ag sayacini arka planda belirlenen saniyede bir gunceller")
+  @SimpleFunction(description = "Kalici ag sayacini arka planda uygulama islemi calisirken takip eder; aralik saniye")
   public void ArkaPlanAgTakibiniBaslat(int aralikSaniye) {
     agTakipAraligiMs = Math.max(15, Math.min(3600, aralikSaniye)) * 1000;
     agTakibiAcik = true;
+    kayit.edit().putBoolean("agTakibiEtkin", true).apply();
     agHandler.removeCallbacks(agTakipDongusu);
     agGuncelle();
     agHandler.postDelayed(agTakipDongusu, agTakipAraligiMs);
@@ -171,6 +231,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Arka plan ag sayaci takibini durdurur")
   public void ArkaPlanAgTakibiniDurdur() {
     agTakibiAcik = false;
+    kayit.edit().putBoolean("agTakibiEtkin", false).apply();
     agHandler.removeCallbacks(agTakipDongusu);
     agGuncelle();
   }
