@@ -32,11 +32,10 @@ Kodular tek bir AIX bileşeninin içindeki blokları özel alt klasörlere ayır
 - Android tema ve sistem bilgileri: 5 fonksiyon
 - NFC eşleştirme: 10 fonksiyon
 - Keystore, şifreleme ve güvenli oturum: 23 fonksiyon
-- Otomatik yedekleme (.hca): 28 fonksiyon
+- Otomatik yedekleme (.hca): 29 fonksiyon
 - Cihazlar arası aktarım: 10 fonksiyon
 - Yerel hava efektleri: 15 fonksiyon
 - Genel yardımcılar: 1 fonksiyon
-- Sınıflandırma kontrolü: 1 fonksiyon
 - Olaylar: 19
 
 ---
@@ -217,7 +216,7 @@ Kodular tek bir AIX bileşeninin içindeki blokları özel alt klasörlere ayır
 | `TekKullanimlikSifreleVeSil` | String anahtarAdi,String veri | Tek kullanimlik anahtarla sifreler ve islem sonunda anahtari siler **[Koşullu]** |
 | `GuvenliDosyaVeAnahtarSil` | String goreliYol,String anahtarAdi | Uygulama ozel dosyasini ve belirtilen Keystore anahtarini siler; fiziksel flash hucre silinmesini garanti etmez **[Koşullu]** |
 
-## Otomatik yedekleme (.hca) (28)
+## Otomatik yedekleme (.hca) (29)
 
 | Blok | Parametreler | Açıklama |
 |---|---|---|
@@ -249,6 +248,8 @@ Kodular tek bir AIX bileşeninin içindeki blokları özel alt klasörlere ayır
 | `OtomatikYedeklemeSHA256Getir` | String dosyaYolu | HCA dosyasinin SHA-256 ozetini verir **[Koşullu]** |
 | `OtomatikYedeklemeVeritabaninaGeriYukle` | String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni | Dogrulanmis .hca tam veya artimli yedegini Firebase Realtime Database REST adresine JSON PUT ile geri yukler **[Koşullu]** |
 | `OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat` | final String yedekYolu,final String veritabaniURL,final String dugumYolu,final String kimlikTokeni | Firebase Realtime Database geri yuklemesini arka planda baslatir; sonuc OtomatikYedeklemeVeritabaniSonucu olayiyla bildirilir **[Koşullu]** |
+| `OtomatikYedegiDisariAktar` | String kaynakYolu,String hedefYol | Uygulama ozelindeki .hca yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir **[Koşullu]** |
+
 
 ## Cihazlar arası aktarım (10)
 
@@ -290,12 +291,6 @@ Kodular tek bir AIX bileşeninin içindeki blokları özel alt klasörlere ayır
 | Blok | Parametreler | Açıklama |
 |---|---|---|
 | `RastgeleSayi` | int enAz, int enCok | En az ve en cok dahil rastgele tam sayi **[Koşullu]** |
-
-## Sınıflandırma kontrolü (1)
-
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `OtomatikYedegiDisariAktar` | String kaynakYolu,String hedefYol | Uygulama ozelindeki .hca yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir **[Koşullu]** |
 
 ## Olaylar (19)
 
