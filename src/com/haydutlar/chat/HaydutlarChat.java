@@ -19,6 +19,9 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.webkit.URLUtil;
 
 import com.google.appinventor.components.annotations.*;
@@ -2563,6 +2566,144 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   // CEVRIMDISI HAVA EFEKTLERI: veriler SharedPreferences'ta yerel tutulur.
+
+  private HavaKaplamaView havaKaplama;
+  private final android.os.Handler havaHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+
+  private void havaGorunumunuYenile() {
+    form.runOnUiThread(new Runnable() {
+      @Override public void run() {
+        if (havaKaplama != null) havaKaplama.invalidate();
+      }
+    });
+  }
+
+  @SimpleFunction(description="Yerel hava animasyonlarini WebViewer kullanmadan Android ekraninin uzerinde gosterir. AIX kendi Canvas cizimini kullanir.")
+  public boolean HavaEfektleriniEkranaUygula() {
+    try {
+      android.view.View content = form.findViewById(android.R.id.content);
+      if (!(content instanceof android.view.ViewGroup)) return false;
+      final android.view.ViewGroup root = (android.view.ViewGroup) content;
+      if (havaKaplama != null && havaKaplama.getParent() == root) {
+        havaKaplama.setVisibility(View.VISIBLE);
+        havaKaplama.invalidate();
+        return true;
+      }
+      if (havaKaplama != null && havaKaplama.getParent() instanceof android.view.ViewGroup) {
+        ((android.view.ViewGroup) havaKaplama.getParent()).removeView(havaKaplama);
+      }
+      havaKaplama = new HavaKaplamaView(context);
+      havaKaplama.setClickable(false);
+      havaKaplama.setFocusable(false);
+      if (Build.VERSION.SDK_INT >= 21) havaKaplama.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+      root.addView(havaKaplama, lp);
+      havaKaplama.bringToFront();
+      return true;
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Yerel hava kaplamasi eklenemedi", e);
+      return false;
+    }
+  }
+
+  @SimpleFunction(description="Ekrandaki yerel hava animasyon katmanini kaldirir; diger AIX ozelliklerini etkilemez.")
+  public void HavaEfektleriniEkrandanKaldir() {
+    form.runOnUiThread(new Runnable() {
+      @Override public void run() {
+        try {
+          if (havaKaplama != null && havaKaplama.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) havaKaplama.getParent()).removeView(havaKaplama);
+          }
+          havaKaplama = null;
+        } catch (Exception e) {
+          android.util.Log.e("HaydutlarChat", "Yerel hava kaplamasi kaldirilamadi", e);
+        }
+      }
+    });
+  }
+
+  private class HavaKaplamaView extends View {
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final long baslangic = android.os.SystemClock.uptimeMillis();
+    HavaKaplamaView(Context c) { super(c); setWillNotDraw(false); }
+    private float mod(float v,float m) { return ((v % m) + m) % m; }
+    @Override protected void onDraw(Canvas c) {
+      super.onDraw(c);
+      final float w=getWidth(), h=getHeight();
+      if(w<=0||h<=0) return;
+      final long t=android.os.SystemClock.uptimeMillis()-baslangic;
+      final int d=Math.max(1,Math.min(100,kayit.getInt("yerel_hava_yogunluk",45)));
+      final int n=Math.max(5,Math.min(90,d*9/10));
+      boolean snow=havaEtkin("kar"), rain=havaEtkin("yagmur"), fog=havaEtkin("sis");
+      boolean cloud=havaEtkin("bulut"), sun=havaEtkin("gunes"), storm=havaEtkin("firtina");
+      p.setStyle(Paint.Style.FILL);
+      if(sun){
+        p.setColor(Color.argb(170,255,218,105));
+        float r=Math.min(w,h)*0.075f;
+        c.drawCircle(w-r*1.8f,h*0.16f,r,p);
+        p.setColor(Color.argb(35,255,225,130));
+        c.drawCircle(w-r*1.8f,h*0.16f,r*1.65f,p);
+      }
+      if(cloud){
+        p.setColor(Color.argb(125,245,249,255));
+        for(int i=0;i<4;i++){
+          float x=mod(i*w*0.38f+(t*0.018f),w+180)-90;
+          float y=h*(0.13f+i*0.115f);
+          c.drawCircle(x,y,Math.min(w,h)*0.045f,p);
+          c.drawCircle(x+Math.min(w,h)*0.055f,y-10,Math.min(w,h)*0.055f,p);
+          c.drawCircle(x+Math.min(w,h)*0.11f,y,Math.min(w,h)*0.04f,p);
+        }
+      }
+      if(fog){
+        for(int i=0;i<5;i++){
+          p.setColor(Color.argb(24+i%2*12,235,243,250));
+          float y=h*(0.40f+i*0.115f)+(float)Math.sin(t/1800.0+i)*h*0.018f;
+          c.drawRoundRect(-w*0.15f,y,w*1.15f,y+h*0.075f,h*0.04f,h*0.04f,p);
+        }
+      }
+      if(snow){
+        p.setColor(Color.argb(220,255,255,255));
+        p.setStrokeWidth(1.4f);
+        for(int i=0;i<n;i++){
+          float x=mod(i*73.7f+(float)Math.sin(t/900.0+i)*18,w);
+          float y=mod(i*97.3f+t*(0.025f+(i%5)*0.009f),h);
+          float r=1.5f+(i%4)*0.8f;
+          c.drawCircle(x,y,r,p);
+        }
+      }
+      if(rain){
+        p.setColor(Color.argb(150,190,222,255));
+        p.setStrokeWidth(1.6f);
+        for(int i=0;i<n;i++){
+          float x=mod(i*53.9f-t*0.035f,w);
+          float y=mod(i*83.1f+t*(0.32f+(i%4)*0.055f),h);
+          c.drawLine(x,y,x-5,y+14+(i%4)*2,p);
+        }
+      }
+      if(storm){
+        long phase=t%6500L;
+        if(phase>4200L&&phase<4380L || phase>4550L&&phase<4650L){
+          p.setColor(Color.argb(75,255,255,255)); c.drawRect(0,0,w,h,p);
+        }
+        if(phase>4200L&&phase<4650L){
+          p.setColor(Color.argb(230,255,244,170));p.setStrokeWidth(5f);
+          PathEffectDummy.drawBolt(c,p,w*0.68f,h*0.20f,h*0.25f);
+        }
+      }
+      if(snow||rain||fog||cloud||sun||storm) postInvalidateDelayed(33);
+    }
+  }
+
+  private static final class PathEffectDummy {
+    static void drawBolt(Canvas c,Paint p,float x,float y,float len) {
+      android.graphics.Path path=new android.graphics.Path();
+      path.moveTo(x,y);path.lineTo(x-18,y+len*0.42f);path.lineTo(x+2,y+len*0.42f);
+      path.lineTo(x-24,y+len);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
+      p.setStrokeCap(Paint.Cap.ROUND);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);
+    }
+  }
+
   private void havaAyarla(String anahtar,boolean etkin){kayit.edit().putBoolean("yerel_hava_"+anahtar,etkin).apply();}
   private boolean havaEtkin(String anahtar){return kayit.getBoolean("yerel_hava_"+anahtar,false);}
 
@@ -2580,13 +2721,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     HavaEfektiDegisti(k);
     YerelHavaEfektiBildirimiGoster(k);
   }
-  @SimpleFunction(description="Kar animasyonunu bagimsiz acar veya kapatir.") public void KarEfektiniEtkinlestir(boolean b){havaAyarla("kar",b);}
-  @SimpleFunction(description="Yagmur animasyonunu bagimsiz acar veya kapatir.") public void YagmurEfektiniEtkinlestir(boolean b){havaAyarla("yagmur",b);}
-  @SimpleFunction(description="Sis efektini bagimsiz acar veya kapatir.") public void SisEfektiniEtkinlestir(boolean b){havaAyarla("sis",b);}
-  @SimpleFunction(description="Bulut efektini bagimsiz acar veya kapatir.") public void BulutEfektiniEtkinlestir(boolean b){havaAyarla("bulut",b);}
-  @SimpleFunction(description="Gunes efektini bagimsiz acar veya kapatir.") public void GunesEfektiniEtkinlestir(boolean b){havaAyarla("gunes",b);}
-  @SimpleFunction(description="Firtina ve simsek efektini bagimsiz acar veya kapatir.") public void FirtinaEfektiniEtkinlestir(boolean b){havaAyarla("firtina",b);}
-  @SimpleFunction(description="Tum yerel hava efektlerini kapatir.") public void TumHavaEfektleriniKapat(){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);}
+  @SimpleFunction(description="Kar animasyonunu bagimsiz acar veya kapatir.") public void KarEfektiniEtkinlestir(boolean b){havaAyarla("kar",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Yagmur animasyonunu bagimsiz acar veya kapatir.") public void YagmurEfektiniEtkinlestir(boolean b){havaAyarla("yagmur",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Sis efektini bagimsiz acar veya kapatir.") public void SisEfektiniEtkinlestir(boolean b){havaAyarla("sis",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Bulut efektini bagimsiz acar veya kapatir.") public void BulutEfektiniEtkinlestir(boolean b){havaAyarla("bulut",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Gunes efektini bagimsiz acar veya kapatir.") public void GunesEfektiniEtkinlestir(boolean b){havaAyarla("gunes",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Firtina ve simsek efektini bagimsiz acar veya kapatir.") public void FirtinaEfektiniEtkinlestir(boolean b){havaAyarla("firtina",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Tum yerel hava efektlerini kapatir.") public void TumHavaEfektleriniKapat(){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);havaGorunumunuYenile();}
   @SimpleFunction(description="Animasyon yogunlugunu 1-100 araliginda ayarlar.") public void EfektYogunluguAyarla(int n){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,n))).apply();}
   @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean b){kayit.edit().putBoolean("yerel_hava_dinamik_tema",b).apply();}
   @SimpleFunction(description="Tema modunu otomatik, gunduz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String m){if(m==null)return;m=m.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece"))kayit.edit().putString("yerel_hava_tema",m).apply();}
