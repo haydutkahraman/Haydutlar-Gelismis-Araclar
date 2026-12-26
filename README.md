@@ -199,3 +199,42 @@ Bu surumde eski parola korumali `.hcb` yedekleme akisi ve eski tarih/sure blokla
 - Baglanti durumu, ortak oturum kaydi, yuzde durumu ve SHA-256 tamamlanma dogrulamasi bloklari sunulur.
 - Bu bloklar kendi basina Bluetooth/Wi-Fi Direct soketi acip veri gondermez. Gercek cihazlar arasi tasima katmani ve iki fiziksel Android cihazla test gereklidir.
 - Derleme ve AIX paketleme basarisi, gercek cihazda NFC/Keystore/aktarim davranisinin test edildigi anlamina gelmez.
+
+
+## v5: gercek aktarim ve tamamlanan HCA akis
+
+### Gercek cihazlar arasi dosya aktarimi
+- \`CihazlarArasiSunucuyuBaslat(port, hedefGoreliYol)\`: NFC guvenlik onayi alinmis cihazda TCP alicisini baslatir. Port 1024-65535 araliginda olmalidir.
+- \`CihazlarArasiDosyaGonder(hedefIP, port, kaynakGoreliYol)\`: ayni Wi-Fi/LAN uzerindeki es cihaza dosyayi AES-256-GCM ile sifreleyerek gonderir.
+- \`CihazlarArasiSunucuyuDurdur()\`: alici sunucusunu kapatir.
+- Olay: \`CihazlarArasiAktarimSonucu\`: basari, hata, hedef ve bayt miktarini bildirir.
+- \`CihazlarArasiBaglantiDurumuGetir()\` JSON cevabina yerel IPv4 adreslerini de ekler. Alici telefondaki \`yerelIPv4\` listesinden ayni agdaki IP secilir.
+- Tasima akisi NFC eslesmesinden turetilen ortak AES anahtarini kullanir; GCM kimlik dogrulamasi ve SHA-256 butunluk kontrolu yapilir. Alici dogrulamayi bitirince gondericiye hash tabanli ACK doner.
+- Aktarim ayni yerel Wi-Fi/LAN aginda calisir; internet uzerinden relay, otomatik Bluetooth/Wi-Fi Direct eslestirmesi veya NAT gecisi sunmaz. Her iki cihazda da NFC eslesmesi ve ayni guvenlik kodunun onaylanmasi gerekir. Maksimum dosya boyutu 64 MB'dir.
+- Alici once sunucuyu baslatir; gonderici alicinin yerel IP'si ve ayni portla gonderim yapar.
+
+### Zamanlanmis otomatik artimli yedek
+- Gunluk/haftalik/aylik zamanlanmis is artik tam snapshot kopyasi olusturmak yerine SHA-256 parcalariyla artimli manifest olusturur.
+- Yalnizca yeni parcalar cihaz Keystore AES-GCM anahtariyla sifrelenip saklanir; manifest her yedek surumunun parca siralamasini ve toplam bayt sayisini tutar.
+- Veri ozeti onceki zamanlanmis ozete esitse yeni yedek uretilmez; son basarili yedek yolu ve zaman bilgisi korunur.
+- Zamanlama Android JobScheduler'a dayanir; araliklar kesin saat garantisi vermez. Sistem isi erteleyebilir.
+- Otomatik artimli yedeklerin parcalari uygulamanin ozel alaninda ve cihaza ozel Keystore anahtariyla korunur. Uygulama kaldirilirsa bu yerel parcalar da silinir.
+
+### Tasinabilir artimli yedek
+- \`OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(manifestYolu, hedefYolu, parola)\` manifest ve gereken tum veri parcalarini tek pakette birlestirir; en az 12 karakterli parola ile PBKDF2-HMAC-SHA256 + AES-GCM korumasi uygular.
+- Tasinabilir paket, baska cihazda \`OtomatikYedeklemeKilidiniAc\` ile acildiktan sonra \`OtomatikYedeklemeArtimliYedegiGeriKur\` tarafindan hedef cihazin Keystore anahtariyla yeniden sifreli parcalara yerlestirilir.
+- Tasinabilir paket uretimi icin ham veri toplam boyutu 48 MB ile sinirlidir; Base64/JSON paketleme ek yuk getirir. Yerel artimli motorun 64 MB siniri ayridir.
+
+### Firebase Realtime Database'e geri yukleme
+- \`OtomatikYedeklemeVeritabaninaGeriYukle(yedekYolu, veritabaniURL, dugumYolu, kimlikTokeni)\` dogrulanmis JSON yedegini HTTPS Firebase Realtime Database REST API'sine PUT eder.
+- Veritabani URL'si proje RTDB URL'si, dugum yolu hedef alt dugum, token ise kullanici tarafindan saglanan Firebase kimlik dogrulama tokenidir. Bos dugum yolu reddedilir; veritabani kokunun yanlislikla ezilmesi engellenir.
+- Tokeni uygulama icinde sabit kodlamayin. Kurallar yazma izni vermiyorsa HTTP hata kodu dondurur.
+- Geri yukleme hedef dugumun mevcut icerigini PUT ile degistirir. Bu islem birlestirme (PATCH) degil, hedef dugumun degistirilmesidir.
+- Parola kilitli tasinabilir dosya once \`OtomatikYedeklemeKilidiniAc\` ile acilmalidir. Sonra olusan portable \`.hca\` dosyasi veritabanina geri yukleme bloguna verilebilir.
+
+### Bilinen sinirlar
+- TCP aktarimi ayni yerel ag gerektirir; internet uzerinden cihaz bulma/relay yoktur.
+- NFC HCE/reader destegi donanima ve Android surumune baglidir.
+- JobScheduler kesin zamanli calisma garantisi vermez.
+- Firebase geri yukleme yalnizca Realtime Database REST JSON semasina uygundur; Firestore veya baska veritabani turlerine yazmaz.
+- Derleme basarisi kaynak kodun paketlendigini gosterir; iki fiziksel cihazda calistigi anlamina gelmez.
