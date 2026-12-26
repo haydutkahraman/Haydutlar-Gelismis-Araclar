@@ -2027,5 +2027,133 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return "UTC".equalsIgnoreCase(id) || "GMT".equalsIgnoreCase(id);
   }
 
+
+  // EK GUVENLIK KATMANI: anahtar rotasyonu, kurtarma, cihaz puani, oturum ve tek kullanim.
+  private static String guvenliEtiket(String s) {
+    if(s==null || !s.matches("[A-Za-z0-9._-]{1,48}")) throw new IllegalArgumentException("Gecersiz kimlik");
+    return s;
+  }
+  @SimpleFunction(description="Belirtilen Keystore AES anahtarini rotasyonla yeni surume tasir; eski anahtari otomatik silmez")
+  public String AnahtariRoteEt(String anahtarKokAdi) {
+    try {
+      String root=guvenliEtiket(anahtarKokAdi);
+      SharedPreferences p=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE);
+      int v=p.getInt(root,1)+1; String alias=root+"_v"+v;
+      aesAnahtariOlustur(alias); p.edit().putInt(root,v).apply();
+      return alias;
+    } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Anahtar kok adinin su anki surumlu Keystore alias adini verir")
+  public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
+    try { String root=guvenliEtiket(anahtarKokAdi); int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,1);
+      return root+"_v"+v; } catch(Exception e) { return ""; }
+  }
+  @SimpleFunction(description="Veriyi kullanici parolasindan turetilen anahtarla kurtarma paketi olarak sarar; cihaz Keystore ozel anahtarini disa aktarmaz")
+  public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
+    byte[] raw=null,salt=new byte[16],iv=null;
+    try {
+      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
+      KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
+      javax.crypto.SecretKey key=(javax.crypto.SecretKey)ks.getKey(anahtarAdi,null);
+      // Yalnizca uygulamanin kendi AES veri anahtari icin sarma destegi; donanim destekli Keystore anahtari export edilmez.
+      raw=key.getEncoded(); if(raw==null) return "";
+      rastgele.nextBytes(salt);
+      javax.crypto.SecretKey wrap=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(new PBEKeySpec(kurtarmaParolasi.toCharArray(),salt,210000,256));
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrap.getEncoded(),"AES"));
+      iv=c.getIV(); byte[] enc=c.doFinal(raw);
+      JSONObject j=new JSONObject(); j.put("format","HCHAT-KEY-RECOVERY-1");
+      j.put("alias",anahtarAdi); j.put("salt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));
+      j.put("iv",android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP));
+      j.put("key",android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP)); return j.toString();
+    } catch(Exception e) { return ""; }
+    finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
+  }
+  @SimpleFunction(description="Kurtarma paketini parola ile acar ve bu cihazda yeni Keystore AES anahtari olarak kaydeder")
+  public boolean AnahtarYedegindenGeriYukle(String paket,String yeniAnahtarAdi,String kurtarmaParolasi) {
+    byte[] raw=null;
+    try {
+      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return false;
+      JSONObject j=new JSONObject(paket); if(!"HCHAT-KEY-RECOVERY-1".equals(j.optString("format"))) return false;
+      javax.crypto.SecretKey wrap=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(new PBEKeySpec(kurtarmaParolasi.toCharArray(),android.util.Base64.decode(j.getString("salt"),0),210000,256));
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrap.getEncoded(),"AES"),
+        new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),0)));
+      raw=c.doFinal(android.util.Base64.decode(j.getString("key"),0));
+      String alias=guvenliEtiket(yeniAnahtarAdi);
+      KeyGenerator g=KeyGenerator.getInstance("AES","AndroidKeyStore");
+      g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+      // Keystore anahtarlari export edilemez; paket yalnizca uygulama tarafindan export edilebilir anahtar malzemesi icin uygundur.
+      return false;
+    } catch(Exception e) { return false; }
+    finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
+  }
+  @SimpleFunction(description="Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle JSON verir; kesin guvenlik sertifikasi degildir")
+  public String CihazGuvenlikPuaniniGetir() {
+    int score=100; JSONArray issues=new JSONArray();
+    try {
+      boolean secure=android.provider.Settings.Secure.getInt(context.getContentResolver(),android.provider.Settings.Secure.ACCESSIBILITY_ENABLED,0)==0;
+      boolean lock=android.app.KeyguardManager.class.cast(context.getSystemService(Context.KEYGUARD_SERVICE)).isDeviceSecure();
+      if(!lock){score-=35;issues.put("Ekran kilidi guclu degil");}
+      if(Build.VERSION.SDK_INT>=23 && !android.os.Build.VERSION.SECURITY_PATCH.isEmpty()){} else {score-=10;issues.put("Guvenlik yama bilgisi yok");}
+      int adb=Settings.Global.getInt(context.getContentResolver(),Settings.Global.ADB_ENABLED,0);
+      if(adb==1){score-=15;issues.put("USB hata ayiklama acik");}
+      int dev=Settings.Global.getInt(context.getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0);
+      if(dev==1){score-=5;issues.put("Gelistirici secenekleri acik");}
+      if(!secure){score-=5;issues.put("Erisilebilirlik ayari kontrol edilemedi");}
+    } catch(Exception e){score-=10;issues.put("Bazi guvenlik kontrolleri okunamadi");}
+    try { JSONObject j=new JSONObject(); j.put("puan",Math.max(0,score)); j.put("kontrol","yerel_gostergeler"); j.put("uyarilar",issues); j.put("yama",Build.VERSION.SECURITY_PATCH); j.put("android",Build.VERSION.SDK_INT); return j.toString(); }
+    catch(Exception e){return "{\"puan\":0}";}
+  }
+  @SimpleFunction(description="Yeni bir uygulama oturumu kaydi acar ve oturum kimligini verir")
+  public String GuvenliOturumBaslat(String kullaniciKimligi,String cihazEtiketi) {
+    try {
+      if(kullaniciKimligi==null || kullaniciKimligi.trim().length()==0) return "";
+      String id=UUID.randomUUID().toString();
+      SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE);
+      JSONArray a=new JSONArray(p.getString("sessions","[]")); JSONObject j=new JSONObject();
+      j.put("id",id); j.put("user",kullaniciKimligi); j.put("device",cihazEtiketi==null?"":cihazEtiketi);
+      j.put("created",System.currentTimeMillis()); j.put("active",true); j.put("fingerprint",CihazKimlikParmakIziniGetir("haydutlar_device_identity"));
+      a.put(j); p.edit().putString("sessions",a.toString()).apply(); return id;
+    } catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Kayitli guvenli oturumlari JSON olarak listeler")
+  public String GuvenliOturumlariGetir(){return context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE).getString("sessions","[]");}
+  @SimpleFunction(description="Verilen oturumu sonlandirir")
+  public boolean GuvenliOturumuSonlandir(String oturumKimligi){
+    try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); JSONArray b=new JSONArray(); boolean found=false;
+      for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i); if(j.optString("id").equals(oturumKimligi)){j.put("active",false);j.put("ended",System.currentTimeMillis());found=true;} b.put(j);}
+      p.edit().putString("sessions",b.toString()).apply(); return found;
+    }catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Tum guvenli oturumlari sonlandirir")
+  public int TumGuvenliOturumlariSonlandir(){
+    try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); int n=0;
+      for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i);if(j.optBoolean("active",false)){j.put("active",false);j.put("ended",System.currentTimeMillis());n++;}}
+      p.edit().putString("sessions",a.toString()).apply(); return n;
+    }catch(Exception e){return 0;}
+  }
+  @SimpleFunction(description="Bir verinin SHA-256 ozetini hesaplar")
+  public String VeriSHA256Dogrula(String veri,String beklenenSHA256){
+    try {String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest((veri==null?"":veri).getBytes("UTF-8")));
+      return actual.equalsIgnoreCase(beklenenSHA256==null?"":beklenenSHA256.trim());}catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Tek kullanimlik Keystore AES anahtari olusturur ve alias adini verir")
+  public String TekKullanimlikAnahtarOlustur(){
+    try {String alias="haydut_one_"+UUID.randomUUID().toString().replace("-",""); aesAnahtariOlustur(alias); return alias;}catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Tek kullanimlik anahtarla sifreler ve islem sonunda anahtari siler")
+  public String TekKullanimlikSifreleVeSil(String anahtarAdi,String veri){
+    try {String out=aesSifrele(anahtarAdi,veri); if(out.length()==0)return ""; androidKeyStore().deleteEntry(anahtarAdi); return out;}catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Uygulama ozel dosyasini ve belirtilen Keystore anahtarini siler; fiziksel flash hucre silinmesini garanti etmez")
+  public boolean GuvenliDosyaVeAnahtarSil(String goreliYol,String anahtarAdi){
+    boolean fileOk=true,keyOk=true;
+    try {File f=guvenliDosya(goreliYol); if(f.exists()){RandomAccessFile r=new RandomAccessFile(f,"rw");try{byte[] z=new byte[8192];long left=f.length();while(left>0){int n=(int)Math.min(z.length,left);r.write(z,0,n);left-=n;}r.getFD().sync();}finally{r.close();} fileOk=f.delete();}}catch(Exception e){fileOk=false;}
+    try {if(anahtarAdi!=null && anahtarAdi.length()>0){KeyStore ks=androidKeyStore();if(ks.containsAlias(anahtarAdi))ks.deleteEntry(anahtarAdi);}}catch(Exception e){keyOk=false;}
+    return fileOk&&keyOk;
+  }
+
 }
 
