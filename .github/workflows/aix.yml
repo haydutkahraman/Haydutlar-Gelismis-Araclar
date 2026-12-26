@@ -29,7 +29,7 @@ jobs:
           from pathlib import Path
           source = Path("HaydutlarChat.java").read_text(encoding="utf-8")
           forbidden = [
-              "RehberDetayListesiHazir", "RehberOkumaHatasi", "YerelIPGetir",
+              "RehberDetayListesiHazir", "RehberHatasi", "RehberOkumaHatasi", "YerelIP",
               "ResimHatasi", "KonumHatasi", "BildirimAyarlariAc", "AgSayaciniSifirla"
           ]
           found = [name for name in forbidden if name in source]
@@ -57,6 +57,92 @@ jobs:
           cp HaydutlarChat.java "$hedef/"
           cd ai2/appinventor
           ant extensions
+
+      - name: AIX bloklarini ozellik gruplarina gore sirala
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import zipfile
+          from pathlib import Path
+
+          method_order = [
+              "GonderilenVeri", "AlinanVeri", "ToplamVeri", "BaglantiTuruGetir",
+              "WifiGonderilenVeri", "WifiAlinanVeri", "MobilGonderilenVeri", "MobilAlinanVeri",
+              "GunlukGonderilenVeri", "GunlukAlinanVeri", "GunlukWifiGonderilenVeri",
+              "GunlukWifiAlinanVeri", "GunlukMobilGonderilenVeri", "GunlukMobilAlinanVeri",
+              "AylikGonderilenVeri", "AylikAlinanVeri", "AylikWifiGonderilenVeri",
+              "AylikWifiAlinanVeri", "AylikMobilGonderilenVeri", "AylikMobilAlinanVeri",
+              "SonAgOlcumZamani", "AgIstatistikleriniJSON",
+              "ArkaPlanAgTakibiniBaslat", "ArkaPlanAgTakibiniDurdur",
+              "BildirimIzniIste", "BildirimIzniSonucu", "BildirimGoster", "BildirimSil",
+              "BildirimKanaliOlustur", "GelismisBildirimGoster", "SesliMesajBildirimiGoster",
+              "ResimBildirimiGoster", "NormalMesajBildirimiGoster",
+              "SistemMesajiBildirimiGoster", "TumBildirimleriSil",
+              "RehberIzniIste", "RehberiOku",
+              "ResimSec", "CokluResimSec",
+              "DosyaIndir",
+              "MesajlariYedekle", "YedegiGeriYukle",
+              "ProfilBasHarfiGetir", "ProfilRenginiGetir", "HarfRenginiAyarla",
+              "HarfRenginiHexAyarla", "HarfRenginiSifirla", "ProfilAvatarDosyasiOlustur",
+              "KonumIzniIste", "KonumuGetir", "IPKonumunuSorgula",
+              "SureBitisZamaniHesapla", "SureDolduMu", "KalanSureMilisaniye",
+              "KalanSureyiYaz", "DurumdanGecenSure", "DurumSuresiniYaz",
+              "IkiMesajArasiSure", "IkiMesajArasiSureyiYaz",
+              "VeriBicimlendir", "RastgeleSayi"
+          ]
+          event_order = [
+              "BildirimIzniSonucu",
+              "RehberIzniSonucu", "RehberListesiHazir",
+              "ResimSecildi", "ResimlerSecildi", "ResimBilgisi",
+              "IndirmeDurumu",
+              "YedekDurumu", "YedekGeriYuklendi",
+              "KonumIzniSonucu", "KonumSonucu",
+              "IPKonumSonucu"
+          ]
+
+          aix_dir = Path("ai2/appinventor/components/build/extensions")
+          aix_files = list(aix_dir.glob("com.haydutlar*.aix"))
+          if len(aix_files) != 1:
+              raise SystemExit(f"Tek AIX bekleniyordu, bulunan: {len(aix_files)}")
+          aix_path = aix_files[0]
+          temp_path = aix_path.with_suffix(".aix.tmp")
+
+          def reorder(items, order, label):
+              by_name = {item["name"]: item for item in items}
+              if len(by_name) != len(items):
+                  raise SystemExit(f"{label}: yinelenen blok adi var")
+              missing = [name for name in order if name not in by_name]
+              extra = [name for name in by_name if name not in order]
+              if missing or extra:
+                  raise SystemExit(f"{label} listesi uyusmuyor. Eksik={missing}; Fazla={extra}")
+              return [by_name[name] for name in order]
+
+          def update_metadata(meta):
+              meta["methods"] = reorder(meta.get("methods", []), method_order, "Metot")
+              meta["events"] = reorder(meta.get("events", []), event_order, "Olay")
+
+          with zipfile.ZipFile(aix_path, "r") as source_zip:
+              with zipfile.ZipFile(temp_path, "w") as target_zip:
+                  for info in source_zip.infolist():
+                      data = source_zip.read(info.filename)
+                      if info.filename.endswith("/component.json") or info.filename.endswith("/components.json"):
+                          meta = json.loads(data.decode("utf-8"))
+                          if isinstance(meta, list):
+                              for component in meta:
+                                  update_metadata(component)
+                          else:
+                              update_metadata(meta)
+                          data = json.dumps(meta, ensure_ascii=False, indent=1).encode("utf-8")
+                      target_zip.writestr(info, data)
+
+          os.replace(temp_path, aix_path)
+          with zipfile.ZipFile(aix_path, "r") as check_zip:
+              bad_entry = check_zip.testzip()
+              if bad_entry:
+                  raise SystemExit("AIX arsiv dogrulamasi basarisiz: " + bad_entry)
+          print(f"Blok siralamasi tamamlandi: {len(method_order)} fonksiyon, {len(event_order)} olay.")
+          PY
 
       - name: AIX dosyasini yukle
         uses: actions/upload-artifact@v6
