@@ -55,7 +55,7 @@ jobs:
                   "HaydutlarChat$AgTakipZamanlanmisIs",
                   "HaydutlarChat$OtomatikYedekServisi",
                   "HaydutlarChat$NfcHceServisi",
-                  "HaydutlarChat$AgTakipBaslatmaAlıcısı",
+                  "HaydutlarChat$AgTakipBaslatmaAlicisi",
                   "android.nfc.cardemulation.action.HOST_APDU_SERVICE",
                   "@xml/com_haydutlar_chat_haydutlar_nfc_apdu",
               ]
