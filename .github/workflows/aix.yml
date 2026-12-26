@@ -106,7 +106,9 @@ jobs:
               "SistemDiliniGetir", "ProfilRenkPaletiGetir", "ProfilRenkPaletiUygula",
               "OtomatikYedeklemeVerisiniGuncelle", "OtomatikYedeklemeIceriginiGetir",
               "OtomatikYedeklemeSonDosyaYolunuGetir", "OtomatikYedeklemeSonZamaniniGetir",
-              "TemaTercihiniAyarla", "TemaTercihiniGetir"
+              "TemaTercihiniAyarla", "TemaTercihiniGetir",
+              "UnixZamanDamgasiniMilisaniyeYap", "UnixZamanDamgasiniTarihSaatYap",
+              "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
           ]
           event_order = [
               "BildirimIzniSonucu",
