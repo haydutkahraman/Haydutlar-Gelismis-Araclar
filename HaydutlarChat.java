@@ -100,18 +100,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
        .putLong(tur + "Gelen", kayit.getLong(tur + "Gelen", 0) + deltaRx);
     }
     String gun = agGunAnahtari();
-    if (!gun.equals(kayit.getString("agGun", ""))) {
-      e.putString("agGun", gun).putLong("gunGiden", 0).putLong("gunGelen", 0)
-       .putLong("gunWifiGiden", 0).putLong("gunWifiGelen", 0)
-       .putLong("gunMobilGiden", 0).putLong("gunMobilGelen", 0);
-    }
-    e.putLong("gunGiden", kayit.getLong("gunGiden", 0) + deltaTx)
-     .putLong("gunGelen", kayit.getLong("gunGelen", 0) + deltaRx);
-    if ("wifi".equals(tur) || "mobil".equals(tur)) {
-      e.putLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Giden",
-          kayit.getLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Giden", 0) + deltaTx)
-       .putLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Gelen",
-          kayit.getLong("gun" + ("wifi".equals(tur) ? "Wifi" : "Mobil") + "Gelen", 0) + deltaRx);
+    boolean yeniGun = !gun.equals(kayit.getString("agGun", ""));
+    long gunTx = yeniGun ? 0 : kayit.getLong("gunGiden", 0);
+    long gunRx = yeniGun ? 0 : kayit.getLong("gunGelen", 0);
+    long gunWifiTx = yeniGun ? 0 : kayit.getLong("gunWifiGiden", 0);
+    long gunWifiRx = yeniGun ? 0 : kayit.getLong("gunWifiGelen", 0);
+    long gunMobilTx = yeniGun ? 0 : kayit.getLong("gunMobilGiden", 0);
+    long gunMobilRx = yeniGun ? 0 : kayit.getLong("gunMobilGelen", 0);
+    e.putString("agGun", gun).putLong("gunGiden", gunTx + deltaTx)
+     .putLong("gunGelen", gunRx + deltaRx);
+    if ("wifi".equals(tur)) {
+      e.putLong("gunWifiGiden", gunWifiTx + deltaTx).putLong("gunWifiGelen", gunWifiRx + deltaRx);
+    } else if ("mobil".equals(tur)) {
+      e.putLong("gunMobilGiden", gunMobilTx + deltaTx).putLong("gunMobilGelen", gunMobilRx + deltaRx);
     }
     e.apply();
   }
