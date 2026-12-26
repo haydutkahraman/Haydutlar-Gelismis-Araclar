@@ -87,7 +87,7 @@ import javax.crypto.spec.*;
 })
 @com.google.appinventor.components.annotations.UsesBroadcastReceivers(receivers = {
   @com.google.appinventor.components.annotations.androidmanifest.ReceiverElement(
-    name = "com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlıcısı",
+    name = "com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi",
     exported = "false",
     intentFilters = {@com.google.appinventor.components.annotations.androidmanifest.IntentFilterElement(
       actionElements = {@com.google.appinventor.components.annotations.androidmanifest.ActionElement(name = "android.intent.action.BOOT_COMPLETED")}
@@ -369,7 +369,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   /** Cihaz yeniden baslatildiginda kullanicinin etkinlestirdigi ag takibini geri acar. */
-  public static class AgTakipBaslatmaAlıcısı extends BroadcastReceiver {
+  public static class AgTakipBaslatmaAlicisi extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
       if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
       SharedPreferences p = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
