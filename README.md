@@ -174,3 +174,28 @@ CI derlemesi ve AIX paketlemesi bu testlerin yerine gecmez. Gercek iki cihazli N
 - `VarsayilanSaatDiliminiGetir`, `SaatDilimiGecerliMi`.
 
 Bu bes blok mevcut sure, tarih ve saat bloklarindan bagimsizdir. Eski bloklarin adlari, parametreleri, davranislari ve sirasina dokunulmaz. Varsayilan desen `yyyy-MM-dd HH:mm:ss`; varsayilan saat dilimi cihaz saat dilimidir. Hata durumunda metin fonksiyonlari bos metin, sayisal fonksiyonlar -1 dondurur. Ornek saat dilimi: `Europe/Istanbul`.
+
+
+## v3.1 guvenlik ve yeni HCA yedekleme genisletmeleri
+
+Bu surumde eski parola korumali `.hcb` yedekleme akisi ve eski tarih/sure bloklari degistirilmeden korunmustur. Yeni Unix zaman damgasi bloklari ayri adlarla sunulur.
+
+### Guvenlik bloklari
+- Anahtar rotasyonu, surumlu alias ve parola korumali tasinabilir uygulama-veri anahtari paketi.
+- Android Keystore cihaz anahtarlarinin disa aktarilamayacagi ilkesi korunur; kurtarma paketi Keystore ozel anahtarini kopyalamaz.
+- Cihaz guvenlik gostergeleri, yerel oturum kaydi/sonlandirma, SHA-256 dogrulama, tek kullanimlik anahtar ve dosya+anahtar silme.
+- NFC ECDH ortak anahtari cihazdaki Keystore sarma anahtariyla korunur; iki cihazda guvenlik kodu kullanici tarafindan karsilastirilmalidir.
+
+### Yeni .hca yedekleme bloklari
+- Gunluk/haftalik/aylik zamanlama, degisiklik algilama, GZIP araclari, yedek karsilastirma ve SHA-256.
+- Artimli yedekleme, SHA-256 parcalariyla ayni parcalari yeniden kullanir; parcalar uygulamanin ozel alaninda ve cihaz Keystore anahtariyla sifreli saklanir.
+- Parola kilidi PBKDF2-HMAC-SHA256 ve AES-GCM kullanir.
+- Geri yukleme onizlemesi ve icerik cikarma bloklari, uygulamanin Firebase/mesaj veritabanina kendiliginden yazmaz; cagrilan uygulama kodu dogrulanmis icerigi hedef veri kaynagina uygular.
+- Artimli manifest ve parcalari cihaz-ozeldir; yalnizca manifest dosyasini disa aktarmak parcalari tasimaz. Tam tasinabilir artimli arsivleme sonraki gelistirme adimidir.
+- Mevcut zamanlanmis otomatik gorev tam anlik veri goruntusunu .hca dosyasina kaydeder. Artimli parca motoru ayri blokla cagrilir; zamanlanmis goreve otomatik baglanmasi ayrica yapilmalidir.
+
+### NFC ve cihazlar arasi aktarim siniri
+- NFC ile ECDH eslesmesi, parmak izi ve guvenlik onayi bulunur.
+- Baglanti durumu, ortak oturum kaydi, yuzde durumu ve SHA-256 tamamlanma dogrulamasi bloklari sunulur.
+- Bu bloklar kendi basina Bluetooth/Wi-Fi Direct soketi acip veri gondermez. Gercek cihazlar arasi tasima katmani ve iki fiziksel Android cihazla test gereklidir.
+- Derleme ve AIX paketleme basarisi, gercek cihazda NFC/Keystore/aktarim davranisinin test edildigi anlamina gelmez.
