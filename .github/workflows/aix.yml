@@ -39,13 +39,25 @@ jobs:
               if comp is None: raise SystemExit("HaydutlarChat bileseninin eski bloklari bulunamadi")
               methods=comp.get("methods", [])
               events=comp.get("events", [])
-              if len(methods)<153: raise SystemExit(f"Eski bloklar eksik: {len(methods)}")
-              if len(events)!=19: raise SystemExit(f"Mevcut 18 olaya ek olarak HavaEfektiDegisti bekleniyordu: {len(events)}")
+              source=pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
+              import re
+              source_methods=set(re.findall(r'@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\]]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+              source_events=set(re.findall(r'@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\]]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+              metadata_methods={m.get("name") for m in methods}
+              metadata_events={e.get("name") for e in events}
+              if len(source_methods)!=172: raise SystemExit(f"Kaynakta 172 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=19: raise SystemExit(f"Kaynakta 19 olay bekleniyordu: {len(source_events)}")
+              if source_methods!=metadata_methods:
+                  raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
+              if source_events!=metadata_events:
+                  raise SystemExit("Kaynak/AIX olay farki: kaynakta eksik="+str(sorted(source_events-metadata_events))+"; AIX'te eksik="+str(sorted(metadata_events-source_events)))
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
-              required_weather=["HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
+              required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
+              for marker in ["private class HavaKaplamaView extends View","@Override protected void onDraw(Canvas c)","boolean gece="]:
+                  if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
               required_smart=["AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
               missing_smart=set(required_smart)-all_methods
@@ -70,7 +82,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: eski 153 blok korunmus, 4 akilli bildirim + 13 cevrimdisi hava blogu ve 18 eski + 1 yeni olay mevcut.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 172 fonksiyon ve 19 olay iceriyor; 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
