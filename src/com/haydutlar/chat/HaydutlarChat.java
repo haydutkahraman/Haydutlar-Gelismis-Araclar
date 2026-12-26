@@ -2096,7 +2096,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return j.toString();
     }catch(Exception e){return "";}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
-      if(parola!=null)Arrays.fill(parola,'\\0');if(spec!=null)spec.clearPassword();}
+      if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
   }
   @SimpleFunction(description="Parola korumali tasinabilir AES anahtarini acar, Android Keystore'a ayni alias ile yukler ve geriye uyumluluk icin Base64 anahtar malzemesini verir; Android 6+ gerekir")
   public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
@@ -2126,7 +2126,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return android.util.Base64.encodeToString(raw,android.util.Base64.NO_WRAP);
     }catch(Exception e){return "";}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
-      if(parola!=null)Arrays.fill(parola,'\\0');if(spec!=null)spec.clearPassword();}
+      if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
   }
   @SimpleFunction(description="Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle JSON verir; kesin guvenlik sertifikasi degildir")
   public String CihazGuvenlikPuaniniGetir() {
