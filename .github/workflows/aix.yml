@@ -1,187 +1,44 @@
-name: HaydutlarChat AIX Derleme
-
+name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
     branches: [main]
-    paths:
-      - 'HaydutlarChat.java'
-      - '.github/workflows/aix.yml'
+    paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
-  derle:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Kaynak kodu al
-        uses: actions/checkout@v5
-
-      - name: App Inventor kaynaklarini al
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v4
+      - name: Rush 2 kurulumu
+        uses: shreyashsaitwal/rush-cli@v2
         with:
-          repository: mit-cml/appinventor-sources
-          ref: 635c8b93c428d19f608b5eb559a3e200141e26b5
-          path: ai2
-
-      - name: Blok kataloğunu ve kaldirilan bloklari dogrula
-        run: |
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-          source = Path("HaydutlarChat.java").read_text(encoding="utf-8")
-          forbidden = [
-              "RehberDetayListesiHazir", "RehberHatasi", "RehberOkumaHatasi", "YerelIP",
-              "ResimHatasi", "KonumHatasi", "BildirimAyarlariAc", "AgSayaciniSifirla"
-          ]
-          found = [name for name in forbidden if name in source]
-          if found:
-              raise SystemExit("Kaldirilmis bloklar geri eklenmis: " + ", ".join(found))
-          functions = re.findall(r"@SimpleFunction(?:\([^)]*\))?\s*public\s+[\w<>.?]+\s+(\w+)\s*\(", source)
-          events = re.findall(r"@SimpleEvent(?:\([^)]*\))?\s*public\s+void\s+(\w+)\s*\(", source)
-          if len(functions) != len(set(functions)):
-              raise SystemExit("Tekrarlanan SimpleFunction blok adi bulundu")
-          if len(events) != len(set(events)):
-              raise SystemExit("Tekrarlanan SimpleEvent blok adi bulundu")
-          print(f"Blok denetimi basarili: {len(functions)} fonksiyon, {len(events)} olay.")
-          PY
-
-      - name: Java 11 kur
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '11'
-
+          version: 2.1.1
       - name: AIX derle
-        run: |
-          hedef=ai2/appinventor/components/src/com/haydutlar/chat
-          mkdir -p "$hedef"
-          cp HaydutlarChat.java "$hedef/"
-          cd ai2/appinventor
-          ant extensions
-
-      - name: AIX bloklarini ozellik gruplarina gore sirala
+        run: rush build
+      - name: AIX ve NFC kaynaklarini doğrula
         run: |
           python3 - <<'PY'
-          import json
-          import os
-          import zipfile
-          from pathlib import Path
-
-          method_order = [
-              "GonderilenVeri", "AlinanVeri", "ToplamVeri", "BaglantiTuruGetir",
-              "WifiGonderilenVeri", "WifiAlinanVeri", "MobilGonderilenVeri", "MobilAlinanVeri",
-              "GunlukGonderilenVeri", "GunlukAlinanVeri", "GunlukWifiGonderilenVeri",
-              "GunlukWifiAlinanVeri", "GunlukMobilGonderilenVeri", "GunlukMobilAlinanVeri",
-              "AylikGonderilenVeri", "AylikAlinanVeri", "AylikWifiGonderilenVeri",
-              "AylikWifiAlinanVeri", "AylikMobilGonderilenVeri", "AylikMobilAlinanVeri",
-              "SonAgOlcumZamani", "AgIstatistikleriniJSON",
-              "ArkaPlanAgTakibiniBaslat", "ArkaPlanAgTakibiniDurdur",
-              "BildirimIzniIste", "BildirimGoster", "BildirimSil",
-              "BildirimKanaliOlustur", "GelismisBildirimGoster", "SesliMesajBildirimiGoster",
-              "ResimBildirimiGoster", "NormalMesajBildirimiGoster",
-              "SistemMesajiBildirimiGoster", "TumBildirimleriSil",
-              "RehberIzniIste", "RehberiOku",
-              "ResimSec", "CokluResimSec",
-              "DosyaIndir",
-              "MesajlariYedekle", "YedegiGeriYukle",
-              "ProfilBasHarfiGetir", "ProfilRenginiGetir", "HarfRenginiAyarla",
-              "HarfRenginiHexAyarla", "HarfRenginiSifirla", "ProfilAvatarDosyasiOlustur",
-              "KonumIzniIste", "KonumuGetir", "IPKonumunuSorgula",
-              "SureBitisZamaniHesapla", "SureDolduMu", "KalanSureMilisaniye",
-              "KalanSureyiYaz", "DurumdanGecenSure", "DurumSuresiniYaz",
-              "IkiMesajArasiSure", "IkiMesajArasiSureyiYaz",
-              "VeriBicimlendir", "RastgeleSayi",
-              "KeystoreAESAnahtariOlustur", "KeystoreIleSifrele", "KeystoreIleSifreCoz",
-              "KeystoreAnahtariVarMi", "KeystoreAnahtariniSil", "CihazRSAKimligiOlustur",
-              "CihazAcikAnahtariniGetir", "CihazKimlikParmakIziniGetir",
-              "VeriyiCihazAnahtariylaSifrele", "CihazAnahtariylaVeriyiCoz",
-              "NFCDestegiVarMi", "NFCHCEDestegiVarMi", "NFCEtkinMi", "NFCEslesmeHazirla", "NFCOkuyucuModunuBaslat",
-              "NFCOkuyucuModunuDurdur", "NFCGuvenlikOnayla", "NFCEslesmeParmakIziniGetir",
-              "NFCGuvenliVeriyiSifrele", "NFCGuvenliVeriyiCoz",
-              "OtomatikYedeklemeZamanla", "OtomatikYedeklemeyiDurdur", "OtomatikYedeklemeyeDevamEt",
-              "OtomatikYedeklemeDurumunuGetir", "OtomatikYedeklemeGecmisiGetir",
-              "OtomatikYedeklemeSurumunuGetir", "OtomatikYedeklemeDogrula",
-              "DosyaKlasoruOlustur", "DosyaYaz", "DosyaOku", "DosyaVarMi",
-              "DosyaBoyutunuGetir", "DosyaSil", "DosyaYenidenAdlandir", "DosyaListesiGetir",
-              "DosyaSHA256Getir", "SistemKoyuTemaMi", "SistemAnimasyonlariEtkinMi",
-              "SistemDiliniGetir", "ProfilRenkPaletiGetir", "ProfilRenkPaletiUygula",
-              "OtomatikYedeklemeVerisiniGuncelle", "OtomatikYedeklemeIceriginiGetir",
-              "OtomatikYedeklemeSonDosyaYolunuGetir", "OtomatikYedeklemeSonZamaniniGetir",
-              "TemaTercihiniAyarla", "TemaTercihiniGetir",
-              "AnahtariRoteEt", "GuncelAnahtarSurumunuGetir", "AnahtarYedeklemePaketiOlustur", "AnahtarYedegindenGeriYukle",
-              "CihazGuvenlikPuaniniGetir", "GuvenliOturumBaslat", "GuvenliOturumlariGetir", "GuvenliOturumuSonlandir",
-              "TumGuvenliOturumlariSonlandir", "VeriSHA256Dogrula", "TekKullanimlikAnahtarOlustur",
-              "TekKullanimlikSifreleVeSil", "GuvenliDosyaVeAnahtarSil",
-              "OtomatikYedeklemeTakvimiAyarla", "OtomatikYedeklemeDegisiklikVarsaGuncelle",
-              "OtomatikYedekVerisiniSikistir", "OtomatikYedekVerisiniAc", "OtomatikYedekleriKarsilastir",
-              "OtomatikYedeklemeGeriYuklemeOnizle", "OtomatikYedeklemeGeriYuklemeIceriginiGetir",
-              "OtomatikYedegiDisariAktar", "OtomatikYedeklemeSonDegisiklikZamani", "OtomatikYedeklemeVeriOzetiniGetir",
-              "CihazlarArasiBaglantiDurumuGetir", "OrtakSifreliOturumBaslat", "OrtakSifreliOturumDurumunuGetir",
-              "OrtakSifreliOturumuKapat", "CihazlarArasiAktarimYuzdesiAyarla", "CihazlarArasiAktarimYuzdesiniGetir",
-              "CihazlarArasiAktarimTamamlandiDogrula", "CihazlarArasiSunucuyuBaslat", "CihazlarArasiDosyaGonder", "CihazlarArasiSunucuyuDurdur",
-              "OtomatikYedeklemeArtimliYedekOlustur", "OtomatikYedeklemeArtimliYedegiGeriKur", "OtomatikYedeklemeTasinabilirArtimliPaketiOlustur", "OtomatikYedeklemeVeritabaninaGeriYukle", "OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat",
-              "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
-              "UnixZamanDamgasiniMilisaniyeYap", "UnixZamanDamgasiniTarihSaatYap",
-              "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
-          ]
-          event_order = [
-              "BildirimIzniSonucu",
-              "RehberIzniSonucu", "RehberListesiHazir",
-              "ResimSecildi", "ResimlerSecildi", "ResimBilgisi",
-              "IndirmeDurumu",
-              "YedekDurumu", "YedekGeriYuklendi",
-              "KonumIzniSonucu", "KonumSonucu",
-              "IPKonumSonucu",
-              "NFCEslesmeSonucu", "NFCGuvenlikOnaySonucu", "OtomatikYedeklemeSonucu",
-              "TemaTercihiDegisti", "CihazlarArasiAktarimSonucu", "OtomatikYedeklemeVeritabaniSonucu"
-          ]
-
-          aix_dir = Path("ai2/appinventor/components/build/extensions")
-          aix_files = list(aix_dir.glob("com.haydutlar*.aix"))
-          if len(aix_files) != 1:
-              raise SystemExit(f"Tek AIX bekleniyordu, bulunan: {len(aix_files)}")
-          aix_path = aix_files[0]
-          temp_path = aix_path.with_suffix(".aix.tmp")
-
-          def reorder(items, order, label):
-              by_name = {item["name"]: item for item in items}
-              if len(by_name) != len(items):
-                  raise SystemExit(f"{label}: yinelenen blok adi var")
-              missing = [name for name in order if name not in by_name]
-              extra = [name for name in by_name if name not in order]
-              if missing or extra:
-                  raise SystemExit(f"{label} listesi uyusmuyor. Eksik={missing}; Fazla={extra}")
-              return [by_name[name] for name in order]
-
-          def update_metadata(meta):
-              meta["methods"] = reorder(meta.get("methods", []), method_order, "Metot")
-              meta["events"] = reorder(meta.get("events", []), event_order, "Olay")
-
-          with zipfile.ZipFile(aix_path, "r") as source_zip:
-              with zipfile.ZipFile(temp_path, "w") as target_zip:
-                  for info in source_zip.infolist():
-                      data = source_zip.read(info.filename)
-                      if info.filename.endswith("/component.json") or info.filename.endswith("/components.json"):
-                          meta = json.loads(data.decode("utf-8"))
-                          if isinstance(meta, list):
-                              for component in meta:
-                                  update_metadata(component)
-                          else:
-                              update_metadata(meta)
-                          data = json.dumps(meta, ensure_ascii=False, indent=1).encode("utf-8")
-                      target_zip.writestr(info, data)
-
-          os.replace(temp_path, aix_path)
-          with zipfile.ZipFile(aix_path, "r") as check_zip:
-              bad_entry = check_zip.testzip()
-              if bad_entry:
-                  raise SystemExit("AIX arsiv dogrulamasi basarisiz: " + bad_entry)
-          print(f"Blok siralamasi tamamlandi: {len(method_order)} fonksiyon, {len(event_order)} olay.")
+          import zipfile, pathlib
+          fs=list(pathlib.Path("out").glob("*.aix"))
+          if len(fs)!=1: raise SystemExit(f"Tek AIX bekleniyordu: {len(fs)}")
+          with zipfile.ZipFile(fs[0]) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("Bozuk AIX: "+bad)
+              aars=[n for n in z.namelist() if n.endswith(".aar")]
+              if not aars: raise SystemExit("AIX içinde kaynak/manifest AAR bulunamadı")
+              found=False
+              for n in aars:
+                  with zipfile.ZipFile(z.open(n)) as a:
+                      names=a.namelist()
+                      if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in names and "AndroidManifest.xml" in names: found=True
+              if not found: raise SystemExit("NFC XML veya AAR manifest eksik")
+              print("Doğrulandı:",fs[0],fs[0].stat().st_size,"bytes; AAR:",len(aars))
           PY
-
-      - name: AIX dosyasini yukle
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
-          name: HaydutlarChat-aix
-          path: ai2/appinventor/components/build/extensions/com.haydutlar*.aix
+          name: HaydutlarChat-v6-Rush2
+          path: out/*.aix
           if-no-files-found: error
           retention-days: 30
