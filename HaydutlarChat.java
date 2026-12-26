@@ -762,7 +762,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return c;
     } finally {
       anahtarSpec.clearPassword();
-      Arrays.fill(parolaKarakterleri, '\\0');
+      Arrays.fill(parolaKarakterleri, '\0');
       if (anahtar != null) Arrays.fill(anahtar, (byte)0);
     }
   }
