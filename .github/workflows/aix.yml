@@ -17,24 +17,62 @@ jobs:
           version: 2.1.1
       - name: AIX derle
         run: rush build
-      - name: AIX ve NFC kaynaklarini doğrula
+      - name: AIX, bloklar, izinler, servisler ve NFC kaynaklarini doğrula
         run: |
           python3 - <<'PY'
-          import zipfile, pathlib
+          import json, zipfile, pathlib
           fs=list(pathlib.Path("out").glob("*.aix"))
           if len(fs)!=1: raise SystemExit(f"Tek AIX bekleniyordu: {len(fs)}")
           with zipfile.ZipFile(fs[0]) as z:
               bad=z.testzip()
               if bad: raise SystemExit("Bozuk AIX: "+bad)
+              root="com.haydutlar.chat/"
+              comp=json.loads(z.read(root+"components.json"))[0]
+              methods=comp.get("methods", [])
+              events=comp.get("events", [])
+              if len(methods)!=153: raise SystemExit(f"Blok sayisi degisti: {len(methods)}")
+              if len(events)!=18: raise SystemExit(f"Olay sayisi degisti: {len(events)}")
+              infos=json.loads(z.read(root+"files/component_build_infos.json"))
+              if len(infos)!=1: raise SystemExit("Tek bilesen build bilgisi bekleniyordu")
+              info=infos[0]
+              required_permissions={
+                  "android.permission.INTERNET",
+                  "android.permission.POST_NOTIFICATIONS",
+                  "android.permission.READ_CONTACTS",
+                  "android.permission.ACCESS_COARSE_LOCATION",
+                  "android.permission.ACCESS_FINE_LOCATION",
+                  "android.permission.ACCESS_NETWORK_STATE",
+                  "android.permission.FOREGROUND_SERVICE",
+                  "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+                  "android.permission.RECEIVE_BOOT_COMPLETED",
+                  "android.permission.NFC",
+              }
+              missing=required_permissions-set(info.get("permissions", []))
+              if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
+              declarations="\n".join(info.get("activities", []))
+              required_components=[
+                  "HaydutlarChat$AgTakipServisi",
+                  "HaydutlarChat$AgTakipZamanlanmisIs",
+                  "HaydutlarChat$OtomatikYedekServisi",
+                  "HaydutlarChat$NfcHceServisi",
+                  "HaydutlarChat$AgTakipBaslatmaAlıcısı",
+                  "android.nfc.cardemulation.action.HOST_APDU_SERVICE",
+                  "@xml/com_haydutlar_chat_haydutlar_nfc_apdu",
+              ]
+              missing=[x for x in required_components if x not in declarations]
+              if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               aars=[n for n in z.namelist() if n.endswith(".aar")]
-              if not aars: raise SystemExit("AIX içinde kaynak/manifest AAR bulunamadı")
-              found=False
+              if not aars: raise SystemExit("AIX icinde AAR bulunamadi")
+              nfc=False
               for n in aars:
                   with zipfile.ZipFile(z.open(n)) as a:
-                      names=a.namelist()
-                      if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in names and "AndroidManifest.xml" in names: found=True
-              if not found: raise SystemExit("NFC XML veya AAR manifest eksik")
-              print("Doğrulandı:",fs[0],fs[0].stat().st_size,"bytes; AAR:",len(aars))
+                      if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in a.namelist():
+                          nfc=True
+              if not nfc: raise SystemExit("NFC APDU XML kaynagi AAR icinde yok")
+              names={m["name"] for m in methods}
+              for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
+                  if name not in names: raise SystemExit("Eksik ozellik blogu: "+name)
+              print("Dogrulandi:",fs[0],fs[0].stat().st_size,"bytes; 153 blok; 18 olay; izinler, 4 servis, alici ve NFC XML mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
