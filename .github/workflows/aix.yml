@@ -55,16 +55,6 @@ jobs:
           hedef=ai2/appinventor/components/src/com/haydutlar/chat
           mkdir -p "$hedef"
           cp HaydutlarChat.java "$hedef/"
-          mkdir -p "$hedef/res/xml"
-          cat > "$hedef/res/xml/haydutlar_nfc_apdu.xml" <<'XML'
-          <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:description="@string/app_name"
-              android:requireDeviceUnlock="true">
-              <aid-group android:description="@string/app_name" android:category="other">
-                  <aid-filter android:name="F0010203040506" />
-              </aid-group>
-          </host-apdu-service>
-          XML
           cd ai2/appinventor
           ant extensions
 
@@ -113,7 +103,10 @@ jobs:
               "DosyaKlasoruOlustur", "DosyaYaz", "DosyaOku", "DosyaVarMi",
               "DosyaBoyutunuGetir", "DosyaSil", "DosyaYenidenAdlandir", "DosyaListesiGetir",
               "DosyaSHA256Getir", "SistemKoyuTemaMi", "SistemAnimasyonlariEtkinMi",
-              "SistemDiliniGetir", "ProfilRenkPaletiGetir", "ProfilRenkPaletiUygula"
+              "SistemDiliniGetir", "ProfilRenkPaletiGetir", "ProfilRenkPaletiUygula",
+              "OtomatikYedeklemeVerisiniGuncelle", "OtomatikYedeklemeIceriginiGetir",
+              "OtomatikYedeklemeSonDosyaYolunuGetir", "OtomatikYedeklemeSonZamaniniGetir",
+              "TemaTercihiniAyarla", "TemaTercihiniGetir"
           ]
           event_order = [
               "BildirimIzniSonucu",
@@ -123,7 +116,8 @@ jobs:
               "YedekDurumu", "YedekGeriYuklendi",
               "KonumIzniSonucu", "KonumSonucu",
               "IPKonumSonucu",
-              "NFCEslesmeSonucu", "NFCGuvenlikOnaySonucu", "OtomatikYedeklemeSonucu"
+              "NFCEslesmeSonucu", "NFCGuvenlikOnaySonucu", "OtomatikYedeklemeSonucu",
+              "TemaTercihiDegisti"
           ]
 
           aix_dir = Path("ai2/appinventor/components/build/extensions")
