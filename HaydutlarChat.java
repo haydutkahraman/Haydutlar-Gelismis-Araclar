@@ -157,7 +157,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       resimModu = coklu ? 2 : 1;
       form.startActivityForResult(i, resimKodu);
-    } catch (Exception e) { ResimHatasi("Secici acilamadi: " + e.getMessage()); }
+    } catch (Exception e) { /* Secici acilamadi */ }
   }
 
   @Override
@@ -219,13 +219,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return;
     }
     if (istek != resimKodu) return;
-    if (sonuc != Activity.RESULT_OK || veri == null) { ResimHatasi("Resim secilmedi"); return; }
+    if (sonuc != Activity.RESULT_OK || veri == null) { return; }
     secilenResimler.clear();
     if (veri.getClipData() != null) {
       android.content.ClipData clip = veri.getClipData();
       for (int n = 0; n < clip.getItemCount(); n++) secilenResimler.add(clip.getItemAt(n).getUri());
     } else if (veri.getData() != null) secilenResimler.add(veri.getData());
-    if (secilenResimler.isEmpty()) { ResimHatasi("Secilen resim bulunamadi"); return; }
+    if (secilenResimler.isEmpty()) { return; }
     final ArrayList<Uri> kopya = new ArrayList<Uri>(secilenResimler);
     new Thread(new Runnable() {
       public void run() {
@@ -253,7 +253,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             }
           });
         } catch (final Exception e) {
-          form.runOnUiThread(new Runnable() { public void run() { ResimHatasi(String.valueOf(e.getMessage())); }});
+          /* Resim secim hatasi: kullanilmayan hata olayi kaldirildi */
         }
       }
     }).start();
@@ -286,11 +286,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleEvent public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, long tarihUnixMs, String tarihKaynagi) {
     EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihUnixMs, tarihKaynagi);
-  }
-
-  @SimpleEvent
-  public void ResimHatasi(String mesaj) {
-    EventDispatcher.dispatchEvent(this, "ResimHatasi", mesaj);
   }
 
   @SimpleFunction(description = "En az ve en cok dahil rastgele tam sayi")
@@ -421,21 +416,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "YedekGeriYuklendi", mesajlar);
   }
 
-  @SimpleFunction(description = "Yerel IPv4 adresi")
-  public String YerelIP() {
-    try {
-      for (NetworkInterface ag : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-        if (!ag.isUp() || ag.isLoopback()) continue;
-        for (InetAddress a : Collections.list(ag.getInetAddresses())) {
-          if (a instanceof Inet4Address) return a.getHostAddress();
-        }
-      }
-    } catch (Exception e) {
-      return "";
-    }
-    return "";
-  }
-
   @SimpleFunction(description = "Genel IP adresini internetten sorar")
   public void GenelIPKontrol() {
     new Thread(new Runnable() {
@@ -514,15 +494,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();
   }
 
-  @SimpleFunction(description = "Bildirim kanalini devre disi birakmaz; sistem ayarlarini acar")
-  public void BildirimAyarlariAc() {
-    try {
-      Intent i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
-      i.putExtra("android.provider.extra.APP_PACKAGE", context.getPackageName());
-      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(i);
-    } catch(Exception e) { ResimHatasi("Bildirim ayarlari acilamadi"); }
-  }
-
   // REHBER: yalnizca kullanici izni ile okunur
   @SimpleFunction(description = "Rehber okuma izni ister")
   public void RehberIzniIste() {
@@ -537,7 +508,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Rehberdeki kisileri ad ve telefon numarasi eslesik alt listeler halinde A-Z okur")
   public void RehberiOku() {
     if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      RehberHatasi("Once RehberIzniIste blogunu calistirin"); return;
+      return;
     }
     new Thread(new Runnable() { public void run() {
       final ArrayList<String[]> satirlar = new ArrayList<String[]>();
@@ -565,16 +536,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         final com.google.appinventor.components.runtime.util.YailList sonuc =
           com.google.appinventor.components.runtime.util.YailList.makeList(rehberListesi);
-        form.runOnUiThread(new Runnable(){ public void run(){ RehberOkundu(sonuc, satirlar.size()); }});
+        form.runOnUiThread(new Runnable(){ public void run(){ RehberListesiHazir(sonuc, satirlar.size()); }});
       } catch(final Exception e) {
-        form.runOnUiThread(new Runnable(){ public void run(){ RehberHatasi(e.getMessage()==null?"Rehber okunamadi":e.getMessage()); }});
+        /* Rehber okuma hatasi: kullanilmayan hata olayi kaldirildi */
       } finally { if(c != null) c.close(); }
     }}).start();
   }
-  @SimpleEvent public void RehberOkundu(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
-    EventDispatcher.dispatchEvent(this, "RehberOkundu", kisiler, kisiSayisi);
+  @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir")
+  public void RehberListesiHazir(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
+    EventDispatcher.dispatchEvent(this, "RehberListesiHazir", kisiler, kisiSayisi);
   }
-  @SimpleEvent public void RehberHatasi(String hata) { EventDispatcher.dispatchEvent(this, "RehberHatasi", hata); }
 
   // WHATSAPP / TELEGRAM TARZI VARSAYILAN PROFIL GORUNUMU
   // Profil fotografi yoksa isim bas harfleri dairesel avatar icinde gosterilir.
@@ -694,7 +665,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void KonumuGetir() {
     if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED &&
         context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      KonumHatasi("Once KonumIzniIste blogunu calistirin"); return;
+      return;
     }
     new Thread(new Runnable(){ public void run(){
       try {
@@ -715,13 +686,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         final String fa=adres, fs=sehir, fu=ulke, fp=posta;
         form.runOnUiThread(new Runnable(){ public void run(){ KonumSonucu(lat,lon,fa,fs,fu,fp); }});
-      } catch(final Exception e) { form.runOnUiThread(new Runnable(){ public void run(){ KonumHatasi(e.getMessage()); }}); }
+      } catch(final Exception e) { /* Konum alinamadi: kullanilmayan hata olayi kaldirildi */ }
     }}).start();
   }
   @SimpleEvent public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
     EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
   }
-  @SimpleEvent public void KonumHatasi(String hata) { EventDispatcher.dispatchEvent(this, "KonumHatasi", hata); }
 
   @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
   public void IPKonumunuSorgula() {
