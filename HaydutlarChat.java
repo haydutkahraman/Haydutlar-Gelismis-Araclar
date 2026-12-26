@@ -2364,5 +2364,84 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     MessageDigest md=MessageDigest.getInstance("SHA-256");InputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;try{while((n=in.read(b))!=-1)md.update(b,0,n);}finally{in.close();}return hexDizisi(md.digest());
     }catch(Exception e){return "";}}
 
-}
 
+  // GERCEK CIHAZLAR ARASI TASIMA: NFC ile onaylanmis ortak anahtar + ayni yerel ag TCP.
+  private volatile java.net.ServerSocket cihazAktarimSunucusu;
+  private volatile boolean cihazAktarimSunucusuCalisiyor=false;
+  private static final long CIHAZ_AKTARIM_MAKS=64L*1024L*1024L;
+
+  private void aktarimOlay(final boolean ok,final String mesaj,final String yol,final long bayt){
+    form.runOnUiThread(new Runnable(){public void run(){CihazlarArasiAktarimSonucu(ok,mesaj,yol,bayt);}});
+  }
+  private static String sha256Hex(byte[] b)throws Exception{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b));}
+
+  @SimpleFunction(description="NFC ile onaylanmis cihazla ayni Wi-Fi/LAN uzerinden guvenli TCP dosya alicisini baslatir. Port 1024-65535; hedef yol uygulama dosya alanina gorelidir")
+  public boolean CihazlarArasiSunucuyuBaslat(final int port,final String hedefGoreliYol){
+    if(port<1024||port>65535||hedefGoreliYol==null||hedefGoreliYol.trim().length()==0||!kayit.getBoolean("nfc_peer_approved",false))return false;
+    try{
+      if(cihazAktarimSunucusu!=null)cihazAktarimSunucusu.close();
+      final java.net.ServerSocket server=new java.net.ServerSocket();server.setReuseAddress(true);
+      server.bind(new java.net.InetSocketAddress(port),1);server.setSoTimeout(120000);
+      cihazAktarimSunucusu=server;cihazAktarimSunucusuCalisiyor=true;
+      new Thread(new Runnable(){public void run(){
+        boolean ok=false;String message="Aktarim basarisiz";long size=0;
+        try{
+          java.net.Socket socket=server.accept();socket.setSoTimeout(120000);
+          DataInputStream in=new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+          if(!"HCHAT-FILE-1".equals(in.readUTF()))throw new IOException("Protokol uyusmuyor");
+          long plainLen=in.readLong();String expected=in.readUTF();int ivLen=in.readInt();
+          if(plainLen<0||plainLen>CIHAZ_AKTARIM_MAKS||ivLen!=12||!expected.matches("[A-F0-9]{64}"))throw new IOException("Gecersiz aktarim basligi");
+          byte[] iv=new byte[ivLen];in.readFully(iv);long encLen=in.readLong();
+          if(encLen<16||encLen>CIHAZ_AKTARIM_MAKS+32)throw new IOException("Sifreli veri boyutu gecersiz");
+          byte[] encrypted=new byte[(int)encLen];int off=0;
+          while(off<encrypted.length){int n=in.read(encrypted,off,Math.min(8192,encrypted.length-off));if(n<0)throw new EOFException("Aktarim yarim kaldi");off+=n;kayit.edit().putInt("aktarimYuzdesi",(int)(off*100L/encrypted.length)).apply();}
+          byte[] key=nfcOrtakAnahtariniCoz(),plain;
+          try{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));plain=c.doFinal(encrypted);}
+          finally{Arrays.fill(key,(byte)0);Arrays.fill(encrypted,(byte)0);}
+          if(plain.length!=plainLen||!sha256Hex(plain).equals(expected))throw new SecurityException("SHA-256 veya uzunluk dogrulamasi basarisiz");
+          File dst=guvenliDosya(hedefGoreliYol);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("Hedef klasor olusturulamadi");
+          FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.flush();out.getFD().sync();}finally{out.close();Arrays.fill(plain,(byte)0);}
+          size=plainLen;ok=true;message="Sifreli aktarim alindi ve SHA-256 dogrulandi";kayit.edit().putInt("aktarimYuzdesi",100).apply();socket.close();
+        }catch(Exception e){message="Aktarim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
+        finally{cihazAktarimSunucusuCalisiyor=false;try{server.close();}catch(Exception ignored){}cihazAktarimSunucusu=null;aktarimOlay(ok,message,ok?hedefGoreliYol:"",size);}
+      }},"Haydutlar-Cihaz-Alici").start();return true;
+    }catch(Exception e){cihazAktarimSunucusuCalisiyor=false;return false;}
+  }
+
+  @SimpleFunction(description="NFC ile onaylanmis diger cihaza ayni Wi-Fi/LAN uzerinden dosyayi AES-256-GCM sifreleyerek gonderir; hedef IP ve port alici cihazdan alinmalidir")
+  public boolean CihazlarArasiDosyaGonder(final String hedefIP,final int port,final String kaynakGoreliYol){
+    if(hedefIP==null||port<1024||port>65535||!kayit.getBoolean("nfc_peer_approved",false))return false;
+    try{
+      final File src=guvenliDosya(kaynakGoreliYol);if(!src.isFile()||src.length()>CIHAZ_AKTARIM_MAKS)return false;
+      new Thread(new Runnable(){public void run(){
+        boolean ok=false;String msg="Aktarim basarisiz";long size=0;
+        try{
+          byte[] plain=dosyaOkuSinirli(src,CIHAZ_AKTARIM_MAKS).getBytes("UTF-8");
+          // Ikili dosyalari metin olarak degistirmeden oku.
+          ByteArrayOutputStream raw=new ByteArrayOutputStream();InputStream fin=new FileInputStream(src);
+          try{kopyalaSinirli(fin,raw,CIHAZ_AKTARIM_MAKS);}finally{fin.close();}plain=raw.toByteArray();
+          String hash=sha256Hex(plain);byte[] key=nfcOrtakAnahtariniCoz(),encrypted,iv;
+          try{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=c.getIV();encrypted=c.doFinal(plain);}
+          finally{Arrays.fill(key,(byte)0);}
+          java.net.Socket socket=new java.net.Socket();socket.connect(new java.net.InetSocketAddress(hedefIP,port),15000);socket.setSoTimeout(120000);
+          DataOutputStream out=new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+          out.writeUTF("HCHAT-FILE-1");out.writeLong(plain.length);out.writeUTF(hash);out.writeInt(iv.length);out.write(iv);out.writeLong(encrypted.length);
+          int off=0;while(off<encrypted.length){int n=Math.min(8192,encrypted.length-off);out.write(encrypted,off,n);off+=n;kayit.edit().putInt("aktarimYuzdesi",(int)(off*100L/encrypted.length)).apply();}
+          out.flush();socket.shutdownOutput();socket.close();size=plain.length;ok=true;msg="Dosya sifreli olarak gonderildi; alici SHA-256 dogrulamasi bekleniyor";
+          Arrays.fill(plain,(byte)0);Arrays.fill(encrypted,(byte)0);
+        }catch(Exception e){msg="Gonderim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
+        aktarimOlay(ok,msg,hedefIP+":"+port,size);
+      }},"Haydutlar-Cihaz-Gonderici").start();return true;
+    }catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Calisan cihazlar arasi TCP aktarim sunucusunu durdurur")
+  public boolean CihazlarArasiSunucuyuDurdur(){
+    cihazAktarimSunucusuCalisiyor=false;try{if(cihazAktarimSunucusu!=null)cihazAktarimSunucusu.close();cihazAktarimSunucusu=null;return true;}catch(Exception e){return false;}
+  }
+  @SimpleEvent(description="Gercek cihazlar arasi sifreli dosya aktariminin sonucunu bildirir")
+  public void CihazlarArasiAktarimSonucu(boolean basarili,String mesaj,String yol,long bayt){
+    EventDispatcher.dispatchEvent(this,"CihazlarArasiAktarimSonucu",basarili,mesaj,yol,bayt);
+  }
+
+
+}
