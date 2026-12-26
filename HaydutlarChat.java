@@ -1061,6 +1061,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
   }
 
+  @SimpleFunction(description = "Cihazin yerel IP adresini getirir")
+  public String YerelIPGetir() {
+    String ipv6 = "";
+    try {
+      java.util.Enumeration<java.net.NetworkInterface> arayuzler = java.net.NetworkInterface.getNetworkInterfaces();
+      while (arayuzler != null && arayuzler.hasMoreElements()) {
+        java.net.NetworkInterface arayuz = arayuzler.nextElement();
+        if (!arayuz.isUp() || arayuz.isLoopback()) continue;
+        java.util.Enumeration<java.net.InetAddress> adresler = arayuz.getInetAddresses();
+        while (adresler.hasMoreElements()) {
+          java.net.InetAddress adres = adresler.nextElement();
+          if (adres.isLoopbackAddress() || adres.isLinkLocalAddress()) continue;
+          String metin = adres.getHostAddress();
+          if (adres instanceof java.net.Inet4Address) return metin;
+          if (adres instanceof java.net.Inet6Address && metin.indexOf("%") >= 0) metin = metin.substring(0, metin.indexOf("%"));
+          if (ipv6.length() == 0) ipv6 = metin;
+        }
+      }
+    } catch (Exception e) { android.util.Log.e("HaydutlarChat", "Yerel IP okunamadi", e); }
+    return ipv6;
+  }
   @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
   public void IPKonumunuSorgula() {
     new Thread(new Runnable(){ public void run(){
