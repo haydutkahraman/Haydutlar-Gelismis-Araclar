@@ -257,6 +257,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
   }
 
+  @SimpleFunction(description = "Iki mesajin Unix milisaniye zaman damgasi arasindaki farki milisaniye olarak verir")
+  public long IkiMesajArasiSure(long oncekiMesajZamaniUnixMs, long sonrakiMesajZamaniUnixMs) {
+    if (oncekiMesajZamaniUnixMs <= 0 || sonrakiMesajZamaniUnixMs <= 0) return 0;
+    return Math.abs(sonrakiMesajZamaniUnixMs - oncekiMesajZamaniUnixMs);
+  }
+
+  @SimpleFunction(description = "Iki mesaj arasindaki sureyi gun saat dakika saniye olarak verir")
+  public String IkiMesajArasiSureyiYaz(long oncekiMesajZamaniUnixMs, long sonrakiMesajZamaniUnixMs) {
+    long saniye = IkiMesajArasiSure(oncekiMesajZamaniUnixMs, sonrakiMesajZamaniUnixMs) / 1000L;
+    long gun = saniye / 86400L; saniye %= 86400L;
+    long saat = saniye / 3600L; saniye %= 3600L;
+    long dakika = saniye / 60L; saniye %= 60L;
+    return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
+  }
+
   @SimpleFunction(description = "Bayti uygun B, KB, MB, GB veya TB biriminde yazar")
   public String VeriBicimlendir(long bayt) {
     if (bayt < 0) return bayt + " B";
