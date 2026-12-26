@@ -58,8 +58,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final Context context;
   private final SharedPreferences kayit;
   private final SecureRandom rastgele = new SecureRandom();
+  private static final long MAKS_YEDEK_GIRIS_BAYT = 128L * 1024L * 1024L;
+  private static final long MAKS_YEDEK_KAYIT_BAYT = 64L * 1024L * 1024L;
+  private static final long MAKS_YEDEK_TOPLAM_ACILMIS_BAYT = 128L * 1024L * 1024L;
   private int resimKodu;
-  private int resimModu = 1;
   private int yedekKodu;
   private int yedekIslem = 0;
   private String bekleyenYedek = "";
@@ -558,7 +560,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.setType("image/*");
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, coklu);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      resimModu = coklu ? 2 : 1;
       form.startActivityForResult(i, resimKodu);
     } catch (Exception e) {
       android.util.Log.e("HaydutlarChat", "Resim secici acilamadi", e);
@@ -621,7 +622,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             InputStream giris = context.getContentResolver().openInputStream(hedefUri);
             if (giris == null) throw new IOException("Yedek dosyasi okunamadi");
             ByteArrayOutputStream tampon = new ByteArrayOutputStream();
-            try { kopyala(giris, tampon); } finally { giris.close(); }
+            try { kopyalaSinirli(giris, tampon, MAKS_YEDEK_GIRIS_BAYT); } finally { giris.close(); }
             byte[] d = tampon.toByteArray();
             byte[] imza = "HCHAT01".getBytes("UTF-8");
             if (d.length < 35 || !Arrays.equals(imza, Arrays.copyOfRange(d,0,7)))
@@ -633,7 +634,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             durumBildir(true, "Yedek dosyasi acildi", metin);
           }
         } catch (Exception e) {
-          durumBildir(false, "Yedekleme/geri yukleme hatasi: " + e.getMessage(), null);
+          String hata = e instanceof javax.crypto.AEADBadTagException
+              ? "Parola yanlis veya yedek dosyasi bozuk."
+              : "Yedekleme/geri yukleme hatasi: " + e.getMessage();
+          durumBildir(false, hata, null);
         }
       }}).start();
       return;
@@ -671,8 +675,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               try { if (cikis != null) cikis.close(); } catch (Exception ignored) {}
             }
             yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
-            resimBilgisiniBildir(uri.toString(), hedef.getAbsolutePath());
           }
+          // Once tum kopyalama islemleri basarili olsun; sonra metadata olaylarini yayinla.
+          for (int n = 0; n < yollar.size(); n++) resimBilgisiniBildir(uriler.get(n), yollar.get(n));
           final org.json.JSONArray yolJson = new org.json.JSONArray();
           final org.json.JSONArray uriJson = new org.json.JSONArray();
           for (String yol : yollar) yolJson.put(yol);
@@ -731,29 +736,55 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "En az ve en cok dahil rastgele tam sayi")
   public int RastgeleSayi(int enAz, int enCok) {
     long alt = Math.min(enAz, enCok), ust = Math.max(enAz, enCok);
-    return (int) (alt + (long) (rastgele.nextDouble() * (ust - alt + 1)));
+    long aralik = ust - alt + 1L;
+    long maske = aralik - 1L;
+    long rastgeleDeger = rastgele.nextLong() >>> 1;
+    if ((aralik & maske) == 0L) {
+      rastgeleDeger &= maske;
+    } else {
+      long aday = rastgeleDeger;
+      while (aday + maske - (rastgeleDeger = aday % aralik) < 0L) {
+        aday = rastgele.nextLong() >>> 1;
+      }
+    }
+    return (int)(alt + rastgeleDeger);
   }
 
   private Cipher sifreci(int mod, String parola, byte[] tuz, byte[] iv) throws Exception {
-    byte[] anahtar = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
-        .generateSecret(new PBEKeySpec(parola.toCharArray(), tuz, 150000, 256)).getEncoded();
-    Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-    c.init(mod, new SecretKeySpec(anahtar, "AES"), new GCMParameterSpec(128, iv));
-    return c;
+    char[] parolaKarakterleri = parola.toCharArray();
+    PBEKeySpec anahtarSpec = new PBEKeySpec(parolaKarakterleri, tuz, 150000, 256);
+    byte[] anahtar = null;
+    try {
+      anahtar = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
+          .generateSecret(anahtarSpec).getEncoded();
+      Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+      c.init(mod, new SecretKeySpec(anahtar, "AES"), new GCMParameterSpec(128, iv));
+      return c;
+    } finally {
+      anahtarSpec.clearPassword();
+      Arrays.fill(parolaKarakterleri, '\\0');
+      if (anahtar != null) Arrays.fill(anahtar, (byte)0);
+    }
   }
 
   private byte[] yedekZipOlustur(String mesajlar) throws Exception {
+    byte[] txt = (mesajlar == null ? "" : mesajlar).getBytes("UTF-8");
+    if (txt.length > MAKS_YEDEK_KAYIT_BAYT)
+      throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
     ByteArrayOutputStream tampon = new ByteArrayOutputStream();
     ZipOutputStream zip = new ZipOutputStream(tampon);
     try {
       zip.putNextEntry(new ZipEntry("Haydutlar Chat.txt"));
-      zip.write(mesajlar.getBytes("UTF-8"));
+      zip.write(txt);
       zip.closeEntry();
       String json;
-      try { json = new org.json.JSONTokener(mesajlar).nextValue().toString(); }
-      catch (Exception e) { json = new JSONObject().put("mesajlar", mesajlar).toString(); }
+      try { json = new org.json.JSONTokener(mesajlar == null ? "" : mesajlar).nextValue().toString(); }
+      catch (Exception e) { json = new JSONObject().put("mesajlar", mesajlar == null ? "" : mesajlar).toString(); }
+      byte[] jsonBayt = json.getBytes("UTF-8");
+      if (jsonBayt.length > MAKS_YEDEK_KAYIT_BAYT)
+        throw new IOException("JSON yedegi 64 MB sinirini asiyor");
       zip.putNextEntry(new ZipEntry("Haydutlar Chat.json"));
-      zip.write(json.getBytes("UTF-8"));
+      zip.write(jsonBayt);
       zip.closeEntry();
     } finally { zip.close(); }
     return tampon.toByteArray();
@@ -762,11 +793,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String yedekZipOku(byte[] arsiv) throws Exception {
     ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
     String txt = null, json = null;
+    long toplamAcilan = 0;
     try {
       ZipEntry entry;
       while ((entry = zip.getNextEntry()) != null) {
         ByteArrayOutputStream veri = new ByteArrayOutputStream();
-        kopyala(zip, veri);
+        toplamAcilan += kopyalaSinirli(zip, veri, MAKS_YEDEK_KAYIT_BAYT);
+        if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
+          throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
         String ad = entry.getName();
         if ("Haydutlar Chat.txt".equals(ad)) txt = new String(veri.toByteArray(), "UTF-8");
         else if ("Haydutlar Chat.json".equals(ad)) json = new String(veri.toByteArray(), "UTF-8");
@@ -794,7 +828,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
         String ad = URLUtil.guessFileName(adres, c.getHeaderField("Content-Disposition"), c.getContentType());
         if (ad == null) ad = "";
-        ad = ad.replace('/', '_').replace('\\', '_').replace(':', '_').trim();
+        ad = ad.replace('/', '_').replace('\\', '_').replace(':', '_')
+            .replace('*', '_').replace('?', '_').replace('"', '_')
+            .replace('<', '_').replace('>', '_').replace('|', '_').trim();
         if (ad.length() == 0 || ".".equals(ad) || "..".equals(ad)) ad = "indirilen_dosya";
         tmp = File.createTempFile("haydut_indir_", ".tmp", context.getCacheDir());
         InputStream in = c.getInputStream();
@@ -1264,6 +1300,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     byte[] b = new byte[8192];
     int n;
     while ((n = giris.read(b)) != -1) cikis.write(b, 0, n);
+  }
+
+  private static long kopyalaSinirli(InputStream giris, OutputStream cikis, long sinir) throws IOException {
+    byte[] b = new byte[8192];
+    long toplam = 0;
+    int n;
+    while ((n = giris.read(b)) != -1) {
+      toplam += n;
+      if (toplam > sinir) throw new IOException("Dosya izin verilen boyut sinirini asiyor");
+      cikis.write(b, 0, n);
+    }
+    return toplam;
   }
 }
 
