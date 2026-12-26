@@ -1321,6 +1321,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String hata = "";
       if (fIp.length() == 0) {
         hata = "IP konum servislerinden veri alinamadi. " + hata1 + " " + hata2;
+      } else if (fUlke.length() == 0 || fKod.length() == 0 || fSehir.length() == 0 ||
+          fBolge.length() == 0 || fOrg.length() == 0 || fSaat.length() == 0) {
+        hata = "IP adresi bulundu; bazi konum alanlari servis tarafindan saglanmadi veya gizlendi.";
       }
       final String fHata = hata;
       form.runOnUiThread(new Runnable(){ public void run(){
