@@ -62,7 +62,7 @@ HTTP/HTTPS adresinden dosyayı indirir ve Android'in sistem kaydetme penceresini
 - `MesajlariYedekle` → `YedekDurumu`
 - `YedegiGeriYukle` → `YedekGeriYuklendi` ve `YedekDurumu`
 
-Tek `.hcb` dosyası içinde `Haydutlar Chat.txt` ve `Haydutlar Chat.json` içerikleri ZIP olarak saklanır ve AES/GCM ile şifrelenir. Geri yükleme açılan mesaj metnini olaya verir; uygulamanın kendi mesaj deposuna otomatik yazmaz. Uygulama, gelen veriyi kendi JSON şemasına göre doğrulayıp kontrollü biçimde kaydetmelidir. Bu özellik Signal Protocol tabanlı uçtan uca sohbet şifrelemesi değildir.
+Tek `.hcb` dosyası içinde `Haydutlar Chat.txt` ve `Haydutlar Chat.json` içerikleri ZIP olarak saklanır ve AES/GCM ile şifrelenir. TXT ve JSON içeriklerinin her biri için 64 MB, açılmış toplam arşiv için 128 MB sınırı uygulanır; aşırı büyük veya sıkıştırılmış kötü amaçlı arşivlerin belleği tüketmesi engellenir. Yanlış parola ile bozuk dosya için ayrı açıklama döndürülür. Geri yükleme açılan mesaj metnini olaya verir; uygulamanın kendi mesaj deposuna otomatik yazmaz. Uygulama, gelen veriyi kendi JSON şemasına göre doğrulayıp kontrollü biçimde kaydetmelidir. Bu özellik Signal Protocol tabanlı uçtan uca sohbet şifrelemesi değildir.
 
 ### 7. Profil avatarı ve renkleri
 - `ProfilBasHarfiGetir`
