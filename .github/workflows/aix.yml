@@ -107,7 +107,15 @@ jobs:
               "OtomatikYedeklemeVerisiniGuncelle", "OtomatikYedeklemeIceriginiGetir",
               "OtomatikYedeklemeSonDosyaYolunuGetir", "OtomatikYedeklemeSonZamaniniGetir",
               "TemaTercihiniAyarla", "TemaTercihiniGetir",
-              "UnixZamanDamgasiniMilisaniyeYap", "UnixZamanDamgasiniTarihSaatYap",
+              "AnahtariRoteEt", "GuncelAnahtarSurumunuGetir", "AnahtarYedeklemePaketiOlustur", "AnahtarYedegindenGeriYukle",
+              "CihazGuvenlikPuaniniGetir", "GuvenliOturumBaslat", "GuvenliOturumlariGetir", "GuvenliOturumuSonlandir",
+              "TumGuvenliOturumlariSonlandir", "VeriSHA256Dogrula", "TekKullanimlikAnahtarOlustur",
+              "TekKullanimlikSifreleVeSil", "GuvenliDosyaVeAnahtarSil",
+              "OtomatikYedeklemeTakvimiAyarla", "OtomatikYedeklemeDegisiklikVarsaGuncelle",
+              "OtomatikYedekVerisiniSikistir", "OtomatikYedekVerisiniAc", "OtomatikYedekleriKarsilastir",
+              "OtomatikYedeklemeGeriYuklemeOnizle", "OtomatikYedeklemeGeriYuklemeIceriginiGetir",
+              "OtomatikYedegiDisariAktar", "OtomatikYedeklemeSonDegisiklikZamani", "OtomatikYedeklemeVeriOzetiniGetir",
+              "UnixZamanDamgasiniMilisaniyeYap, "UnixZamanDamgasiniTarihSaatYap",
               "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
           ]
           event_order = [
