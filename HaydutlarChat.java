@@ -1961,5 +1961,71 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"TemaTercihiDegisti",tema,basarili,mesaj);
   }
 
+
+  // BAGIMSIZ UNIX ZAMAN DAMGASI DONUSTURME MODULU.
+  // Mevcut Sure* ve IkiMesaj* bloklarina dokunmaz; farkli adlarla sunulur.
+  @SimpleFunction(description="Unix zaman damgasini milisaniye cinsinden verir; negatif veya gecersiz degerde -1")
+  public long UnixZamanDamgasiniMilisaniyeYap(String zamanDamgasi, boolean saniyeMi) {
+    try {
+      if (zamanDamgasi == null || !zamanDamgasi.trim().matches("-?[0-9]{1,19}")) return -1L;
+      long v = Long.parseLong(zamanDamgasi.trim());
+      if (saniyeMi) {
+        if (v > Long.MAX_VALUE / 1000L || v < Long.MIN_VALUE / 1000L) return -1L;
+        v *= 1000L;
+      }
+      return v;
+    } catch (Exception e) { return -1L; }
+  }
+
+  @SimpleFunction(description="Unix zaman damgasini belirtilen saat diliminde tarih-saat metnine cevirir. Birim saniye veya milisaniye")
+  public String UnixZamanDamgasiniTarihSaatYap(String zamanDamgasi, boolean saniyeMi, String saatDilimi, String desen) {
+    try {
+      long ms = UnixZamanDamgasiniMilisaniyeYap(zamanDamgasi, saniyeMi);
+      if (ms == -1L) return "";
+      TimeZone tz = (saatDilimi == null || saatDilimi.trim().length() == 0)
+          ? TimeZone.getDefault() : TimeZone.getTimeZone(saatDilimi.trim());
+      if (saatDilimi != null && saatDilimi.trim().length() > 0 &&
+          "GMT".equals(tz.getID()) && !"GMT".equalsIgnoreCase(saatDilimi.trim()) &&
+          !"UTC".equalsIgnoreCase(saatDilimi.trim())) return "";
+      String pattern = (desen == null || desen.trim().length() == 0) ? "yyyy-MM-dd HH:mm:ss" : desen.trim();
+      java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat(pattern, Locale.ROOT);
+      sdf.setLenient(false); sdf.setTimeZone(tz);
+      return sdf.format(new Date(ms));
+    } catch (Exception e) { return ""; }
+  }
+
+  @SimpleFunction(description="Tarih-saat metnini Unix zaman damgasina cevirir. SaniyeMi true ise saniye, false ise milisaniye dondurur")
+  public long TarihSaattenUnixZamanDamgasiYap(String tarihSaat, String desen, String saatDilimi, boolean saniyeMi) {
+    try {
+      if (tarihSaat == null || tarihSaat.trim().length() == 0) return -1L;
+      String pattern = (desen == null || desen.trim().length() == 0) ? "yyyy-MM-dd HH:mm:ss" : desen.trim();
+      TimeZone tz = (saatDilimi == null || saatDilimi.trim().length() == 0)
+          ? TimeZone.getDefault() : TimeZone.getTimeZone(saatDilimi.trim());
+      if (saatDilimi != null && saatDilimi.trim().length() > 0 &&
+          "GMT".equals(tz.getID()) && !"GMT".equalsIgnoreCase(saatDilimi.trim()) &&
+          !"UTC".equalsIgnoreCase(saatDilimi.trim())) return -1L;
+      java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat(pattern, Locale.ROOT);
+      sdf.setLenient(false); sdf.setTimeZone(tz);
+      java.text.ParsePosition pp = new java.text.ParsePosition(0);
+      Date d = sdf.parse(tarihSaat.trim(), pp);
+      if (d == null || pp.getIndex() != tarihSaat.trim().length()) return -1L;
+      long ms = d.getTime();
+      return saniyeMi ? Math.floorDiv(ms, 1000L) : ms;
+    } catch (Exception e) { return -1L; }
+  }
+
+  @SimpleFunction(description="Cihazda tanimli saat dilimi kimligini verir; ornek Europe/Istanbul")
+  public String VarsayilanSaatDiliminiGetir() {
+    try { return TimeZone.getDefault().getID(); } catch (Exception e) { return "UTC"; }
+  }
+
+  @SimpleFunction(description="Verilen saat dilimi kimliginin desteklenip desteklenmedigini kontrol eder")
+  public boolean SaatDilimiGecerliMi(String saatDilimi) {
+    if (saatDilimi == null || saatDilimi.trim().length() == 0) return false;
+    String id = saatDilimi.trim();
+    for (String mevcut : TimeZone.getAvailableIDs()) if (mevcut.equals(id)) return true;
+    return "UTC".equalsIgnoreCase(id) || "GMT".equalsIgnoreCase(id);
+  }
+
 }
 
