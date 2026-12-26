@@ -1,0 +1,4 @@
+version: '6.0.0'
+min_sdk: 21
+homepage: https://github.com/haydutkahraman/Haydutlar-Gelismis-Araclar
+license: https://www.apache.org/licenses/LICENSE-2.0
