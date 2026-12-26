@@ -2124,7 +2124,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return 0;}
   }
   @SimpleFunction(description="Bir verinin SHA-256 ozetini hesaplar")
-  public String VeriSHA256Dogrula(String veri,String beklenenSHA256){
+  public boolean VeriSHA256Dogrula(String veri,String beklenenSHA256){
     try {String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest((veri==null?"":veri).getBytes("UTF-8")));
       return actual.equalsIgnoreCase(beklenenSHA256==null?"":beklenenSHA256.trim());}catch(Exception e){return false;}
   }
