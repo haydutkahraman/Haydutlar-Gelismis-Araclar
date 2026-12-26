@@ -118,6 +118,8 @@ jobs:
               "CihazlarArasiBaglantiDurumuGetir", "OrtakSifreliOturumBaslat", "OrtakSifreliOturumDurumunuGetir",
               "OrtakSifreliOturumuKapat", "CihazlarArasiAktarimYuzdesiAyarla", "CihazlarArasiAktarimYuzdesiniGetir",
               "CihazlarArasiAktarimTamamlandiDogrula",
+              "OtomatikYedeklemeArtimliYedekOlustur", "OtomatikYedeklemeArtimliYedegiGeriKur",
+              "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
               "UnixZamanDamgasiniMilisaniyeYap, "UnixZamanDamgasiniTarihSaatYap",
               "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
           ]
