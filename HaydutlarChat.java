@@ -245,6 +245,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   @SimpleFunction(description = "Durumun paylasildigi Unix milisaniye zamanindan beri gecen sureyi milisaniye olarak verir")
+  @SimpleFunction(description = "Baslangic zamanina sure ekleyerek bitis zamanini Unix milisaniye olarak hesaplar. Uygulama kapali olsa da sonuc degismez.")
+  public long SureBitisZamaniHesapla(long baslangicUnixMs, long sureMilisaniye) {
+    if (baslangicUnixMs <= 0 || sureMilisaniye < 0) return 0;
+    if (Long.MAX_VALUE - baslangicUnixMs < sureMilisaniye) return Long.MAX_VALUE;
+    return baslangicUnixMs + sureMilisaniye;
+  }
+
+  @SimpleFunction(description = "Kaydedilmis bitis zamanina gore sure doldu mu kontrol eder. Uygulama tekrar acildiginda da dogru sonucu verir.")
+  public boolean SureDolduMu(long bitisUnixMs) {
+    return bitisUnixMs > 0 && System.currentTimeMillis() >= bitisUnixMs;
+  }
+
+  @SimpleFunction(description = "Kaydedilmis bitis zamanina gore kalan sureyi milisaniye olarak verir. Sure dolduysa sifir verir.")
+  public long KalanSureMilisaniye(long bitisUnixMs) {
+    if (bitisUnixMs <= 0) return 0;
+    return Math.max(0L, bitisUnixMs - System.currentTimeMillis());
+  }
+
+  @SimpleFunction(description = "Kaydedilmis bitis zamanina gore kalan sureyi gun saat dakika saniye olarak yazar.")
+  public String KalanSureyiYaz(long bitisUnixMs) {
+    long saniye = KalanSureMilisaniye(bitisUnixMs) / 1000L;
+    long gun = saniye / 86400L; saniye %= 86400L;
+    long saat = saniye / 3600L; saniye %= 3600L;
+    long dakika = saniye / 60L; saniye %= 60L;
+    return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
+  }
+
   public long DurumdanGecenSure(long paylasimZamaniUnixMs) {
     return paylasimZamaniUnixMs <= 0 ? 0 : Math.max(0, System.currentTimeMillis() - paylasimZamaniUnixMs);
   }
