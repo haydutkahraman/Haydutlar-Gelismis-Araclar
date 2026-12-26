@@ -1797,6 +1797,36 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",basarili,mesaj,dosyaYolu,zaman);
   }
 
+
+  private static String autoCrypto(Context c,String input,boolean encrypt)throws Exception{
+    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+    if(!ks.containsAlias(AUTO_BACKUP_ALIAS))throw new SecurityException("Otomatik yedek anahtari bulunamadi");
+    javax.crypto.SecretKey key=(javax.crypto.SecretKey)ks.getKey(AUTO_BACKUP_ALIAS,null);
+    if(encrypt){Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,key);JSONObject j=new JSONObject();
+      j.put("v",1);j.put("iv",android.util.Base64.encodeToString(cp.getIV(),2));
+      j.put("data",android.util.Base64.encodeToString(cp.doFinal(input.getBytes("UTF-8")),2));return j.toString();}
+    JSONObject j=new JSONObject(input);Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
+    cp.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),2)));
+    return new String(cp.doFinal(android.util.Base64.decode(j.getString("data"),2)),"UTF-8");
+  }
+  private static String autoDeltaOlustur(Context c,String veri)throws Exception{
+    byte[] all=veri.getBytes("UTF-8");if(all.length>64L*1024L*1024L)throw new IOException("Yedek 64 MB sinirini asti");
+    int chunk=65536;File root=new File(c.getFilesDir(),"haydutlar_auto_chunks"),dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+    if(!root.exists()&&!root.mkdirs())throw new IOException("Parca klasoru olusturulamadi");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("Yedek klasoru olusturulamadi");
+    JSONArray refs=new JSONArray();
+    for(int off=0;off<all.length;off+=chunk){byte[] part=Arrays.copyOfRange(all,off,Math.min(all.length,off+chunk));
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,hash+".chunk");
+      if(!f.isFile()){String enc=autoCrypto(c,android.util.Base64.encodeToString(part,2),true);
+        FileOutputStream out=new FileOutputStream(f);try{out.write(enc.getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}}
+      refs.put(hash);Arrays.fill(part,(byte)0);
+    }
+    JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
+    m.put("chunkSize",chunk);m.put("totalBytes",all.length);m.put("chunkCount",refs.length());m.put("chunks",refs);
+    File outFile=new File(dir,"otomatik_artimli_"+System.currentTimeMillis()+".hca");FileOutputStream out=new FileOutputStream(outFile);
+    try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return outFile.getAbsolutePath();
+  }
+
   public static class OtomatikYedekServisi extends JobService {
     @Override public boolean onStartJob(final JobParameters params) {
       new Thread(new Runnable(){ public void run(){
@@ -1805,15 +1835,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false; String msg=""; String path=""; long now=System.currentTimeMillis();
         try {
           if(!p.getBoolean("enabled",false) || !p.contains("payload")) throw new IllegalStateException("Gorev etkin degil");
-          File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
-          if(!dir.exists() && !dir.mkdirs()) throw new IOException("Yedek klasoru olusturulamadi");
-          String name="otomatik_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date(now))+".hca";
-          File out=new File(dir,name);
-          JSONObject j=new JSONObject(); j.put("format","HAYDUTLAR-AUTO-1"); j.put("version",1);
-          j.put("timestamp",now); j.put("payload",p.getString("payload",""));
-          FileOutputStream fos=new FileOutputStream(out);
-          try { fos.write(j.toString().getBytes("UTF-8")); fos.flush(); fos.getFD().sync(); } finally { fos.close(); }
-          path=out.getAbsolutePath(); ok=true; msg="Otomatik yedek olusturuldu";
+          String plain=autoCrypto(c,p.getString("payload",""),false);
+          String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
+          if(hash.equals(p.getString("lastScheduledHash",""))){
+            path=p.getString("lastPath","");ok=true;msg="Veri degismedi; yeni artimli yedek olusturulmadi";
+          }else{
+            path=autoDeltaOlustur(c,plain);
+            p.edit().putString("lastScheduledHash",hash).apply();
+            ok=path.length()>0;msg=ok?"Otomatik artimli .hca yedek olusturuldu":"Artimli yedek olusturulamadi";
+          }
         } catch(Exception e) { msg="Otomatik yedek basarisiz: "+e.getMessage(); }
         try {
           JSONArray hist=new JSONArray(p.getString("history","[]")); JSONObject rec=new JSONObject();
@@ -2416,9 +2446,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable(){public void run(){
         boolean ok=false;String msg="Aktarim basarisiz";long size=0;
         try{
-          byte[] plain=dosyaOkuSinirli(src,CIHAZ_AKTARIM_MAKS).getBytes("UTF-8");
           // Ikili dosyalari metin olarak degistirmeden oku.
-          ByteArrayOutputStream raw=new ByteArrayOutputStream();InputStream fin=new FileInputStream(src);
+          byte[] plain;ByteArrayOutputStream raw=new ByteArrayOutputStream();InputStream fin=new FileInputStream(src);
           try{kopyalaSinirli(fin,raw,CIHAZ_AKTARIM_MAKS);}finally{fin.close();}plain=raw.toByteArray();
           String hash=sha256Hex(plain);byte[] key=nfcOrtakAnahtariniCoz(),encrypted,iv;
           try{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=c.getIV();encrypted=c.doFinal(plain);}
