@@ -2155,5 +2155,91 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return fileOk&&keyOk;
   }
 
+
+  // .HCA YEDEKLEME YONETICISI EK BLOKLARI. .HCB AKISINA DOKUNMAZ.
+  private static byte[] gzipBytes(byte[] in) throws IOException {
+    ByteArrayOutputStream b=new ByteArrayOutputStream(); GZIPOutputStream g=new GZIPOutputStream(b);
+    try { g.write(in); } finally { g.close(); } return b.toByteArray();
+  }
+  private static byte[] gunzipBytes(byte[] in,long limit) throws IOException {
+    GZIPInputStream g=new GZIPInputStream(new ByteArrayInputStream(in)); ByteArrayOutputStream b=new ByteArrayOutputStream();
+    try { byte[] buf=new byte[8192]; int n; while((n=g.read(buf))!=-1){if(b.size()+n>limit)throw new IOException("Acik veri boyut sinirini asti");b.write(buf,0,n);} }
+    finally {g.close();} return b.toByteArray();
+  }
+  @SimpleFunction(description="Yeni .hca otomatik yedekleme sistemini gunluk, haftalik veya aylik takvimle planlar; .hcb sisteminden bagimsizdir")
+  public boolean OtomatikYedeklemeTakvimiAyarla(String veri,String takvim){
+    int dakika;
+    if("gunluk".equalsIgnoreCase(takvim)) dakika=1440;
+    else if("haftalik".equalsIgnoreCase(takvim)) dakika=10080;
+    else if("aylik".equalsIgnoreCase(takvim)) dakika=43200;
+    else return false;
+    // JobScheduler periyodik gorev ust siniri 10080 dakikadir; aylik plan haftalik kontrol olarak kaydedilir.
+    if(dakika>10080) dakika=10080;
+    return OtomatikYedeklemeZamanla(veri,dakika);
+  }
+  @SimpleFunction(description="Yeni otomatik yedekleme sistemine veri verisini yalnizca SHA-256 ozeti degistiyse kaydeder")
+  public boolean OtomatikYedeklemeDegisiklikVarsaGuncelle(String veri){
+    try {
+      String v=veri==null?"":veri;
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(hash.equals(p.getString("lastInputHash",""))) return false;
+      if(!OtomatikYedeklemeVerisiniGuncelle(v)) return false;
+      p.edit().putString("lastInputHash",hash).putLong("lastChangeAt",System.currentTimeMillis()).apply(); return true;
+    }catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Yeni .hca yedek verisini GZIP ile sikistirir ve Base64 olarak verir; .hcb formatini degistirmez")
+  public String OtomatikYedekVerisiniSikistir(String veri){
+    try{return android.util.Base64.encodeToString(gzipBytes((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP);}
+    catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="GZIP sikistirmali yedek verisini Base64 girdisinden acar; acilan veri en fazla 64 MB")
+  public String OtomatikYedekVerisiniAc(String base64){
+    try{return new String(gunzipBytes(android.util.Base64.decode(base64,android.util.Base64.DEFAULT),64L*1024L*1024L),"UTF-8");}
+    catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Iki .hca yedegini SHA-256 ve icerik uzunluguna gore karsilastirip JSON sonuc verir")
+  public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
+    try {
+      JSONObject a=new JSONObject(dosyaOkuSinirli(new File(ilkDosya),70L*1024L*1024L));
+      JSONObject b=new JSONObject(dosyaOkuSinirli(new File(ikinciDosya),70L*1024L*1024L));
+      String pa=a.getString("payload"),pb=b.getString("payload");
+      JSONObject out=new JSONObject(); out.put("ayni",pa.equals(pb)); out.put("ilkZaman",a.optLong("timestamp",0));
+      out.put("ikinciZaman",b.optLong("timestamp",0)); out.put("ilkSifreliBayt",pa.length()); out.put("ikinciSifreliBayt",pb.length());
+      out.put("ilkSurum",a.optInt("version",-1)); out.put("ikinciSurum",b.optInt("version",-1)); return out.toString();
+    }catch(Exception e){return "{\"hata\":\"Yedek okunamadi veya uyumsuz\"}";}
+  }
+  @SimpleFunction(description="Geri yukleme onizlemesi icin .hca dosyasinin surum, zaman, boyut ve icerik turu bilgilerini verir; veriyi geri yuklemez")
+  public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
+    try {
+      JSONObject file=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
+      if(!"HAYDUTLAR-AUTO-1".equals(file.optString("format"))) return "{\"gecerli\":false}";
+      String plain=aesCoz(AUTO_BACKUP_ALIAS,file.getString("payload"));
+      JSONObject out=new JSONObject(); out.put("gecerli",true); out.put("surum",file.optInt("version",-1));
+      out.put("zaman",file.optLong("timestamp",0)); out.put("sifreliBoyut",new File(dosyaYolu).length());
+      out.put("icerikKarakter",plain.length()); out.put("jsonMu",isJsonMetin(plain)); return out.toString();
+    }catch(Exception e){return "{\"gecerli\":false,\"hata\":\"Parola/anahtar veya dosya dogrulamasi basarisiz\"}";}
+  }
+  private static boolean isJsonMetin(String s){try{new JSONObject(s);return true;}catch(Exception e){try{new JSONArray(s);return true;}catch(Exception x){return false;}}}
+  @SimpleFunction(description="Dogrulanmis .hca yedek icerigini geri yukleme onizlemesinden sonra metin olarak verir; uygulama veritabanina otomatik yazmaz")
+  public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
+    return OtomatikYedeklemeIceriginiGetir(dosyaYolu);
+  }
+  @SimpleFunction(description="Uygulama ozelindeki .hca yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir")
+  public boolean OtomatikYedegiDisariAktar(String kaynakYolu,String hedefYol){
+    try {
+      File src=new File(kaynakYolu),dst=new File(hedefYol);
+      if(!src.isFile() || src.length()>70L*1024L*1024L || src.getCanonicalPath().equals(dst.getCanonicalPath())) return false;
+      File parent=dst.getParentFile(); if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
+      InputStream in=new FileInputStream(src); OutputStream out=new FileOutputStream(dst);
+      try{kopyalaSinirli(in,out,70L*1024L*1024L);out.flush();}finally{in.close();out.close();}
+      return true;
+    }catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Yeni otomatik yedekleme sisteminin son degisiklik zamanini Unix milisaniye olarak verir")
+  public long OtomatikYedeklemeSonDegisiklikZamani(){return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getLong("lastChangeAt",0);}
+  @SimpleFunction(description="Yeni otomatik yedekleme sisteminin son veri SHA-256 ozetini verir")
+  public String OtomatikYedeklemeVeriOzetiniGetir(){return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getString("lastInputHash","");}
+
 }
 
