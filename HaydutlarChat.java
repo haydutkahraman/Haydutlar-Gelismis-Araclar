@@ -60,8 +60,12 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@DesignerComponent(version = 2, description = "Haydutlar Sohbet icin ag, bildirim, dosya, yedekleme, rehber, profil ve konum araclari",
+@DesignerComponent(version = 3, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
+@UsesXmls(xmls = {
+  @XmlElement(dir = "xml", name = "haydutlar_nfc_apdu.xml",
+    content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\\n<host-apdu-service xmlns:android=\"http://schemas.android.com/apk/res/android\" android:description=\"@string/app_name\" android:requireDeviceUnlock=\"true\">\\n  <aid-group android:description=\"@string/app_name\" android:category=\"other\">\\n    <aid-filter android:name=\"F0010203040506\" />\\n  </aid-group>\\n</host-apdu-service>")
+})
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED, android.permission.NFC")
 @com.google.appinventor.components.annotations.UsesServices(services = {
@@ -1887,6 +1891,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public boolean ProfilRenkPaletiUygula(String harf,int indeks) {
     int[] p=varsayilanProfilRenkleri(); if(harf==null||harf.trim().length()==0||indeks<0||indeks>=p.length) return false;
     kayit.edit().putInt(harfRenkAnahtari(harf),p[indeks]).apply(); return true;
+  }
+
+
+  @SimpleFunction(description="Otomatik yedek gorevinde saklanacak en son mesaj/veri goruntusunu gunceller; mevcut gorev araligi ve gecmis korunur")
+  public boolean OtomatikYedeklemeVerisiniGuncelle(String veri) {
+    try {
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(!p.contains("payload")) return false;
+      p.edit().putString("payload",aesSifrele(AUTO_BACKUP_ALIAS,veri==null?"":veri)).apply(); return true;
+    } catch(Exception e) { return false; }
+  }
+
+  @SimpleFunction(description="Otomatik .hca yedek dosyasindaki sifreli icerigi bu cihazin Keystore anahtariyla acar")
+  public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
+    try {
+      JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
+      if(!"HAYDUTLAR-AUTO-1".equals(j.optString("format")) || j.optInt("version",-1)!=1) return "";
+      return aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));
+    } catch(Exception e) { return ""; }
+  }
+
+  @SimpleFunction(description="Son basarili otomatik yedek dosyasinin uygulama ici tam yolunu verir")
+  public String OtomatikYedeklemeSonDosyaYolunuGetir() {
+    return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getString("lastPath","");
+  }
+
+  @SimpleFunction(description="Son basarili otomatik yedeklemenin Unix milisaniye zamanini verir")
+  public long OtomatikYedeklemeSonZamaniniGetir() {
+    return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getLong("lastTime",0);
+  }
+
+  @SimpleFunction(description="Uygulama tema tercihini sistem, acik veya koyu olarak kaydeder; Android 12+ cihazlarda uygulama gece modunu da ayarlar")
+  public boolean TemaTercihiniAyarla(String tema) {
+    if(tema==null) return false;
+    String t=tema.trim().toLowerCase(Locale.US);
+    if(!t.equals("sistem") && !t.equals("acik") && !t.equals("koyu")) return false;
+    kayit.edit().putString("uygulamaTemaTercihi",t).apply();
+    try {
+      if(Build.VERSION.SDK_INT>=31) {
+        android.app.UiModeManager ui=(android.app.UiModeManager)context.getSystemService(Context.UI_MODE_SERVICE);
+        if(ui!=null) {
+          int mode=t.equals("koyu")?android.app.UiModeManager.MODE_NIGHT_YES:
+            (t.equals("acik")?android.app.UiModeManager.MODE_NIGHT_NO:-1);
+          ui.setApplicationNightMode(mode);
+        }
+      }
+      TemaTercihiDegisti(t,true,"Tema tercihi kaydedildi");
+      if(form instanceof Activity) ((Activity)form).recreate();
+      return true;
+    } catch(Exception e) {
+      TemaTercihiDegisti(t,false,"Tercih kaydedildi ancak Android uygulama temasi bu surumde dogrudan degistirilemedi");
+      return Build.VERSION.SDK_INT<31;
+    }
+  }
+
+  @SimpleFunction(description="Uygulamanin kaydedilmis tema tercihini sistem, acik veya koyu olarak verir")
+  public String TemaTercihiniGetir() { return kayit.getString("uygulamaTemaTercihi","sistem"); }
+
+  @SimpleEvent(description="Uygulama tema tercihi degistirildiginde sonucunu bildirir")
+  public void TemaTercihiDegisti(String tema,boolean basarili,String mesaj) {
+    EventDispatcher.dispatchEvent(this,"TemaTercihiDegisti",tema,basarili,mesaj);
   }
 
 }
