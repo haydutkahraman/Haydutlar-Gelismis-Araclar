@@ -908,7 +908,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         tmp = File.createTempFile("haydut_indir_", ".tmp", context.getCacheDir());
         InputStream in = c.getInputStream();
         OutputStream out = new FileOutputStream(tmp);
-        try { kopyala(in, out); out.flush(); }
+        try { kopyalaSinirli(in, out, 64L * 1024L * 1024L); out.flush(); }
         finally { in.close(); out.close(); }
         final File indirilen = tmp;
         final String dosyaAdi = ad;
@@ -1256,7 +1256,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Konum izni ister")
   public void KonumIzniIste() {
     if (Build.VERSION.SDK_INT >= 23) {
-      form.askPermission("android.permission.ACCESS_COARSE_LOCATION", new PermissionResultHandler() {
+      form.askPermission("android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
         public void HandlePermissionResponse(String izin, boolean verildi) { KonumIzniSonucu(verildi); }
       });
     } else KonumIzniSonucu(true);
@@ -1297,8 +1297,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String fa=adres, fs=sehir, fu=ulke, fp=posta;
         form.runOnUiThread(new Runnable(){ public void run(){ KonumSonucu(lat,lon,fa,fs,fu,fp); }});
       } catch(final Exception e) {
-        final String mesaj = e.getMessage()==null ? "Konum alinamadi" : e.getMessage();
-        form.runOnUiThread(new Runnable(){ public void run(){ KonumAlinamadi(mesaj); }});
+        android.util.Log.w("HaydutlarChat", "Son bilinen konum alinamadi", e);
       }
     }}).start();
   }
@@ -1306,9 +1305,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
     EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
   }
-  @SimpleEvent(description = "Konum alinamadiginda hata nedenini bildirir")
-  public void KonumAlinamadi(String mesaj) { EventDispatcher.dispatchEvent(this, "KonumAlinamadi", mesaj); }
-
   @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
   public void IPKonumunuSorgula() {
     new Thread(new Runnable(){ public void run(){
@@ -2076,36 +2072,61 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return root+"_v"+v; } catch(Exception e) { return ""; }
   }
 
-  @SimpleFunction(description="Uygulama verileri icin parola korumali tasinabilir AES anahtari paketi olusturur; Android Keystore cihaz anahtarini disa aktarmaz")
+  @SimpleFunction(description="Parola korumali tasinabilir AES-256 anahtari olusturur, Android Keystore'a yukler ve ayni anahtarin sifreli yedek paketini verir; Android 6+ gerekir")
   public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
+    byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
-      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
+      if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
       String alias=guvenliEtiket(anahtarAdi);
-      byte[] raw=new byte[32],salt=new byte[16]; rastgele.nextBytes(raw); rastgele.nextBytes(salt);
-      javax.crypto.SecretKey wrap=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(new PBEKeySpec(kurtarmaParolasi.toCharArray(),salt,210000,256));
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrap.getEncoded(),"AES"));
+      if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
+      raw=new byte[32]; byte[] salt=new byte[16]; rastgele.nextBytes(raw); rastgele.nextBytes(salt);
+      parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,600000,256);
+      wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"));
       byte[] enc=c.doFinal(raw);
-      JSONObject j=new JSONObject(); j.put("format","HCHAT-PORTABLE-KEY-1"); j.put("name",alias);
+      KeyProtection protection=new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setRandomizedEncryptionRequired(true).build();
+      KeyStore ks=androidKeyStore();
+      ks.setEntry(alias,new KeyStore.SecretKeyEntry(new SecretKeySpec(raw,"AES")),protection);
+      JSONObject j=new JSONObject(); j.put("format","HCHAT-PORTABLE-KEY-1"); j.put("name",alias); j.put("iterations",600000);
       j.put("salt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));
       j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
       j.put("key",android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP));
-      Arrays.fill(raw,(byte)0); return j.toString();
+      return j.toString();
     }catch(Exception e){return "";}
+    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
+      if(parola!=null)Arrays.fill(parola,'\\0');if(spec!=null)spec.clearPassword();}
   }
-  @SimpleFunction(description="Parola korumali tasinabilir AES anahtar paketini acar ve Base64 anahtar malzemesini verir; parola en az 12 karakter")
+  @SimpleFunction(description="Parola korumali tasinabilir AES anahtarini acar, Android Keystore'a ayni alias ile yukler ve geriye uyumluluk icin Base64 anahtar malzemesini verir; Android 6+ gerekir")
   public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
-    byte[] raw=null;
+    byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
-      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
-      JSONObject j=new JSONObject(paket); if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
-      javax.crypto.SecretKey wrap=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        .generateSecret(new PBEKeySpec(kurtarmaParolasi.toCharArray(),android.util.Base64.decode(j.getString("salt"),0),210000,256));
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrap.getEncoded(),"AES"),
-        new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),0)));
-      raw=c.doFinal(android.util.Base64.decode(j.getString("key"),0));
+      if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
+      JSONObject j=new JSONObject(paket);
+      if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
+      String alias=guvenliEtiket(j.getString("name"));
+      if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
+      int iterations=j.optInt("iterations",210000);
+      if(iterations<100000 || iterations>1000000) return "";
+      byte[] salt=android.util.Base64.decode(j.getString("salt"),0);
+      byte[] iv=android.util.Base64.decode(j.getString("iv"),0);
+      byte[] encrypted=android.util.Base64.decode(j.getString("key"),0);
+      if(salt.length!=16 || iv.length!=12 || encrypted.length!=48) return "";
+      parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,iterations,256);
+      wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"),new GCMParameterSpec(128,iv));
+      raw=c.doFinal(encrypted);
+      if(raw.length!=32) return "";
+      KeyProtection protection=new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setRandomizedEncryptionRequired(true).build();
+      KeyStore ks=androidKeyStore();
+      ks.setEntry(alias,new KeyStore.SecretKeyEntry(new SecretKeySpec(raw,"AES")),protection);
       return android.util.Base64.encodeToString(raw,android.util.Base64.NO_WRAP);
-    }catch(Exception e){return "";} finally{if(raw!=null)Arrays.fill(raw,(byte)0);}
+    }catch(Exception e){return "";}
+    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
+      if(parola!=null)Arrays.fill(parola,'\\0');if(spec!=null)spec.clearPassword();}
   }
   @SimpleFunction(description="Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle JSON verir; kesin guvenlik sertifikasi degildir")
   public String CihazGuvenlikPuaniniGetir() {
@@ -2494,6 +2515,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{
           java.net.Socket socket=server.accept();socket.setSoTimeout(120000);
           DataInputStream in=new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+          byte[] challenge=new byte[32];rastgele.nextBytes(challenge);
+          DataOutputStream challengeOut=new DataOutputStream(socket.getOutputStream());
+          challengeOut.write(challenge);challengeOut.flush();
+          byte[] receivedMac=new byte[32];in.readFully(receivedMac);
+          byte[] authKey=nfcOrtakAnahtariniCoz(),expectedMac;
+          try{javax.crypto.Mac authMac=javax.crypto.Mac.getInstance("HmacSHA256");
+            authMac.init(new SecretKeySpec(authKey,"HmacSHA256"));expectedMac=authMac.doFinal(challenge);
+          }finally{Arrays.fill(authKey,(byte)0);Arrays.fill(challenge,(byte)0);}
+          if(!MessageDigest.isEqual(receivedMac,expectedMac))throw new SecurityException("Gonderici NFC ortak anahtariyla dogrulanamadi");
+          Arrays.fill(receivedMac,(byte)0);Arrays.fill(expectedMac,(byte)0);
           if(!"HCHAT-FILE-1".equals(in.readUTF()))throw new IOException("Protokol uyusmuyor");
           long plainLen=in.readLong();String expected=in.readUTF();int ivLen=in.readInt();
           if(plainLen<0||plainLen>CIHAZ_AKTARIM_MAKS||ivLen!=12||!expected.matches("[A-F0-9]{64}"))throw new IOException("Gecersiz aktarim basligi");
@@ -2526,13 +2557,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           byte[] plain;ByteArrayOutputStream raw=new ByteArrayOutputStream();InputStream fin=new FileInputStream(src);
           try{kopyalaSinirli(fin,raw,CIHAZ_AKTARIM_MAKS);}finally{fin.close();}plain=raw.toByteArray();
           String hash=sha256Hex(plain);byte[] key=nfcOrtakAnahtariniCoz(),encrypted,iv;
-          try{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=c.getIV();encrypted=c.doFinal(plain);}
-          finally{Arrays.fill(key,(byte)0);}
+          Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=c.getIV();encrypted=c.doFinal(plain);
           java.net.Socket socket=new java.net.Socket();socket.connect(new java.net.InetSocketAddress(hedefIP,port),15000);socket.setSoTimeout(120000);
+          DataInputStream challengeIn=new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+          byte[] challenge=new byte[32];challengeIn.readFully(challenge);
+          javax.crypto.Mac authMac=javax.crypto.Mac.getInstance("HmacSHA256");authMac.init(new SecretKeySpec(key,"HmacSHA256"));
+          byte[] responseMac=authMac.doFinal(challenge);Arrays.fill(challenge,(byte)0);Arrays.fill(key,(byte)0);
           DataOutputStream out=new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+          out.write(responseMac);Arrays.fill(responseMac,(byte)0);out.flush();
           out.writeUTF("HCHAT-FILE-1");out.writeLong(plain.length);out.writeUTF(hash);out.writeInt(iv.length);out.write(iv);out.writeLong(encrypted.length);
           int off=0;while(off<encrypted.length){int n=Math.min(8192,encrypted.length-off);out.write(encrypted,off,n);off+=n;kayit.edit().putInt("aktarimYuzdesi",(int)(off*100L/encrypted.length)).apply();}
-          out.flush();socket.shutdownOutput();DataInputStream ack=new DataInputStream(socket.getInputStream());String ackText=ack.readUTF();socket.close();if(!("OK:"+hash).equals(ackText))throw new SecurityException("Alici dogrulama onayi vermedi");size=plain.length;ok=true;msg="Dosya sifreli gonderildi ve alicida SHA-256 dogrulandi";
+          out.flush();socket.shutdownOutput();String ackText=challengeIn.readUTF();socket.close();if(!("OK:"+hash).equals(ackText))throw new SecurityException("Alici dogrulama onayi vermedi");size=plain.length;ok=true;msg="Dosya sifreli gonderildi ve alicida SHA-256 dogrulandi";
           Arrays.fill(plain,(byte)0);Arrays.fill(encrypted,(byte)0);
         }catch(Exception e){msg="Gonderim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
         aktarimOlay(ok,msg,hedefIP+":"+port,size);
