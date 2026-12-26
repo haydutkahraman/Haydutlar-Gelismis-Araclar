@@ -534,7 +534,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "RehberIzniSonucu", verildi);
   }
 
-  @SimpleFunction(description = "Rehberdeki ad ve telefonlari iki eslesik JSON listesi olarak A-Z okur; harf disi adlar sona alinir")
+  @SimpleFunction(description = "Rehberdeki kisileri ad ve telefon numarasi eslesik alt listeler halinde A-Z okur")
   public void RehberiOku() {
     if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
       RehberHatasi("Once RehberIzniIste blogunu calistirin"); return;
@@ -556,20 +556,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           boolean bl = b[1].length()>0 && Character.isLetter(b[1].codePointAt(0));
           if(al!=bl) return al?-1:1; int k=collator.compare(a[1],b[1]); if(k!=0)return k; return a[0].compareTo(b[0]);
         }});
-        final org.json.JSONArray adlar = new org.json.JSONArray(), numaralar = new org.json.JSONArray(), liste = new org.json.JSONArray();
-        for(String[] r : satirlar) { adlar.put(r[1]); numaralar.put(r[2]); JSONObject kisi=new JSONObject(); kisi.put("id",r[0]); kisi.put("ad",r[1]); kisi.put("telefon",r[2]); kisi.put("telefonTuru",Integer.parseInt(r[3])); liste.put(kisi); }
-        final String json = liste.toString(), adJson=adlar.toString(), telJson=numaralar.toString();
-        form.runOnUiThread(new Runnable(){ public void run(){ RehberOkundu(json, satirlar.size()); RehberListeleriHazir(adJson,telJson,satirlar.size()); }});
+        final ArrayList<Object> rehberListesi = new ArrayList<Object>();
+        for(String[] r : satirlar) {
+          ArrayList<Object> kisiSatiri = new ArrayList<Object>();
+          kisiSatiri.add(r[1]);
+          kisiSatiri.add(r[2]);
+          rehberListesi.add(com.google.appinventor.components.runtime.util.YailList.makeList(kisiSatiri));
+        }
+        final com.google.appinventor.components.runtime.util.YailList sonuc =
+          com.google.appinventor.components.runtime.util.YailList.makeList(rehberListesi);
+        form.runOnUiThread(new Runnable(){ public void run(){ RehberOkundu(sonuc, satirlar.size()); }});
       } catch(final Exception e) {
-        form.runOnUiThread(new Runnable(){ public void run(){ RehberHatasi(e.getMessage()); }});
+        form.runOnUiThread(new Runnable(){ public void run(){ RehberHatasi(e.getMessage()==null?"Rehber okunamadi":e.getMessage()); }});
       } finally { if(c != null) c.close(); }
     }}).start();
   }
-  @SimpleEvent public void RehberOkundu(String kisilerJSON, int kisiSayisi) {
-    EventDispatcher.dispatchEvent(this, "RehberOkundu", kisilerJSON, kisiSayisi);
-  }
-  @SimpleEvent public void RehberListeleriHazir(String kisiAdlariJSON, String telefonNumaralariJSON, int kayitSayisi) {
-    EventDispatcher.dispatchEvent(this, "RehberListeleriHazir", kisiAdlariJSON, telefonNumaralariJSON, kayitSayisi);
+  @SimpleEvent public void RehberOkundu(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
+    EventDispatcher.dispatchEvent(this, "RehberOkundu", kisiler, kisiSayisi);
   }
   @SimpleEvent public void RehberHatasi(String hata) { EventDispatcher.dispatchEvent(this, "RehberHatasi", hata); }
 
