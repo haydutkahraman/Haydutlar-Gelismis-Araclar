@@ -489,32 +489,45 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "BildirimIzniSonucu", verildi);
   }
 
-  @SimpleFunction(description = "Bildirim gosterir; ayni numara eskisini gunceller")
+  private boolean bildirimIzniVarMi() {
+    return Build.VERSION.SDK_INT < 33 ||
+        context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+  }
+
+  @SimpleFunction(description = "Bildirim gosterir; ayni numara eskisini gunceller. Android 13+ icin once bildirim izni verilmelidir.")
   public void BildirimGoster(int numara, String baslik, String icerik) {
+    if (!bildirimIzniVarMi()) return;
     NotificationManager yonetici =
         (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+    if (yonetici == null) return;
     Notification.Builder b;
     if (Build.VERSION.SDK_INT >= 26) {
-      yonetici.createNotificationChannel(new NotificationChannel(
-          "haydutlar_mesaj", "Mesajlar", NotificationManager.IMPORTANCE_HIGH));
+      if (yonetici.getNotificationChannel("haydutlar_mesaj") == null) {
+        NotificationChannel kanal = new NotificationChannel(
+            "haydutlar_mesaj", "Mesajlar", NotificationManager.IMPORTANCE_HIGH);
+        kanal.setDescription("Haydutlar Sohbet mesaj bildirimleri");
+        yonetici.createNotificationChannel(kanal);
+      }
       b = new Notification.Builder(context, "haydutlar_mesaj");
     } else {
       b = new Notification.Builder(context);
     }
     Intent ac = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-    int bayrak = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? 0x04000000 : 0);
-    b.setSmallIcon(context.getApplicationInfo().icon)
-        .setContentTitle(baslik)
-        .setContentText(icerik)
-        .setStyle(new Notification.BigTextStyle().bigText(icerik))
-        .setContentIntent(PendingIntent.getActivity(context, numara, ac, bayrak))
+    int bayrak = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+    int ikon = context.getApplicationInfo().icon;
+    if (ikon == 0) ikon = android.R.drawable.stat_notify_chat;
+    b.setSmallIcon(ikon).setContentTitle(baslik == null ? "" : baslik)
+        .setContentText(icerik == null ? "" : icerik)
+        .setStyle(new Notification.BigTextStyle().bigText(icerik == null ? "" : icerik))
         .setAutoCancel(true);
+    if (ac != null) b.setContentIntent(PendingIntent.getActivity(context, numara, ac, bayrak));
     yonetici.notify(numara, b.build());
   }
 
-  @SimpleFunction
+  @SimpleFunction(description = "Belirtilen bildirim numarasini siler")
   public void BildirimSil(int numara) {
-    ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(numara);
+    NotificationManager yonetici = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+    if (yonetici != null) yonetici.cancel(numara);
   }
 
   @SimpleFunction(description = "Galeriden tek resim secer")
@@ -539,15 +552,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
     if (indirmeKodu != 0 && istek == indirmeKodu) {
-      if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) { IndirmeDurumu(false, "Kaydetme iptal edildi", ""); return; }
+      if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
+        File bekleyen = bekleyenIndirme;
+        bekleyenIndirme = null; bekleyenIndirmeAdi = "";
+        if (bekleyen != null) bekleyen.delete();
+        IndirmeDurumu(false, "Kaydetme iptal edildi", ""); return;
+      }
       final Uri hedef = veri.getData(); final File kaynak = bekleyenIndirme; final String ad = bekleyenIndirmeAdi;
       bekleyenIndirme = null; bekleyenIndirmeAdi = "";
       new Thread(new Runnable(){ public void run(){
-        try { InputStream in = new FileInputStream(kaynak); OutputStream out = context.getContentResolver().openOutputStream(hedef, "wt");
+        InputStream in = null; OutputStream out = null;
+        try {
+          if (kaynak == null || !kaynak.isFile()) throw new IOException("Gecici indirme dosyasi bulunamadi");
+          in = new FileInputStream(kaynak);
+          out = context.getContentResolver().openOutputStream(hedef, "wt");
           if(out == null) throw new IOException("Hedef dosya acilamadi");
-          try { kopyala(in,out); } finally { in.close(); out.close(); }
-          kaynak.delete(); IndirmeDurumu(true, "Dosya kaydedildi", ad);
+          kopyala(in,out); out.flush();
+          IndirmeDurumu(true, "Dosya kaydedildi", ad);
         } catch(Exception e){ IndirmeDurumu(false, "Kaydetme hatasi: "+e.getMessage(), ad); }
+        finally {
+          try { if(in != null) in.close(); } catch(Exception ignored) {}
+          try { if(out != null) out.close(); } catch(Exception ignored) {}
+          if(kaynak != null) kaynak.delete();
+        }
       }}).start();
       return;
     }
@@ -601,35 +628,47 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.content.ClipData clip = veri.getClipData();
       for (int n = 0; n < clip.getItemCount(); n++) secilenResimler.add(clip.getItemAt(n).getUri());
     } else if (veri.getData() != null) secilenResimler.add(veri.getData());
-    if (secilenResimler.isEmpty()) { return; }
+    if (secilenResimler.isEmpty()) return;
     final ArrayList<Uri> kopya = new ArrayList<Uri>(secilenResimler);
     new Thread(new Runnable() {
       public void run() {
         final ArrayList<String> yollar = new ArrayList<String>();
         final ArrayList<String> uriler = new ArrayList<String>();
         try {
+          File kok = context.getExternalFilesDir(null);
+          if (kok == null) throw new IOException("Uygulama dosya klasorune erisilemiyor");
           for (Uri uri : kopya) {
             String mime = context.getContentResolver().getType(uri);
-            String uzanti = (mime != null && mime.contains("/")) ? mime.substring(mime.indexOf("/") + 1) : "img";
-            if ("jpeg".equals(uzanti)) uzanti = "jpg";
-            File hedef = new File(context.getExternalFilesDir(null),
-                "resim_" + System.currentTimeMillis() + "_" + yollar.size() + "." + uzanti);
+            String uzanti = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+            if (uzanti == null || uzanti.trim().length() == 0) uzanti = "img";
+            if ("jpeg".equalsIgnoreCase(uzanti)) uzanti = "jpg";
+            File hedef = new File(kok, "resim_" + System.currentTimeMillis() + "_" + yollar.size() + "." + uzanti);
             InputStream giris = context.getContentResolver().openInputStream(uri);
-            OutputStream cikis = new FileOutputStream(hedef);
-            try { kopyala(giris, cikis); } finally { if (giris != null) giris.close(); cikis.close(); }
+            if (giris == null) throw new IOException("Secilen resim okunamadi");
+            OutputStream cikis = null;
+            try {
+              cikis = new FileOutputStream(hedef);
+              kopyala(giris, cikis); cikis.flush();
+            } finally {
+              try { giris.close(); } catch (Exception ignored) {}
+              try { if (cikis != null) cikis.close(); } catch (Exception ignored) {}
+            }
             yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
+            resimBilgisiniBildir(uri.toString(), hedef.getAbsolutePath());
           }
+          final org.json.JSONArray yolJson = new org.json.JSONArray();
+          final org.json.JSONArray uriJson = new org.json.JSONArray();
+          for (String yol : yollar) yolJson.put(yol);
+          for (String uri : uriler) uriJson.put(uri);
           form.runOnUiThread(new Runnable() {
             public void run() {
-              for (int n=0; n<yollar.size(); n++) {
-                ResimSecildi(yollar.get(n), uriler.get(n));
-                resimBilgisiniBildir(uriler.get(n), yollar.get(n));
-              }
-              ResimlerSecildi(yollar.toString(), uriler.toString(), yollar.size());
+              for (int n=0; n<yollar.size(); n++) ResimSecildi(yollar.get(n), uriler.get(n));
+              ResimlerSecildi(yolJson.toString(), uriJson.toString(), yollar.size());
             }
           });
         } catch (final Exception e) {
-          /* Resim secim hatasi: kullanilmayan hata olayi kaldirildi */
+          for (String yol : yollar) try { new File(yol).delete(); } catch (Exception ignored) {}
+          android.util.Log.e("HaydutlarChat", "Resim secimi tamamlanamadi", e);
         }
       }
     }).start();
@@ -657,7 +696,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch(Exception ignored) {} finally { if(c!=null)c.close(); }
     if(tarih==0) { File f=new File(yol); tarih=f.lastModified(); kaynak="Kopyalama tarihi (orijinal tarih saglanmadi)"; }
     else kaynak="Belge son degistirilme tarihi";
-    ResimBilgisi(yol, boyut, VeriBicimlendir(Math.max(0,boyut)), tarih, kaynak);
+    final long boyutSon = boyut;
+    final String boyutMetni = boyut < 0 ? "Bilinmiyor" : VeriBicimlendir(boyut);
+    final long tarihSon = tarih;
+    final String kaynakSon = kaynak;
+    form.runOnUiThread(new Runnable() { public void run() {
+      ResimBilgisi(yol, boyutSon, boyutMetni, tarihSon, kaynakSon);
+    }});
   }
 
   @SimpleEvent public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, long tarihUnixMs, String tarihKaynagi) {
@@ -716,26 +761,54 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "URL adresindeki resmi, videoyu veya dosyayi orijinal uzantisiyla cihaza kaydetmek icin indirir")
   public void DosyaIndir(final String adres) {
-    if(adres==null || !(adres.startsWith("https://") || adres.startsWith("http://"))) { IndirmeDurumu(false,"Gecerli HTTP/HTTPS URL girilmeli",""); return; }
+    if (adres == null || !(adres.startsWith("https://") || adres.startsWith("http://"))) {
+      IndirmeDurumu(false, "Gecerli HTTP/HTTPS URL girilmeli", ""); return;
+    }
     new Thread(new Runnable(){ public void run(){
+      HttpURLConnection c = null;
+      File tmp = null;
       try {
-        HttpURLConnection c=(HttpURLConnection)new URL(adres).openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
-        int code=c.getResponseCode(); if(code<200 || code>=300) throw new IOException("HTTP "+code);
-        String ad=URLUtil.guessFileName(adres,c.getHeaderField("Content-Disposition"),c.getContentType());
-        if(ad==null || ad.trim().length()==0) ad="indirilen_dosya";
-        File tmp=File.createTempFile("haydut_indir_", ".tmp", context.getCacheDir());
-        InputStream in=c.getInputStream(); OutputStream out=new FileOutputStream(tmp);
-        try{kopyala(in,out);}finally{in.close();out.close();c.disconnect();}
-        final File indirilen=tmp; final String dosyaAdi=ad;
+        c = (HttpURLConnection)new URL(adres).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "HaydutlarChat-Android");
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+        String ad = URLUtil.guessFileName(adres, c.getHeaderField("Content-Disposition"), c.getContentType());
+        if (ad == null) ad = "";
+        ad = ad.replace('/', '_').replace('\\', '_').replace(':', '_').trim();
+        if (ad.length() == 0 || ".".equals(ad) || "..".equals(ad)) ad = "indirilen_dosya";
+        tmp = File.createTempFile("haydut_indir_", ".tmp", context.getCacheDir());
+        InputStream in = c.getInputStream();
+        OutputStream out = new FileOutputStream(tmp);
+        try { kopyala(in, out); out.flush(); }
+        finally { in.close(); out.close(); }
+        final File indirilen = tmp;
+        final String dosyaAdi = ad;
         form.runOnUiThread(new Runnable(){ public void run(){
-          try { if(indirmeKodu==0) indirmeKodu=form.registerForActivityResult(HaydutlarChat.this);
-            bekleyenIndirme=indirilen; bekleyenIndirmeAdi=dosyaAdi;
-            String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(dosyaAdi));
-            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(mime==null?"application/octet-stream":mime); i.putExtra(Intent.EXTRA_TITLE,dosyaAdi);
-            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION); form.startActivityForResult(i,indirmeKodu);
-          } catch(Exception e){indirilen.delete(); IndirmeDurumu(false,"Kaydetme penceresi acilamadi: "+e.getMessage(),dosyaAdi);}
+          try {
+            if (indirmeKodu == 0) indirmeKodu = form.registerForActivityResult(HaydutlarChat.this);
+            bekleyenIndirme = indirilen; bekleyenIndirmeAdi = dosyaAdi;
+            String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                android.webkit.MimeTypeMap.getFileExtensionFromUrl(dosyaAdi));
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(mime == null ? "application/octet-stream" : mime);
+            i.putExtra(Intent.EXTRA_TITLE, dosyaAdi);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            form.startActivityForResult(i, indirmeKodu);
+          } catch(Exception e) {
+            indirilen.delete(); bekleyenIndirme = null; bekleyenIndirmeAdi = "";
+            IndirmeDurumu(false, "Kaydetme penceresi acilamadi: " + e.getMessage(), dosyaAdi);
+          }
         }});
-      } catch(final Exception e){form.runOnUiThread(new Runnable(){public void run(){IndirmeDurumu(false,"Indirme hatasi: "+e.getMessage(),"");}});}
+      } catch(final Exception e) {
+        if (tmp != null) tmp.delete();
+        form.runOnUiThread(new Runnable(){ public void run(){
+          IndirmeDurumu(false, "Indirme hatasi: " + e.getMessage(), "");
+        }});
+      } finally {
+        if (c != null) c.disconnect();
+      }
     }}).start();
   }
   @SimpleEvent public void IndirmeDurumu(boolean basarili,String mesaj,String dosyaAdi){EventDispatcher.dispatchEvent(this,"IndirmeDurumu",basarili,mesaj,dosyaAdi);}
@@ -795,25 +868,38 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // GELISMIS BILDIRIM YONETIMI
   @SimpleFunction(description = "Bildirim kanali olusturur: dusuk, varsayilan, yuksek")
   public void BildirimKanaliOlustur(String kanalId, String kanalAdi, String aciklama, int onem) {
-    if (Build.VERSION.SDK_INT >= 26) {
+    if (Build.VERSION.SDK_INT >= 26 && kanalId != null && kanalId.trim().length() > 0) {
       int seviye = onem <= 1 ? NotificationManager.IMPORTANCE_LOW :
           (onem >= 3 ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
-      NotificationChannel kanal = new NotificationChannel(kanalId, kanalAdi, seviye);
-      kanal.setDescription(aciklama);
+      NotificationChannel kanal = new NotificationChannel(kanalId.trim(),
+          kanalAdi == null || kanalAdi.trim().length() == 0 ? kanalId.trim() : kanalAdi.trim(), seviye);
+      kanal.setDescription(aciklama == null ? "" : aciklama);
       kanal.enableVibration(true);
-      ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(kanal);
+      NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+      if (nm != null) nm.createNotificationChannel(kanal);
     }
   }
 
   @SimpleFunction(description = "Sesli ve titreşimli gelismis bildirim gosterir")
   public void GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
+    if (!bildirimIzniVarMi()) return;
     NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-    Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, kanalId) : new Notification.Builder(context);
+    if (nm == null) return;
+    String etkinKanal = kanalId == null || kanalId.trim().length() == 0 ? "haydutlar_varsayilan" : kanalId.trim();
+    if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(etkinKanal) == null) {
+      NotificationChannel kanal = new NotificationChannel(etkinKanal, "Haydutlar Sohbet bildirimleri", NotificationManager.IMPORTANCE_DEFAULT);
+      nm.createNotificationChannel(kanal);
+    }
+    Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, etkinKanal) : new Notification.Builder(context);
     Intent ac = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
     if (ac != null) b.setContentIntent(PendingIntent.getActivity(context, numara, ac, flags));
-    b.setSmallIcon(context.getApplicationInfo().icon).setContentTitle(baslik)
-      .setContentText(icerik).setStyle(new Notification.BigTextStyle().bigText(icerik))
+    int ikon = context.getApplicationInfo().icon;
+    if (ikon == 0) ikon = android.R.drawable.stat_notify_chat;
+    String baslikGuvenli = baslik == null ? "" : baslik;
+    String icerikGuvenli = icerik == null ? "" : icerik;
+    b.setSmallIcon(ikon).setContentTitle(baslikGuvenli)
+      .setContentText(icerikGuvenli).setStyle(new Notification.BigTextStyle().bigText(icerikGuvenli))
       .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true);
     if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
     nm.notify(numara, b.build());
