@@ -60,7 +60,7 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@DesignerComponent(version = 3, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
+@DesignerComponent(version = 4, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @UsesXmls(xmls = {
   @XmlElement(dir = "xml", name = "haydutlar_nfc_apdu.xml",
