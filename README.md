@@ -1,6 +1,6 @@
 # Haydutlar Sohbet – Gelişmiş Araçlar AIX
 
-Kodular / MIT App Inventor için Türkçe bloklar içeren tek AIX uzantısı.
+Kodular / MIT App Inventor için Türkçe bloklar içeren tek AIX uzantısı. Blok adları değiştirilmeden, AIX paketleme aşamasında özellik gruplarına göre özel sıraya konur.
 
 ## Kaynak ve derleme
 
