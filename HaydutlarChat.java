@@ -2352,19 +2352,57 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return mf.getAbsolutePath();
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
   }
-  @SimpleFunction(description="Artimli HCA manifestini ve sifreli parcalarini SHA-256 ile dogrulayarak UTF-8 veriyi geri kurar")
+  @SimpleFunction(description="Artimli veya parola ile tasinmis HCA paketini parca hashlerini dogrulayarak UTF-8 veriye geri kurar; tasinabilir paket parcalarini bu cihazin Keystore anahtariyla yeniden korur")
   public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
-    ByteArrayOutputStream all=new ByteArrayOutputStream();try{JSONObject m=new JSONObject(dosyaOkuSinirli(new File(manifestYolu),4L*1024L*1024L));
+    ByteArrayOutputStream all=new ByteArrayOutputStream();try{
+      JSONObject m=new JSONObject(dosyaOkuSinirli(new File(manifestYolu),90L*1024L*1024L));
+      if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
+        JSONObject manifest=new JSONObject(m.getString("manifest"));JSONArray packed=m.getJSONArray("chunks");
+        File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())return "";
+        for(int i=0;i<packed.length();i++){JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
+          if(!hash.matches("[A-F0-9]{64}"))return "";byte[] part=android.util.Base64.decode(item.getString("data"),2);
+          if(!sha256Hex(part).equals(hash))return "";String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
+          File cf=new File(root,hash+".chunk");FileOutputStream fo=new FileOutputStream(cf);try{fo.write(enc.getBytes("UTF-8"));fo.getFD().sync();}finally{fo.close();}
+          Arrays.fill(part,(byte)0);
+        }
+        File dir=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())return "";
+        File mf=File.createTempFile("haydutlar_portable_",".hca",dir);FileOutputStream mo=new FileOutputStream(mf);
+        try{mo.write(manifest.toString().getBytes("UTF-8"));mo.getFD().sync();}finally{mo.close();}
+        return OtomatikYedeklemeArtimliYedegiGeriKur(mf.getAbsolutePath());
+      }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
       JSONArray refs=m.getJSONArray("chunks");if(refs.length()>4096)return "";File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
       for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
         String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
-        byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,enc),android.util.Base64.DEFAULT);
-        if(!hexDizisi(MessageDigest.getInstance("SHA-256").digest(part)).equals(hash))return "";
+        byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,enc),2);
+        if(!sha256Hex(part).equals(hash))return "";
         if(all.size()+part.length>64L*1024L*1024L)return "";all.write(part);Arrays.fill(part,(byte)0);}
       if(all.size()!=m.optLong("totalBytes",-1))return "";return all.toString("UTF-8");
     }catch(Exception e){return "";}
   }
+
+  @SimpleFunction(description="Artimli HCA manifestini ve butun parcalarini parola korumali tek tasinabilir dosyaya paketler")
+  public boolean OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(String manifestYolu,String hedefYolu,String parola){
+    File temp=null;try{
+      JSONObject manifest=new JSONObject(dosyaOkuSinirli(new File(manifestYolu),4L*1024L*1024L));
+      if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format")))return false;
+      JSONArray refs=manifest.getJSONArray("chunks"),packed=new JSONArray();File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      if(refs.length()>4096)return false;long total=0;
+      for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return false;
+        String encrypted=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,encrypted),2);
+        if(!sha256Hex(part).equals(hash))return false;total+=part.length;if(total>64L*1024L*1024L)return false;
+        JSONObject item=new JSONObject();item.put("hash",hash);item.put("data",android.util.Base64.encodeToString(part,2));packed.put(item);Arrays.fill(part,(byte)0);
+      }
+      if(total!=manifest.optLong("totalBytes",-1))return false;
+      JSONObject portable=new JSONObject();portable.put("format","HAYDUTLAR-HCA-PORTABLE-1");portable.put("version",1);
+      portable.put("manifest",manifest.toString());portable.put("chunks",packed);
+      temp=new File(context.getCacheDir(),"portable_"+System.currentTimeMillis()+".hca");
+      FileOutputStream out=new FileOutputStream(temp);try{out.write(portable.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}
+      return OtomatikYedeklemeParolaylaKilitle(temp.getAbsolutePath(),hedefYolu,parola);
+    }catch(Exception e){return false;}finally{if(temp!=null)temp.delete();}
+  }
+
   @SimpleFunction(description="HCA yedegini kullanici parolasi ile AES-GCM ikinci katmanda kilitleyip hedefe yazar; parola en az 12 karakter")
   public boolean OtomatikYedeklemeParolaylaKilitle(String kaynakYolu,String hedefYolu,String parola){
     byte[] raw=null;try{if(parola==null||parola.length()<12)return false;File src=new File(kaynakYolu);if(!src.isFile()||src.length()>70L*1024L*1024L)return false;
@@ -2384,7 +2422,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       javax.crypto.SecretKey k=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(parola.toCharArray(),android.util.Base64.decode(j.getString("salt"),2),210000,256));
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(k.getEncoded(),"AES"),new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),2)));
       plain=gunzipBytes(c.doFinal(android.util.Base64.decode(j.getString("data"),2)),70L*1024L*1024L);JSONObject check=new JSONObject(new String(plain,"UTF-8"));
-      String fmt=check.optString("format");if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt))return false;
+      String fmt=check.optString("format");if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))return false;
       File dst=new File(hedefYol);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
       FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.getFD().sync();}finally{out.close();}return true;
     }catch(Exception e){return false;}finally{if(plain!=null)Arrays.fill(plain,(byte)0);}
@@ -2393,6 +2431,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeSHA256Getir(String dosyaYolu){try{File f=new File(dosyaYolu);if(!f.isFile()||f.length()>90L*1024L*1024L)return "";
     MessageDigest md=MessageDigest.getInstance("SHA-256");InputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;try{while((n=in.read(b))!=-1)md.update(b,0,n);}finally{in.close();}return hexDizisi(md.digest());
     }catch(Exception e){return "";}}
+
+
+
+  @SimpleFunction(description="Dogrulanmis .hca tam veya artimli yedegini Firebase Realtime Database REST adresine JSON PUT ile geri yukler")
+  public String OtomatikYedeklemeVeritabaninaGeriYukle(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
+    HttpURLConnection conn=null;
+    try{
+      if(veritabaniURL==null||!veritabaniURL.startsWith("https://"))return "{\"basarili\":false,\"hata\":\"HTTPS Firebase RTDB adresi gerekli\"}";
+      JSONObject backup=new JSONObject(dosyaOkuSinirli(new File(yedekYolu),90L*1024L*1024L));String fmt=backup.optString("format"),content;
+      if("HAYDUTLAR-AUTO-1".equals(fmt))content=aesCoz(AUTO_BACKUP_ALIAS,backup.getString("payload"));
+      else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))content=OtomatikYedeklemeArtimliYedegiGeriKur(yedekYolu);
+      else return "{\"basarili\":false,\"hata\":\"Desteklenmeyen yedek formati\"}";
+      if(content.length()==0||!isJsonMetin(content))return "{\"basarili\":false,\"hata\":\"Yedek icerigi gecerli JSON degil veya acilamadi\"}";
+      String base=veritabaniURL.trim();while(base.endsWith("/"))base=base.substring(0,base.length()-1);
+      java.net.URL u=new java.net.URL(base);String host=u.getHost().toLowerCase(Locale.US);
+      if(!(host.endsWith("firebasedatabase.app")||host.endsWith("firebaseio.com")))return "{\"basarili\":false,\"hata\":\"Yalnizca Firebase Realtime Database HTTPS adresi kabul edilir\"}";
+      String path=dugumYolu==null?"":dugumYolu.trim();while(path.startsWith("/"))path=path.substring(1);while(path.endsWith("/"))path=path.substring(0,path.length()-1);
+      StringBuilder full=new StringBuilder(base).append("/");if(path.length()>0)full.append(path).append("/");full.append(".json");
+      if(kimlikTokeni!=null&&kimlikTokeni.length()>0)full.append("?auth=").append(java.net.URLEncoder.encode(kimlikTokeni,"UTF-8"));
+      conn=(HttpURLConnection)new java.net.URL(full.toString()).openConnection();conn.setRequestMethod("PUT");conn.setConnectTimeout(15000);conn.setReadTimeout(30000);conn.setDoOutput(true);
+      conn.setRequestProperty("Content-Type","application/json; charset=utf-8");byte[] bytes=content.getBytes("UTF-8");
+      if(bytes.length>64L*1024L*1024L)return "{\"basarili\":false,\"hata\":\"Geri yukleme 64 MB sinirini asti\"}";
+      conn.setFixedLengthStreamingMode(bytes.length);OutputStream out=conn.getOutputStream();try{out.write(bytes);out.flush();}finally{out.close();}
+      int status=conn.getResponseCode();InputStream response=status>=200&&status<400?conn.getInputStream():conn.getErrorStream();String body="";
+      if(response!=null){ByteArrayOutputStream b=new ByteArrayOutputStream();try{kopyalaSinirli(response,b,1024L*1024L);}finally{response.close();}body=b.toString("UTF-8");}
+      JSONObject result=new JSONObject();result.put("basarili",status>=200&&status<300);result.put("httpKodu",status);result.put("hedef",path.length()==0?"/":path);result.put("yanit",body);return result.toString();
+    }catch(Exception e){try{JSONObject j=new JSONObject();j.put("basarili",false);j.put("hata",e.getMessage());return j.toString();}catch(Exception ignored){return "{\"basarili\":false}";}}
+    finally{if(conn!=null)conn.disconnect();}
+  }
 
 
   // GERCEK CIHAZLAR ARASI TASIMA: NFC ile onaylanmis ortak anahtar + ayni yerel ag TCP.
