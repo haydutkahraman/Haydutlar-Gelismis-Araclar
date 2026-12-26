@@ -64,7 +64,7 @@ import javax.crypto.spec.*;
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @UsesXmls(xmls = {
   @XmlElement(dir = "xml", name = "haydutlar_nfc_apdu.xml",
-    content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\\n<host-apdu-service xmlns:android=\"http://schemas.android.com/apk/res/android\" android:description=\"@string/app_name\" android:requireDeviceUnlock=\"true\">\\n  <aid-group android:description=\"@string/app_name\" android:category=\"other\">\\n    <aid-filter android:name=\"F0010203040506\" />\\n  </aid-group>\\n</host-apdu-service>")
+    content = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<host-apdu-service xmlns:android=\"http://schemas.android.com/apk/res/android\" android:description=\"@string/app_name\" android:requireDeviceUnlock=\"true\">\n  <aid-group android:description=\"@string/app_name\" android:category=\"other\">\n    <aid-filter android:name=\"F0010203040506\" />\n  </aid-group>\n</host-apdu-service>")
 })
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED, android.permission.NFC")
