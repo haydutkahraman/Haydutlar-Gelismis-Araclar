@@ -120,7 +120,6 @@ jobs:
               "CihazlarArasiAktarimTamamlandiDogrula",
               "OtomatikYedeklemeArtimliYedekOlustur", "OtomatikYedeklemeArtimliYedegiGeriKur",
               "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
-              "OtomatikYedeklemeParolaylaKilitle", "OtomatikYedeklemeKilidiniAc", "OtomatikYedeklemeSHA256Getir",
               "UnixZamanDamgasiniMilisaniyeYap", "UnixZamanDamgasiniTarihSaatYap",
               "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
           ]
