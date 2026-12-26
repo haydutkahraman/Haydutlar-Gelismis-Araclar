@@ -110,3 +110,55 @@ CI derlemesi kaynak kodun paketlenebildiğini doğrular. Aşağıdaki cihaz test
 - IP servisi erişimi, VPN ve servislerin eksik alan döndürmesi
 
 Gerçek cihaz testi yapılmadan bir özelliğin tüm Android sürümlerinde kesin çalıştığı iddia edilmemelidir.
+
+
+## Yeni moduller (v2.1 gelistirme paketi)
+
+### Android Keystore ve cihazlar arasi sifreleme
+- `KeystoreAESAnahtariOlustur`, `KeystoreIleSifrele`, `KeystoreIleSifreCoz`
+- `KeystoreAnahtariVarMi`, `KeystoreAnahtariniSil`
+- `CihazRSAKimligiOlustur`, `CihazAcikAnahtariniGetir`, `CihazKimlikParmakIziniGetir`
+- `VeriyiCihazAnahtariylaSifrele`, `CihazAnahtariylaVeriyiCoz`
+
+AES anahtarlari ve RSA ozel anahtarlari Android Keystore icinde tutulur. Cihazlar arasi aktarimda gonderen, alicinin acik anahtariyla AES-GCM veri anahtarini RSA-OAEP ile sarar; alici kendi Keystore ozel anahtariyla acar. Ozel anahtar disari aktarilmaz. Ayni cihazdaki Keystore anahtari baska telefona kopyalanamaz.
+
+### NFC cihaz eslestirme
+- `NFCDestegiVarMi`, `NFCEtkinMi`, `NFCEslesmeHazirla`
+- `NFCOkuyucuModunuBaslat`, `NFCOkuyucuModunuDurdur`
+- `NFCGuvenlikOnayla`, `NFCEslesmeParmakIziniGetir`
+- `NFCGuvenliVeriyiSifrele`, `NFCGuvenliVeriyiCoz`
+- Olaylar: `NFCEslesmeSonucu`, `NFCGuvenlikOnaySonucu`
+
+NFC HCE hizmeti bir cihazda kart emulasyonu, digerinde okuyucu modu kullanir. Iki cihaz da once `NFCEslesmeHazirla` cagrisi yapmalidir; okuyucu cihaz daha sonra `NFCOkuyucuModunuBaslat` cagirir. ECDH P-256 anahtar anlasmasindan sonra iki cihazda gorunen 6 haneli kod karsilastirilip `NFCGuvenlikOnayla` ile onaylanmalidir. Kod eslesmeden NFC tabanli veri sifreleme bloklari veri vermez. NFC yakinlik tek basina kimlik dogrulamasi degildir; guvenlik kodunun iki ekranda karsilastirilmasi relay/MITM riskini azaltan ek kontroldur. NFC yalnizca eslesme anahtarini tasir; buyuk mesaj veya dosya aktarimi icin ayrica internet/Wi-Fi/Bluetooth tasima katmani gerekir. HCE destegi olmayan cihazlarda bu akis kullanilamaz.
+
+### Bagimsiz otomatik yedekleme
+- `OtomatikYedeklemeZamanla`, `OtomatikYedeklemeyiDurdur`, `OtomatikYedeklemeyeDevamEt`
+- `OtomatikYedeklemeDurumunuGetir`, `OtomatikYedeklemeGecmisiGetir`
+- `OtomatikYedeklemeSurumunuGetir`, `OtomatikYedeklemeDogrula`
+- Olay: `OtomatikYedeklemeSonucu`
+
+Bu sistem eski `.hcb` yedeklerinden bagimsizdir. Ayrı `haydutlar_auto_backup` ayarlari, Keystore anahtari ve `.hca` dosyalari kullanir. Android JobScheduler periyodik gorevleri en az 15 dakikalik aralikla ve sistemin uygun gordugu zamanda calistirir; kesin dakika garantisi vermez. Zamanlama sirasinda verilen veri anlik goruntudur; yeni mesajlar geldikce uygulama `OtomatikYedeklemeZamanla` metodunu guncel veriyle yeniden cagirmalidir. Yedekler uygulamanin ozel dosya alaninda saklanir; uygulama kaldirilirsa bu alan da silinir.
+
+### Uygulamaya ozel dosya yonetimi
+- `DosyaKlasoruOlustur`, `DosyaYaz`, `DosyaOku`, `DosyaVarMi`
+- `DosyaBoyutunuGetir`, `DosyaSil`, `DosyaYenidenAdlandir`
+- `DosyaListesiGetir`, `DosyaSHA256Getir`
+
+Dosya islemleri guvenlik nedeniyle yalnizca uygulamanin kendi `filesDir/haydutlar_dosyalar` alaninda yapilir; genel depolamanin tamamini taramaz.
+
+### Sistem ve profil araclari
+- `SistemKoyuTemaMi`, `SistemAnimasyonlariEtkinMi`, `SistemDiliniGetir`
+- `ProfilRenkPaletiGetir`, `ProfilRenkPaletiUygula`
+
+Tema ve animasyon bloklari sistem ayarlarini okur; uygulamanin temasini degistirmez. Tema degisikligini uygulamak isteyen Kodular projesi, donen bilgiye gore kendi arayuzunu ayarlamalidir.
+
+## Yeni paket icin test gereksinimleri
+- Android Keystore AES-GCM sifrele/coz, anahtar silme ve uygulama yeniden baslatma.
+- RSA acik anahtarini A cihazindan B'ye tasima; yanlis alici anahtari ve bozuk paket.
+- NFC HCE + okuyucu eslesmesi, guvenlik kodu eslesmesi/eslesmemesi, NFC kapali ve HCE destegi olmayan cihaz.
+- Otomatik yedek gorevinin bekleme araligi, yeniden baslatma sonrasi devam, duraklatma ve gecmis.
+- .hca dosyasinda surum, bozuk JSON ve yanlis/eksik Keystore anahtari.
+- Dosya yoneticisinde `..` yol gecis denemeleri, buyuk dosya ve uygulama klasoru sinirlari.
+- Sistem dili, koyu tema, animasyon olcegi ve profil renk paleti.
+
+CI derlemesi ve AIX paketlemesi bu testlerin yerine gecmez. Gercek iki cihazli NFC testi ve cihaz uzerinde Keystore dogrulamasi ayri yapilmalidir.
