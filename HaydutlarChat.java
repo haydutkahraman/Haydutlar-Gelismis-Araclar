@@ -91,12 +91,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return String.format(java.util.Locale.US, deger >= 100 ? "%.0f %s" : (deger >= 10 ? "%.1f %s" : "%.2f %s"), deger, birimler[i]);
   }
 
-  @SimpleFunction(description = "Ag sayacini sifirlar")
-  public void AgSayaciniSifirla() {
-    agGuncelle();
-    kayit.edit().putLong("giden", 0).putLong("gelen", 0).apply();
-  }
-
   @SimpleFunction(description = "Android 13+ icin bildirim izni ister")
   public void BildirimIzniIste() {
     if (Build.VERSION.SDK_INT < 33) { BildirimIzniSonucu(true); return; }
