@@ -715,18 +715,43 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private void resimBilgisiniBildir(String uriMetni, String yol) {
-    long boyut = -1, tarih = 0; String kaynak = "Bilinmiyor";
-    Cursor c = null;
+    long boyut = -1, tarih = 0;
+    String kaynak = "Bilinmiyor";
+    Uri u = Uri.parse(uriMetni);
+    Cursor boyutCursor = null;
     try {
-      Uri u = Uri.parse(uriMetni);
-      c = context.getContentResolver().query(u, new String[]{OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
-      if(c != null && c.moveToFirst()) {
-        int si=c.getColumnIndex(OpenableColumns.SIZE); if(si>=0 && !c.isNull(si)) boyut=c.getLong(si);
-        int ti=c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED); if(ti>=0 && !c.isNull(ti)) tarih=c.getLong(ti)*1000L;
+      boyutCursor = context.getContentResolver().query(
+          u, new String[]{OpenableColumns.SIZE}, null, null, null);
+      if (boyutCursor != null && boyutCursor.moveToFirst()) {
+        int si = boyutCursor.getColumnIndex(OpenableColumns.SIZE);
+        if (si >= 0 && !boyutCursor.isNull(si)) boyut = boyutCursor.getLong(si);
       }
-    } catch(Exception ignored) {} finally { if(c!=null)c.close(); }
-    if(tarih==0) { File f=new File(yol); tarih=f.lastModified(); kaynak="Kopyalama tarihi (orijinal tarih saglanmadi)"; }
-    else kaynak="Belge son degistirilme tarihi";
+    } catch (Exception ignored) {
+    } finally {
+      try { if (boyutCursor != null) boyutCursor.close(); } catch (Exception ignored) {}
+    }
+
+    Cursor tarihCursor = null;
+    try {
+      tarihCursor = context.getContentResolver().query(
+          u, new String[]{DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
+      if (tarihCursor != null && tarihCursor.moveToFirst()) {
+        int ti = tarihCursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+        if (ti >= 0 && !tarihCursor.isNull(ti)) tarih = tarihCursor.getLong(ti) * 1000L;
+      }
+    } catch (Exception ignored) {
+    } finally {
+      try { if (tarihCursor != null) tarihCursor.close(); } catch (Exception ignored) {}
+    }
+
+    File yerelDosya = new File(yol);
+    if (boyut < 0 && yerelDosya.isFile()) boyut = yerelDosya.length();
+    if (tarih == 0) {
+      tarih = yerelDosya.lastModified();
+      kaynak = "Kopyalama tarihi (orijinal tarih saglanmadi)";
+    } else {
+      kaynak = "Belge son degistirilme tarihi";
+    }
     final long boyutSon = boyut;
     final String boyutMetni = boyut < 0 ? "Bilinmiyor" : VeriBicimlendir(boyut);
     final long tarihSon = tarih;
