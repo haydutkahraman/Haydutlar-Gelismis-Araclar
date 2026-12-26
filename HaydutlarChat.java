@@ -884,15 +884,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         final com.google.appinventor.components.runtime.util.YailList sonuc =
           com.google.appinventor.components.runtime.util.YailList.makeList(rehberListesi);
-        form.runOnUiThread(new Runnable(){ public void run(){ RehberListesiHazir(sonuc, satirlar.size()); }});
+        final ArrayList<Object> detaySatirlari = new ArrayList<Object>();
+        for(String[] r : satirlar) {
+          ArrayList<Object> detay = new ArrayList<Object>();
+          detay.add(r[0]); detay.add(r[1]); detay.add(r[2]); detay.add(r[3]);
+          detaySatirlari.add(com.google.appinventor.components.runtime.util.YailList.makeList(detay));
+        }
+        final com.google.appinventor.components.runtime.util.YailList detaySonuc =
+          com.google.appinventor.components.runtime.util.YailList.makeList(detaySatirlari);
+        form.runOnUiThread(new Runnable(){ public void run(){
+          RehberListesiHazir(sonuc, satirlar.size());
+          RehberDetayListesiHazir(detaySonuc, satirlar.size());
+        }});
       } catch(final Exception e) {
-        /* Rehber okuma hatasi: kullanilmayan hata olayi kaldirildi */
+        form.runOnUiThread(new Runnable(){ public void run(){ RehberOkumaHatasi(String.valueOf(e.getMessage())); }});
       } finally { if(c != null) c.close(); }
     }}).start();
   }
   @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir")
   public void RehberListesiHazir(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
     EventDispatcher.dispatchEvent(this, "RehberListesiHazir", kisiler, kisiSayisi);
+  }
+  @SimpleEvent(description = "Rehber ayrintilarini [kisiID, isim, telefon, telefonTuru] olarak verir")
+  public void RehberDetayListesiHazir(com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi) {
+    EventDispatcher.dispatchEvent(this, "RehberDetayListesiHazir", kisiler, kisiSayisi);
+  }
+
+  @SimpleEvent(description = "Rehber okuma hatasini bildirir")
+  public void RehberOkumaHatasi(String hata) {
+    EventDispatcher.dispatchEvent(this, "RehberOkumaHatasi", hata);
   }
 
   // WHATSAPP / TELEGRAM TARZI VARSAYILAN PROFIL GORUNUMU
