@@ -1,83 +1,112 @@
-# Haydutlar Gelişmiş Araçlar
+# Haydutlar Sohbet – Gelişmiş Araçlar AIX
 
-Tek bir Kodular/App Inventor AIX uzantısında Türkçe bloklarla sunulması hedeflenen araçlar.
+Kodular / MIT App Inventor için Türkçe bloklar içeren tek AIX uzantısı.
 
-## Kaynak
-- `src/com/haydutlar/araclar/HaydutlarGelismisAraclar.java`: birleşik uzantı sınıfı.
+## Kaynak ve derleme
 
-## Türkçe bloklar
+- Ana kaynak: `HaydutlarChat.java`
+- Otomatik derleme: `.github/workflows/aix.yml`
+- Uzantı bileşeni: `com.haydutlar.chat.HaydutlarChat`
+- Derleme çıktısı: GitHub Actions içindeki `HaydutlarChat-aix` artifact'i.
 
-### Ağ kullanımı
-- `GonderilenVeriBayt()`: uygulama UID'sinin gönderdiği toplam bayt.
-- `AlinanVeriBayt()`: uygulama UID'sinin aldığı toplam bayt.
-- `VeriBoyutunuYaz(bayt)`: B/KB/MB/GB biçimlendirme.
+GitHub Actions derlemesinin başarılı olması Java/AIX paketlemesinin tamamlandığını gösterir. Kodular'ın tüm sürümlerinde ve gerçek Android cihazlarda her özelliğin çalıştığını tek başına kanıtlamaz.
 
-Sayaçlar uygulamanın UID toplamlarıdır; yalnızca eklentinin yaptığı istekleri değil, uygulamanın toplam ağ trafiğini ölçer. Android bazı durumlarda sayaç için 0 döndürebilir.
+## Blok kataloğu
 
-### Bildirim
-- `BildirimGoster(baslik, icerik)`
-- `BildirimSonucu(basarili, mesaj)`
+### 1. Ağ kullanımı
+- `GonderilenVeri`, `AlinanVeri`, `ToplamVeri`
+- `BaglantiTuruGetir`
+- `WifiGonderilenVeri`, `WifiAlinanVeri`
+- `MobilGonderilenVeri`, `MobilAlinanVeri`
+- `GunlukGonderilenVeri`, `GunlukAlinanVeri`
+- `GunlukWifiGonderilenVeri`, `GunlukWifiAlinanVeri`
+- `GunlukMobilGonderilenVeri`, `GunlukMobilAlinanVeri`
+- `AylikGonderilenVeri`, `AylikAlinanVeri`
+- `AylikWifiGonderilenVeri`, `AylikWifiAlinanVeri`
+- `AylikMobilGonderilenVeri`, `AylikMobilAlinanVeri`
+- `SonAgOlcumZamani`, `AgIstatistikleriniJSON`
+- `ArkaPlanAgTakibiniBaslat`, `ArkaPlanAgTakibiniDurdur`
 
-Android 13+ üzerinde uygulama ayrıca POST_NOTIFICATIONS çalışma zamanı iznini istemelidir. Eklenti izin veremez; izin reddedilmişse başarısızlık olayı döndürür.
+Sayaçlar Android UID seviyesinde uygulamanın toplam ağ trafiğini ölçer; tek tek mesajların veya yalnızca eklentinin oluşturduğu isteklerin trafiği değildir. Wi-Fi/mobil ayrımı örnekleme anındaki bağlantıya göre tahminidir. Ağ geçişleri iki ölçüm arasında gerçekleşirse kesin ayrım yapılamaz. Günlük/aylık sayımlar da ölçüm aralığı gün/ay sınırını aşarsa ara trafiği yeni döneme yazmaz. Android zamanlanmış işleri geciktirebilir; Android 15+ `dataSync` ön plan hizmetlerine süre kısıtlaması uygular.
 
-### Resim seçici
-- `ResimSec()`
-- `SecilenResimUri()`
-- `ResimSecildi(uri)`
-- `ResimSecimiIptal()`
+`AgIstatistikleriniJSON` JSON metni üretir; kendiliğinden Firebase'e yükleme yapmaz. Uygulama bu metni kendi veri tabanına kaydetmelidir. Sayaçlar uygulama verileri temizlenince veya uygulama kaldırılınca silinebilir.
 
-Android sistem dosya seçicisini açar ve URI döndürür.
+### 2. Bildirimler
+- `BildirimIzniIste` → `BildirimIzniSonucu`
+- `BildirimGoster`, `BildirimSil`, `TumBildirimleriSil`
+- `BildirimKanaliOlustur`, `GelismisBildirimGoster`
+- `SesliMesajBildirimiGoster`, `ResimBildirimiGoster`
+- `NormalMesajBildirimiGoster`, `SistemMesajiBildirimiGoster`
 
-### Rastgele sayı
-- `RastgeleSayiUret(minimum, maksimum)`: iki sınır da dahil, SecureRandom ile.
+Bunlar cihazda yerel bildirim üretir. Uzak sunucudan push bildirimi almak için FCM alıcı/mesajlaşma sistemi bu AIX'in kapsamında değildir. Android 13+ cihazlarda bildirim göstermek için kullanıcı izni gerekir. İzin verilmeden gösterme blokları sessizce işlem yapmaz.
 
-### JSON mesaj yedekleme
-- `JSONYedegiKaydet(jsonMetni, dosyaAdi)` ve `JSONYedegiOku(dosyaAdi)`: uygulamanın özel dosya alanına kaydetme/okuma.
-- `JSONYedeginiDisariAktar(jsonMetni)`: Android sistem dosya kaydetme penceresiyle JSON'u kullanıcı seçtiği konuma aktarır.
-- `JSONYedeginiIceriAktar()`: sistem dosya seçicisinden JSON yedeği seçer.
-- `JSONYedegiDisariAktarildi(uri)`
-- `JSONYedegiIceriAktarildi(json, uri)`
-- `JSONIslemiIptal()`
+### 3. Rehber
+- `RehberIzniIste` → `RehberIzniSonucu`
+- `RehberiOku` → `RehberListesiHazir`
 
-İçe aktarılan JSON, `JSONYedegiIceriAktarildi` olayında uygulamaya verilir. Eklenti mesajları kendiliğinden uygulamanın veri modeline yazmaz; uygulama JSON şemasını doğrulayıp kendi mesaj deposuna kontrollü şekilde işlemelidir. Yedek dosyaları hassas mesaj içerebilir; dışa aktarılan dosyayı koruyun. Bu özellik uçtan uca şifreleme sağlamaz.
+Liste, her telefon numarası için `[isim, telefon]` alt listesi üretir ve Türkçe alfabetik sıralar. Aynı kişinin birden fazla telefon numarası varsa ayrı satırlar oluşur. Rehber hata olayı ve detay listesi bloğu özellikle bulunmaz.
 
-### IP ve bağlantı
-- `YerelIPAdresi()`
-- `GenelIPAl()`
-- `InternetBaglantisiVarMi()`
-- `GenelIPAlindi(ip)`
+### 4. Resim seçici ve bilgileri
+- `ResimSec` → `ResimSecildi`
+- `CokluResimSec` → `ResimSecildi` ve `ResimlerSecildi`
+- `ResimBilgisi`
 
-Genel IP HTTPS üzerinden api.ipify.org servisine sorulur. Yerel adresler ağ arayüzlerinden alınır.
+Seçilen görseller uygulamanın dosya alanına kopyalanır. Çoklu seçim olayındaki dosya yolları ve URI listeleri JSON dizisi metni olarak verilir. Tarih alanı sağlayıcının belge son değiştirilme tarihidir; EXIF çekim tarihi olduğu garanti edilmez. Boyut bilgisi kaynak tarafından sağlanmıyorsa `Bilinmiyor` döner.
 
-### Firebase JSON REST
-- `FirebaseJSONYedekle(jsonAdres, jsonMetni, token)`
-- `FirebaseJSONYukle(jsonAdres, token)`
-- `FirebaseIslemSonucu(basarili, httpKodu, cevap)`
+### 5. Dosya indirme
+- `DosyaIndir` → `IndirmeDurumu`
 
-Firebase Realtime Database REST uç noktası HTTPS ve `.json` biçiminde olmalıdır. Token'ı uygulamaya sabit gömmeyin; veritabanı kurallarını kullanıcı kimliğine göre en az ayrıcalıkla yapılandırın.
+HTTP/HTTPS adresinden dosyayı indirir ve Android'in sistem kaydetme penceresini açar. Kullanıcı kaydetme konumunu seçer. İndirme işlemi arka plan hizmeti olarak garanti edilmez; uygulama süreci kapanırsa işlem kesilebilir.
 
-## Derleme durumu
+### 6. Şifreli mesaj yedeği
+- `MesajlariYedekle` → `YedekDurumu`
+- `YedegiGeriYukle` → `YedekGeriYuklendi` ve `YedekDurumu`
 
-**Bu depo henüz doğrulanmış bir AIX içermez.** Java kaynağının GitHub'da olması derlendiği veya Kodular'da çalıştığı anlamına gelmez. AIX üretmek için Kodular/App Inventor uzantı derleyicisi ve uyumlu SDK/API bağımlılıkları gerekir. Derleme zinciri doğrulanıp gerçek cihazlarda test edilmeden AIX hazır olarak ilan edilmeyecektir.
+Tek `.hcb` dosyası içinde `Haydutlar Chat.txt` ve `Haydutlar Chat.json` içerikleri ZIP olarak saklanır ve AES/GCM ile şifrelenir. Geri yükleme açılan mesaj metnini olaya verir; uygulamanın kendi mesaj deposuna otomatik yazmaz. Uygulama, gelen veriyi kendi JSON şemasına göre doğrulayıp kontrollü biçimde kaydetmelidir. Bu özellik Signal Protocol tabanlı uçtan uca sohbet şifrelemesi değildir.
 
-## Test matrisi
-- Android 8 / 10 / 13 / 15 / 16
-- Ağ sayaçları: Wi-Fi/mobil veri ve desteklenmeyen sayaç
-- Bildirim: izin var/yok, Android 13+
-- Resim seçici: iptal/seçme/URI erişimi
-- JSON: Türkçe karakter, büyük dosya, bozuk JSON, dışa/içe aktarma
-- Rastgele sayı: min=max, negatif aralık, int sınırları
-- IP: çevrimdışı, VPN, IPv4/IPv6
-- Firebase: geçerli/geçersiz token, yetkisiz yol, ağ kesintisi
+### 7. Profil avatarı ve renkleri
+- `ProfilBasHarfiGetir`
+- `ProfilRenginiGetir`
+- `HarfRenginiAyarla`, `HarfRenginiHexAyarla`, `HarfRenginiSifirla`
+- `ProfilAvatarDosyasiOlustur`
 
-## Bilinen sonraki işler
-1. Uzantı derleme zincirini doğrulayıp tekrarlanabilir CI oluşturmak.
-2. Android 13+ bildirim izni isteme akışını ana uygulama tarafında örneklemek.
-3. Firebase token yenileme ve büyük yedek dosyaları için güvenli akış testi.
-4. Android cihazlarda gerçek test yapıp AIX dosyasını sürümlemek.
+İsimden baş harf üretir, deterministik varsayılan renk seçer, isteğe bağlı özel renk kaydeder ve dairesel PNG avatar dosyası oluşturur.
 
-## GitHub Actions ile AIX derleme
+### 8. Konum ve IP konumu
+- `KonumIzniIste` → `KonumIzniSonucu`
+- `KonumuGetir` → `KonumSonucu`
+- `IPKonumunuSorgula` → `IPKonumSonucu`
 
-Depoda `.github/workflows/build-aix.yml` iş akışı bulunur. Kaynak değiştiğinde otomatik çalışır. Ayrıca GitHub deposunda **Actions → AIX derleme → Run workflow** yoluyla elle başlatılabilir. Başarılı derlemede `HaydutlarGelismisAraclar-AIX` adlı 30 gün saklanan artifact oluşur. Artifact, GitHub Actions çalıştırmasının sayfasından indirilebilir.
+Cihaz konumu bloğu canlı GPS takibi yapmaz; mevcut son bilinen konumu ve cihazın Geocoder sağlayabildiği adres alanlarını döndürür. Genel IP konumu internet servislerinden sorgulanır; VPN/proxy, servis sınırları veya eksik coğrafi veri nedeniyle bazı alanlar boş olabilir. IP konumu GPS konumu değildir.
 
-İş akışı MIT App Inventor kaynaklarını indirir ve `ant extensions` komutunu çalıştırır. Kodular'ın kendi derleyici/SDK farklılıkları ayrıca doğrulanmalıdır; MIT derlemesinin başarılı olması Kodular'da bütün blokların ve Android API davranışlarının test edildiği anlamına gelmez.
+### 9. Süre ve yardımcı araçlar
+- `SureBitisZamaniHesapla`, `SureDolduMu`
+- `KalanSureMilisaniye`, `KalanSureyiYaz`
+- `DurumdanGecenSure`, `DurumSuresiniYaz`
+- `IkiMesajArasiSure`, `IkiMesajArasiSureyiYaz`
+- `VeriBicimlendir`
+- `RastgeleSayi`
+
+Zaman damgaları Unix milisaniye cinsindendir. Süre hesapları cihazın sistem saatine dayanır; cihaz saati değiştirilirse sonuç etkilenebilir. Sunucu taraflı süre/ban uygulaması yerine geçmez. Rastgele sayı alt ve üst sınır dahil olacak şekilde SecureRandom kullanır.
+
+## Bilinçli olarak bulunmayan bloklar
+
+Aşağıdaki eski/istenmeyen bloklar geri eklenmeyecektir:
+- Rehber detay listesi ve rehber okuma hata olayı
+- Yerel IP adresi bloğu
+- Eski resim/konum hata olayları
+- Bildirim ayarları ekranını açma ve ağ sayacını sıfırlama blokları
+
+## Test durumu
+
+CI derlemesi kaynak kodun paketlenebildiğini doğrular. Aşağıdaki cihaz testleri ayrıca yapılmalıdır:
+- Android 8–16: izinler, bildirim kanalları ve sistem dosya seçicileri
+- Wi-Fi/mobil geçişi, cihaz yeniden başlatma, günlük/aylık sayaç sınırları
+- Tekli/çoklu resim seçimi, iptal, URI ve dosya erişimi
+- İndirme iptali, HTTP hatası ve büyük dosya davranışı
+- Şifreli yedek oluşturma, doğru/yanlış parola ve bozuk arşiv
+- Rehber izni reddi ve birden fazla telefon numarası
+- Konum izni, yaklaşık konum, son bilinen konum bulunmaması
+- IP servisi erişimi, VPN ve servislerin eksik alan döndürmesi
+
+Gerçek cihaz testi yapılmadan bir özelliğin tüm Android sürümlerinde kesin çalıştığı iddia edilmemelidir.
