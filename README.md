@@ -112,7 +112,7 @@ CI derlemesi kaynak kodun paketlenebildiğini doğrular. Aşağıdaki cihaz test
 Gerçek cihaz testi yapılmadan bir özelliğin tüm Android sürümlerinde kesin çalıştığı iddia edilmemelidir.
 
 
-## Yeni moduller (v2.1 gelistirme paketi)
+## Yeni moduller (AIX v3 gelistirme paketi)
 
 ### Android Keystore ve cihazlar arasi sifreleme
 - `KeystoreAESAnahtariOlustur`, `KeystoreIleSifrele`, `KeystoreIleSifreCoz`
@@ -135,6 +135,8 @@ NFC HCE hizmeti bir cihazda kart emulasyonu, digerinde okuyucu modu kullanir. Ik
 - `OtomatikYedeklemeZamanla`, `OtomatikYedeklemeyiDurdur`, `OtomatikYedeklemeyeDevamEt`
 - `OtomatikYedeklemeDurumunuGetir`, `OtomatikYedeklemeGecmisiGetir`
 - `OtomatikYedeklemeSurumunuGetir`, `OtomatikYedeklemeDogrula`
+- `OtomatikYedeklemeVerisiniGuncelle`, `OtomatikYedeklemeIceriginiGetir`
+- `OtomatikYedeklemeSonDosyaYolunuGetir`, `OtomatikYedeklemeSonZamaniniGetir`
 - Olay: `OtomatikYedeklemeSonucu`
 
 Bu sistem eski `.hcb` yedeklerinden bagimsizdir. Ayrı `haydutlar_auto_backup` ayarlari, Keystore anahtari ve `.hca` dosyalari kullanir. Android JobScheduler periyodik gorevleri en az 15 dakikalik aralikla ve sistemin uygun gordugu zamanda calistirir; kesin dakika garantisi vermez. Zamanlama sirasinda verilen veri anlik goruntudur; yeni mesajlar geldikce uygulama `OtomatikYedeklemeZamanla` metodunu guncel veriyle yeniden cagirmalidir. Yedekler uygulamanin ozel dosya alaninda saklanir; uygulama kaldirilirsa bu alan da silinir.
@@ -148,9 +150,10 @@ Dosya islemleri guvenlik nedeniyle yalnizca uygulamanin kendi `filesDir/haydutla
 
 ### Sistem ve profil araclari
 - `SistemKoyuTemaMi`, `SistemAnimasyonlariEtkinMi`, `SistemDiliniGetir`
+- `TemaTercihiniAyarla`, `TemaTercihiniGetir` → `TemaTercihiDegisti`
 - `ProfilRenkPaletiGetir`, `ProfilRenkPaletiUygula`
 
-Tema ve animasyon bloklari sistem ayarlarini okur; uygulamanin temasini degistirmez. Tema degisikligini uygulamak isteyen Kodular projesi, donen bilgiye gore kendi arayuzunu ayarlamalidir.
+Tema ve animasyon bloklari sistem ayarlarini okur. `TemaTercihiniAyarla`, Android 12+ cihazlarda uygulama gece modunu ayarlamayi dener; daha eski surumlerde tercihi kaydeder ve Kodular arayuzunun bu tercihe gore renklerini degistirmesi gerekir.
 
 ## Yeni paket icin test gereksinimleri
 - Android Keystore AES-GCM sifrele/coz, anahtar silme ve uygulama yeniden baslatma.
