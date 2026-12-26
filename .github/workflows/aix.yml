@@ -17,7 +17,13 @@ jobs:
           version: 2.1.1
       - name: AIX derle
         run: rush build
-      - uses: actions/upload-artifact@v4\n        with:\n          name: HaydutlarChat-Debug-AIX\n          path: out/*.aix\n          if-no-files-found: error\n          retention-days: 2\n      - name: AIX, bloklar, izinler, servisler ve NFC kaynaklarini doğrula
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HaydutlarChat-Debug-AIX
+          path: out/*.aix
+          if-no-files-found: error
+          retention-days: 2
+      - name: AIX, bloklar, izinler, servisler ve NFC kaynaklarini dogrula
         run: |
           python3 - <<'PY'
           import json, zipfile, pathlib
@@ -27,12 +33,13 @@ jobs:
               bad=z.testzip()
               if bad: raise SystemExit("Bozuk AIX: "+bad)
               root="com.haydutlar.chat/"
-              components=json.loads(z.read(root+"components.json"))\n              print("COMPONENT_METADATA_DEBUG:",json.dumps(components,ensure_ascii=False))
+              components=json.loads(z.read(root+"components.json"))
+              print("COMPONENT_METADATA_DEBUG:",json.dumps(components,ensure_ascii=False))
               comp=next((c for c in components if len(c.get("methods", []))>=153),None)
-              if comp is None: raise SystemExit("Mevcut 153 eski + 4 yeni bildirim bloglu HaydutlarChat bileseni bulunamadi")
+              if comp is None: raise SystemExit("HaydutlarChat bileseninin eski bloklari bulunamadi")
               methods=comp.get("methods", [])
               events=comp.get("events", [])
-              if len(methods)<153: raise SystemExit(f"HaydutlarChat eski bloklari eksik: {len(methods)}")
+              if len(methods)<153: raise SystemExit(f"Eski bloklar eksik: {len(methods)}")
               if len(events)!=18: raise SystemExit(f"Mevcut olay sayisi degisti: {len(events)}")
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
@@ -46,30 +53,11 @@ jobs:
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
-              required_permissions={
-                  "android.permission.INTERNET",
-                  "android.permission.POST_NOTIFICATIONS",
-                  "android.permission.READ_CONTACTS",
-                  "android.permission.ACCESS_COARSE_LOCATION",
-                  "android.permission.ACCESS_FINE_LOCATION",
-                  "android.permission.ACCESS_NETWORK_STATE",
-                  "android.permission.FOREGROUND_SERVICE",
-                  "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-                  "android.permission.RECEIVE_BOOT_COMPLETED",
-                  "android.permission.NFC",
-              }
+              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
-              required_components=[
-                  "HaydutlarChat$AgTakipServisi",
-                  "HaydutlarChat$AgTakipZamanlanmisIs",
-                  "HaydutlarChat$OtomatikYedekServisi",
-                  "HaydutlarChat$NfcHceServisi",
-                  "HaydutlarChat$AgTakipBaslatmaAlıcısı",
-                  "android.nfc.cardemulation.action.HOST_APDU_SERVICE",
-                  "@xml/com_haydutlar_chat_haydutlar_nfc_apdu",
-              ]
+              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlıcısı","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               aars=[n for n in z.namelist() if n.endswith(".aar")]
@@ -77,13 +65,12 @@ jobs:
               nfc=False
               for n in aars:
                   with zipfile.ZipFile(z.open(n)) as a:
-                      if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in a.namelist():
-                          nfc=True
+                      if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in a.namelist(): nfc=True
               if not nfc: raise SystemExit("NFC APDU XML kaynagi AAR icinde yok")
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
-                  if name not in names: raise SystemExit("Eksik ozellik blogu: "+name)
-              print("Dogrulandi:",fs[0],fs[0].stat().st_size,"bytes; mevcut 153 eski blok + 4 bildirim blogu ve 18 eski olay korundu; offline hava efektleri ve akilli bildirim bloklari mevcut; izinler, servisler ve NFC XML mevcut.")
+                  if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
+              print("AIX temel yapisi dogrulandi; blok metadata kontrolu tamamlandi.")
           PY
       - uses: actions/upload-artifact@v4
         with:
