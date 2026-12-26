@@ -876,25 +876,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
   }
 
-  @SimpleFunction(description = "URL adresindeki resmi, videoyu veya dosyayi orijinal uzantisiyla cihaza kaydetmek icin indirir")
+  @SimpleFunction(description = "Yalnizca HTTPS uzerinden guvenli baglantiyle resmi, videoyu veya dosyayi indirir; HTTP ve guvensiz yonlendirmeleri reddeder")
   public void DosyaIndir(final String adres) {
     if (indirmeDevamEdiyor) {
       IndirmeDurumu(false, "Baska bir indirme islemi devam ediyor", ""); return;
     }
-    if (adres == null || !(adres.startsWith("https://") || adres.startsWith("http://"))) {
-      IndirmeDurumu(false, "Gecerli HTTP/HTTPS URL girilmeli", ""); return;
+    if (adres == null) {
+      IndirmeDurumu(false, "HTTPS adresi gerekli; HTTP baglantilari guvenlik nedeniyle kabul edilmez", ""); return;
+    }
+    try {
+      URL ilkAdres = new URL(adres);
+      if (!"https".equalsIgnoreCase(ilkAdres.getProtocol()) || ilkAdres.getHost().length() == 0) {
+        IndirmeDurumu(false, "Yalnizca gecerli HTTPS adresleri kabul edilir; HTTP baglantilari engellendi", ""); return;
+      }
+    } catch (Exception gecersizAdres) {
+      IndirmeDurumu(false, "Gecerli HTTPS URL girilmeli", ""); return;
     }
     indirmeDevamEdiyor = true;
     new Thread(new Runnable(){ public void run(){
       HttpURLConnection c = null;
       File tmp = null;
       try {
-        c = (HttpURLConnection)new URL(adres).openConnection();
-        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "HaydutlarChat-Android");
-        int code = c.getResponseCode();
+        URL hedef = new URL(adres);
+        int code = -1;
+        for (int yonlendirme = 0; yonlendirme <= 5; yonlendirme++) {
+          if (!"https".equalsIgnoreCase(hedef.getProtocol()) || hedef.getHost().length() == 0)
+            throw new IOException("HTTPS disina yonlendirme guvenlik nedeniyle engellendi");
+          c = (HttpURLConnection)hedef.openConnection();
+          c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(false);
+          c.setRequestProperty("User-Agent", "HaydutlarChat-Android");
+          code = c.getResponseCode();
+          if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP ||
+              code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
+            String konum = c.getHeaderField("Location");
+            c.disconnect(); c = null;
+            if (konum == null || konum.trim().length() == 0) throw new IOException("Yonlendirme adresi eksik");
+            if (yonlendirme == 5) throw new IOException("Cok fazla HTTPS yonlendirmesi");
+            hedef = new URL(hedef, konum);
+            continue;
+          }
+          break;
+        }
         if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
-        String ad = URLUtil.guessFileName(adres, c.getHeaderField("Content-Disposition"), c.getContentType());
+        String ad = URLUtil.guessFileName(hedef.toString(), c.getHeaderField("Content-Disposition"), c.getContentType());
         if (ad == null) ad = "";
         StringBuilder temizAd = new StringBuilder();
         for (int i = 0; i < ad.length(); i++) {
