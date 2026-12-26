@@ -1768,6 +1768,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description="Bagimsiz otomatik yedek gorevinin sonucunu, dosya yolunu ve zamanini bildirir")
   public void OtomatikYedeklemeSonucu(boolean basarili,String mesaj,String dosyaYolu,long zaman) {
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",basarili,mesaj,dosyaYolu,zaman);
+    if (basarili) akilliYedekBildirimi(dosyaYolu);
   }
 
 
@@ -2465,7 +2466,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final long CIHAZ_AKTARIM_MAKS=64L*1024L*1024L;
 
   private void aktarimOlay(final boolean ok,final String mesaj,final String yol,final long bayt){
-    form.runOnUiThread(new Runnable(){public void run(){CihazlarArasiAktarimSonucu(ok,mesaj,yol,bayt);}});
+    form.runOnUiThread(new Runnable(){public void run(){CihazlarArasiAktarimSonucu(ok,mesaj,yol,bayt);if(ok)akilliDosyaBildirimi(yol);}});
   }
   private static String sha256Hex(byte[] b)throws Exception{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b));}
 
@@ -2536,5 +2537,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"CihazlarArasiAktarimSonucu",basarili,mesaj,yol,bayt);
   }
 
+
+
+  private void akilliBildirim(String anahtar,int id,String baslik,String icerik) {
+    if (kayit.getBoolean(anahtar,false)) BildirimGoster(id,baslik,icerik);
+  }
+  @SimpleFunction(description="Akilli yerel bildirimleri ayarlar: dosya aktarimi, yedekleme ve kullanicinin sectigi hava efekti.")
+  public void AkilliBildirimAyarlariniKaydet(boolean dosya,boolean yedek,boolean hava) {
+    kayit.edit().putBoolean("akilli_bildirim_dosya",dosya).putBoolean("akilli_bildirim_yedek",yedek).putBoolean("akilli_bildirim_hava",hava).apply();
+  }
+  @SimpleFunction(description="Dosya aktarimi tamamlandi bildirimi gosterir.")
+  public void DosyaAktarimiTamamlandiBildirimiGoster(String ad) {
+    BildirimGoster(74031,"Dosya aktarimi tamamlandi",ad==null?"Dosya aktarimi tamamlandi":ad);
+  }
+  @SimpleFunction(description="Yedekleme tamamlandi bildirimi gosterir.")
+  public void YedeklemeTamamlandiBildirimiGoster(String ad) {
+    BildirimGoster(74032,"Yedekleme tamamlandi",ad==null?"Yedekleme tamamlandi":ad);
+  }
+  @SimpleFunction(description="Kullanicinin elle sectigi gorunum efekti icin yerel bildirim gosterir; meteorolojik uyari veya veri alimi yapmaz.")
+  public void YerelHavaEfektiBildirimiGoster(String ad) {
+    if(kayit.getBoolean("akilli_bildirim_hava",false)) BildirimGoster(74033,"Gorunum efekti degisti",ad==null?"Yerel efekt etkinlestirildi":ad);
+  }
+  private void akilliDosyaBildirimi(String ad){akilliBildirim("akilli_bildirim_dosya",74031,"Dosya aktarimi tamamlandi",ad);}
+  private void akilliYedekBildirimi(String ad){akilliBildirim("akilli_bildirim_yedek",74032,"Yedekleme tamamlandi",ad);}
 
 }
