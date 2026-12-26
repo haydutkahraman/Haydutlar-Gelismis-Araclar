@@ -2561,4 +2561,68 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private void akilliDosyaBildirimi(String ad){akilliBildirim("akilli_bildirim_dosya",74031,"Dosya aktarimi tamamlandi",ad);}
   private void akilliYedekBildirimi(String ad){akilliBildirim("akilli_bildirim_yedek",74032,"Yedekleme tamamlandi",ad);}
 
+
+  // CEVRIMDISI HAVA EFEKTLERI: veriler SharedPreferences'ta yerel tutulur.
+  private void havaAyarla(String anahtar,boolean etkin){kayit.edit().putBoolean("yerel_hava_"+anahtar,etkin).apply();}
+  private boolean havaEtkin(String anahtar){return kayit.getBoolean("yerel_hava_"+anahtar,false);}
+
+  @SimpleFunction(description="Yerel hava gorunumunu sec: kar, yagmur, sis, bulut, gunes, firtina veya temiz. Gercek hava verisi almaz.")
+  public void HavaKosulunuSec(String kosul){
+    if(kosul==null)return;
+    String k=kosul.trim().toLowerCase(Locale.ROOT);
+    havaAyarla("kar",k.equals("kar")||k.equals("snow"));
+    havaAyarla("yagmur",k.equals("yagmur")||k.equals("yağmur")||k.equals("rain"));
+    havaAyarla("sis",k.equals("sis")||k.equals("fog"));
+    havaAyarla("bulut",k.equals("bulut")||k.equals("bulutlu")||k.equals("cloud"));
+    havaAyarla("gunes",k.equals("gunes")||k.equals("güneş")||k.equals("gunesli")||k.equals("sun"));
+    havaAyarla("firtina",k.equals("firtina")||k.equals("fırtına")||k.equals("simsek")||k.equals("şimşek")||k.equals("storm"));
+    if(k.equals("temiz")||k.equals("clear")){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);}
+    HavaEfektiDegisti(k);
+    YerelHavaEfektiBildirimiGoster(k);
+  }
+  @SimpleFunction(description="Kar animasyonunu bagimsiz acar veya kapatir.") public void KarEfektiniEtkinlestir(boolean b){havaAyarla("kar",b);}
+  @SimpleFunction(description="Yagmur animasyonunu bagimsiz acar veya kapatir.") public void YagmurEfektiniEtkinlestir(boolean b){havaAyarla("yagmur",b);}
+  @SimpleFunction(description="Sis efektini bagimsiz acar veya kapatir.") public void SisEfektiniEtkinlestir(boolean b){havaAyarla("sis",b);}
+  @SimpleFunction(description="Bulut efektini bagimsiz acar veya kapatir.") public void BulutEfektiniEtkinlestir(boolean b){havaAyarla("bulut",b);}
+  @SimpleFunction(description="Gunes efektini bagimsiz acar veya kapatir.") public void GunesEfektiniEtkinlestir(boolean b){havaAyarla("gunes",b);}
+  @SimpleFunction(description="Firtina ve simsek efektini bagimsiz acar veya kapatir.") public void FirtinaEfektiniEtkinlestir(boolean b){havaAyarla("firtina",b);}
+  @SimpleFunction(description="Tum yerel hava efektlerini kapatir.") public void TumHavaEfektleriniKapat(){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);}
+  @SimpleFunction(description="Animasyon yogunlugunu 1-100 araliginda ayarlar.") public void EfektYogunluguAyarla(int n){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,n))).apply();}
+  @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean b){kayit.edit().putBoolean("yerel_hava_dinamik_tema",b).apply();}
+  @SimpleFunction(description="Tema modunu otomatik, gunduz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String m){if(m==null)return;m=m.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece"))kayit.edit().putString("yerel_hava_tema",m).apply();}
+  @SimpleFunction(description="Etkin yerel efektleri JSON olarak verir; sicaklik veya meteorolojik veri icermez.")
+  public String EtkinEfektleriJSON(){try{JSONObject j=new JSONObject();j.put("kar",havaEtkin("kar"));j.put("yagmur",havaEtkin("yagmur"));j.put("sis",havaEtkin("sis"));j.put("bulut",havaEtkin("bulut"));j.put("gunes",havaEtkin("gunes"));j.put("firtina",havaEtkin("firtina"));j.put("yogunluk",kayit.getInt("yerel_hava_yogunluk",45));j.put("tema",kayit.getString("yerel_hava_tema","otomatik"));return j.toString();}catch(Exception e){return "{}";}}
+
+  @SimpleFunction(description="Cevrimdisi animasyon HTML icerigini verir. Kodular WebViewer bileseninin LoadHtml bloguna aktararak ekranda goster.")
+  public String HavaEfektiHTMLGetir(){
+    boolean snow=havaEtkin("kar"),rain=havaEtkin("yagmur"),fog=havaEtkin("sis"),cloud=havaEtkin("bulut"),sun=havaEtkin("gunes"),storm=havaEtkin("firtina");
+    String theme=kayit.getString("yerel_hava_tema","otomatik");
+    boolean night="gece".equals(theme)||("otomatik".equals(theme)&&Calendar.getInstance().get(Calendar.HOUR_OF_DAY)>=19||"otomatik".equals(theme)&&Calendar.getInstance().get(Calendar.HOUR_OF_DAY)<6);
+    int density=kayit.getInt("yerel_hava_yogunluk",45);
+    String bg=night?"#081326":"#78b8e0";
+    StringBuilder h=new StringBuilder(12000);
+    h.append("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'><meta charset='utf-8'><style>");
+    h.append("html,body{margin:0;width:100%;height:100%;overflow:hidden;background:").append(bg).append(";}");
+    h.append(".scene{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(").append(night?"#071225,#263b58":"#77b9e5,#d5eaf7").append(");}");
+    h.append(".snow{position:absolute;top:-12%;color:#fff;font-size:").append(8+density/12).append("px;animation:fall linear infinite;opacity:.9}@keyframes fall{to{transform:translate3d(35px,120vh,0) rotate(360deg)}}");
+    h.append(".drop{position:absolute;top:-20%;height:").append(10+density/4).append("px;width:2px;background:#c5e5ff;opacity:.75;animation:rain linear infinite}@keyframes rain{to{transform:translate3d(-30px,125vh,0)}}");
+    h.append(".fog{position:absolute;left:-30%;width:160%;height:9%;border-radius:50%;background:rgba(245,250,255,.28);filter:blur(12px);animation:drift 18s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(18%)}}");
+    h.append(".cloud{position:absolute;width:28vw;height:9vw;min-height:35px;border-radius:60px;background:").append(night?"#8795a8":"#f2f6f9").append(";box-shadow:0 8px 18px #0002;animation:cloud 42s linear infinite}@keyframes cloud{from{transform:translateX(-45vw)}to{transform:translateX(130vw)}}");
+    h.append(".sun{position:absolute;right:12%;top:12%;width:18vw;height:18vw;border-radius:50%;background:#ffdf75;box-shadow:0 0 45px 18px #ffe89a88}");
+    h.append(".flash{position:absolute;inset:0;background:#fff;opacity:0;animation:flash 7s infinite}@keyframes flash{0%,91%,94%,100%{opacity:0}92%,93%{opacity:.65}}");
+    h.append(".bolt{position:absolute;left:60%;top:34%;width:0;height:0;border-left:18px solid transparent;border-right:8px solid transparent;border-top:65px solid #fff4a8;filter:drop-shadow(0 0 8px #fff);}");
+    h.append("</style></head><body><div class='scene'>");
+    int count=Math.max(3,Math.min(70,density*7/10));
+    if(snow)for(int i=0;i<count;i++)h.append("<span class='snow' style='left:").append((i*37)%100).append("%;animation-duration:").append(5+(i%7)).append("s;animation-delay:-").append(i%9).append("s'>❄</span>");
+    if(rain)for(int i=0;i<count;i++)h.append("<i class='drop' style='left:").append((i*29)%100).append("%;animation-duration:").append(1+(i%5)*.25).append("s;animation-delay:-").append(i%4).append("s'></i>");
+    if(fog)for(int i=0;i<4;i++)h.append("<i class='fog' style='top:").append(42+i*13).append("%;animation-delay:-").append(i*3).append("s'></i>");
+    if(cloud)for(int i=0;i<3;i++)h.append("<i class='cloud' style='top:").append(12+i*17).append("%;animation-delay:-").append(i*13).append("s'></i>");
+    if(sun)h.append("<i class='sun'></i>");
+    if(storm)h.append("<i class='flash'></i><i class='bolt'></i>");
+    h.append("</div></body></html>");
+    return h.toString();
+  }
+  @SimpleEvent(description="Yerel hava efekti secimi degistiginde tetiklenir.")
+  public void HavaEfektiDegisti(String kosul){EventDispatcher.dispatchEvent(this,"HavaEfektiDegisti",kosul);}
+
 }
