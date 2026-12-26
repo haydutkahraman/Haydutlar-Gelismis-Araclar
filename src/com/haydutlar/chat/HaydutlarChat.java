@@ -342,7 +342,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   /** Cihaz yeniden baslatildiginda kullanicinin etkinlestirdigi ag takibini geri acar. */
-  public static class AgTakipBaslatmaAlıcısı extends BroadcastReceiver {
+  public static class AgTakipBaslatmaAlicisi extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
       if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
       SharedPreferences p = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
