@@ -29,6 +29,29 @@ import com.google.appinventor.components.runtime.PermissionResultHandler;
 import java.io.*;
 import java.net.*;
 import java.security.SecureRandom;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.PublicKey;
+import java.security.PrivateKey;
+import java.security.KeyFactory;
+import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.spec.X509EncodedKeySpec;
+import java.security.spec.MGF1ParameterSpec;
+import java.security.spec.ECGenParameterSpec;
+import javax.crypto.KeyAgreement;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.security.keystore.KeyProtection;
+import android.nfc.NfcAdapter;
+import android.nfc.Tag;
+import android.nfc.tech.IsoDep;
+import android.nfc.cardemulation.HostApduService;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.content.res.Configuration;
 import java.util.*;
 import java.util.zip.*;
 import javax.crypto.*;
@@ -37,12 +60,23 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 2, description = "Haydutlar Sohbet icin ag, bildirim, dosya, yedekleme, rehber, profil ve konum araclari",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED")
+@UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED, android.permission.NFC")
 @com.google.appinventor.components.annotations.UsesServices(services = {
   @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
     name = "com.haydutlar.chat.HaydutlarChat$AgTakipServisi", exported = "false", foregroundServiceType = "dataSync"),
   @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
-    name = "com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs", exported = "true", permission = "android.permission.BIND_JOB_SERVICE")
+    name = "com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs", exported = "true", permission = "android.permission.BIND_JOB_SERVICE"),
+  @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
+    name = "com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi", exported = "true", permission = "android.permission.BIND_JOB_SERVICE"),
+  @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
+    name = "com.haydutlar.chat.HaydutlarChat$NfcHceServisi", exported = "true",
+    permission = "android.permission.BIND_NFC_SERVICE",
+    intentFilters = {@com.google.appinventor.components.annotations.androidmanifest.IntentFilterElement(
+      actionElements = {@com.google.appinventor.components.annotations.androidmanifest.ActionElement(name = "android.nfc.cardemulation.action.HOST_APDU_SERVICE")}
+    )},
+    metaDataElements = {@com.google.appinventor.components.annotations.androidmanifest.MetaDataElement(
+      name = "android.nfc.cardemulation.host_apdu_service", resource = "@xml/haydutlar_nfc_apdu"
+    )})
 })
 @com.google.appinventor.components.annotations.UsesBroadcastReceivers(receivers = {
   @com.google.appinventor.components.annotations.androidmanifest.ReceiverElement(
@@ -72,11 +106,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private File bekleyenIndirme;
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
+  private static volatile HaydutlarChat etkinBilesen;
+  private KeyPair nfcEfemerAnahtar;
+  private String nfcBekleyenKod = "";
+  private String nfcBekleyenParmakIzi = "";
+  private static final String NFC_AID_HEX = "F0010203040506";
+  private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
+    etkinBilesen = this;
     agGuncelle();
     if (kayit.getBoolean("agTakibiEtkin", false)) {
       agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
