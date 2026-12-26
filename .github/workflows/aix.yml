@@ -19,7 +19,30 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: mit-cml/appinventor-sources
+          ref: 635c8b93c428d19f608b5eb559a3e200141e26b5
           path: ai2
+
+      - name: Blok kataloğunu ve kaldirilan bloklari dogrula
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("HaydutlarChat.java").read_text(encoding="utf-8")
+          forbidden = [
+              "RehberDetayListesiHazir", "RehberOkumaHatasi", "YerelIPGetir",
+              "ResimHatasi", "KonumHatasi", "BildirimAyarlariAc", "AgSayaciniSifirla"
+          ]
+          found = [name for name in forbidden if name in source]
+          if found:
+              raise SystemExit("Kaldirilmis bloklar geri eklenmis: " + ", ".join(found))
+          functions = re.findall(r"@SimpleFunction(?:\\([^)]*\\))?\\s*public\\s+[\\w<>.?]+\\s+(\\w+)\\s*\\(", source)
+          events = re.findall(r"@SimpleEvent(?:\\([^)]*\\))?\\s*public\\s+void\\s+(\\w+)\\s*\\(", source)
+          if len(functions) != len(set(functions)):
+              raise SystemExit("Tekrarlanan SimpleFunction blok adi bulundu")
+          if len(events) != len(set(events)):
+              raise SystemExit("Tekrarlanan SimpleEvent blok adi bulundu")
+          print(f"Blok denetimi basarili: {len(functions)} fonksiyon, {len(events)} olay.")
+          PY
 
       - name: Java 11 kur
         uses: actions/setup-java@v5
