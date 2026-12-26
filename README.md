@@ -51,7 +51,7 @@ Liste, her telefon numarası için `[isim, telefon]` alt listesi üretir ve Tür
 - `CokluResimSec` → `ResimSecildi` ve `ResimlerSecildi`
 - `ResimBilgisi`
 
-Seçilen görseller uygulamanın dosya alanına kopyalanır. Çoklu seçim olayındaki dosya yolları ve URI listeleri JSON dizisi metni olarak verilir. Tarih alanı sağlayıcının belge son değiştirilme tarihidir; EXIF çekim tarihi olduğu garanti edilmez. Boyut bilgisi kaynak tarafından sağlanmıyorsa `Bilinmiyor` döner.
+Seçilen görseller uygulamanın dosya alanına kopyalanır. Çoklu seçim olayındaki dosya yolları ve URI listeleri JSON dizisi metni olarak verilir. Boyut bilgisi içerik sağlayıcıdan alınamazsa kopyalanan yerel dosyanın boyutundan hesaplanır. Tarih alanı sağlayıcının belge son değiştirilme tarihidir; bu yoksa kopyalama zamanı kullanılır. EXIF çekim tarihi olduğu garanti edilmez.
 
 ### 5. Dosya indirme
 - `DosyaIndir` → `IndirmeDurumu`
