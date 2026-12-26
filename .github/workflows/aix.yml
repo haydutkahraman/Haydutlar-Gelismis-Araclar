@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main]
+    branches: [main, feature/offline-weather-effects-notifications]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -27,13 +27,24 @@ jobs:
               bad=z.testzip()
               if bad: raise SystemExit("Bozuk AIX: "+bad)
               root="com.haydutlar.chat/"
-              comp=json.loads(z.read(root+"components.json"))[0]
+              components=json.loads(z.read(root+"components.json"))
+              comp=next((c for c in components if len(c.get("methods", []))==153),None)
+              if comp is None: raise SystemExit("Mevcut 153 bloklu HaydutlarChat bileseni bulunamadi")
               methods=comp.get("methods", [])
               events=comp.get("events", [])
-              if len(methods)!=153: raise SystemExit(f"Blok sayisi degisti: {len(methods)}")
-              if len(events)!=18: raise SystemExit(f"Olay sayisi degisti: {len(events)}")
+              if len(methods)!=153: raise SystemExit(f"Mevcut blok sayisi degisti: {len(methods)}")
+              if len(events)!=18: raise SystemExit(f"Mevcut olay sayisi degisti: {len(events)}")
+              all_methods={m.get("name") for c in components for m in c.get("methods", [])}
+              all_events={e.get("name") for c in components for e in c.get("events", [])}
+              required_weather=["HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON"]
+              missing_weather=set(required_weather)-all_methods
+              if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
+              if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
+              required_smart=["AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
+              missing_smart=set(required_smart)-all_methods
+              if missing_smart: raise SystemExit("Eksik akilli bildirim blogu: "+", ".join(sorted(missing_smart))
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
-              if len(infos)!=1: raise SystemExit("Tek bilesen build bilgisi bekleniyordu")
+              if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
               required_permissions={
                   "android.permission.INTERNET",
@@ -72,7 +83,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik ozellik blogu: "+name)
-              print("Dogrulandi:",fs[0],fs[0].stat().st_size,"bytes; 153 blok; 18 olay; izinler, 4 servis, alici ve NFC XML mevcut.")
+              print("Dogrulandi:",fs[0],fs[0].stat().st_size,"bytes; mevcut 153 blok ve 18 olay korundu; offline hava efektleri ve akilli bildirim bloklari mevcut; izinler, servisler ve NFC XML mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
