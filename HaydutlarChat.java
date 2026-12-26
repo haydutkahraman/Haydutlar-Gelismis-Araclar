@@ -1787,8 +1787,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public boolean OtomatikYedeklemeDogrula(String dosyaYolu) {
     try {
       JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
-      if(!"HAYDUTLAR-AUTO-1".equals(j.optString("format")) || j.optInt("version",-1)!=1) return false;
-      aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")); return true;
+      String fmt=j.optString("format");
+      if(j.optInt("version",-1)!=1)return false;
+      if("HAYDUTLAR-AUTO-1".equals(fmt)){aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));return true;}
+      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)){return OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu)!=null;}
+      return false;
     } catch(Exception e) { return false; }
   }
 
@@ -1957,8 +1960,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
     try {
       JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
-      if(!"HAYDUTLAR-AUTO-1".equals(j.optString("format")) || j.optInt("version",-1)!=1) return "";
-      return aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));
+      String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
+      if("HAYDUTLAR-AUTO-1".equals(fmt))return aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));
+      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))return OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu);
+      return "";
     } catch(Exception e) { return ""; }
   }
 
@@ -2233,9 +2238,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       JSONObject a=new JSONObject(dosyaOkuSinirli(new File(ilkDosya),70L*1024L*1024L));
       JSONObject b=new JSONObject(dosyaOkuSinirli(new File(ikinciDosya),70L*1024L*1024L));
-      String pa=a.getString("payload"),pb=b.getString("payload");
+      String pa=a.optString("payload",a.toString()),pb=b.optString("payload",b.toString());
       JSONObject out=new JSONObject(); out.put("ayni",pa.equals(pb)); out.put("ilkZaman",a.optLong("timestamp",0));
-      out.put("ikinciZaman",b.optLong("timestamp",0)); out.put("ilkSifreliBayt",pa.length()); out.put("ikinciSifreliBayt",pb.length());
+      out.put("ikinciZaman",b.optLong("timestamp",0)); out.put("ilkSifreliBayt",new File(ilkDosya).length()); out.put("ikinciSifreliBayt",new File(ikinciDosya).length());
       out.put("ilkSurum",a.optInt("version",-1)); out.put("ikinciSurum",b.optInt("version",-1)); return out.toString();
     }catch(Exception e){return "{\"hata\":\"Yedek okunamadi veya uyumsuz\"}";}
   }
@@ -2243,8 +2248,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
     try {
       JSONObject file=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
-      if(!"HAYDUTLAR-AUTO-1".equals(file.optString("format"))) return "{\"gecerli\":false}";
-      String plain=aesCoz(AUTO_BACKUP_ALIAS,file.getString("payload"));
+      String fmt=file.optString("format");String plain;
+      if("HAYDUTLAR-AUTO-1".equals(fmt))plain=aesCoz(AUTO_BACKUP_ALIAS,file.getString("payload"));
+      else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))plain=OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu);
+      else return "{\"gecerli\":false}";
       JSONObject out=new JSONObject(); out.put("gecerli",true); out.put("surum",file.optInt("version",-1));
       out.put("zaman",file.optLong("timestamp",0)); out.put("sifreliBoyut",new File(dosyaYolu).length());
       out.put("icerikKarakter",plain.length()); out.put("jsonMu",isJsonMetin(plain)); return out.toString();
@@ -2283,7 +2290,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       j.put("nfc",NFCEtkinMi());
       j.put("bluetooth",context.getPackageManager().hasSystemFeature("android.hardware.bluetooth"));
       j.put("wifiDirect",context.getPackageManager().hasSystemFeature("android.hardware.wifi.direct"));
-      return j.toString();
+      JSONArray ips=new JSONArray();java.util.Enumeration<java.net.NetworkInterface> nets=java.net.NetworkInterface.getNetworkInterfaces();
+      while(nets!=null&&nets.hasMoreElements()){java.net.NetworkInterface ni2=nets.nextElement();java.util.Enumeration<java.net.InetAddress> addrs=ni2.getInetAddresses();
+        while(addrs.hasMoreElements()){java.net.InetAddress ip=addrs.nextElement();if(!ip.isLoopbackAddress()&&ip instanceof java.net.Inet4Address&&ip.isSiteLocalAddress())ips.put(ip.getHostAddress());}}
+      j.put("yerelIPv4",ips);return j.toString();
     }catch(Exception e){return "{\"internet\":false}";}
   }
   @SimpleFunction(description="Onayli NFC eslesmesi ve ag erisimi varsa ortak oturum kaydi acar; veri tasima soketi kurmaz")
