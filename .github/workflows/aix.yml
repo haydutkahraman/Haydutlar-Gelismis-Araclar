@@ -115,6 +115,9 @@ jobs:
               "OtomatikYedekVerisiniSikistir", "OtomatikYedekVerisiniAc", "OtomatikYedekleriKarsilastir",
               "OtomatikYedeklemeGeriYuklemeOnizle", "OtomatikYedeklemeGeriYuklemeIceriginiGetir",
               "OtomatikYedegiDisariAktar", "OtomatikYedeklemeSonDegisiklikZamani", "OtomatikYedeklemeVeriOzetiniGetir",
+              "CihazlarArasiBaglantiDurumuGetir", "OrtakSifreliOturumBaslat", "OrtakSifreliOturumDurumunuGetir",
+              "OrtakSifreliOturumuKapat", "CihazlarArasiAktarimYuzdesiAyarla", "CihazlarArasiAktarimYuzdesiniGetir",
+              "CihazlarArasiAktarimTamamlandiDogrula",
               "UnixZamanDamgasiniMilisaniyeYap, "UnixZamanDamgasiniTarihSaatYap",
               "TarihSaattenUnixZamanDamgasiYap", "VarsayilanSaatDiliminiGetir", "SaatDilimiGecerliMi"
           ]
