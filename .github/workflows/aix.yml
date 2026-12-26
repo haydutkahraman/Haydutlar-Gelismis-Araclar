@@ -35,8 +35,8 @@ jobs:
           found = [name for name in forbidden if name in source]
           if found:
               raise SystemExit("Kaldirilmis bloklar geri eklenmis: " + ", ".join(found))
-          functions = re.findall(r"@SimpleFunction(?:\\([^)]*\\))?\\s*public\\s+[\\w<>.?]+\\s+(\\w+)\\s*\\(", source)
-          events = re.findall(r"@SimpleEvent(?:\\([^)]*\\))?\\s*public\\s+void\\s+(\\w+)\\s*\\(", source)
+          functions = re.findall(r"@SimpleFunction(?:\([^)]*\))?\s*public\s+[\w<>.?]+\s+(\w+)\s*\(", source)
+          events = re.findall(r"@SimpleEvent(?:\([^)]*\))?\s*public\s+void\s+(\w+)\s*\(", source)
           if len(functions) != len(set(functions)):
               raise SystemExit("Tekrarlanan SimpleFunction blok adi bulundu")
           if len(events) != len(set(events)):
