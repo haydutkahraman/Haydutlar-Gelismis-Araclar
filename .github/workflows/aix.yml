@@ -94,7 +94,7 @@ jobs:
               "KeystoreAnahtariVarMi", "KeystoreAnahtariniSil", "CihazRSAKimligiOlustur",
               "CihazAcikAnahtariniGetir", "CihazKimlikParmakIziniGetir",
               "VeriyiCihazAnahtariylaSifrele", "CihazAnahtariylaVeriyiCoz",
-              "NFCDestegiVarMi", "NFCEtkinMi", "NFCEslesmeHazirla", "NFCOkuyucuModunuBaslat",
+              "NFCDestegiVarMi", "NFCHCEDestegiVarMi", "NFCEtkinMi", "NFCEslesmeHazirla", "NFCOkuyucuModunuBaslat",
               "NFCOkuyucuModunuDurdur", "NFCGuvenlikOnayla", "NFCEslesmeParmakIziniGetir",
               "NFCGuvenliVeriyiSifrele", "NFCGuvenliVeriyiCoz",
               "OtomatikYedeklemeZamanla", "OtomatikYedeklemeyiDurdur", "OtomatikYedeklemeyeDevamEt",
