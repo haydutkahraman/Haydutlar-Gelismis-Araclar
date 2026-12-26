@@ -40,7 +40,9 @@ import javax.crypto.spec.*;
 @UsesPermissions(permissionNames = "android.permission.INTERNET, android.permission.POST_NOTIFICATIONS, android.permission.READ_CONTACTS, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION, android.permission.ACCESS_NETWORK_STATE, android.permission.FOREGROUND_SERVICE, android.permission.FOREGROUND_SERVICE_DATA_SYNC, android.permission.RECEIVE_BOOT_COMPLETED")
 @com.google.appinventor.components.annotations.UsesServices(services = {
   @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
-    name = "com.haydutlar.chat.HaydutlarChat$AgTakipServisi", exported = "false", foregroundServiceType = "dataSync")
+    name = "com.haydutlar.chat.HaydutlarChat$AgTakipServisi", exported = "false", foregroundServiceType = "dataSync"),
+  @com.google.appinventor.components.annotations.androidmanifest.ServiceElement(
+    name = "com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs", exported = "true", permission = "android.permission.BIND_JOB_SERVICE")
 })
 @com.google.appinventor.components.annotations.UsesBroadcastReceivers(receivers = {
   @com.google.appinventor.components.annotations.androidmanifest.ReceiverElement(
@@ -72,7 +74,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     agGuncelle();
-    if (kayit.getBoolean("agTakibiEtkin", false)) agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
+    if (kayit.getBoolean("agTakibiEtkin", false)) {
+      agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
+      agZamanliIsiniPlanla(context);
+    }
   }
 
   private static String agBaglantiTuru(Context context) {
@@ -251,14 +256,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     kayit.edit().putBoolean("agTakibiEtkin", true).putInt("agTakipAraligiMs", ms).apply();
     agGuncelle();
     agServisiniBaslat(context, ms);
+    agZamanliIsiniPlanla(context);
   }
 
   @SimpleFunction(description = "Arka plan ag trafigi hizmetini durdurur ve otomatik yeniden baslamayi kapatir.")
   public void ArkaPlanAgTakibiniDurdur() {
     kayit.edit().putBoolean("agTakibiEtkin", false).apply();
-    try { context.stopService(new Intent(context, AgTakipServisi.class)); }
+    try { context.stopService(new Intent(context, AgTakipServisi.class));
+      android.app.job.JobScheduler js = (android.app.job.JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if (js != null) js.cancel(74022);
+    }
     catch (Exception e) { android.util.Log.e("HaydutlarChat", "Ag takip servisi durdurulamadi", e); }
     agGuncelle();
+  }
+
+  private static void agZamanliIsiniPlanla(Context context) {
+    if (Build.VERSION.SDK_INT < 21) return;
+    try {
+      android.app.job.JobScheduler js = (android.app.job.JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if (js == null) return;
+      android.content.ComponentName cn = new android.content.ComponentName(context, AgTakipZamanlanmisIs.class);
+      android.app.job.JobInfo info = new android.app.job.JobInfo.Builder(74022, cn)
+          .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY)
+          .setPersisted(true)
+          .setPeriodic(15L * 60L * 1000L)
+          .build();
+      js.schedule(info);
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Periyodik ag isi planlanamadi", e);
+    }
+  }
+
+  /** Android'in zamanladigi periyodik ag sayaci isi; kesin zaman garantisi yoktur. */
+  public static class AgTakipZamanlanmisIs extends android.app.job.JobService {
+    @Override public boolean onStartJob(final android.app.job.JobParameters params) {
+      new Thread(new Runnable() {
+        @Override public void run() {
+          agGuncelle(getApplicationContext());
+          jobFinished(params, false);
+        }
+      }).start();
+      return true;
+    }
+    @Override public boolean onStopJob(android.app.job.JobParameters params) { return true; }
   }
 
   /** Cihaz yeniden baslatildiginda kullanicinin etkinlestirdigi ag takibini geri acar. */
@@ -267,15 +307,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
       SharedPreferences p = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
       if (!p.getBoolean("agTakibiEtkin", false)) return;
-      Intent service = new Intent(context, AgTakipServisi.class);
-      service.setAction(AgTakipServisi.EYLEM_BASLAT);
-      service.putExtra("aralikMs", p.getInt("agTakipAraligiMs", 60000));
-      try {
-        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service);
-        else context.startService(service);
-      } catch (Exception e) {
-        android.util.Log.e("HaydutlarChat", "Yeniden baslatma sonrasi ag hizmeti baslatilamadi", e);
-      }
+      // Android 15+ cihaz acilis yayininda dataSync on plan hizmeti baslatilmasina izin vermez.
+      // Bu nedenle acilista periyodik JobScheduler isi planlanir; uygulama acilinca on plan hizmeti ayri baslatilir.
+      agZamanliIsiniPlanla(context);
     }
   }
 
