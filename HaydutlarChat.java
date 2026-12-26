@@ -1559,6 +1559,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Cihazda NFC donanimi bulunup bulunmadigini bildirir")
   public boolean NFCDestegiVarMi() { return context.getPackageManager().hasSystemFeature("android.hardware.nfc"); }
 
+  @SimpleFunction(description="Cihazin NFC Host Card Emulation yani telefon-kart emulasyonu destegini bildirir")
+  public boolean NFCHCEDestegiVarMi() { return context.getPackageManager().hasSystemFeature("android.hardware.nfc.hce"); }
+
   @SimpleFunction(description="NFC donanim ve ayar durumunun acik olup olmadigini bildirir")
   public boolean NFCEtkinMi() {
     try { NfcAdapter a=NfcAdapter.getDefaultAdapter(context); return a!=null && a.isEnabled(); }
@@ -1718,7 +1721,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Eski .hcb sisteminden bagimsiz otomatik yedek gorevi kurar; veri bu cihazin Keystore anahtariyla sifrelenir. Aralik dakika, en az 15")
   public boolean OtomatikYedeklemeZamanla(String veri,int aralikDakika) {
     try {
-      String payload=aesSifrele(AUTO_BACKUP_ALIAS,veri==null?"":veri);
+      String kaynak=veri==null?"":veri;
+      if(kaynak.getBytes("UTF-8").length>64L*1024L*1024L) return false;
+      String payload=aesSifrele(AUTO_BACKUP_ALIAS,kaynak);
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       int interval=Math.max(15,Math.min(10080,aralikDakika));
       p.edit().putString("payload",payload).putInt("interval",interval).putBoolean("enabled",true).apply();
@@ -1820,8 +1825,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(goreli==null || goreli.trim().length()==0 || new File(goreli).isAbsolute()) throw new IOException("Gecersiz goreli yol");
     File root=new File(context.getFilesDir(),"haydutlar_dosyalar");
     if(!root.exists() && !root.mkdirs()) throw new IOException("Dosya alani olusturulamadi");
-    File f=new File(root,goreli); String base=root.getCanonicalPath()+File.separator;
-    if(!f.getCanonicalPath().startsWith(base)) throw new SecurityException("Uygulama dosya alani disina cikilamaz");
+    File f=new File(root,goreli); String rootPath=root.getCanonicalPath();
+    String fp=f.getCanonicalPath(); String base=rootPath+File.separator;
+    if(!fp.equals(rootPath) && !fp.startsWith(base)) throw new SecurityException("Uygulama dosya alani disina cikilamaz");
     return f;
   }
 
@@ -1831,7 +1837,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Uygulamaya ozel dosya alanina UTF-8 metin yazar")
   public boolean DosyaYaz(String goreliYol,String icerik) {
-    try { File f=guvenliDosya(goreliYol); File p=f.getParentFile(); if(p!=null && !p.exists()) p.mkdirs();
+    try { if(icerik!=null && icerik.getBytes("UTF-8").length>16L*1024L*1024L) return false;
+      File f=guvenliDosya(goreliYol); File p=f.getParentFile(); if(p!=null && !p.exists()) p.mkdirs();
       FileOutputStream o=new FileOutputStream(f); try { o.write((icerik==null?"":icerik).getBytes("UTF-8")); o.flush(); o.getFD().sync(); } finally { o.close(); } return true;
     } catch(Exception e) { return false; }
   }
