@@ -2720,16 +2720,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(k.equals("temiz")||k.equals("clear")){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);}
     HavaEfektiDegisti(k);
     YerelHavaEfektiBildirimiGoster(k);
+    HavaEfektleriniEkranaUygula();
+    havaGorunumunuYenile();
   }
-  @SimpleFunction(description="Kar animasyonunu bagimsiz acar veya kapatir.") public void KarEfektiniEtkinlestir(boolean b){havaAyarla("kar",b);havaGorunumunuYenile();}
-  @SimpleFunction(description="Yagmur animasyonunu bagimsiz acar veya kapatir.") public void YagmurEfektiniEtkinlestir(boolean b){havaAyarla("yagmur",b);havaGorunumunuYenile();}
-  @SimpleFunction(description="Sis efektini bagimsiz acar veya kapatir.") public void SisEfektiniEtkinlestir(boolean b){havaAyarla("sis",b);havaGorunumunuYenile();}
-  @SimpleFunction(description="Bulut efektini bagimsiz acar veya kapatir.") public void BulutEfektiniEtkinlestir(boolean b){havaAyarla("bulut",b);havaGorunumunuYenile();}
-  @SimpleFunction(description="Gunes efektini bagimsiz acar veya kapatir.") public void GunesEfektiniEtkinlestir(boolean b){havaAyarla("gunes",b);havaGorunumunuYenile();}
-  @SimpleFunction(description="Firtina ve simsek efektini bagimsiz acar veya kapatir.") public void FirtinaEfektiniEtkinlestir(boolean b){havaAyarla("firtina",b);havaGorunumunuYenile();}
+  @SimpleFunction(description="Kar animasyonunu bagimsiz acar veya kapatir.") public void KarEfektiniEtkinlestir(boolean b){havaAyarla("kar",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
+  @SimpleFunction(description="Yagmur animasyonunu bagimsiz acar veya kapatir.") public void YagmurEfektiniEtkinlestir(boolean b){havaAyarla("yagmur",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
+  @SimpleFunction(description="Sis efektini bagimsiz acar veya kapatir.") public void SisEfektiniEtkinlestir(boolean b){havaAyarla("sis",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
+  @SimpleFunction(description="Bulut efektini bagimsiz acar veya kapatir.") public void BulutEfektiniEtkinlestir(boolean b){havaAyarla("bulut",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
+  @SimpleFunction(description="Gunes efektini bagimsiz acar veya kapatir.") public void GunesEfektiniEtkinlestir(boolean b){havaAyarla("gunes",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
+  @SimpleFunction(description="Firtina ve simsek efektini bagimsiz acar veya kapatir.") public void FirtinaEfektiniEtkinlestir(boolean b){havaAyarla("firtina",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
   @SimpleFunction(description="Tum yerel hava efektlerini kapatir.") public void TumHavaEfektleriniKapat(){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);havaGorunumunuYenile();}
-  @SimpleFunction(description="Animasyon yogunlugunu 1-100 araliginda ayarlar.") public void EfektYogunluguAyarla(int n){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,n))).apply();}
-  @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean b){kayit.edit().putBoolean("yerel_hava_dinamik_tema",b).apply();}
+  @SimpleFunction(description="Animasyon yogunlugunu 1-100 araliginda ayarlar.") public void EfektYogunluguAyarla(int n){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,n))).apply();havaGorunumunuYenile();}
+  @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean b){kayit.edit().putBoolean("yerel_hava_dinamik_tema",b).apply();havaGorunumunuYenile();}
   @SimpleFunction(description="Tema modunu otomatik, gunduz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String m){if(m==null)return;m=m.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece"))kayit.edit().putString("yerel_hava_tema",m).apply();}
   @SimpleFunction(description="Etkin yerel efektleri JSON olarak verir; sicaklik veya meteorolojik veri icermez.")
   public String EtkinEfektleriJSON(){try{JSONObject j=new JSONObject();j.put("kar",havaEtkin("kar"));j.put("yagmur",havaEtkin("yagmur"));j.put("sis",havaEtkin("sis"));j.put("bulut",havaEtkin("bulut"));j.put("gunes",havaEtkin("gunes"));j.put("firtina",havaEtkin("firtina"));j.put("yogunluk",kayit.getInt("yerel_hava_yogunluk",45));j.put("tema",kayit.getString("yerel_hava_tema","otomatik"));return j.toString();}catch(Exception e){return "{}";}}
