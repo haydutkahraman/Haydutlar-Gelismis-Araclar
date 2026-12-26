@@ -199,8 +199,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       j.put("mobilAlinanBayt", kayit.getLong("mobilGelen", 0));
       j.put("gunlukGidenBayt", kayit.getLong("gunGiden", 0));
       j.put("gunlukAlinanBayt", kayit.getLong("gunGelen", 0));
+      j.put("gunlukWifiGidenBayt", kayit.getLong("gunWifiGiden", 0));
+      j.put("gunlukWifiAlinanBayt", kayit.getLong("gunWifiGelen", 0));
+      j.put("gunlukMobilGidenBayt", kayit.getLong("gunMobilGiden", 0));
+      j.put("gunlukMobilAlinanBayt", kayit.getLong("gunMobilGelen", 0));
       j.put("aylikGidenBayt", kayit.getLong("ayGiden", 0));
       j.put("aylikAlinanBayt", kayit.getLong("ayGelen", 0));
+      j.put("aylikWifiGidenBayt", kayit.getLong("ayWifiGiden", 0));
+      j.put("aylikWifiAlinanBayt", kayit.getLong("ayWifiGelen", 0));
+      j.put("aylikMobilGidenBayt", kayit.getLong("ayMobilGiden", 0));
+      j.put("aylikMobilAlinanBayt", kayit.getLong("ayMobilGelen", 0));
       j.put("sonBaglantiTuru", kayit.getString("sonBaglantiTuru", "bilinmiyor"));
       j.put("sonOlcumZamani", kayit.getLong("sonOlcumZamani", 0));
       j.put("olcumKapsami", "uygulama_UID_toplam_trafigi");
