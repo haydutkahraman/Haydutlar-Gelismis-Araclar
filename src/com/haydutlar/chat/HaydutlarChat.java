@@ -2637,8 +2637,32 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       final int n=Math.max(5,Math.min(90,d*9/10));
       boolean snow=havaEtkin("kar"), rain=havaEtkin("yagmur"), fog=havaEtkin("sis");
       boolean cloud=havaEtkin("bulut"), sun=havaEtkin("gunes"), storm=havaEtkin("firtina");
+      String tema=kayit.getString("yerel_hava_tema","otomatik");
+      boolean dinamikTema=kayit.getBoolean("yerel_hava_dinamik_tema",true);
+      int yerelSaat=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+      boolean gece="gece".equals(tema) ||
+          (dinamikTema && "otomatik".equals(tema) && (yerelSaat>=19 || yerelSaat<6));
       p.setStyle(Paint.Style.FILL);
-      if(sun){
+      if(gece){
+        // Canvas katmani saydam kalir; yalnizca hafif gece tonu ve dekoratif gokyuzu cizilir.
+        p.setColor(Color.argb(18,4,12,30));
+        c.drawRect(0,0,w,h,p);
+        p.setColor(Color.argb(190,220,232,255));
+        float mr=Math.min(w,h)*0.035f, mx=w*0.82f, my=h*0.13f;
+        android.graphics.Path ay=new android.graphics.Path();
+        ay.moveTo(mx+mr*0.35f,my-mr);
+        ay.cubicTo(mx-mr*0.75f,my-mr*0.72f,mx-mr*0.75f,my+mr*0.72f,mx+mr*0.35f,my+mr);
+        ay.cubicTo(mx-mr*0.05f,my+mr*0.42f,mx-mr*0.05f,my-mr*0.42f,mx+mr*0.35f,my-mr);
+        ay.close();
+        c.drawPath(ay,p);
+        for(int i=0;i<18;i++){
+          float sx=mod(i*83.7f,w), sy=mod(i*47.9f,h*0.55f);
+          int alpha=90+(int)(75*(0.5+0.5*Math.sin(t/700.0+i)));
+          p.setColor(Color.argb(alpha,240,246,255));
+          c.drawCircle(sx,sy,1.1f+(i%3)*0.45f,p);
+        }
+      }
+      if(sun && !gece){
         p.setColor(Color.argb(170,255,218,105));
         float r=Math.min(w,h)*0.075f;
         c.drawCircle(w-r*1.8f,h*0.16f,r,p);
@@ -2646,7 +2670,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         c.drawCircle(w-r*1.8f,h*0.16f,r*1.65f,p);
       }
       if(cloud){
-        p.setColor(Color.argb(125,245,249,255));
+        p.setColor(gece ? Color.argb(115,150,164,185) : Color.argb(125,245,249,255));
         for(int i=0;i<4;i++){
           float x=mod(i*w*0.38f+(t*0.018f),w+180)-90;
           float y=h*(0.13f+i*0.115f);
@@ -2691,7 +2715,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           PathEffectDummy.drawBolt(c,p,w*0.68f,h*0.20f,h*0.25f);
         }
       }
-      if(snow||rain||fog||cloud||sun||storm) postInvalidateDelayed(33);
+      if(snow||rain||fog||cloud||(sun&&!gece)||storm||gece) postInvalidateDelayed(33);
     }
   }
 
@@ -2731,8 +2755,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Firtina ve simsek efektini bagimsiz acar veya kapatir.") public void FirtinaEfektiniEtkinlestir(boolean b){havaAyarla("firtina",b);HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
   @SimpleFunction(description="Tum yerel hava efektlerini kapatir.") public void TumHavaEfektleriniKapat(){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);havaGorunumunuYenile();}
   @SimpleFunction(description="Animasyon yogunlugunu 1-100 araliginda ayarlar.") public void EfektYogunluguAyarla(int n){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,n))).apply();havaGorunumunuYenile();}
-  @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean b){kayit.edit().putBoolean("yerel_hava_dinamik_tema",b).apply();havaGorunumunuYenile();}
-  @SimpleFunction(description="Tema modunu otomatik, gunduz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String m){if(m==null)return;m=m.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece"))kayit.edit().putString("yerel_hava_tema",m).apply();}
+  @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean b){kayit.edit().putBoolean("yerel_hava_dinamik_tema",b).apply();HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}
+  @SimpleFunction(description="Tema modunu otomatik, gunduz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String m){if(m==null)return;m=m.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece")){kayit.edit().putString("yerel_hava_tema",m).apply();HavaEfektleriniEkranaUygula();havaGorunumunuYenile();}}
   @SimpleFunction(description="Etkin yerel efektleri JSON olarak verir; sicaklik veya meteorolojik veri icermez.")
   public String EtkinEfektleriJSON(){try{JSONObject j=new JSONObject();j.put("kar",havaEtkin("kar"));j.put("yagmur",havaEtkin("yagmur"));j.put("sis",havaEtkin("sis"));j.put("bulut",havaEtkin("bulut"));j.put("gunes",havaEtkin("gunes"));j.put("firtina",havaEtkin("firtina"));j.put("yogunluk",kayit.getInt("yerel_hava_yogunluk",45));j.put("tema",kayit.getString("yerel_hava_tema","otomatik"));return j.toString();}catch(Exception e){return "{}";}}
 
