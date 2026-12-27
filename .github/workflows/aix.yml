@@ -46,7 +46,7 @@ jobs:
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
               if len(source_methods)!=180: raise SystemExit(f"Kaynakta 180 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=22: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
+              if len(source_events)!=22: raise SystemExit(f"Kaynakta 22 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
