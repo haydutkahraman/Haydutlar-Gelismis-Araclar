@@ -43,8 +43,8 @@ jobs:
               c=components[0]
               methods={x.get("name") for x in c.get("methods",[])}
               events={x.get("name") for x in c.get("events",[])}
-              expected_methods={"ResimSec","KamerayiBaslat","KameraCekimleriniOnayla","KameraCekimleriniIptalEt"}
-              expected_events={"ResimSecimiTamamlandi","KameraOnizlemeHazir","KameraIslemiTamamlandi","ResimIslemHatasi"}
+              expected_methods={"ResimSec","KamerayiBaslat","KameraCekimleriniOnayla","KameraCekimleriniIptalEt","GonderilenFotografiKaydet"}
+              expected_events={"ResimSecimiTamamlandi","KameraOnizlemeHazir","KameraIslemiTamamlandi"}
               if methods != expected_methods:
                   raise SystemExit("Fonksiyon bloklari beklenenden farkli: "+str(sorted(methods)))
               if events != expected_events:
@@ -54,9 +54,11 @@ jobs:
               if infos[0].get("androidMinSdk") != ["21"]:
                   raise SystemExit("Android 5.0 / API 21 minimum destegi yok")
               source=pathlib.Path("src/com/haydutlar/chat/asilsurum/HaydutlarChatAsilSurum.java").read_text(encoding="utf-8")
-              for marker in ["Intent.ACTION_OPEN_DOCUMENT","Intent.EXTRA_ALLOW_MULTIPLE","MediaStore.ACTION_IMAGE_CAPTURE","MediaStore.Images.Media.RELATIVE_PATH"]:
+              for marker in ["Intent.ACTION_OPEN_DOCUMENT","Intent.EXTRA_ALLOW_MULTIPLE","MediaStore.ACTION_IMAGE_CAPTURE","MediaStore.Images.Media.RELATIVE_PATH","YailList.makeList","GonderilenFotografiKaydet"]:
                   if marker not in source: raise SystemExit("Eksik resim/kamera davranisi: "+marker)
-              print("AIX ZIP saglam. Tek bilesen, 4 fonksiyon, 4 olay ve minSdk 21 dogrulandi.")
+              print("AIX ZIP saglam. Tek bilesen, 5 fonksiyon, 3 olay ve minSdk 21 dogrulandi.")
+              if "org.json" in source or "JSONArray" in source or "JSONObject" in source or "ResimIslemHatasi" in source:
+                  raise SystemExit("JSON tabanli veri veya kaldirilmis hata olayi kaynakta bulundu")
               print("Not: Bu kontrol kaynak/derleme dogrulamasidir; cihaz testi degildir.")
           PY
       - uses: actions/upload-artifact@v4
