@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -44,7 +44,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=107: raise SystemExit(f"Kaynakta 107 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=104: raise SystemExit(f"Kaynakta 104 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=15: raise SystemExit(f"Kaynakta 15 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -80,10 +80,10 @@ jobs:
               for marker in ["private class HavaKaplamaView extends View","@Override protected void onDraw(Canvas c)","boolean gece="]:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
-              required_folder_blocks=["HaydutlarKlasorunuSec","HaydutlarKlasorKonumunuGetir","HaydutlarKlasoruHazirMi"]
+              required_folder_blocks=["HaydutlarKlasorKonumunuGetir"]
               missing_folder=set(required_folder_blocks)-all_methods
               if missing_folder: raise SystemExit("Haydutlar Chat ortak klasor sistemi eksik: "+", ".join(sorted(missing_folder)))
-              for marker in ["ACTION_OPEN_DOCUMENT_TREE","Haydutlar Yedekleme","İndirilen Dosyalar","Otomatik Yedekler","Arşivler","Diğer Dosyalar","haydutlarDosyaOlustur"]:
+              for marker in ["haydutlarYerelKlasoru(context","Haydutlar Yedekleme","İndirilen Dosyalar","Otomatik Yedekler","Arşivler","Diğer Dosyalar","haydutlarDosyaOlustur"]:
                   if marker not in source: raise SystemExit("Android klasor yonetimi eksik: "+marker)
               removed_cloud_backup=["FirebaseVerisiniMetinOlarakGetir","FirebaseVerisiniMetinOlarakGonder","OtomatikYedeklemeVeritabaninaGeriYukle","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]
               leftovers_cloud=[x for x in removed_cloud_backup if x in all_methods or x in source]
@@ -145,7 +145,7 @@ jobs:
                   raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
               for name in ["OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
-              print("Dogrulandi: kaynak/AIX 107 fonksiyon ve 15 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
+              print("Dogrulandi: kaynak/AIX 104 fonksiyon ve 15 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
