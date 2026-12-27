@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -44,8 +44,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=162: raise SystemExit(f"Kaynakta 162 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=19: raise SystemExit(f"Kaynakta 19 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=148: raise SystemExit(f"Kaynakta 148 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=18: raise SystemExit(f"Kaynakta 18 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -72,9 +72,16 @@ jobs:
               for marker in ["private class HavaKaplamaView extends View","@Override protected void onDraw(Canvas c)","boolean gece="]:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
-              required_smart=["AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
-              missing_smart=set(required_smart)-all_methods
-              if missing_smart: raise SystemExit("Eksik akilli bildirim blogu: "+", ".join(sorted(missing_smart)))
+              removed_notification_blocks=["BildirimIzniIste","BildirimSil","BildirimKanaliOlustur","TumBildirimleriSil","SesliMesajBildirimiGoster","ResimBildirimiGoster","NormalMesajBildirimiGoster","SistemMesajiBildirimiGoster","AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
+              leftovers_notification=[x for x in removed_notification_blocks if x in all_methods or x in all_events]
+              if leftovers_notification: raise SystemExit("Eski bildirim bloklari kaldi: "+", ".join(leftovers_notification))
+              if "BildirimIzniSonucu" in all_events: raise SystemExit("Eski bildirim izni olayi kaldi")
+              for marker in ["private void BildirimGoster(","private void GelismisBildirimGoster(","private Notification takipBildirimi()","startForeground(BILDIRIM_ID, takipBildirimi()"]:
+                  if marker not in source: raise SystemExit("Korunmasi gereken dahili bildirim altyapisi eksik: "+marker)
+              for marker in ["OtomatikYedeklemeSonucu","CihazlarArasiAktarimSonucu","HavaEfektiDegisti"]:
+                  if marker not in all_events: raise SystemExit("Bildirimden bagimsiz ozellik olayi eksik: "+marker)
+              if "akilliYedekBildirimi(dosyaYolu)" in source or "akilliDosyaBildirimi(yol)" in source or "YerelHavaEfektiBildirimiGoster(" in source:
+                  raise SystemExit("Kaldirilan istege bagli bildirim cagrisi hala kullaniliyor")
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
@@ -100,7 +107,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 162 fonksiyon ve 19 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 148 fonksiyon ve 18 olay iceriyor; eski genel/mesaj/akilli bildirim bloklari kaldirildi; ag takibinin zorunlu on plan bildirimi ve dahili bildirim altyapisi, otomatik yedekleme, dosya aktarimi, 15 hava blogu ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
