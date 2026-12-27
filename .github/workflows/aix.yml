@@ -145,3 +145,5 @@ jobs:
           path: out/*.aix
           if-no-files-found: error
           retention-days: 30
+
+# Local TXT backup flow validation after removing obsolete cloud transport helpers.
