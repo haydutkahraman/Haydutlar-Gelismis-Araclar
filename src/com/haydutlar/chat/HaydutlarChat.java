@@ -3149,6 +3149,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return "[]"; }
   }
 
+  @SimpleFunction(description = "Uygulamanin pil optimizasyonu kisitlamasindan muaf olup olmadigini bildirir.")
+  public boolean PilOptimizasyonundanMuafMi() {
+    if (Build.VERSION.SDK_INT < 23) return true;
+    try {
+      android.os.PowerManager pm = (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+      return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+    } catch (Exception e) { return false; }
+  }
+
+  @SimpleFunction(description = "Kullanicinin pil optimizasyonu ayarlarini acarak uygulamaya arka plan izni vermesini saglar. Izin otomatik verilmez.")
+  public boolean PilOptimizasyonuAyarlariniAc() {
+    if (Build.VERSION.SDK_INT < 23) return false;
+    try {
+      Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(i);
+      return true;
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Pil optimizasyonu ayarlari acilamadi", e);
+      return false;
+    }
+  }
+
   @SimpleFunction(description = "Arka plan motorunun destekledigi gorev turlerini JSON olarak verir: clock ve https.")
   public String ArkaPlanGorevTurleriniGetir() {
     return "[{\"type\":\"clock\",\"description\":\"Zamanlayici vurus sayaci ve Unix milisaniye kaydi\"},{\"type\":\"https\",\"description\":\"HTTPS GET/POST/PUT/DELETE istegi; Firebase Realtime Database REST endpoint'i dahil\"}]";
@@ -3161,9 +3184,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         java.util.concurrent.Executors.newScheduledThreadPool(2);
     private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ScheduledFuture<?>> jobs =
         new java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ScheduledFuture<?>>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Boolean> keepAwakeTasks =
+        new java.util.concurrent.ConcurrentHashMap<String, Boolean>();
+    private android.os.PowerManager.WakeLock partialWakeLock;
 
     @Override public void onCreate() {
       super.onCreate();
+      android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+      if (pm != null) {
+        partialWakeLock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, getPackageName() + ":HaydutlarBackgroundTasks");
+        partialWakeLock.setReferenceCounted(false);
+      }
       if (Build.VERSION.SDK_INT >= 26) {
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Arka plan gorevleri", NotificationManager.IMPORTANCE_LOW);
         channel.setDescription("Kullanicinin baslattigi arka plan gorevlerinin calisma durumu");
@@ -3235,7 +3266,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           String id = cfg.optString("id", "");
           String stateKey = "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
           if (p.getBoolean("running_" + stateKey, false)) scheduleConfig(cfg);
-        } catch (Exception e) { android.util.Log.e("HaydutlarChat", "Kayitli gorev geri yuklenemedi", e); }
+        } catch (Exception e) {
+          p.edit().putBoolean("running_" + key, false)
+              .putString("error_" + key, "Kayitli gorev yapilandirmasi okunamadi: " + e.getMessage()).apply();
+          android.util.Log.e("HaydutlarChat", "Kayitli gorev geri yuklenemedi", e);
+        }
       }
     }
 
@@ -3246,17 +3281,46 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       final String type = cfg.optString("type", "");
       final SharedPreferences p = getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
       p.edit().putInt("interval_" + key, interval).putString("error_" + key, "").apply();
+      JSONObject taskSettings = cfg.optJSONObject("settings");
+      keepAwakeTasks.put(id, taskSettings == null || taskSettings.optBoolean("keepCpuAwake", true));
       java.util.concurrent.ScheduledFuture<?> old = jobs.remove(id);
       if (old != null) old.cancel(false);
-      java.util.concurrent.ScheduledFuture<?> future = executor.scheduleWithFixedDelay(new Runnable() {
-        @Override public void run() { executeTask(id, key, type, cfg.optJSONObject("settings")); }
-      }, 0, interval, java.util.concurrent.TimeUnit.MILLISECONDS);
-      jobs.put(id, future);
+      try {
+        java.util.concurrent.ScheduledFuture<?> future = executor.scheduleWithFixedDelay(new Runnable() {
+          @Override public void run() { executeTask(id, key, type, cfg.optJSONObject("settings")); }
+        }, 0, interval, java.util.concurrent.TimeUnit.MILLISECONDS);
+        jobs.put(id, future);
+        updateWakeLock();
+      } catch (Exception e) {
+        keepAwakeTasks.remove(id);
+        p.edit().putBoolean("running_" + key, false)
+            .putString("error_" + key, e.getMessage() == null ? e.toString() : e.getMessage()).apply();
+        updateWakeLock();
+        throw e;
+      }
+    }
+
+    private void updateWakeLock() {
+      boolean needed = false;
+      for (Boolean value : keepAwakeTasks.values()) {
+        if (Boolean.TRUE.equals(value)) { needed = true; break; }
+      }
+      try {
+        if (needed && partialWakeLock != null && !partialWakeLock.isHeld()) {
+          partialWakeLock.acquire();
+        } else if (!needed && partialWakeLock != null && partialWakeLock.isHeld()) {
+          partialWakeLock.release();
+        }
+      } catch (Exception e) {
+        android.util.Log.e("HaydutlarChat", "CPU uyandirici kilidi ayarlanamadi", e);
+      }
     }
 
     private void stopTask(String id) {
       java.util.concurrent.ScheduledFuture<?> f = jobs.remove(id);
+      keepAwakeTasks.remove(id);
       if (f != null) f.cancel(false);
+      updateWakeLock();
       String key = "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
       getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE).edit().putBoolean("running_" + key, false).apply();
     }
@@ -3352,6 +3416,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     @Override public void onDestroy() {
       for (java.util.concurrent.ScheduledFuture<?> f : jobs.values()) f.cancel(false);
       jobs.clear();
+      keepAwakeTasks.clear();
+      if (partialWakeLock != null && partialWakeLock.isHeld()) {
+        try { partialWakeLock.release(); } catch (Exception ignored) {}
+      }
       executor.shutdownNow();
       super.onDestroy();
     }
