@@ -1131,7 +1131,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     GelismisBildirimGoster(numara,kanal,baslik,icerik,kapat);
   }
 
-  // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler.
+  // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler; URL sorgu parametrelerini dosya adina katmaz.
   private String mesajDosyaUzantisiniBul(String kaynak) {
     if (kaynak == null) return "";
     String deger = kaynak.trim();
