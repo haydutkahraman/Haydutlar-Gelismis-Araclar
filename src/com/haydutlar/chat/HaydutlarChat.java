@@ -1472,7 +1472,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
     g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
       .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-      .setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
+      .setKeySize(256).setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
   }
   private String aesSifrele(String alias,String veri) throws Exception {
     aesAnahtariOlustur(alias); javax.crypto.SecretKey k=(javax.crypto.SecretKey)androidKeyStore().getKey(alias,null);
@@ -1769,6 +1769,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final long TXT_YEDEK_MAKS_DOSYA_BAYT = 100L*1024L*1024L;
 
   private static SecretKey txtYerelAnahtar(Context c)throws Exception{
+    if(Build.VERSION.SDK_INT<23)throw new UnsupportedOperationException("TXT otomatik yedekleme icin Android 6.0 veya yenisi gerekir");
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
     if(!ks.containsAlias(TXT_YEDEK_KASA_ALIAS)){
       KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
@@ -1824,7 +1825,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     char[] chars=parola.toCharArray();
     PBEKeySpec spec=new PBEKeySpec(chars,salt,TXT_YEDEK_ITERASYON,256);
     try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
-    finally{spec.clearPassword();Arrays.fill(chars,'\\0');}
+    finally{spec.clearPassword();Arrays.fill(chars,'\0');}
   }
   private static String txtYedekAad(long created,String saltB64,String ivB64){
     return "HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
@@ -1901,7 +1902,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String safePath=(path==null?"":path).replace("\\t"," ").replace("\\r"," ").replace("\\n"," ");
       lines.add(zaman+"\\t"+(ok?"BASARILI":"BASARISIZ")+"\\t"+new File(safePath).getName()+"\\t"+(safePath.length()==0?0:new File(safePath).length())+"\\t"+safe);
       while(lines.size()>100)lines.remove(0);
-      FileOutputStream out=new FileOutputStream(history,false);try{for(String line:lines){out.write(line.getBytes("UTF-8"));out.write('\\n');}out.flush();out.getFD().sync();}finally{out.close();}
+      FileOutputStream out=new FileOutputStream(history,false);try{for(String line:lines){out.write(line.getBytes("UTF-8"));out.write('\n');}out.flush();out.getFD().sync();}finally{out.close();}
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek gecmisi yazilamadi",e);}
   }
   private static void otomatikYedekIsiniPlanla(Context c,int dakika){
