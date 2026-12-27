@@ -703,7 +703,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               cikti.write("HCHAT01".getBytes("UTF-8"));
               cikti.write(tuz); cikti.write(iv); cikti.write(sifreli); cikti.flush();
             } finally { cikti.close(); }
-            durumBildir(true, "Haydutlar Chat yedegi TXT ve JSON icerikleriyle olusturuldu", null);
+            durumBildir(true, "Haydutlar Chat yedegi TXT verisi ve klasor yapisiyla olusturuldu", null);
           } else if (islem == 2) {
             InputStream giris = context.getContentResolver().openInputStream(hedefUri);
             if (giris == null) throw new IOException("Yedek dosyasi okunamadi");
