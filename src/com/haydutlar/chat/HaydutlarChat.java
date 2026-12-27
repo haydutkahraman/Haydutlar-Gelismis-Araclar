@@ -2239,9 +2239,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private static String autoCrypto(Context c,String input,boolean encrypt)throws Exception{
-    HaydutlarChat active=etkinBilesen;
-    if(active==null)throw new IllegalStateException("HaydutlarChat bileseni etkin degil");
-    return encrypt?active.aesSifrele(AUTO_BACKUP_ALIAS,input):active.aesCoz(AUTO_BACKUP_ALIAS,input);
+    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+    if(!ks.containsAlias(AUTO_BACKUP_ALIAS))throw new SecurityException("Otomatik yedek anahtari bulunamadi");
+    javax.crypto.SecretKey key=(javax.crypto.SecretKey)ks.getKey(AUTO_BACKUP_ALIAS,null);
+    if(encrypt){
+      Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,key);
+      byte[] data=cp.doFinal((input==null?"":input).getBytes("UTF-8"));
+      return metinPaketiOlustur("HCHAT-AES-GCM-1",android.util.Base64.encodeToString(cp.getIV(),2),
+        android.util.Base64.encodeToString(data,2));
+    }
+    String[] fields=metinPaketiCoz(input,"HCHAT-AES-GCM-1",2);
+    Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
+    cp.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,android.util.Base64.decode(fields[0],2)));
+    return new String(cp.doFinal(android.util.Base64.decode(fields[1],2)),"UTF-8");
   }
   private static String autoDeltaOlustur(Context c,String veri)throws Exception{
     byte[] all=veri.getBytes("UTF-8");if(all.length>64L*1024L*1024L)throw new IOException("Yedek 64 MB sinirini asti");
