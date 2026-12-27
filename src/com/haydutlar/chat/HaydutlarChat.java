@@ -2167,6 +2167,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(backup!=null)backup.delete();
     }finally{if(temp.exists())temp.delete();}
   }
+  private static void dosyayiAtomikKopyala(File kaynak,File hedef,long sinir)throws Exception{
+    if(kaynak==null||!kaynak.isFile()||kaynak.length()>sinir)throw new IOException("Kaynak dosya boyut sinirini asiyor");
+    if(kaynak.getCanonicalPath().equals(hedef.getCanonicalPath()))throw new IOException("Kaynak ve hedef ayni dosya olamaz");
+    File parent=hedef.getParentFile();
+    if(parent==null||(!parent.exists()&&!parent.mkdirs())||!parent.isDirectory())throw new IOException("Hedef klasor olusturulamadi");
+    File temp=File.createTempFile(".hchat_copy_",".tmp",parent),backup=null;
+    try{
+      InputStream in=new FileInputStream(kaynak);FileOutputStream out=new FileOutputStream(temp);
+      try{kopyalaSinirli(in,out,sinir);out.flush();out.getFD().sync();}finally{try{in.close();}finally{out.close();}}
+      if(hedef.exists()){
+        backup=new File(parent,hedef.getName()+".old_"+System.currentTimeMillis());
+        if(!hedef.renameTo(backup))throw new IOException("Mevcut hedef dosya korunamadi");
+      }
+      if(!temp.renameTo(hedef)){
+        if(backup!=null&&backup.exists()&&!backup.renameTo(hedef))
+          throw new IOException("Kopya yerlestirilemedi; eski dosya kurtarma kopyasi korunuyor: "+backup.getAbsolutePath());
+        throw new IOException("Kopya atomik olarak yerlestirilemedi; eski dosya geri alindi");
+      }
+      if(backup!=null)backup.delete();
+    }finally{if(temp.exists())temp.delete();}
+  }
+
   private static String dosyaOkuStatik(File f,long max)throws Exception{
     if(!f.isFile()||f.length()>max)throw new IOException("Dosya boyut sinirini asti");
     ByteArrayOutputStream out=new ByteArrayOutputStream();InputStream in=new FileInputStream(f);
@@ -2987,18 +3009,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));}catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
-    byte[] veri=null;
     try {
       File src=new File(kaynakYolu),dst=new File(hedefYol);
-      if(!src.isFile() || src.length()>TXT_YEDEK_MAKS_DOSYA_BAYT || src.getCanonicalPath().equals(dst.getCanonicalPath())) return false;
-      ByteArrayOutputStream buf=new ByteArrayOutputStream();
-      InputStream in=new FileInputStream(src);
-      try{kopyalaSinirli(in,buf,TXT_YEDEK_MAKS_DOSYA_BAYT);}finally{in.close();}
-      veri=buf.toByteArray();
-      dosyayiAtomikYaz(dst,veri);
+      if(!src.isFile()||src.length()>TXT_YEDEK_MAKS_DOSYA_BAYT||src.getCanonicalPath().equals(dst.getCanonicalPath()))return false;
+      dosyayiAtomikKopyala(src,dst,TXT_YEDEK_MAKS_DOSYA_BAYT);
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek disari aktarilamadi",e);return false;}
-    finally{if(veri!=null)Arrays.fill(veri,(byte)0);}
   }
 
   @SimpleFunction(description="Uygulama ozelindeki sifreli TXT yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir")
