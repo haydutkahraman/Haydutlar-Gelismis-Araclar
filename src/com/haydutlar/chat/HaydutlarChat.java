@@ -883,7 +883,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       while(cur.moveToNext()){
         String childId=cur.getString(0),name=cur.getString(1),mime=cur.getString(2);
-        if(name==null||name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||name.toLowerCase(Locale.ROOT).endsWith(".hcb"))continue;
+        if(name==null||name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||
+            "Haydutlar Yedekleme".equals(name)||name.toLowerCase(Locale.ROOT).endsWith(".hcb")||
+            name.toLowerCase(Locale.ROOT).endsWith(".hca")||name.toLowerCase(Locale.ROOT).endsWith(".tmp"))continue;
         Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,childId);
         String entryName=yol+name;
         if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
@@ -902,6 +904,32 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }finally{cur.close();}
   }
 
+  private static void zipYerelKlasor(File root,File current,String entryRoot,ZipOutputStream zip,long[] toplam,int derinlik)throws Exception{
+    if(derinlik>20)throw new IOException("Yerel yedek klasor derinligi sinirini asti");
+    String rootPath=root.getCanonicalPath(),currentPath=current.getCanonicalPath();
+    if(!currentPath.equals(rootPath)&&!currentPath.startsWith(rootPath+File.separator))
+      throw new SecurityException("Yerel yedek klasoru kok dizin disina cikiyor");
+    File[] items=current.listFiles();if(items==null)return;
+    Arrays.sort(items,new Comparator<File>(){public int compare(File a,File b){return a.getName().compareToIgnoreCase(b.getName());}});
+    for(File item:items){
+      String name=item.getName();
+      if(name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||
+          name.endsWith(".tmp")||name.endsWith(".hcb")||name.endsWith(".hca"))continue;
+      String entry=entryRoot+name;
+      if(item.isDirectory()){
+        zip.putNextEntry(new ZipEntry(entry+"/"));zip.closeEntry();
+        zipYerelKlasor(root,item,entry+"/",zip,toplam,derinlik+1);
+      }else if(item.isFile()){
+        if(item.length()>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Yerel dosya 64 MB sinirini asiyor: "+name);
+        InputStream in=new FileInputStream(item);
+        zip.putNextEntry(new ZipEntry(entry));
+        long copied;try{copied=kopyalaSinirli(in,zip,MAKS_YEDEK_KAYIT_BAYT);}finally{in.close();}
+        zip.closeEntry();toplam[0]+=copied;
+        if(toplam[0]>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)throw new IOException("Yedeklenen toplam dosya boyutu 128 MB sinirini asiyor");
+      }
+    }
+  }
+
   private byte[] yedekZipOlustur(String mesajlar) throws Exception {
     byte[] txt=firebaseMetniniNormalizeEt(mesajlar==null?"":mesajlar).getBytes("UTF-8");
     if(txt.length>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
@@ -912,9 +940,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       zip.putNextEntry(new ZipEntry("Haydutlar Chat - Mesajlar.txt"));
       zip.write(txt);zip.closeEntry();
       Uri tree=haydutlarKokUri(context);
+      long[] toplam={txt.length};
       if(tree!=null){
         Uri root=haydutlarAltKlasoru(context);
-        zipOrtakKlasor(context,tree,root,"Haydutlar Chat/",zip,new long[]{txt.length},0);
+        zipOrtakKlasor(context,tree,root,"Haydutlar Chat/",zip,toplam,0);
+      }
+      File localBase=context.getExternalFilesDir(null);
+      if(localBase==null)localBase=context.getFilesDir();
+      File localRoot=new File(localBase,"Haydutlar Chat");
+      if(localRoot.isDirectory()){
+        String[] included={"Resimler","Görseller","Videolar","İndirilen Dosyalar"};
+        for(String folder:included){
+          File dir=new File(localRoot,folder);
+          if(dir.isDirectory()){
+            zip.putNextEntry(new ZipEntry("Haydutlar Chat/Uygulama Dosyalari/"+folder+"/"));zip.closeEntry();
+            zipYerelKlasor(localRoot,dir,"Haydutlar Chat/Uygulama Dosyalari/"+folder+"/",zip,toplam,0);
+          }
+        }
       }
     }finally{zip.close();}
     if(tampon.size()>MAKS_YEDEK_GIRIS_BAYT-35L)throw new IOException("Tam arsiv 128 MB yedek sinirini asiyor");
@@ -932,6 +974,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(parcalar.length==0||parcalar.length>20)throw new IOException("Arsiv klasor yolu gecersiz");
     for(String p:parcalar)if(p.length()==0||".".equals(p)||"..".equals(p)||p.indexOf('\\')>=0||p.indexOf(':')>=0)
       throw new IOException("Arsivde guvensiz dosya yolu algilandi");
+    if(relative.startsWith("Uygulama Dosyalari/")){
+      String local=relative.substring("Uygulama Dosyalari/".length());
+      if(local.length()==0)return;
+      File base=context.getExternalFilesDir(null);if(base==null)base=context.getFilesDir();
+      File localRoot=new File(base,"Haydutlar Chat"),target=new File(localRoot,local);
+      String rootPath=localRoot.getCanonicalPath(),targetPath=target.getCanonicalPath();
+      if(!targetPath.equals(rootPath)&&!targetPath.startsWith(rootPath+File.separator))
+        throw new SecurityException("Geri yukleme yolu uygulama klasoru disina cikiyor");
+      if(klasor){if(!target.exists()&&!target.mkdirs())throw new IOException("Yerel yedek klasoru olusturulamadi");return;}
+      File parent=target.getParentFile();
+      if(parent==null||(!parent.exists()&&!parent.mkdirs()))throw new IOException("Yerel yedek hedef klasoru olusturulamadi");
+      File temp=File.createTempFile(".restore_",".tmp",parent),backup=null;
+      try{
+        FileOutputStream out=new FileOutputStream(temp);try{out.write(veri);out.flush();out.getFD().sync();}finally{out.close();}
+        if(target.exists()){backup=new File(parent,target.getName()+".old_"+System.currentTimeMillis());if(!target.renameTo(backup))throw new IOException("Mevcut yerel dosya korunamadi");}
+        if(!temp.renameTo(target)){if(backup!=null)backup.renameTo(target);throw new IOException("Yerel dosya geri yuklenemedi");}
+        if(backup!=null)backup.delete();
+      }finally{if(temp.exists())temp.delete();}
+      return;
+    }
+    if(haydutlarKokUri(context)==null)return;
     String[] dizinler=klasor?parcalar:Arrays.copyOf(parcalar,parcalar.length-1);
     Uri parent=haydutlarAltKlasoru(context,dizinler);
     if(klasor)return;
@@ -955,7 +1018,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
         String ad = entry.getName();
         byte[] entryBytes=veri.toByteArray();
-        if(haydutlarKokUri(context)!=null)zipArsivYolunuGeriYukle(ad,entryBytes);
+        zipArsivYolunuGeriYukle(ad,entryBytes);
         if ("Haydutlar Chat.txt".equals(ad) || "Haydutlar Chat - Mesajlar.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
         else if ("Haydutlar Chat.json".equals(ad)) json = new String(entryBytes, "UTF-8");
         zip.closeEntry();
