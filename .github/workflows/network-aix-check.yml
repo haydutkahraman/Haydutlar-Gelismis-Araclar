@@ -26,8 +26,8 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re, zipfile
           source = pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
-          methods = set(re.findall(r'@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
-          events = set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
+          methods = set(re.findall(r'@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+\\w+\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+          events = set(re.findall(r'@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+\\w+\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
           original = {
             "GonderilenVeri","AlinanVeri","ToplamVeri","BaglantiTuruGetir",
             "WifiGonderilenVeri","WifiAlinanVeri","MobilGonderilenVeri","MobilAlinanVeri",
