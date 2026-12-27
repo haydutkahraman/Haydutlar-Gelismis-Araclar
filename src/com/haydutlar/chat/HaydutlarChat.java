@@ -2784,9 +2784,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           Arrays.fill(part,(byte)0);
         }
         File dir=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())return "";
-        File mf=File.createTempFile("haydutlar_portable_",".hca",dir);FileOutputStream mo=new FileOutputStream(mf);
-        try{mo.write(manifest.toString().getBytes("UTF-8"));mo.getFD().sync();}finally{mo.close();}
-        return OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
+        File mf=File.createTempFile("haydutlar_portable_",".hca",dir);
+        try{
+          FileOutputStream mo=new FileOutputStream(mf);
+          try{mo.write(manifest.toString().getBytes("UTF-8"));mo.getFD().sync();}finally{mo.close();}
+          return OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
+        }finally{mf.delete();}
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
       JSONArray refs=m.getJSONArray("chunks");if(refs.length()>4096)return "";File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
