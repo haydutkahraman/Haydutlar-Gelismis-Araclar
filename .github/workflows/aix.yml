@@ -79,6 +79,12 @@ jobs:
                   with zipfile.ZipFile(z.open(n)) as a:
                       if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in a.namelist(): nfc=True
               if not nfc: raise SystemExit("NFC APDU XML kaynagi AAR icinde yok")
+              if info.get("androidMinSdk") != ["21"]: raise SystemExit("Minimum Android API 21 korunmadi")
+              if "scheduleAtFixedRate" in source: raise SystemExit("Arka plan gorevinde sabit hizli tekrar kullanilmis; istekler ust uste binebilir")
+              if "scheduleWithFixedDelay" not in source: raise SystemExit("Arka plan gorevinde sabit gecikmeli tekrar eksik")
+              if "finally" not in source[source.find("private void performHttps"):source.find("@Override public void onTaskRemoved", source.find("private void performHttps"))]: raise SystemExit("HTTPS baglanti kapatma finally blogu eksik")
+              if 'android:foregroundServiceType="dataSync"' in "\n".join(info.get("activities", [])): raise SystemExit("Uzun sureli servis dataSync zaman asimina bagli")
+              if "FOREGROUND_SERVICE_TYPE_SPECIAL_USE" not in source: raise SystemExit("Android 14+ foreground servis tipi acikca secilmemis")
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
