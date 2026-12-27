@@ -2805,7 +2805,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private void akilliBildirim(String anahtar,int id,String baslik,String icerik) {
     if (kayit.getBoolean(anahtar,false)) BildirimGoster(id,baslik,icerik);
   }
-  private void akilliDosyaBildirimi(String ad){akilliBildirim("akilli_bildirim_dosya",74031,"Dosya aktarimi tamamlandi",ad);}
   private void akilliYedekBildirimi(String ad){akilliBildirim("akilli_bildirim_yedek",74032,"Yedekleme tamamlandi",ad);}
 
 
