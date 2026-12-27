@@ -13,6 +13,7 @@ import android.location.LocationManager;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import com.google.appinventor.components.annotations.*;
+import com.google.appinventor.components.annotations.Extension;
 import com.google.appinventor.components.common.ComponentCategory;
 import com.google.appinventor.components.runtime.*;
 import org.json.JSONArray;
@@ -21,6 +22,7 @@ import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
+@Extension(description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera", icon = "images/extension.png")
 @DesignerComponent(version = 1, description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera", category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION")
