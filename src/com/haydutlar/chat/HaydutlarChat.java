@@ -1490,7 +1490,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }});
       } catch(final Exception e) {
         android.util.Log.e("HaydutlarChat", "Rehber okunamadi", e);
-      } finally { if(c != null) c.close(); }
+        final String hata=e.getMessage()==null?"Rehber okunamadi":e.getMessage();
+        form.runOnUiThread(new Runnable(){public void run(){
+          IslemSonucu("RehberiOku",false,"Rehber okunamadi: "+hata);
+        }});
+      } finally { if(c != null) try{c.close();}catch(Exception kapatma){android.util.Log.w("HaydutlarChat","Rehber imleci kapatilamadi",kapatma);} }
     }}).start();
   }
   @SimpleEvent(description = "Rehber kayitlarini [isim, telefon] alt listeleri halinde verir; her telefon numarasi ayri satirdir ve kisiSayisi satir sayisidir")
