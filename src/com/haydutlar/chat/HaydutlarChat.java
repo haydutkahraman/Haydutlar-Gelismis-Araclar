@@ -288,41 +288,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent {
     return "wifi".equals(t) ? "Wi-Fi" : ("mobil".equals(t) ? "Mobil veri" :
         ("diger".equals(t) ? "Diger" : "Bilinmiyor"));
   }
-  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac")
+  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi üzerinden gönderilen veriyi bayt olarak verir. Bağlantı türüne göre örnekleme yapıldığı için dağılım tahminidir.")
   public long WifiGonderilenVeri() { agGuncelle(); return kayit.getLong("wifiGiden", 0); }
-  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi uzerinden alinan bayt; baglanti turu bazli tahmini sayac")
+  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi üzerinden alınan veriyi bayt olarak verir. Bağlantı türüne göre örnekleme yapıldığı için dağılım tahminidir.")
   public long WifiAlinanVeri() { agGuncelle(); return kayit.getLong("wifiGelen", 0); }
-  @SimpleFunction(description = "Bu kurulumdan beri mobil veri uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac")
+  @SimpleFunction(description = "Bu kurulumdan beri mobil veri üzerinden gönderilen veriyi bayt olarak verir. Bağlantı türüne göre örnekleme yapıldığı için dağılım tahminidir.")
   public long MobilGonderilenVeri() { agGuncelle(); return kayit.getLong("mobilGiden", 0); }
-  @SimpleFunction(description = "Bu kurulumdan beri mobil veri uzerinden alinan bayt; baglanti turu bazli tahmini sayac")
+  @SimpleFunction(description = "Bu kurulumdan beri mobil veri üzerinden alınan veriyi bayt olarak verir. Bağlantı türüne göre örnekleme yapıldığı için dağılım tahminidir.")
   public long MobilAlinanVeri() { agGuncelle(); return kayit.getLong("mobilGelen", 0); }
-  @SimpleFunction(description = "Bugun gonderilen veri bayt")
+  @SimpleFunction(description = "Bugün gönderilen toplam uygulama verisini bayt olarak verir.")
   public long GunlukGonderilenVeri() { agGuncelle(); return kayit.getLong("gunGiden", 0); }
-  @SimpleFunction(description = "Bugun alinan veri bayt")
+  @SimpleFunction(description = "Bugün alınan toplam uygulama verisini bayt olarak verir.")
   public long GunlukAlinanVeri() { agGuncelle(); return kayit.getLong("gunGelen", 0); }
-  @SimpleFunction(description = "Bugun Wi-Fi gonderilen veri bayt")
+  @SimpleFunction(description = "Bugün Wi-Fi üzerinden gönderilen veriyi bayt olarak verir.")
   public long GunlukWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("gunWifiGiden", 0); }
-  @SimpleFunction(description = "Bugun Wi-Fi alinan veri bayt")
+  @SimpleFunction(description = "Bugün Wi-Fi üzerinden alınan veriyi bayt olarak verir.")
   public long GunlukWifiAlinanVeri() { agGuncelle(); return kayit.getLong("gunWifiGelen", 0); }
-  @SimpleFunction(description = "Bugun mobil veri gonderilen bayt")
+  @SimpleFunction(description = "Bugün mobil veri üzerinden gönderilen veriyi bayt olarak verir.")
   public long GunlukMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("gunMobilGiden", 0); }
-  @SimpleFunction(description = "Bugun mobil veri alinan bayt")
+  @SimpleFunction(description = "Bugün mobil veri üzerinden alınan veriyi bayt olarak verir.")
   public long GunlukMobilAlinanVeri() { agGuncelle(); return kayit.getLong("gunMobilGelen", 0); }
-  @SimpleFunction(description = "Bu ay gonderilen toplam bayt")
+  @SimpleFunction(description = "Bu ay gönderilen toplam uygulama verisini bayt olarak verir.")
   public long AylikGonderilenVeri() { agGuncelle(); return kayit.getLong("ayGiden", 0); }
-  @SimpleFunction(description = "Bu ay alinan toplam bayt")
+  @SimpleFunction(description = "Bu ay alınan toplam uygulama verisini bayt olarak verir.")
   public long AylikAlinanVeri() { agGuncelle(); return kayit.getLong("ayGelen", 0); }
-  @SimpleFunction(description = "Bu ay Wi-Fi gonderilen bayt")
+  @SimpleFunction(description = "Bu ay Wi-Fi üzerinden gönderilen veriyi bayt olarak verir.")
   public long AylikWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("ayWifiGiden", 0); }
-  @SimpleFunction(description = "Bu ay Wi-Fi alinan bayt")
+  @SimpleFunction(description = "Bu ay Wi-Fi üzerinden alınan veriyi bayt olarak verir.")
   public long AylikWifiAlinanVeri() { agGuncelle(); return kayit.getLong("ayWifiGelen", 0); }
-  @SimpleFunction(description = "Aylik mobil veri gonderim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (A cikisi -> A girisi).")
+  @SimpleFunction(description = "Bu ay mobil veri üzerinden gönderilen veriyi bayt olarak verir. Okunabilir biçime çevirmek için VeriBicimlendir bloğunu kullanın.")
   public long AylikMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("ayMobilGiden", 0); }
-  @SimpleFunction(description = "Aylik mobil veri alim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (B cikisi -> A girisi).")
+  @SimpleFunction(description = "Bu ay mobil veri üzerinden alınan veriyi bayt olarak verir. Okunabilir biçime çevirmek için VeriBicimlendir bloğunu kullanın.")
   public long AylikMobilAlinanVeri() { agGuncelle(); return kayit.getLong("ayMobilGelen", 0); }
-  @SimpleFunction(description = "Son ag sayaci olcum zamanini Unix milisaniye olarak verir. Bu bayt miktari degildir; VeriBicimlendir bloguna baglamayin. Tarih-saat gostermek icin Unix zaman damgasi donusturme bloklarina baglayin.")
+  @SimpleFunction(description = "Son ağ ölçümünün zamanını Unix milisaniye olarak verir. Bu değer bayt değildir; tarih-saat için Unix zaman damgası dönüştürme bloklarını kullanın.")
   public long SonAgOlcumZamani() { return kayit.getLong("sonOlcumZamani", 0); }
-  @SimpleFunction(description = "Ag istatistiklerini Firebase veya baska veri tabanina kaydetmek icin JSON metni verir")
+  @SimpleFunction(description = "Ağ istatistiklerini veri tabanına kaydetmek için JSON metni üretir; kendiliğinden veri göndermez.")
   public String AgIstatistikleriniJSON() {
     agGuncelle();
     try {
