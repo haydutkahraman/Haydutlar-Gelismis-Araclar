@@ -139,7 +139,7 @@ jobs:
               if "CihazlarArasiAktarimSonucu" in all_events: raise SystemExit("CihazlarArasiAktarimSonucu olayi kaldi")
               for marker in ["CihazlarArasi","OrtakSifreli","nfcOrtakAnahtari","NfcHceServisi","HostApduService","IsoDep","CIHAZ_AKTARIM_MAKS"]:
                   if marker in source: raise SystemExit("Cihazlar arasi aktarim altyapisindan kalan kaynak: "+marker)
-              if "RastgeleSayi" in all_methods or re.search(r"public\\s+\\w+\\s+RastgeleSayi\\s*\\(", source): raise SystemExit("Kaldirilmasi istenen RastgeleSayi blogu kaldi")
+              if "RastgeleSayi" in all_methods or "RastgeleSayi" in source: raise SystemExit("Kaldirilmasi istenen RastgeleSayi blogu kaldi")
               if "private final SecureRandom rastgele = new SecureRandom();" not in source: raise SystemExit("Sifreleme icin guvenli rastgele uretici korunmadi")
               if "CihazKimlikParmakIziniGetir" not in all_methods or "CihazKimlikParmakIziniGetir" not in source:
                   raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
