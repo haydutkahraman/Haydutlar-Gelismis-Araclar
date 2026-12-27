@@ -2021,7 +2021,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean txtYedekOnbellegeYaz(String veri){
     File temp=null,backup=null;byte[] plain=null,encrypted=null;
     try{
-      String v=veri==null?"":veri;plain=v.getBytes("UTF-8");
+      String v=firebaseMetniniNormalizeEt(veri==null?"":veri);plain=v.getBytes("UTF-8");
       if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,txtYerelAnahtar(context));
       encrypted=cp.doFinal(plain);File target=txtYedekOnbellekDosyasi(context);
@@ -2149,7 +2149,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(haydutlarKokUri(context)==null)return false;
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(!p.contains("txtPasswordBlob"))return false;
-      String v=veri==null?"":veri;if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+      String v=firebaseMetniniNormalizeEt(veri==null?"":veri);if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
       if(!txtYedekOnbellegeYaz(v))return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
       int interval=Math.max(15,Math.min(525600,aralikDakika));
@@ -2407,8 +2407,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
-      if("HAYDUTLAR-AUTO-1".equals(fmt))return aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));
-      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))return OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu);
+      if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
+      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
       return "";
     } catch(Exception e) { return ""; }
   }
@@ -3019,8 +3019,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return mf.getAbsolutePath();
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
   }
-  @SimpleFunction(description="Artimli veya parola ile tasinmis HCA paketini parca hashlerini dogrulayarak UTF-8 veriye geri kurar; tasinabilir paket parcalarini bu cihazin Keystore anahtariyla yeniden korur")
-  public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
+  private String OtomatikYedeklemeArtimliYedegiGeriKurDahili(String manifestYolu){
     ByteArrayOutputStream all=new ByteArrayOutputStream();try{
       JSONObject m=new JSONObject(dosyaOkuSinirli(new File(manifestYolu),90L*1024L*1024L));
       if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
@@ -3046,6 +3045,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(all.size()+part.length>64L*1024L*1024L)return "";all.write(part);Arrays.fill(part,(byte)0);}
       if(all.size()!=m.optLong("totalBytes",-1))return "";return all.toString("UTF-8");
     }catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Artimli yedegi dogrulayarak orijinal veriyi tur-korumali metin belgesi olarak verir")
+  public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
+    return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
   }
 
   private boolean OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(String manifestYolu,String hedefYolu,String parola){
@@ -3123,9 +3126,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(veritabaniURL==null||!veritabaniURL.startsWith("https://"))return "{\"basarili\":false,\"hata\":\"HTTPS Firebase RTDB adresi gerekli\"}";
       JSONObject backup=new JSONObject(dosyaOkuSinirli(new File(yedekYolu),90L*1024L*1024L));String fmt=backup.optString("format"),content;
       if("HAYDUTLAR-AUTO-1".equals(fmt))content=aesCoz(AUTO_BACKUP_ALIAS,backup.getString("payload"));
-      else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))content=OtomatikYedeklemeArtimliYedegiGeriKur(yedekYolu);
+      else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))content=OtomatikYedeklemeArtimliYedegiGeriKurDahili(yedekYolu);
       else return "{\"basarili\":false,\"hata\":\"Desteklenmeyen yedek formati\"}";
-      if(content.length()==0||!isJsonMetin(content))return "{\"basarili\":false,\"hata\":\"Yedek icerigi gecerli JSON degil veya acilamadi\"}";
+      if(content.startsWith(METIN_BELGESI_BASLIK+"\n"))content=firebaseWireDegeriniHazirla(content);
+      else if(!isJsonMetin(content))return "{\"basarili\":false,\"hata\":\"Yedek metin belgesi veya desteklenen eski veri biciminde degil\"}";
       String base=veritabaniURL.trim();while(base.endsWith("/"))base=base.substring(0,base.length()-1);
       java.net.URL u=new java.net.URL(base);String host=u.getHost().toLowerCase(Locale.US);
       if(!(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))return "{\"basarili\":false,\"hata\":\"Yalnizca Firebase Realtime Database HTTPS adresi kabul edilir\"}";
@@ -3144,6 +3148,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
+
+  @SimpleFunction(description="Firebase veri konumundaki kaydi arka planda alir ve tur-korumali TXT metin belgesi olarak bildirir. Kok konum okunabilir.")
+  public void FirebaseVerisiniMetinOlarakGetir(final String veritabaniURL,final String dugumYolu,final String kimlikTokeni){
+    firebaseMetinAktariminiBaslat("ALMA","GET",veritabaniURL,dugumYolu,kimlikTokeni,null);
+    IslemSonucu("FirebaseVerisiniMetinOlarakGetir",true,"Veri alma istegi baslatildi; sonuc FirebaseMetinAktarimSonucu olayinda bildirilecek.");
+  }
+  @SimpleFunction(description="Verilen metin belgesini Firebase veri konumuna arka planda gonderir. Duz metin degerleri metin olarak saklanir; tur-korumali belge yapisi korunur.")
+  public void FirebaseVerisiniMetinOlarakGonder(final String veritabaniURL,final String dugumYolu,final String kimlikTokeni,final String veriMetni){
+    try{
+      final String wire=firebaseWireDegeriniHazirla(veriMetni);
+      firebaseMetinAktariminiBaslat("GONDERME","PUT",veritabaniURL,dugumYolu,kimlikTokeni,wire);
+      IslemSonucu("FirebaseVerisiniMetinOlarakGonder",true,"Veri gonderme istegi baslatildi; sonuc FirebaseMetinAktarimSonucu olayinda bildirilecek.");
+    }catch(Exception e){IslemSonucu("FirebaseVerisiniMetinOlarakGonder",false,"Metin belgesi okunamadi; veri gonderilmedi.");}
+  }
+  @SimpleEvent(description="Firebase veri alma veya gonderme isleminin basarisini ve TXT bicimindeki sonucunu bildirir.")
+  public void FirebaseMetinAktarimSonucu(String islem,boolean basarili,String sonucMetni){
+    EventDispatcher.dispatchEvent(this,"FirebaseMetinAktarimSonucu",islem,basarili,sonucMetni);
+  }
 
   @SimpleFunction(description="Dogrulanmis yedegi secilen Firebase veri konumuna geri yukler ve sonucu okunabilir metin olarak verir")
   public String OtomatikYedeklemeVeritabaninaGeriYukle(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
