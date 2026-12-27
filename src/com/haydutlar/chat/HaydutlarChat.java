@@ -1071,7 +1071,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final File indirilen = tmp;
         final String dosyaAdi = ad;
         form.runOnUiThread(new Runnable(){ public void run(){
-          try {
             new Thread(new Runnable(){ public void run(){
               InputStream in=null; OutputStream out=null;
               try {
@@ -1897,7 +1896,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Secilen Haydutlar Chat klasorune parola korumali yerel TXT otomatik yedekleme gorevini kurar. Veri anlik goruntudur; aralik dakika cinsindendir.")
   public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
-    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Once HaydutlarKlasorunuSec bloguyla ortak klasoru secin, yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
+    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Ortak yedekleme klasoru izinleri kullanilabilir olmali; yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(String veri,String siklik,int ozelAralikDakika){
     if(siklik==null)return false;
