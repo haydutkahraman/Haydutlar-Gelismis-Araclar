@@ -155,3 +155,5 @@ jobs:
           retention-days: 30
 
 # Local TXT backup flow validation after removing obsolete cloud transport helpers.
+
+# Automatic image selection and local download folder build validation.
