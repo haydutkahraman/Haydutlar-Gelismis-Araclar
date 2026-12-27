@@ -72,7 +72,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
   private static volatile HaydutlarChat etkinBilesen;
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
-  private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
@@ -1638,44 +1637,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b));
   }
 
-  private boolean CihazSifrelemeAnahtariOlusturSonuc(){
-    try{aesAnahtariOlustur(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
-  }
-  @SimpleFunction(description="Bu cihaz icin yerel AES-256-GCM sifreleme anahtarini hazirlar; anahtar adini kullaniciya gostermez")
-  public void CihazSifrelemeAnahtariOlustur(){
-    boolean sonuc=CihazSifrelemeAnahtariOlusturSonuc();
-    IslemSonucu("CihazSifrelemeAnahtariOlustur",sonuc,sonuc?"Cihaz sifreleme anahtari hazir.":"Cihaz anahtari hazirlanamadi.");
-  }
-  @SimpleFunction(description="Metni bu cihazin sifreleme anahtariyla AES-GCM kullanarak surumlu TXT paketine donusturur")
-  public String CihazAnahtariylaSifrele(String metin){
-    try{return aesSifrele(USER_AES_ALIAS,metin);}catch(Exception e){return "";}
-  }
-  @SimpleFunction(description="TXT sifre paketini yalnizca ayni cihazdaki sifreleme anahtariyla acar")
-  public String CihazAnahtariylaSifreCoz(String sifreliMetin){
-    try{return aesCoz(USER_AES_ALIAS,sifreliMetin);}catch(Exception e){return "";}
-  }
-  @SimpleFunction(description="Bu cihazda yerel sifreleme anahtari bulunup bulunmadigini bildirir")
-  public boolean CihazAnahtariVarMi(){
-    try{return androidKeyStore().containsAlias(USER_AES_ALIAS);}catch(Exception e){return false;}
-  }
-  private boolean CihazAnahtariniSilSonuc(){
-    try{KeyStore ks=androidKeyStore();if(ks.containsAlias(USER_AES_ALIAS))ks.deleteEntry(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
-  }
-  @SimpleFunction(description="Bu cihazin yerel sifreleme anahtarini siler; bu anahtarla sifrelenmis eski veriler artik acilamaz")
-  public void CihazAnahtariniSil(){
-    boolean sonuc=CihazAnahtariniSilSonuc();
-    IslemSonucu("CihazAnahtariniSil",sonuc,sonuc?"Cihaz sifreleme anahtari silindi.":"Cihaz anahtari silinemedi.");
-  }
-
-      @SimpleFunction(description="Cihaz RSA acik anahtarinin SHA-256 parmak izini verir")
-  public String CihazKimlikParmakIziniGetir(String anahtarAdi) {
-    try { KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
-      byte[] encoded=ks.getCertificate(anahtarAdi).getPublicKey().getEncoded();
-      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(encoded));
-    } catch(Exception e) { return ""; }
-  }
-    
-
   // PAROLA KORUMALI TASINABILIR TXT YEDEKLEME MOTORU.
   private static final String TXT_YEDEK_KASA_ALIAS = "haydutlar_txt_backup_local_v1";
   private static final int TXT_YEDEK_ITERASYON = 600000;
@@ -2085,95 +2046,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getLong("lastTime",0);
   }
 
-  // EK GUVENLIK KATMANI: anahtar rotasyonu, kurtarma, cihaz puani, oturum ve tek kullanim.
-  private static String guvenliEtiket(String s) {
-    if(s==null || !s.matches("[A-Za-z0-9._-]{1,48}")) throw new IllegalArgumentException("Gecersiz kimlik");
-    return s;
-  }
-  @SimpleFunction(description="Belirtilen Keystore AES anahtarini rotasyonla yeni surume tasir; eski anahtari otomatik silmez")
-  public String AnahtariRoteEt(String anahtarKokAdi) {
-    try {
-      String root=guvenliEtiket(anahtarKokAdi);
-      SharedPreferences p=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE);
-      int v=p.getInt(root,1)+1; String alias=root+"_v"+v;
-      aesAnahtariOlustur(alias); p.edit().putInt(root,v).apply();
-      return alias;
-    } catch(Exception e) { return ""; }
-  }
-  @SimpleFunction(description="Anahtar kok adinin su anki surumlu Keystore alias adini verir")
-  public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
-    try { String root=guvenliEtiket(anahtarKokAdi); int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,1);
-      return root+"_v"+v; } catch(Exception e) { return ""; }
-  }
-
-  @SimpleFunction(description="Parola korumali tasinabilir AES-256 anahtari olusturur, Android Keystore'a yukler ve ayni anahtarin metin tabanli sifreli yedek paketini verir; Android 6+ gerekir")
-  public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
-    byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
-    try {
-      if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
-      String alias=guvenliEtiket(anahtarAdi);
-      if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
-      raw=new byte[32]; byte[] salt=new byte[16]; rastgele.nextBytes(raw); rastgele.nextBytes(salt);
-      parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,600000,256);
-      wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"));
-      byte[] enc=c.doFinal(raw);
-      KeyProtection protection=new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-        .setRandomizedEncryptionRequired(true).build();
-      KeyStore ks=androidKeyStore();
-      ks.setEntry(alias,new KeyStore.SecretKeyEntry(new SecretKeySpec(raw,"AES")),protection);
-      StringBuilder paket=new StringBuilder("HAYDUTLAR-KEY-BACKUP-1\n");
-      paket.append("NAME=").append(alias).append("\n");
-      paket.append("ITERATIONS=600000\n");
-      paket.append("SALT=").append(android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).append("\n");
-      paket.append("IV=").append(android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP)).append("\n");
-      paket.append("KEY=").append(android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP));
-      return paket.toString();
-    }catch(Exception e){return "";}
-    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
-      if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
-  }
-  @SimpleFunction(description="Parola korumali tasinabilir AES anahtarini acar, Android Keystore'a ayni alias ile yukler ve geriye uyumluluk icin Base64 anahtar malzemesini verir; Android 6+ gerekir")
-  public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
-    byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
-    try {
-      if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
-      JSONObject j;
-      String paketMetni=paket==null?"":paket.trim();
-      if(paketMetni.startsWith("{")) {
-        j=new JSONObject(paketMetni); // Onceki surumlerin paketleriyle geriye uyumluluk.
-      } else {
-        String[] satirlar=paketMetni.split("\\r?\\n");
-        if(satirlar.length<6 || !"HAYDUTLAR-KEY-BACKUP-1".equals(satirlar[0]))return "";
-        j=new JSONObject();j.put("format","HCHAT-PORTABLE-KEY-1");
-        for(int i=1;i<satirlar.length;i++){int esittir=satirlar[i].indexOf('=');if(esittir<=0)continue;
-          j.put(satirlar[i].substring(0,esittir),satirlar[i].substring(esittir+1));}
-      }
-      if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
-      String alias=guvenliEtiket(j.getString("name"));
-      if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
-      int iterations=j.optInt("iterations",210000);
-      if(iterations<100000 || iterations>1000000) return "";
-      byte[] salt=android.util.Base64.decode(j.getString("salt"),0);
-      byte[] iv=android.util.Base64.decode(j.getString("iv"),0);
-      byte[] encrypted=android.util.Base64.decode(j.getString("key"),0);
-      if(salt.length!=16 || iv.length!=12 || encrypted.length!=48) return "";
-      parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,iterations,256);
-      wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"),new GCMParameterSpec(128,iv));
-      raw=c.doFinal(encrypted);
-      if(raw.length!=32) return "";
-      KeyProtection protection=new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-        .setRandomizedEncryptionRequired(true).build();
-      KeyStore ks=androidKeyStore();
-      ks.setEntry(alias,new KeyStore.SecretKeyEntry(new SecretKeySpec(raw,"AES")),protection);
-      return android.util.Base64.encodeToString(raw,android.util.Base64.NO_WRAP);
-    }catch(Exception e){return "";}
-    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
-      if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
-  }
   // .HCA YEDEKLEME YONETICISI EK BLOKLARI. .HCB AKISINA DOKUNMAZ.
   private static byte[] gzipBytes(byte[] in) throws IOException {
     ByteArrayOutputStream b=new ByteArrayOutputStream(); GZIPOutputStream g=new GZIPOutputStream(b);
