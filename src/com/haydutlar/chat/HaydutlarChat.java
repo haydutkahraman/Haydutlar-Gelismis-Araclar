@@ -3070,3 +3070,5 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 // CI: build cleaned AIX artifact.
 
 // Build trigger: unified status-time engine validation correction.
+
+// Build trigger: four direct-text time blocks and updated AIX validation.
