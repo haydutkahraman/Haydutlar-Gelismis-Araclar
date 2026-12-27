@@ -2075,29 +2075,30 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
       encrypted=cp.doFinal(compressed);
     }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
-    File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
-    if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
-    String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
-    File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
-    String ortakYol="";
-    if(haydutlarKokUri(c)!=null){
-      Uri ortak=haydutlarYedekDosyasiOlustur(c,"Otomatik Yedekler",target.getName(),"text/plain");
-      ortakYol=ortak.toString();
-      String ortakIcerik="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
+    try{
+      File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+      if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
+      String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
+      File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
+      String ortakYol="";
+      if(haydutlarKokUri(c)!=null){
+        Uri ortak=haydutlarYedekDosyasiOlustur(c,"Otomatik Yedekler",target.getName(),"text/plain");
+        ortakYol=ortak.toString();
+        String ortakIcerik="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
+          "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
+          "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
+          "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
+        haydutlarIcerikYaz(c,ortak,ortakIcerik.getBytes("UTF-8"));
+      }
+      String body="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
         "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
         "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
         "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
-      haydutlarIcerikYaz(c,ortak,ortakIcerik.getBytes("UTF-8"));
+      dosyayiAtomikYaz(target,body.getBytes("UTF-8"));
+      return ortakYol.length()>0?ortakYol:target.getAbsolutePath();
+    }finally{
+      Arrays.fill(encrypted,(byte)0);Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
     }
-    File temp=new File(dir,target.getName()+".tmp");
-    String body="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
-      "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
-      "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
-      "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
-    FileOutputStream out=new FileOutputStream(temp);
-    try{out.write(body.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();Arrays.fill(encrypted,(byte)0);}
-    if(!temp.renameTo(target)){if(target.exists())target.delete();if(!temp.renameTo(target)){temp.delete();throw new IOException("TXT yedek dosyasi guvenli sekilde tamamlanamadi");}}
-    return ortakYol.length()>0?ortakYol:target.getAbsolutePath();
   }
   private static long txtYedekDosyaBoyutunuGetir(Context c,String dosyaYolu){
     if(dosyaYolu==null||dosyaYolu.trim().length()==0)return -1L;
