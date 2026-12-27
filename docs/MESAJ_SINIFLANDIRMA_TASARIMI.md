@@ -25,7 +25,7 @@ Akis dort bagimsiz asamadan olusur:
 
 Bu katmanlar birbirine karistirilmayacak. Siniflandirici tek basina bildirim gostermez.
 
-## 3. Mevcut AIX blogu\n\n`MesajTurunuDosyaUzantisindanBelirle(mesajMetni, dosyaURL, dosyaAdi)` blogu eklendi. Cikti degerleri: `Resim`, `Ses`, `Video`, `Belge`, `Arsiv`, `Uygulama Dosyasi`, `Diger Dosya`, `Metin`, `Bilinmiyor`. Once URL yolundaki uzanti kontrol edilir; bulunamazsa dosya adi uzantisi kullanilir. URL sorgu parametreleri ve fragment kisimlari uzanti hesabina katilmaz; buyuk/kucuk harf farki yok sayilir. Bu blog ag istegi yapmaz, dosyayi indirmez ve bildirim gostermez.\n\n## 4. Ortak girdi sozlesmesi
+## 3. Mevcut AIX blogu\n\n`MesajTurunuDosyaUzantisindanBelirle(mesajMetni, dosyaURL, dosyaAdi)` blogu eklendi. Cikti degerleri: `Resim`, `Ses`, `Video`, `Belge`, `Arsiv`, `Uygulama Dosyasi`, `Diger Dosya`, `Metin`, `Bilinmiyor`. Once URL yolundaki uzanti kontrol edilir; bu uzanti taninmiyorsa dosya adi uzantisi denenir. Boylece imzasiz/uzantisiz indirme URL'si veya genel `.bin` URL'si, bilinen `photo.png` dosya adinin siniflandirilmasini engellemez. URL sorgu parametreleri ve fragment kisimlari uzanti hesabina katilmaz; buyuk/kucuk harf farki yok sayilir. Bu blog ag istegi yapmaz, dosyayi indirmez ve bildirim gostermez.\n\n## 4. Ortak girdi sozlesmesi
 
 Tercih edilen kanonik JSON alanlari:
 
