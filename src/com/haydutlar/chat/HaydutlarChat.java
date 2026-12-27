@@ -593,26 +593,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         deger >= 100 ? "%.0f %s" : (deger >= 10 ? "%.1f %s" : "%.2f %s"), deger, birimler[i]);
   }
 
-  @SimpleFunction(description = "Android 13+ icin bildirim izni ister")
-  public void BildirimIzniIste() {
-    if (Build.VERSION.SDK_INT < 33) { BildirimIzniSonucu(true); return; }
-    form.askPermission("android.permission.POST_NOTIFICATIONS", new PermissionResultHandler() {
-      @Override
-      public void HandlePermissionResponse(String izin, boolean verildi) {
-        BildirimIzniSonucu(verildi);
-      }
-    });
-  }
 
   @SimpleEvent(description = "Komut blogu olarak calistirilan islemin adini, basarisini ve sonuc mesajini bildirir")
   public void IslemSonucu(String islem, boolean basarili, String mesaj) {
     EventDispatcher.dispatchEvent(this, "IslemSonucu", islem, basarili, mesaj);
   }
 
-  @SimpleEvent(description = "Android bildirim izninin verilip verilmedigini bildirir")
-  public void BildirimIzniSonucu(boolean verildi) {
-    EventDispatcher.dispatchEvent(this, "BildirimIzniSonucu", verildi);
-  }
 
   private boolean bildirimIzniVarMi() {
     return Build.VERSION.SDK_INT < 33 ||
@@ -620,7 +606,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   @SimpleFunction(description = "Bildirim gosterir; ayni numara eskisini gunceller. Android 13+ icin once bildirim izni verilmelidir.")
-  public void BildirimGoster(int numara, String baslik, String icerik) {
+  private void BildirimGoster(int numara, String baslik, String icerik) {
     if (!bildirimIzniVarMi()) return;
     NotificationManager yonetici =
         (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -649,11 +635,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     yonetici.notify(numara, b.build());
   }
 
-  @SimpleFunction(description = "Belirtilen bildirim numarasini siler")
-  public void BildirimSil(int numara) {
-    NotificationManager yonetici = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (yonetici != null) yonetici.cancel(numara);
-  }
 
   @SimpleFunction(description = "Android sistem resim secicisini acarak tek resim secer")
   public void ResimSec() { resimSeciciAc(false); }
@@ -1111,22 +1092,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   // GELISMIS BILDIRIM YONETIMI
-  @SimpleFunction(description = "Bildirim kanali olusturur: dusuk, varsayilan, yuksek")
-  public void BildirimKanaliOlustur(String kanalId, String kanalAdi, String aciklama, int onem) {
-    if (Build.VERSION.SDK_INT >= 26 && kanalId != null && kanalId.trim().length() > 0) {
-      int seviye = onem <= 1 ? NotificationManager.IMPORTANCE_LOW :
-          (onem >= 3 ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
-      NotificationChannel kanal = new NotificationChannel(kanalId.trim(),
-          kanalAdi == null || kanalAdi.trim().length() == 0 ? kanalId.trim() : kanalAdi.trim(), seviye);
-      kanal.setDescription(aciklama == null ? "" : aciklama);
-      kanal.enableVibration(true);
-      NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-      if (nm != null) nm.createNotificationChannel(kanal);
-    }
-  }
 
   @SimpleFunction(description = "Sesli ve titreşimli gelismis bildirim gosterir")
-  public void GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
+  private void GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
     if (!bildirimIzniVarMi()) return;
     NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm == null) return;
@@ -1164,16 +1132,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     GelismisBildirimGoster(numara,kanal,baslik,icerik,kapat);
   }
-  @SimpleFunction(description = "Sesli mesaj turune ozel bildirim") public void SesliMesajBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"sesli",baslik,icerik,true);}
-  @SimpleFunction(description = "Resim mesaji turune ozel bildirim") public void ResimBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"resim",baslik,icerik,true);}
-  @SimpleFunction(description = "Normal metin mesaji bildirimi") public void NormalMesajBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"normal",baslik,icerik,true);}
-  @SimpleFunction(description = "Bu cihazda sistem duyurusu turunde yerel bildirim gosterir") public void SistemMesajiBildirimiGoster(int id,String baslik,String icerik){turBildirimGoster(id,"sistem",baslik,icerik,true);}
-
-  @SimpleFunction(description = "Tum uygulama bildirimlerini temizler")
-  public void TumBildirimleriSil() {
-    NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (nm != null) nm.cancelAll();
-  }
+  @SimpleFunction(description = "Sesli mesaj turune ozel bildirim")   @SimpleFunction(description = "Resim mesaji turune ozel bildirim")   @SimpleFunction(description = "Normal metin mesaji bildirimi")   @SimpleFunction(description = "Bu cihazda sistem duyurusu turunde yerel bildirim gosterir") 
 
   // REHBER: yalnizca kullanici izni ile okunur
   @SimpleFunction(description = "Rehber okuma izni ister")
@@ -1881,7 +1840,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description="Bagimsiz otomatik yedek gorevinin sonucunu, dosya yolunu ve zamanini bildirir")
   public void OtomatikYedeklemeSonucu(boolean basarili,String mesaj,String dosyaYolu,long zaman) {
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",basarili,mesaj,dosyaYolu,zaman);
-    if (basarili) akilliYedekBildirimi(dosyaYolu);
   }
 
 
@@ -2631,7 +2589,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final long CIHAZ_AKTARIM_MAKS=64L*1024L*1024L;
 
   private void aktarimOlay(final boolean ok,final String mesaj,final String yol,final long bayt){
-    form.runOnUiThread(new Runnable(){public void run(){CihazlarArasiAktarimSonucu(ok,mesaj,yol,bayt);if(ok)akilliDosyaBildirimi(yol);}});
+    form.runOnUiThread(new Runnable(){public void run(){CihazlarArasiAktarimSonucu(ok,mesaj,yol,bayt);}});
   }
   private static String sha256Hex(byte[] b)throws Exception{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b));}
 
@@ -2735,22 +2693,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private void akilliBildirim(String anahtar,int id,String baslik,String icerik) {
     if (kayit.getBoolean(anahtar,false)) BildirimGoster(id,baslik,icerik);
-  }
-  @SimpleFunction(description="Akilli yerel bildirimleri ayarlar: dosya aktarimi, yedekleme ve kullanicinin sectigi hava efekti.")
-  public void AkilliBildirimAyarlariniKaydet(boolean dosya,boolean yedek,boolean hava) {
-    kayit.edit().putBoolean("akilli_bildirim_dosya",dosya).putBoolean("akilli_bildirim_yedek",yedek).putBoolean("akilli_bildirim_hava",hava).apply();
-  }
-  @SimpleFunction(description="Dosya aktarimi tamamlandi bildirimi gosterir.")
-  public void DosyaAktarimiTamamlandiBildirimiGoster(String ad) {
-    BildirimGoster(74031,"Dosya aktarimi tamamlandi",ad==null?"Dosya aktarimi tamamlandi":ad);
-  }
-  @SimpleFunction(description="Yedekleme tamamlandi bildirimi gosterir.")
-  public void YedeklemeTamamlandiBildirimiGoster(String ad) {
-    BildirimGoster(74032,"Yedekleme tamamlandi",ad==null?"Yedekleme tamamlandi":ad);
-  }
-  @SimpleFunction(description="Kullanicinin elle sectigi gorunum efekti icin yerel bildirim gosterir; meteorolojik uyari veya veri alimi yapmaz.")
-  public void YerelHavaEfektiBildirimiGoster(String ad) {
-    if(kayit.getBoolean("akilli_bildirim_hava",false)) BildirimGoster(74033,"Gorunum efekti degisti",ad==null?"Yerel efekt etkinlestirildi":ad);
   }
   private void akilliDosyaBildirimi(String ad){akilliBildirim("akilli_bildirim_dosya",74031,"Dosya aktarimi tamamlandi",ad);}
   private void akilliYedekBildirimi(String ad){akilliBildirim("akilli_bildirim_yedek",74032,"Yedekleme tamamlandi",ad);}
@@ -2953,7 +2895,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     havaAyarla("gunes",gunes);
     havaAyarla("firtina",firtina);
     HavaEfektiDegisti(temiz?"temiz":k);
-    YerelHavaEfektiBildirimiGoster(temiz?"temiz":k);
     HavaEfektleriniEkranaUygulaSonuc();
     havaGorunumunuYenile();
     IslemSonucu("HavaKosulunuSec",true,"Yerel gorunum kosulu guncellendi.");
