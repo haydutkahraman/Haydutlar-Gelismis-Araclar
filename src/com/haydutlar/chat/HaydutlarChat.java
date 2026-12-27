@@ -100,6 +100,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     etkinBilesen = this;
+    arkaPlanGorevleriniOtomatikDevamEttir(context);
     agGuncelle();
     if (kayit.getBoolean("agTakibiEtkin", false)) {
       agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
@@ -3043,6 +3044,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final String BG_PREFS = "haydutlar_bg_tasks";
   private static final String SIMPLE_CLOCK_TASK_ID = "kodular_clock_timer";
 
+  // Uygulama bileseni yeniden olusturuldugunda kullanicinin daha once baslattigi
+  // ve hala etkin olan gorevleri butona yeniden basmadan Android servisine devreder.
+  private static void arkaPlanGorevleriniOtomatikDevamEttir(Context ctx) {
+    if (ctx == null) return;
+    SharedPreferences p = ctx.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+    boolean enabled = false;
+    for (String key : p.getAll().keySet()) {
+      if (key.startsWith("running_cfg_") && p.getBoolean(key, false)) {
+        enabled = true;
+        break;
+      }
+    }
+    if (!enabled) return;
+    try {
+      Intent service = new Intent(ctx, ArkaPlanGorevServisi.class);
+      if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(service);
+      else ctx.startService(service);
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Kayitli arka plan gorevleri otomatik devam ettirilemedi", e);
+    }
+  }
+
   @SimpleFunction(description = "Kodular Clock bileseninin TimerInterval degerini otomatik alarak bagimsiz Android arka plan zamanlayicisini baslatir. Button.Click olayindan bu blogu cagirip Clock1 bilesenini girise baglayin. gorevId, sure, tur veya JSON girmeniz gerekmez. Uygulama ekrandan ciktiginda servis calismayi surdurur; Android zorla durdurma ve pil/uretici kisitlamalari istisnadir. Bu blok Kodular Clock.Timer olayini uygulama kapaliyken calistirmaz; sayac ve ArkaPlanSaatTetiklendi olayi uygulama sureci erisilebilirken guncellenir.")
   public void ClockArkaPlanGoreviniBaslat(Clock saat) {
     try {
@@ -3295,6 +3318,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         foreground();
         String action = intent == null ? "" : intent.getAction();
         SharedPreferences p = getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+        // Servis yeniden yaratildiysa veya yeni bir gorev geldiyse once diger
+        // etkin gorevleri geri yukle; ardindan gelen komutu uygula.
+        restoreTasks(p);
         if (BG_ACTION_START.equals(action)) {
           String raw = intent.getStringExtra("config");
           if (raw != null) scheduleConfig(new JSONObject(raw));
@@ -3303,8 +3329,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if (id != null) stopTask(id);
         } else if (BG_ACTION_STOP_ALL.equals(action)) {
           for (String id : new ArrayList<String>(jobs.keySet())) stopTask(id);
-        } else {
-          restoreTasks(p);
         }
         if (jobs.isEmpty() && !hasEnabledTasks(p)) {
           stopForeground(true);
