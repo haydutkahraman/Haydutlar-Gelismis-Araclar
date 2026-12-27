@@ -2831,7 +2831,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(value==null)return "";
     if(value.startsWith(METIN_BELGESI_BASLIK+"\n"))return value;
     String t=value.trim();
-    if(!(t.startsWith("{")||t.startsWith("[")||t.startsWith("\\\"")||"null".equals(t)||"true".equals(t)||"false".equals(t)||
+    if(!(t.startsWith("{")||t.startsWith("[")||t.startsWith("\"")||"null".equals(t)||"true".equals(t)||"false".equals(t)||
        t.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")))return value;
     return firebaseGelenVerisiniMetneCevir(t);
   }
@@ -2865,6 +2865,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String clean=base.trim();while(clean.endsWith("/"))clean=clean.substring(0,clean.length()-1);
     URL parsed=new URL(clean);String host=parsed.getHost().toLowerCase(Locale.US);
     if(!"https".equalsIgnoreCase(parsed.getProtocol())||parsed.getUserInfo()!=null||parsed.getQuery()!=null||parsed.getRef()!=null||
+       (parsed.getPath()!=null&&parsed.getPath().length()>0&&!"/".equals(parsed.getPath()))||(parsed.getPort()!=-1&&parsed.getPort()!=443)||
        !(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))throw new IOException("Yalnizca gecerli Firebase HTTPS veri tabani adresi kabul edilir");
     String p=path==null?"":path.trim();while(p.startsWith("/"))p=p.substring(1);while(p.endsWith("/"))p=p.substring(0,p.length()-1);
     if(yazma&&p.length()==0)throw new IOException("Guvenlik icin veri tabani kokune yazma engellendi");
@@ -2902,7 +2903,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Yerel parola ile dogrulanmis TXT yedeginin acilmis veri metnini verir; veriyi otomatik olarak baska bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
-    try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));}catch(Exception e){return "";}
+    try{return txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context));}catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
     try {
