@@ -3033,27 +3033,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
   }
 
-  @SimpleFunction(description = "Desteklenen bir arka plan gorevini baslatir. Tur: clock veya https. HTTPS ayarlari JSON olarak verilir.")
-  public boolean ArkaPlanGoreviniBaslat(String gorevId, int aralikMs, String gorevTuru, String ayarlarJSON) {
+  @SimpleFunction(description = "Arka plan gorevini baslatir. Sonuc ArkaPlanGorevBaslatmaSonucu olayindan bildirilir. Tur: clock veya https.")
+  public void ArkaPlanGoreviniBaslat(String gorevId, int aralikMs, String gorevTuru, String ayarlarJSON) {
+    String id = gorevId == null ? "" : gorevId.trim();
+    String stateKey = id.length() == 0 ? "" : bgConfigKey(id);
     try {
-      if (gorevId == null || gorevId.trim().length() == 0 || gorevId.length() > 64) return false;
-      final String id = gorevId.trim();
-      if (!id.matches("[A-Za-z0-9._-]{1,64}")) return false;
+      if (id.length() == 0 || id.length() > 64 || !id.matches("[A-Za-z0-9._-]{1,64}"))
+        throw new IllegalArgumentException("Gorev kimligi 1-64 karakter olmali; yalnizca harf, rakam, nokta, alt cizgi ve tire kullanilabilir.");
+      if (aralikMs < 1000 || aralikMs > 86400000)
+        throw new IllegalArgumentException("Aralik 1000 ile 86400000 milisaniye arasinda olmali.");
       final String tur = gorevTuru == null ? "" : gorevTuru.trim().toLowerCase(Locale.ROOT);
-      if (!"clock".equals(tur) && !"https".equals(tur)) return false;
-      final int interval = Math.max(1000, Math.min(86400000, aralikMs));
+      if (!"clock".equals(tur) && !"https".equals(tur))
+        throw new IllegalArgumentException("Gorev turu clock veya https olmali.");
       JSONObject settings = (ayarlarJSON == null || ayarlarJSON.trim().length() == 0)
           ? new JSONObject() : new JSONObject(ayarlarJSON);
       if ("https".equals(tur)) {
-        String url = settings.optString("url", "");
-        if (!url.startsWith("https://")) return false;
+        String address = settings.optString("url", "").trim();
+        URL parsed = new URL(address);
+        if (!"https".equalsIgnoreCase(parsed.getProtocol()) || parsed.getHost() == null
+            || parsed.getHost().length() == 0 || parsed.getUserInfo() != null)
+          throw new IllegalArgumentException("HTTPS gorevi icin gecerli, kullanici bilgisi icermeyen bir HTTPS adresi gerekli.");
         String method = settings.optString("method", "POST").toUpperCase(Locale.ROOT);
-        if (!("GET".equals(method) || "POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method))) return false;
+        if (!("GET".equals(method) || "POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method)))
+          throw new IllegalArgumentException("HTTP metodu GET, POST, PUT veya DELETE olmali.");
       }
       JSONObject config = new JSONObject();
       config.put("id", id);
       config.put("type", tur);
-      config.put("intervalMs", interval);
+      config.put("intervalMs", aralikMs);
       config.put("settings", settings);
       SharedPreferences p = context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
       p.edit().putString(bgConfigKey(id), config.toString()).putBoolean("running_" + bgConfigKey(id), true)
@@ -3062,18 +3069,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.setAction(BG_ACTION_START);
       i.putExtra("config", config.toString());
       ComponentName started = Build.VERSION.SDK_INT >= 26 ? context.startForegroundService(i) : context.startService(i);
-      if (started == null) throw new IllegalStateException("Android arka plan servisini baslatamadi");
-      return true;
+      if (started == null) throw new IllegalStateException("Android gorev servisi baslatma istegini kabul etmedi.");
+      ArkaPlanGorevBaslatmaSonucu(id, true, "Baslatma istegi Android servisine iletildi. Calisma durumunu ArkaPlanGorevDurumunuGetir bloguyla dogrulayin.");
     } catch (Exception e) {
-      if (gorevId != null && gorevId.trim().length() > 0) {
-        String failedKey = bgConfigKey(gorevId.trim());
+      if (stateKey.length() > 0) {
         context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean("running_" + failedKey, false)
-            .putString("error_" + failedKey, e.getMessage() == null ? e.toString() : e.getMessage()).apply();
+            .putBoolean("running_" + stateKey, false)
+            .putString("error_" + stateKey, e.getMessage() == null ? e.toString() : e.getMessage()).apply();
       }
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
       android.util.Log.e("HaydutlarChat", "Arka plan gorevi baslatilamadi", e);
-      return false;
+      ArkaPlanGorevBaslatmaSonucu(id, false, message);
     }
+  }
+
+  @SimpleEvent(description = "Arka plan gorevi baslatma isteginin kabul edilip edilmedigini bildirir. Gercek calisma durumunu durum bloguyla kontrol edin.")
+  public void ArkaPlanGorevBaslatmaSonucu(String gorevId, boolean basarili, String mesaj) {
+    EventDispatcher.dispatchEvent(this, "ArkaPlanGorevBaslatmaSonucu", gorevId, basarili, mesaj);
   }
 
   @SimpleFunction(description = "Belirtilen arka plan gorevini durdurur.")
