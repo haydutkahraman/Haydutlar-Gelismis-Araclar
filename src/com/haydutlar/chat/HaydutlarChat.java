@@ -2859,7 +2859,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       else if(t.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))value=t.indexOf('.')<0&&t.indexOf('e')<0&&t.indexOf('E')<0?(Object)Long.valueOf(t):(Object)Double.valueOf(t);
       else return raw;
       return firebaseDegeriniMetinBelgesineCevir(value);
-    }catch(Exception e){return raw;}
+    }catch(Exception e){try{return firebaseDegeriniMetinBelgesineCevir(raw);}catch(Exception ignored){return "METIN: okunamadi";}}
   }
   private static String firebaseIstekAdresiniHazirla(String base,String path,String token,boolean yazma)throws Exception{
     if(base==null||!base.trim().startsWith("https://"))throw new IOException("HTTPS veri tabani adresi gerekli");
