@@ -3038,3 +3038,5 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
 }
+
+// CI: build cleaned AIX artifact.
