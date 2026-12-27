@@ -46,7 +46,7 @@ jobs:
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
               if len(source_methods)!=180: raise SystemExit(f"Kaynakta 180 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=21: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
+              if len(source_events)!=22: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -90,7 +90,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 180 fonksiyon ve 21 olay iceriyor; 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 180 fonksiyon ve 22 olay iceriyor; 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
