@@ -171,6 +171,14 @@ jobs:
                   raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
               for name in ["OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
+              for marker in ["YedeklemeKlasorunuSec","takePersistableUriPermission","zipYerelKlasor","Uygulama Dosyalari/","Mevcut HCA parcasi bozuk","dosyayiAtomikYaz","txtYedekDosyaBoyutunuGetir","ECGenParameterSpec"]:
+                  if marker not in source: raise SystemExit("A-Z duzeltme denetimi eksik: "+marker)
+              if "firebaseMetniniNormalizeEt(dosyaOkuSinirli" in source:
+                  raise SystemExit("DosyaOku ham metin sozlesmesi yeniden bozuldu")
+              if "setKeySize(256).setKeySize(256)" in source:
+                  raise SystemExit("AES anahtar boyutu ayarinda tekrar eden cagrilar bulundu")
+              if "if(!otomatikYedekIsiniPlanla(context,interval))return false;" not in source:
+                  raise SystemExit("TXT yedekleme zamanlayici sonuc kontrolu eksik")
               print("Dogrulandi: kaynak/AIX 105 fonksiyon ve 16 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
           PY
       - uses: actions/upload-artifact@v4
