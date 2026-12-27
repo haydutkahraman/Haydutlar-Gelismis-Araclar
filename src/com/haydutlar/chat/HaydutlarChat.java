@@ -605,7 +605,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
   }
 
-  @SimpleFunction(description = "Bildirim gosterir; ayni numara eskisini gunceller. Android 13+ icin once bildirim izni verilmelidir.")
   private void BildirimGoster(int numara, String baslik, String icerik) {
     if (!bildirimIzniVarMi()) return;
     NotificationManager yonetici =
@@ -1093,7 +1092,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // GELISMIS BILDIRIM YONETIMI
 
-  @SimpleFunction(description = "Sesli ve titreşimli gelismis bildirim gosterir")
   private void GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
     if (!bildirimIzniVarMi()) return;
     NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
