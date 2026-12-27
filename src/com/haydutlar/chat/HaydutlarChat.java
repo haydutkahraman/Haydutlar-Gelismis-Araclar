@@ -549,7 +549,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return ""; }
   }
 
-  @SimpleFunction(description = "Bayt sayisini B, KB, MB, GB, TB, PB veya EB olarak yazar. Girise ag/veri sayaci bloklarindan birinin bayt cinsinden sayisal cikisini baglayin: AylikMobilGonderilenVeri, AylikMobilAlinanVeri, GunlukMobilGonderilenVeri, GunlukMobilAlinanVeri veya Wi-Fi sayaclari. SonAgOlcumZamani zaman damgasidir; bunu bu bloga baglamayin.")
+  @SimpleFunction(description = "Bayt degerini B, KB, MB, GB, TB, PB veya EB olarak okunabilir metne donusturur. AgIstatistikleriHazir olayindaki toplam, Wi-Fi, mobil, gunluk veya aylik bayt cikislarindan birini baglayin.")
   public String VeriBicimlendir(long bayt) {
     if (bayt < 0) return "Bilinmiyor";
     if (bayt < 1024L) return bayt + " B";
@@ -645,16 +645,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         YedeklemeKlasoruSecildi(false,"Klasor secimi iptal edildi.");return;
       }
       Uri tree=veri.getData();
+      android.content.SharedPreferences storage=context.getSharedPreferences("haydutlar_chat_storage",Context.MODE_PRIVATE);
+      String eskiUri=storage.getString("rootTreeUri","");
+      int flags=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+      boolean kaliciIzinAlindi=false, yeniUriKaydedildi=false;
       try{
-        int flags=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         if((flags&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0||(flags&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0)
           throw new SecurityException("Secilen klasor hem okuma hem yazma izni vermedi.");
         context.getContentResolver().takePersistableUriPermission(tree,flags);
-        context.getSharedPreferences("haydutlar_chat_storage",Context.MODE_PRIVATE).edit()
-          .putString("rootTreeUri",tree.toString()).apply();
+        kaliciIzinAlindi=true;
+        if(!storage.edit().putString("rootTreeUri",tree.toString()).commit())
+          throw new IOException("Secilen klasor ayari kalici olarak kaydedilemedi.");
+        yeniUriKaydedildi=true;
         haydutlarAltKlasoru(context);
+        if(eskiUri!=null&&eskiUri.length()>0&&!eskiUri.equals(tree.toString())){
+          try{context.getContentResolver().releasePersistableUriPermission(Uri.parse(eskiUri),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
+        }
         YedeklemeKlasoruSecildi(true,"Yedekleme klasoru secildi ve kalici izin kaydedildi.");
-      }catch(Exception e){YedeklemeKlasoruSecildi(false,"Klasor izni kaydedilemedi: "+e.getMessage());}
+      }catch(Exception e){
+        if(yeniUriKaydedildi){
+          android.content.SharedPreferences.Editor geri=storage.edit();
+          if(eskiUri==null||eskiUri.length()==0)geri.remove("rootTreeUri");else geri.putString("rootTreeUri",eskiUri);
+          geri.commit();
+        }
+        if(kaliciIzinAlindi){
+          try{context.getContentResolver().releasePersistableUriPermission(tree,flags);}catch(Exception ignored){}
+        }
+        YedeklemeKlasoruSecildi(false,"Klasor izni kaydedilemedi: "+e.getMessage());
+      }
       return;
     }
     if (indirmeKodu != 0 && istek == indirmeKodu) {
@@ -1271,7 +1290,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Mesajlari ve Haydutlar Chat klasorundeki dosyalari tek sifreli HCB arsivinde yedekler")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
-    if (parola == null || parola.length() < 6) { YedekDurumu(false, "Parola en az 6 karakter olmali"); return; }
+    if (parola == null || parola.length() < 12) { YedekDurumu(false, "Yeni HCB yedekleri icin parola en az 12 karakter olmali"); return; }
     if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
     try {
       bekleyenYedek = mesajlar == null ? "" : mesajlar;
@@ -1617,7 +1636,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description = "Konum izninin sonucunu bildirir")
   public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
 
-  @SimpleFunction(description = "Cihaz konumunu ve genel IP konumunu tek islemde sorgular; iki sonucu tek olayda bildirir")
+  @SimpleFunction(description = "Cihazin son bilinen konumunu ve harici servislerden genel IP konumunu sorgular; canli GPS olcumu garanti edilmez ve IP adresi ucuncu taraf konum servislerine gonderilir.")
   public void KonumuGetir() {
     final boolean izinVar = Build.VERSION.SDK_INT < 23 ||
       context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED ||
@@ -1819,7 +1838,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("CihazAnahtariniSil",sonuc,sonuc?"Cihaz sifreleme anahtari silindi.":"Cihaz anahtari silinemedi.");
   }
 
-      @SimpleFunction(description="Cihaz EC acik anahtarinin SHA-256 parmak izini verir")
+      @SimpleFunction(description="Android 6 ve yenisinde Keystore EC acik anahtarinin SHA-256 parmak izini; Android 5.x surumlerinde uygulama adi ve Android ID tabanli SHA-256 degerini verir.")
   public String CihazKimlikParmakIziniGetir(String anahtarAdi) {
     try {
       String base=guvenliEtiket(anahtarAdi);if(base.length()==0)return "";
@@ -2501,7 +2520,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
       if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
   }
-  @SimpleFunction(description="Parola korumali tasinabilir AES anahtarini acar, Android Keystore'a ayni alias ile yukler ve geriye uyumluluk icin Base64 anahtar malzemesini verir; Android 6+ gerekir")
+  @SimpleFunction(description="Parola korumali tasinabilir AES anahtarini acar, Android Keystore'a ayni alias ile yukler ve anahtar malzemesi yerine alias adini verir; Android 6+ gerekir.")
   public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
     byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
@@ -2591,7 +2610,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       p.edit().putString("sessions",a.toString()).apply(); return n;
     }catch(Exception e){return 0;}
   }
-  @SimpleFunction(description="Bir verinin SHA-256 ozetini hesaplar")
+  @SimpleFunction(description="Verinin SHA-256 ozetini hesaplar ve beklenen ozetle karsilastirir.")
   public boolean VeriSHA256Dogrula(String veri,String beklenenSHA256){
     try {String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest((veri==null?"":veri).getBytes("UTF-8")));
       return actual.equalsIgnoreCase(beklenenSHA256==null?"":beklenenSHA256.trim());}catch(Exception e){return false;}
