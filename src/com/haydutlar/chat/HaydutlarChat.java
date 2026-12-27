@@ -131,6 +131,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return new java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(new java.util.Date());
   }
 
+  // Son guclendirme: donem gecislerinde trafik kaybini onle, baglanti turu belirsiz delta'yi alt kategoriye yazma.
   private void agGuncelle() { agGuncelle(context); }
 
   private static synchronized void agGuncelle(Context context) {
