@@ -1,10 +1,10 @@
 # WhatsApp Benzeri Mesaj Siniflandirma Tasarimi
 
-Durum: Tasarim asamasi. Bu belge, eski bildirim bloklarini geri getirmeden kurulacak yeni mesaj bildirim akisinin teknik sozlesmesidir.
+Durum: Ilk uygulama eklendi. AIX icinde URL/dosya adi uzantisina dayali siniflandirma blogu bulunur; bildirim gosterimi ve Firebase dinleyicisi henuz baglanmamistir.
 
 ## 1. Hedef
 
-Gelen bir mesaj kaydini gercek icerik turune gore tek bir ana sinifa ayirmak:
+Kodular tarafindan verilen metin, dosya URL'si ve dosya adini kullanarak mesaji uzanti tabanli tek bir ana sinifa ayirmak:
 
 - `text`: yalnizca metin
 - `image`: resim eki (altyazi/caption olsa da resim)
@@ -25,7 +25,7 @@ Akis dort bagimsiz asamadan olusur:
 
 Bu katmanlar birbirine karistirilmayacak. Siniflandirici tek basina bildirim gostermez.
 
-## 3. Ortak girdi sozlesmesi
+## 3. Mevcut AIX blogu\n\n`MesajTurunuDosyaUzantisindanBelirle(mesajMetni, dosyaURL, dosyaAdi)` blogu eklendi. Cikti degerleri: `Resim`, `Ses`, `Video`, `Belge`, `Arsiv`, `Uygulama Dosyasi`, `Diger Dosya`, `Metin`, `Bilinmiyor`. Once URL yolundaki uzanti kontrol edilir; bulunamazsa dosya adi uzantisi kullanilir. URL sorgu parametreleri ve fragment kisimlari uzanti hesabina katilmaz; buyuk/kucuk harf farki yok sayilir. Bu blog ag istegi yapmaz, dosyayi indirmez ve bildirim gostermez.\n\n## 4. Ortak girdi sozlesmesi
 
 Tercih edilen kanonik JSON alanlari:
 
@@ -46,7 +46,7 @@ Tercih edilen kanonik JSON alanlari:
 
 Girdi adaptoru, mevcut Firebase alanlarini bu kanonik alanlara esler. Mevcut veritabani alan adlari henuz dogrulanmadigi icin uygulama kodunda varsayilan Firebase yolu veya alan adi kabul edilmeyecek.
 
-## 4. Siniflandirma onceligi
+## 5. Siniflandirma onceligi
 
 Karar sirasi onemlidir; daha guclu kanit daha zayif kanitin onune gecer:
 
@@ -66,7 +66,7 @@ Notlar:
 - Metin + resim gibi karma mesajlarda ana sinif ek turudur; metin yalnizca altyazi/onizleme olur.
 - Birden fazla farkli ek varsa ilk surumde ana sinif: audio > image > file onceligiyle secilir ve `attachmentCount` korunur. Ileride eklerin her biri icin ayri bildirim destegi eklenebilir.
 
-## 5. Kanonik siniflandirma cikisi
+## 6. Kanonik siniflandirma cikisi
 
 Siniflandirici tek bir JSON metni dondurur:
 
@@ -91,7 +91,7 @@ Siniflandirici tek bir JSON metni dondurur:
 `confidence` degerleri: `explicit`, `mime`, `extension`, `content`, `none`.
 `valid=false` veya `classification=unknown` ise normal mesaj bildirimi uretilmez; hata/telemetri kaydi opsiyonel tutulur.
 
-## 6. Bildirim metni kurallari
+## 7. Bildirim metni kurallari
 
 - text: baslik `Gonderen`; icerik metnin kirpilmis onizlemesi.
 - image: `Gonderen - Fotoğraf`; icerik altyazi varsa altyazi, yoksa `Bir fotoğraf gönderdi`.
@@ -101,7 +101,7 @@ Siniflandirici tek bir JSON metni dondurur:
 - Bos gonderen adi, bos metin, kontrol karakterleri ve asiri uzun alanlar normalize edilir. Onizleme uzunlugu sabit sinirla kirpilir.
 - Hassas icerik kilit ekraninda gosterilmemeli tercihi varsa onizleme yerine genel metin kullanilir.
 
-## 7. Guvenlik ve dogruluk
+## 8. Guvenlik ve dogruluk
 
 - E2E sifreleme kullaniliyorsa siniflandirma, yalnizca alici cihazda mesaj basariyla cozuldukten sonra yapilir. Sifreli metin veya rastgele ciphertext, metin mesaji sayilmaz.
 - URL indirilmez, acilmaz ve MIME dogrulamak icin ag istegi yapilmaz. Siniflandirma yalnizca mesaj kaydindaki guvenilir metadata uzerinden yapilir.
@@ -110,7 +110,7 @@ Siniflandirici tek bir JSON metni dondurur:
 - Mesaj gonderim zamani ile cihazin bildirim alma zamani ayri alanlardir.
 - Android 13+ bildirim izni yoksa siniflandirma yine yapilabilir; sadece bildirim gosterimi atlanir.
 
-## 8. Test matrisi
+## 9. Test matrisi
 
 | Girdi | Beklenen |
 |---|---|
@@ -129,17 +129,17 @@ Siniflandirici tek bir JSON metni dondurur:
 | image + caption | image; caption onizleme |
 | ayni messageId ikinci kez | sinif ayni, bildirim tekrar edilmez |
 
-## 9. Uygulama plani
+## 10. Uygulama plani
 
 1. Mevcut Firebase mesaj kayitlarinin gercek alan adlarini ve orneklerini belirle.
 2. Alan esleme adaptoru yaz; eski mesaj kayitlari icin geriye uyumlu alias listesi ekle.
-3. Saf siniflandirma fonksiyonunu ve JSON cikisini ekle.
+3. Saf siniflandirma blogunu URL/dosya adi uzantisiyla ekle (ilk surumde tamamlandi).
 4. Test matrisini otomatik dogrulayan testleri ekle.
 5. Bildirim metni olusturucuyu ekle.
 6. Android bildirim dagiticisini; izin, sessize alma, uygulama on plani ve tekrar kontroluyle bagla.
 7. AIX derlemesi + metadata kontrolu yap; sonrasinda Kodular import ve gercek cihaz testi.
 
-## 10. Bilincli olarak simdilik yapilmayanlar
+## 11. Bilincli olarak simdilik yapilmayanlar
 
 - Firebase veritabani yolu veya alan adi uydurulmadi.
 - Firebase dinleyicisi AIX icine tasinmadi; baglanti ve kimlik dogrulama uygulama tarafinda kalmali.
@@ -147,4 +147,4 @@ Siniflandirici tek bir JSON metni dondurur:
 - Bildirim izin isteme blogu eklenmedi.
 - Mesaj gonderme, dosya yukleme/indirme ve E2E sifreleme akisi degistirilmedi.
 
-Bu tasarimin koda dogru uygulanmasi icin gercek mesaj JSON ornegi gereklidir. Alan adlari dogrulanmadan tahmini esleme yapmak, resim/ses/dosya mesajlarini yanlis siniflandirir.
+Firebase mesaj JSON ornegi olmadan bile Kodular bloguna uc deger dogrudan verilebilir: mesaj metni, dosya URL'si, dosya adi. Mevcut mesaj kaydindaki alanlari bu uc girdiye baglamak icin gercek alan adlari yine gereklidir.
