@@ -3034,6 +3034,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       if (gorevId == null || gorevId.trim().length() == 0 || gorevId.length() > 64) return false;
       final String id = gorevId.trim();
+      if (!id.matches("[A-Za-z0-9._-]{1,64}")) return false;
       final String tur = gorevTuru == null ? "" : gorevTuru.trim().toLowerCase(Locale.ROOT);
       if (!"clock".equals(tur) && !"https".equals(tur)) return false;
       final int interval = Math.max(1000, Math.min(86400000, aralikMs));
@@ -3056,9 +3057,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Intent i = new Intent(context, ArkaPlanGorevServisi.class);
       i.setAction(BG_ACTION_START);
       i.putExtra("config", config.toString());
-      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i); else context.startService(i);
+      ComponentName started = Build.VERSION.SDK_INT >= 26 ? context.startForegroundService(i) : context.startService(i);
+      if (started == null) throw new IllegalStateException("Android arka plan servisini baslatamadi");
       return true;
     } catch (Exception e) {
+      if (gorevId != null && gorevId.trim().length() > 0) {
+        String failedKey = bgConfigKey(gorevId.trim());
+        context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("running_" + failedKey, false)
+            .putString("error_" + failedKey, e.getMessage() == null ? e.toString() : e.getMessage()).apply();
+      }
       android.util.Log.e("HaydutlarChat", "Arka plan gorevi baslatilamadi", e);
       return false;
     }
@@ -3099,6 +3107,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("running", p.getBoolean("running_" + key, false));
       out.put("tickCount", p.getLong("ticks_" + key, 0));
       out.put("lastTickMs", p.getLong("lastTick_" + key, 0));
+      out.put("lastAttemptMs", p.getLong("lastAttempt_" + key, 0));
+      out.put("failureCount", p.getLong("failureCount_" + key, 0));
       out.put("lastResult", p.getString("result_" + key, ""));
       out.put("lastError", p.getString("error_" + key, ""));
       out.put("intervalMs", p.getInt("interval_" + key, 0));
@@ -3125,6 +3135,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         item.put("running", p.getBoolean("running_" + stateKey, false));
         item.put("tickCount", p.getLong("ticks_" + stateKey, 0));
         item.put("lastTickMs", p.getLong("lastTick_" + stateKey, 0));
+        item.put("lastAttemptMs", p.getLong("lastAttempt_" + stateKey, 0));
+        item.put("failureCount", p.getLong("failureCount_" + stateKey, 0));
         item.put("lastResult", p.getString("result_" + stateKey, ""));
         item.put("lastError", p.getString("error_" + stateKey, ""));
         list.put(item);
@@ -3228,7 +3240,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       p.edit().putInt("interval_" + key, interval).putString("error_" + key, "").apply();
       java.util.concurrent.ScheduledFuture<?> old = jobs.remove(id);
       if (old != null) old.cancel(false);
-      java.util.concurrent.ScheduledFuture<?> future = executor.scheduleAtFixedRate(new Runnable() {
+      java.util.concurrent.ScheduledFuture<?> future = executor.scheduleWithFixedDelay(new Runnable() {
         @Override public void run() { executeTask(id, key, type, cfg.optJSONObject("settings")); }
       }, 0, interval, java.util.concurrent.TimeUnit.MILLISECONDS);
       jobs.put(id, future);
@@ -3254,50 +3266,74 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           throw new IllegalArgumentException("Desteklenmeyen gorev turu: " + type);
         }
         p.edit().putLong("ticks_" + key, tick).putLong("lastTick_" + key, now)
-            .putString("result_" + key, "OK").putString("error_" + key, "").apply();
+            .putLong("lastAttempt_" + key, now).putString("result_" + key, "OK")
+            .putString("error_" + key, "").apply();
       } catch (Exception e) {
-        p.edit().putLong("lastTick_" + key, System.currentTimeMillis())
+        p.edit().putLong("lastAttempt_" + key, System.currentTimeMillis())
+            .putLong("failureCount_" + key, p.getLong("failureCount_" + key, 0) + 1)
             .putString("result_" + key, "ERROR").putString("error_" + key, e.getMessage() == null ? e.toString() : e.getMessage()).apply();
         android.util.Log.e("HaydutlarChat", "Arka plan gorevi calistirilamadi: " + id, e);
       }
     }
 
     private void performHttps(JSONObject settings, String id, long tick, long now) throws Exception {
-      String address = settings.optString("url", "");
-      if (!address.startsWith("https://")) throw new SecurityException("Yalnizca HTTPS adresleri kabul edilir");
+      String address = settings.optString("url", "").trim();
+      URL parsed = new URL(address);
+      if (!"https".equalsIgnoreCase(parsed.getProtocol()) || parsed.getHost() == null
+          || parsed.getHost().length() == 0 || parsed.getUserInfo() != null) {
+        throw new SecurityException("Gecerli ve kimlik bilgisi icermeyen bir HTTPS adresi gerekli");
+      }
       String method = settings.optString("method", "POST").toUpperCase(Locale.ROOT);
       if (!("GET".equals(method) || "POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method)))
         throw new IllegalArgumentException("Desteklenmeyen HTTP metodu");
       String body = settings.optString("body", "");
       body = body.replace("{{taskId}}", id).replace("{{tick}}", String.valueOf(tick))
           .replace("{{timestamp}}", String.valueOf(now / 1000L)).replace("{{timestampMs}}", String.valueOf(now));
-      HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
-      c.setInstanceFollowRedirects(false);
-      c.setConnectTimeout(12000);
-      c.setReadTimeout(12000);
-      c.setRequestMethod(method);
-      c.setUseCaches(false);
-      c.setRequestProperty("Accept", "application/json");
-      JSONObject headers = settings.optJSONObject("headers");
-      if (headers != null) {
-        java.util.Iterator<String> it = headers.keys();
-        while (it.hasNext()) {
-          String h = it.next();
-          if (!"host".equalsIgnoreCase(h) && !"content-length".equalsIgnoreCase(h))
-            c.setRequestProperty(h, headers.optString(h, ""));
+      HttpURLConnection c = null;
+      try {
+        c = (HttpURLConnection) parsed.openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(15000);
+        c.setRequestMethod(method);
+        c.setUseCaches(false);
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("Connection", "close");
+        JSONObject headers = settings.optJSONObject("headers");
+        if (headers != null) {
+          java.util.Iterator<String> it = headers.keys();
+          while (it.hasNext()) {
+            String h = it.next();
+            String v = headers.optString(h, "");
+            String lower = h.toLowerCase(Locale.ROOT);
+            if (h.length() == 0 || h.indexOf('\r') >= 0 || h.indexOf('\n') >= 0
+                || v.indexOf('\r') >= 0 || v.indexOf('\n') >= 0
+                || "host".equals(lower) || "content-length".equals(lower)
+                || "transfer-encoding".equals(lower) || "connection".equals(lower)
+                || "upgrade".equals(lower) || "expect".equals(lower)) {
+              throw new IllegalArgumentException("Gecersiz veya ayrilmis HTTP basligi: " + h);
+            }
+            c.setRequestProperty(h, v);
+          }
         }
+        if ("POST".equals(method) || "PUT".equals(method)) {
+          c.setDoOutput(true);
+          if (c.getRequestProperty("Content-Type") == null)
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+          byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+          c.setFixedLengthStreamingMode(bytes.length);
+          java.io.OutputStream out = c.getOutputStream();
+          try { out.write(bytes); out.flush(); } finally { out.close(); }
+        }
+        int code = c.getResponseCode();
+        java.io.InputStream response = code >= 400 ? c.getErrorStream() : c.getInputStream();
+        if (response != null) {
+          try { response.close(); } catch (IOException ignored) {}
+        }
+        if (code < 200 || code >= 300) throw new IOException("HTTPS yanit kodu: " + code);
+      } finally {
+        if (c != null) c.disconnect();
       }
-      if ("POST".equals(method) || "PUT".equals(method)) {
-        c.setDoOutput(true);
-        if (c.getRequestProperty("Content-Type") == null) c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-        byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(bytes.length);
-        java.io.OutputStream out = c.getOutputStream();
-        out.write(bytes); out.flush(); out.close();
-      }
-      int code = c.getResponseCode();
-      if (code < 200 || code >= 300) throw new IOException("HTTPS yanit kodu: " + code);
-      c.disconnect();
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {
