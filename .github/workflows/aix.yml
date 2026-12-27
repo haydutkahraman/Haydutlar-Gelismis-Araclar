@@ -44,7 +44,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=165: raise SystemExit(f"Kaynakta 165 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=168: raise SystemExit(f"Kaynakta 168 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -52,7 +52,7 @@ jobs:
                   raise SystemExit("Kaynak/AIX olay farki: kaynakta eksik="+str(sorted(source_events-metadata_events))+"; AIX'te eksik="+str(sorted(metadata_events-source_events)))
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
-              required_time=["DurumZamaniniHesapla","SonAgOlcumZamani","UnixZamanDamgasiniMilisaniyeYap","UnixZamanDamgasiniTarihSaatYap","TarihSaattenUnixZamanDamgasiYap","VarsayilanSaatDiliminiGetir","SaatDilimiGecerliMi","OtomatikYedeklemeZamanla","OtomatikYedeklemeDurumunuGetir","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonZamaniniGetir","OtomatikYedeklemeSonDegisiklikZamani"]
+              required_time=["GecenSureyiHesapla","KalanSureyiHesapla","IkiMesajArasiSureyiHesapla","SaatBilgisiniGetir","SonAgOlcumZamani","UnixZamanDamgasiniMilisaniyeYap","UnixZamanDamgasiniTarihSaatYap","TarihSaattenUnixZamanDamgasiYap","VarsayilanSaatDiliminiGetir","SaatDilimiGecerliMi","OtomatikYedeklemeZamanla","OtomatikYedeklemeDurumunuGetir","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonZamaniniGetir","OtomatikYedeklemeSonDegisiklikZamani"]
               missing_time=set(required_time)-all_methods
               if missing_time: raise SystemExit("Eksik yeni durum-zaman veya korunmus zaman blogu: "+", ".join(sorted(missing_time)))
               removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz"]
