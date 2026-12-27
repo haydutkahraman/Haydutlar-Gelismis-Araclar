@@ -65,6 +65,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String bekleyenYedek = "";
   private String bekleyenParola = "";
   private int indirmeKodu;
+  private int yedekKlasorSecimKodu;
   private volatile boolean indirmeDevamEdiyor = false;
   private boolean resimSecimiDevamEdiyor = false;
   private File bekleyenIndirme;
@@ -487,7 +488,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     long dakika = (toplamSaniye % 3600L) / 60L;
     long saniye = toplamSaniye % 60L;
     if (toplamSaat > 0) {
-      return toplamSaat + " saat" + (dakika > 0 ? " " + dakika + " dakika" : "");
+      return toplamSaat + " saat" + (dakika > 0 ? " " + dakika + " dakika" : "") +
+          (saniye > 0 ? " " + saniye + " saniye" : "");
     }
     if (dakika > 0) return dakika + " dakika" + (saniye > 0 ? " " + saniye + " saniye" : "");
     return saniye + " saniye";
@@ -599,6 +601,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
+  @SimpleFunction(description="Android ortak depolama klasoru secicisini acar ve otomatik yedekleme icin kalici okuma/yazma izni alir.")
+  public void YedeklemeKlasorunuSec() {
+    try {
+      if(Build.VERSION.SDK_INT<21) { YedeklemeKlasoruSecildi(false,"Bu Android surumunde klasor secimi desteklenmiyor."); return; }
+      if(yedekKlasorSecimKodu==0)yedekKlasorSecimKodu=form.registerForActivityResult(this);
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      form.startActivityForResult(i,yedekKlasorSecimKodu);
+    }catch(Exception e){YedeklemeKlasoruSecildi(false,"Klasor secici acilamadi: "+e.getMessage());}
+  }
+  @SimpleEvent(description="Otomatik yedekleme klasoru secimi ve kalici izin sonucu.")
+  public void YedeklemeKlasoruSecildi(boolean basarili,String mesaj) {
+    EventDispatcher.dispatchEvent(this,"YedeklemeKlasoruSecildi",basarili,mesaj);
+  }
+
   @SimpleFunction(description = "Android sistem resim secicisini acarak tek veya birden fazla resmi otomatik algilayarak secer")
   public void ResimSec() { resimSeciciAc(); }
 
@@ -621,6 +638,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
+    if(yedekKlasorSecimKodu!=0&&istek==yedekKlasorSecimKodu){
+      if(sonuc!=Activity.RESULT_OK||veri==null||veri.getData()==null){
+        YedeklemeKlasoruSecildi(false,"Klasor secimi iptal edildi.");return;
+      }
+      Uri tree=veri.getData();
+      try{
+        int flags=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if((flags&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0||(flags&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0)
+          throw new SecurityException("Secilen klasor hem okuma hem yazma izni vermedi.");
+        context.getContentResolver().takePersistableUriPermission(tree,flags);
+        context.getSharedPreferences("haydutlar_chat_storage",Context.MODE_PRIVATE).edit()
+          .putString("rootTreeUri",tree.toString()).apply();
+        haydutlarAltKlasoru(context);
+        YedeklemeKlasoruSecildi(true,"Yedekleme klasoru secildi ve kalici izin kaydedildi.");
+      }catch(Exception e){YedeklemeKlasoruSecildi(false,"Klasor izni kaydedilemedi: "+e.getMessage());}
+      return;
+    }
     if (indirmeKodu != 0 && istek == indirmeKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
         indirmeDevamEdiyor = false;
@@ -1669,10 +1703,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
       @SimpleFunction(description="Cihaz RSA acik anahtarinin SHA-256 parmak izini verir")
   public String CihazKimlikParmakIziniGetir(String anahtarAdi) {
-    try { KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
-      byte[] encoded=ks.getCertificate(anahtarAdi).getPublicKey().getEncoded();
-      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(encoded));
-    } catch(Exception e) { return ""; }
+    try {
+      String base=guvenliEtiket(anahtarAdi);if(base.length()==0)return "";
+      if(Build.VERSION.SDK_INT<23){
+        String androidId=Settings.Secure.getString(context.getContentResolver(),Settings.Secure.ANDROID_ID);
+        if(androidId==null||androidId.length()==0)return "";
+        return hexDizisi(MessageDigest.getInstance("SHA-256").digest((context.getPackageName()+":"+androidId+":"+base).getBytes("UTF-8")));
+      }
+      String identityAlias=base+"_identity_ec";
+      KeyStore ks=androidKeyStore();
+      java.security.cert.Certificate cert=ks.getCertificate(identityAlias);
+      if(cert==null){
+        if(ks.containsAlias(identityAlias))ks.deleteEntry(identityAlias);
+        java.security.KeyPairGenerator generator=java.security.KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC,"AndroidKeyStore");
+        KeyGenParameterSpec spec=new KeyGenParameterSpec.Builder(identityAlias,KeyProperties.PURPOSE_SIGN|KeyProperties.PURPOSE_VERIFY)
+          .setAlgorithmParameterSpec(new java.security.spec.ECGenParameterSpec("secp256r1"))
+          .setDigests(KeyProperties.DIGEST_SHA256).build();
+        generator.initialize(spec);generator.generateKeyPair();cert=ks.getCertificate(identityAlias);
+      }
+      if(cert==null||cert.getPublicKey()==null)return "";
+      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(cert.getPublicKey().getEncoded()));
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Cihaz kimlik parmak izi olusturulamadi",e);return "";}
   }
     
 
@@ -1806,6 +1857,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!temp.renameTo(target)){if(target.exists())target.delete();if(!temp.renameTo(target)){temp.delete();throw new IOException("TXT yedek dosyasi guvenli sekilde tamamlanamadi");}}
     return ortakYol.length()>0?ortakYol:target.getAbsolutePath();
   }
+  private static long txtYedekDosyaBoyutunuGetir(Context c,String dosyaYolu){
+    if(dosyaYolu==null||dosyaYolu.trim().length()==0)return -1L;
+    try{
+      if(dosyaYolu.startsWith("content://")){
+        Cursor cur=null;
+        try{cur=c.getContentResolver().query(Uri.parse(dosyaYolu),new String[]{OpenableColumns.SIZE},null,null,null);
+          if(cur!=null&&cur.moveToFirst()&&!cur.isNull(0))return cur.getLong(0);
+        }finally{if(cur!=null)cur.close();}
+        return -1L;
+      }
+      File f=new File(dosyaYolu);return f.isFile()?f.length():-1L;
+    }catch(Exception e){return -1L;}
+  }
   private static String txtYedekDosyaMetniniOku(Context c,String dosyaYolu)throws Exception{
     if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("TXT yedek konumu bos");
     if(dosyaYolu.startsWith("content://")){
@@ -1853,9 +1917,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists())dir.mkdirs();
       File history=new File(dir,"yedek_gecmisi.txt");ArrayList<String> lines=new ArrayList<String>();
       if(history.isFile()&&history.length()<1024L*1024L){BufferedReader br=new BufferedReader(new InputStreamReader(new FileInputStream(history),"UTF-8"));try{String line;while((line=br.readLine())!=null)lines.add(line);}finally{br.close();}}
-      String safe=(mesaj==null?"":mesaj).replace("\\t"," ").replace("\\r"," ").replace("\\n"," ");
-      String safePath=(path==null?"":path).replace("\\t"," ").replace("\\r"," ").replace("\\n"," ");
-      lines.add(zaman+"\\t"+(ok?"BASARILI":"BASARISIZ")+"\\t"+new File(safePath).getName()+"\\t"+(safePath.length()==0?0:new File(safePath).length())+"\\t"+safe);
+      String safe=(mesaj==null?"":mesaj).replace("\t"," ").replace("\r"," ").replace("\n"," ");
+      String safePath=(path==null?"":path).replace("\t"," ").replace("\r"," ").replace("\n"," ");
+      lines.add(zaman+"\t"+(ok?"BASARILI":"BASARISIZ")+"\t"+new File(safePath).getName()+"\t"+txtYedekDosyaBoyutunuGetir(c,safePath)+"\t"+safe);
       while(lines.size()>100)lines.remove(0);
       FileOutputStream out=new FileOutputStream(history,false);try{for(String line:lines){out.write(line.getBytes("UTF-8"));out.write('\n');}out.flush();out.getFD().sync();}finally{out.close();}
       if(haydutlarKokUri(c)!=null){
@@ -1866,14 +1930,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek gecmisi yazilamadi",e);}
   }
-  private static void otomatikYedekIsiniPlanla(Context c,int dakika){
+  private static boolean otomatikYedekIsiniPlanla(Context c,int dakika){
     try{
-      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js==null)return;
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if(js==null)return false;
       android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
       long ms=Math.max(15,Math.min(525600,dakika))*60L*1000L;
       android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true).setPeriodic(ms).build();
-      js.schedule(info);
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek planlanamadi",e);}
+      return js.schedule(info)==android.app.job.JobScheduler.RESULT_SUCCESS;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek planlanamadi",e);return false;}
   }
   private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika){
     try{
@@ -1884,8 +1949,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!txtYedekOnbellegeYaz(v))return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
       int interval=Math.max(15,Math.min(525600,aralikDakika));
+      if(!otomatikYedekIsiniPlanla(context,interval))return false;
       p.edit().putString("lastInputHash",hash).putInt("interval",interval).putBoolean("enabled",true).apply();
-      otomatikYedekIsiniPlanla(context,interval);return true;
+      return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek kurulumu basarisiz",e);return false;}
   }
   @SimpleFunction(description="Otomatik TXT yedekleme icin en az 12 karakterli parola belirler. Parola cihazda Android Keystore ile korunur; olusturulan TXT dosyalari ayni parola ile baska cihazda da acilabilir.")
@@ -1914,7 +1980,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!OtomatikYedeklemeZamanlaSonuc(veri,dakika))return false;
     context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
       .putString("scheduleType",secim).putInt("interval",dakika).apply();
-    otomatikYedekIsiniPlanla(context,dakika);
     return true;
   }
   @SimpleFunction(description="Yerel TXT otomatik yedeklemeyi kullanicinin sectigi 15 dakika, saatlik, gunluk, haftalik, aylik veya ozel aralikla baslatir. Ozel aralik 15 ile 525600 dakika arasindadir.")
@@ -1934,7 +1999,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(haydutlarKokUri(context)==null)return false;
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
-    p.edit().putBoolean("enabled",true).apply();otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));return true;
+    if(!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return false;
+    p.edit().putBoolean("enabled",true).apply();return true;
   }
   @SimpleFunction(description="Kaydedilmis TXT otomatik yedekleme gorevini devam ettirir.")
   public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
@@ -1949,7 +2015,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="TXT yedek dosyasinin surumunu verir; desteklenmeyen veya bozuk dosyada -1.")
   public int OtomatikYedeklemeSurumunuGetir(String dosyaYolu){
-    try{String head=txtYedekDosyaMetniniOku(context,dosyaYolu);if(!head.startsWith("HAYDUTLAR-TXT-BACKUP-1\\n"))return -1;return Integer.parseInt(txtAlan(head.split("\\n"),"VERSION="));}catch(Exception e){return -1;}
+    try{String head=txtYedekDosyaMetniniOku(context,dosyaYolu);if(!head.startsWith("HAYDUTLAR-TXT-BACKUP-1\n"))return -1;return Integer.parseInt(txtAlan(head.split("\\n"),"VERSION="));}catch(Exception e){return -1;}
   }
   private String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
   @SimpleFunction(description="Bu cihazda kayitli yedekleme parolasiyla TXT dosyasinin GCM butunlugunu ve sikistirilmis icerigini dogrular.")
@@ -1987,7 +2053,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final boolean fOk=ok;final String fMsg=msg;final String fPath=path;final long fNow=now;
         final HaydutlarChat active=etkinBilesen;
         if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){active.OtomatikYedeklemeSonucu(fOk,fMsg,fPath,fNow);}});
-        jobFinished(params,false);
+        jobFinished(params,!fOk);
       }},"Haydutlar-TXT-Yedek").start();return true;
     }
     @Override public boolean onStopJob(JobParameters params){return true;}
@@ -2047,10 +2113,31 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("DosyaKlasoruOlustur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
   private boolean DosyaYazSonuc(String goreliYol,String icerik) {
-    try { if(icerik!=null && icerik.getBytes("UTF-8").length>16L*1024L*1024L) return false;
-      File f=guvenliDosya(goreliYol); File p=f.getParentFile(); if(p!=null && !p.exists()) p.mkdirs();
-      FileOutputStream o=new FileOutputStream(f); try { o.write((icerik==null?"":icerik).getBytes("UTF-8")); o.flush(); o.getFD().sync(); } finally { o.close(); } return true;
-    } catch(Exception e) { return false; }
+    File temp=null,backup=null;
+    try {
+      byte[] data=(icerik==null?"":icerik).getBytes("UTF-8");
+      if(data.length>16L*1024L*1024L)return false;
+      File f=guvenliDosya(goreliYol),p=f.getParentFile();
+      if(p==null||(!p.exists()&&!p.mkdirs())||!p.isDirectory())return false;
+      temp=File.createTempFile(".hchat_write_",".tmp",p);
+      FileOutputStream o=new FileOutputStream(temp);
+      try{o.write(data);o.flush();o.getFD().sync();}finally{o.close();}
+      if(f.exists()){
+        backup=new File(p,f.getName()+".hchat_backup_"+System.currentTimeMillis());
+        if(!f.renameTo(backup))return false;
+      }
+      if(!temp.renameTo(f)){
+        if(backup!=null&&backup.exists())backup.renameTo(f);
+        return false;
+      }
+      if(backup!=null)backup.delete();
+      return true;
+    }catch(Exception e){
+      if(backup!=null&&backup.exists()){
+        try{File f=guvenliDosya(goreliYol);if(!f.exists())backup.renameTo(f);}catch(Exception ignored){}
+      }
+      return false;
+    }finally{if(temp!=null&&temp.exists())temp.delete();}
   }
 
   @SimpleFunction(description="Uygulamaya ozel dosya alanina UTF-8 metin yazar")
@@ -2060,7 +2147,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Uygulamaya ozel dosya alanindaki UTF-8 metin dosyasini okur; en fazla 16 MB")
   public String DosyaOku(String goreliYol) {
-    try { return firebaseMetniniNormalizeEt(dosyaOkuSinirli(guvenliDosya(goreliYol),16L*1024L*1024L)); } catch(Exception e) { return ""; }
+    try { return dosyaOkuSinirli(guvenliDosya(goreliYol),16L*1024L*1024L); } catch(Exception e) { return ""; }
   }
   @SimpleFunction(description="Uygulamaya ozel dosyanin varligini kontrol eder")
   public boolean DosyaVarMi(String goreliYol) { try { return guvenliDosya(goreliYol).isFile(); } catch(Exception e) { return false; } }
@@ -2283,13 +2370,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           j.put(satirlar[i].substring(0,esittir),satirlar[i].substring(esittir+1));}
       }
       if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
-      String alias=guvenliEtiket(j.getString("name"));
+      String alias=guvenliEtiket(j.optString("name",j.optString("NAME","")));
       if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
-      int iterations=j.optInt("iterations",210000);
+      int iterations=j.optInt("iterations",j.optInt("ITERATIONS",210000));
       if(iterations<100000 || iterations>1000000) return "";
-      byte[] salt=android.util.Base64.decode(j.getString("salt"),0);
-      byte[] iv=android.util.Base64.decode(j.getString("iv"),0);
-      byte[] encrypted=android.util.Base64.decode(j.getString("key"),0);
+      byte[] salt=android.util.Base64.decode(j.optString("salt",j.optString("SALT","")),0);
+      byte[] iv=android.util.Base64.decode(j.optString("iv",j.optString("IV","")),0);
+      byte[] encrypted=android.util.Base64.decode(j.optString("key",j.optString("KEY","")),0);
       if(salt.length!=16 || iv.length!=12 || encrypted.length!=48) return "";
       parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,iterations,256);
       wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
@@ -2301,7 +2388,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         .setRandomizedEncryptionRequired(true).build();
       KeyStore ks=androidKeyStore();
       ks.setEntry(alias,new KeyStore.SecretKeyEntry(new SecretKeySpec(raw,"AES")),protection);
-      return android.util.Base64.encodeToString(raw,android.util.Base64.NO_WRAP);
+      return alias;
     }catch(Exception e){return "";}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
       if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
@@ -2367,7 +2454,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Tek kullanimlik anahtarla sifreler ve islem sonunda anahtari siler")
   public String TekKullanimlikSifreleVeSil(String anahtarAdi,String veri){
-    try {String out=aesSifrele(anahtarAdi,veri); if(out.length()==0)return ""; androidKeyStore().deleteEntry(anahtarAdi); return out;}catch(Exception e){return "";}
+    try {
+      if(anahtarAdi==null||!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}"))return "";
+      String out=aesSifrele(anahtarAdi,veri);
+      if(out.length()==0)return "";
+      androidKeyStore().deleteEntry(anahtarAdi);
+      return out;
+    }catch(Exception e){return "";}
   }
   private boolean GuvenliDosyaVeAnahtarSilSonuc(String goreliYol,String anahtarAdi){
     boolean fileOk=true,keyOk=true;
@@ -2440,9 +2533,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String a=txtYedekCoz(context,ilkDosya,parola),b=txtYedekCoz(context,ikinciDosya,parola);
       String ha=hexDizisi(MessageDigest.getInstance("SHA-256").digest(a.getBytes("UTF-8")));
       String hb=hexDizisi(MessageDigest.getInstance("SHA-256").digest(b.getBytes("UTF-8")));
-      return "AYNI_ICERIK="+String.valueOf(ha.equals(hb))+"\\nILK_SHA256="+ha+"\\nIKINCI_SHA256="+hb+
-        "\\nILK_SIFRELI_BOYUT="+new File(ilkDosya).length()+"\\nIKINCI_SIFRELI_BOYUT="+new File(ikinciDosya).length();
-    }catch(Exception e){return "BASARILI=false\\nHATA=Yedek okunamadi, parola yanlis veya dosya bozuk";}
+      return "AYNI_ICERIK="+String.valueOf(ha.equals(hb))+"\nILK_SHA256="+ha+"\nIKINCI_SHA256="+hb+
+        "\nILK_SIFRELI_BOYUT="+txtYedekDosyaBoyutunuGetir(context,ilkDosya)+"\nIKINCI_SIFRELI_BOYUT="+txtYedekDosyaBoyutunuGetir(context,ikinciDosya);
+    }catch(Exception e){return "BASARILI=false\nHATA=Yedek okunamadi, parola yanlis veya dosya bozuk";}
   }
   @SimpleFunction(description="Sifreli TXT yedeginin surum, olusturulma zamani ve boyut bilgilerini duz metin olarak verir; icerigi geri yuklemez.")
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
@@ -2451,9 +2544,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String plain=txtYedekCoz(context,dosyaYolu,parola);
       String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
       String created=txtAlan(raw.split("\\n"),"CREATED=");
-      return "GECERLI=true\\nFORMAT=HAYDUTLAR-TXT-BACKUP-1\\nSURUM=1\\nOLUSTURULMA="+created+
-        "\\nSIFRELI_BOYUT="+new File(dosyaYolu).length()+"\\nACILMIS_KARAKTER="+plain.length();
-    }catch(Exception e){return "GECERLI=false\\nHATA=Parola yanlis, dosya bozuk veya format desteklenmiyor";}
+      return "GECERLI=true\nFORMAT=HAYDUTLAR-TXT-BACKUP-1\nSURUM=1\nOLUSTURULMA="+created+
+        "\nSIFRELI_BOYUT="+txtYedekDosyaBoyutunuGetir(context,dosyaYolu)+"\nACILMIS_KARAKTER="+plain.length();
+    }catch(Exception e){return "GECERLI=false\nHATA=Parola yanlis, dosya bozuk veya format desteklenmiyor";}
   }
   private static boolean isJsonMetin(String s){try{new JSONObject(s);return true;}catch(Exception e){try{new JSONArray(s);return true;}catch(Exception x){return false;}}}
   // Dahili servis yanitlarini blok kullanicisina ham veri bicimini gostermeden okunabilir metne cevirir.
@@ -2657,8 +2750,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray refs=new JSONArray();int count=0;
       for(int off=0;off<all.length;off+=chunk){int len=Math.min(chunk,all.length-off);byte[] part=Arrays.copyOfRange(all,off,off+len);
         String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File cf=new File(root,hash+".chunk");
-        if(!cf.isFile()){String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
-          FileOutputStream out=new FileOutputStream(cf);try{out.write(enc.getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}}
+        if(cf.isFile()){
+          String existing=dosyaOkuSinirli(cf,1024L*1024L);
+          byte[] recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,existing),android.util.Base64.DEFAULT);
+          boolean valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
+          Arrays.fill(recovered,(byte)0);
+          if(!valid)throw new IOException("Mevcut HCA parcasi bozuk veya anahtarla uyumsuz: "+hash);
+        }else{
+          String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
+          File temp=File.createTempFile(hash,".tmp",root);
+          FileOutputStream out=new FileOutputStream(temp);
+          try{out.write(enc.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
+          if(!temp.renameTo(cf)){temp.delete();throw new IOException("HCA parcasi atomik olarak kaydedilemedi");}
+        }
         refs.put(hash);count++;Arrays.fill(part,(byte)0);
       }
       JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
