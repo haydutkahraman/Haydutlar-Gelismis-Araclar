@@ -3213,8 +3213,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if (raw.length() == 0) continue;
           JSONObject cfg = new JSONObject(raw);
           String id = cfg.optString("id", "");
-          String stateKey = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
-              .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+          String stateKey = "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
           if (p.getBoolean("running_" + stateKey, false)) scheduleConfig(cfg);
         } catch (Exception e) { android.util.Log.e("HaydutlarChat", "Kayitli gorev geri yuklenemedi", e); }
       }
@@ -3222,8 +3221,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
     private void scheduleConfig(final JSONObject cfg) throws Exception {
       final String id = cfg.getString("id");
-      final String key = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
-          .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      final String key = "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
       final int interval = Math.max(1000, Math.min(86400000, cfg.optInt("intervalMs", 60000)));
       final String type = cfg.optString("type", "");
       final SharedPreferences p = getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
@@ -3239,8 +3237,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     private void stopTask(String id) {
       java.util.concurrent.ScheduledFuture<?> f = jobs.remove(id);
       if (f != null) f.cancel(false);
-      String key = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
-          .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      String key = "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
       getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE).edit().putBoolean("running_" + key, false).apply();
     }
 
