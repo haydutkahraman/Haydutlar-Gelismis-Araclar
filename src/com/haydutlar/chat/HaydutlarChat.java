@@ -894,6 +894,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihSaat, tarihKaynagi);
   }
 
+  private static int parolaKarakterSayisi(String parola){
+    return parola==null?0:parola.codePointCount(0,parola.length());
+  }
+
   private Cipher sifreci(int mod, String parola, byte[] tuz, byte[] iv) throws Exception {
     char[] parolaKarakterleri = parola.toCharArray();
     PBEKeySpec anahtarSpec = new PBEKeySpec(parolaKarakterleri, tuz, 150000, 256);
@@ -1198,11 +1202,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(meta!=null&&meta.moveToFirst()){
         long boyut=meta.isNull(0)?0:meta.getLong(0);
         if(boyut>0){
-          if(boyut>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Mevcut dosya 64 MB geri alma sinirini asiyor; guvenli yazma iptal edildi");
+          if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut dosya 128 MB geri alma sinirini asiyor; guvenli yazma iptal edildi");
           InputStream oldIn=cr.openInputStream(hedef);
           if(oldIn==null)throw new IOException("Mevcut dosya guvenli geri alma icin okunamadi");
           ByteArrayOutputStream oldBytes=new ByteArrayOutputStream();
-          try{kopyalaSinirli(oldIn,oldBytes,MAKS_YEDEK_KAYIT_BAYT);}finally{oldIn.close();}
+          try{kopyalaSinirli(oldIn,oldBytes,MAKS_YEDEK_GIRIS_BAYT);}finally{oldIn.close();}
           eski=oldBytes.toByteArray();eskiVardi=true;
         }
       }
@@ -1368,9 +1372,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }},"Haydutlar-Manuel-Yedek").start();
   }
 
-  @SimpleFunction(description = "Mesajlari ve Haydutlar Chat klasorundeki dosyalari tek sifreli HCB arsivinde yedekler")
+  @SimpleFunction(description = "Mesajlari ve Haydutlar Chat klasorundeki dosyalari tek sifreli HCB arsivinde yedekler; yeni parola 12-48 karakter olmali")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
-    if (parola == null || parola.length() < 12 || parola.length() > 48) { YedekDurumu(false, "Yeni HCB yedekleri icin parola 12-48 karakter arasinda olmali"); return; }
+    if (parolaKarakterSayisi(parola) < 12 || parolaKarakterSayisi(parola) > 48) { YedekDurumu(false, "Yeni HCB yedekleri icin parola 12-48 karakter arasinda olmali"); return; }
     if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
     try {
       bekleyenYedek = mesajlar == null ? "" : mesajlar;
