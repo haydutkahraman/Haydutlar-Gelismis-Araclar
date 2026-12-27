@@ -2736,6 +2736,170 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return sonuc.toString();
     } catch(Exception e) {return "Sonuc metni okunamadi.";}
   }
+  // Yapilandirilmis verinin kullaniciya acik, tur-korumali TXT temsili.
+  private static final String METIN_BELGESI_BASLIK="HAYDUTLAR-TEXT-1";
+  private static class MetinKare {
+    Object deger;
+    String anahtar;
+    MetinKare(Object v){deger=v;}
+  }
+  private static String metinAlaniniKacir(String value){
+    StringBuilder b=new StringBuilder();
+    for(int i=0;i<value.length();i++){char c=value.charAt(i);
+      if(c=='\\')b.append("\\\\");else if(c=='\t')b.append("\\t");else if(c=='\n')b.append("\\n");else if(c=='\r')b.append("\\r");else b.append(c);
+    }return b.toString();
+  }
+  private static String metinAlaniniAc(String value)throws IOException{
+    StringBuilder b=new StringBuilder();
+    for(int i=0;i<value.length();i++){char c=value.charAt(i);
+      if(c!='\\'){b.append(c);continue;}
+      if(++i>=value.length())throw new IOException("Metin kacis dizisi eksik");
+      char e=value.charAt(i);
+      if(e=='\\')b.append('\\');else if(e=='t')b.append('\t');else if(e=='n')b.append('\n');else if(e=='r')b.append('\r');
+      else throw new IOException("Metin kacis dizisi gecersiz");
+    }return b.toString();
+  }
+  private static void metinSatiriEkle(StringBuilder out,String tur,String value){
+    out.append(tur);if(value!=null)out.append('\t').append(metinAlaniniKacir(value));out.append('\n');
+  }
+  private static void metinDugumunuYaz(Object value,StringBuilder out,int depth)throws Exception{
+    if(depth>64)throw new IOException("Veri ic ice gecme sinirini asti");
+    if(value==null||value==JSONObject.NULL){metinSatiriEkle(out,"Z",null);return;}
+    if(value instanceof JSONObject){
+      out.append("O\n");JSONObject object=(JSONObject)value;java.util.Iterator<String> keys=object.keys();
+      while(keys.hasNext()){String key=keys.next();metinSatiriEkle(out,"K",key);metinDugumunuYaz(object.get(key),out,depth+1);}
+      out.append("E\n");return;
+    }
+    if(value instanceof JSONArray){
+      out.append("A\n");JSONArray array=(JSONArray)value;
+      for(int i=0;i<array.length();i++)metinDugumunuYaz(array.get(i),out,depth+1);
+      out.append("E\n");return;
+    }
+    if(value instanceof String){metinSatiriEkle(out,"S",(String)value);return;}
+    if(value instanceof Boolean){metinSatiriEkle(out,"B",String.valueOf(value));return;}
+    if(value instanceof Number){double d=((Number)value).doubleValue();if(Double.isNaN(d)||Double.isInfinite(d))throw new IOException("Gecersiz sayisal deger");
+      metinSatiriEkle(out,"N",String.valueOf(value));return;}
+    metinSatiriEkle(out,"S",String.valueOf(value));
+  }
+  private static String firebaseDegeriniMetinBelgesineCevir(Object value)throws Exception{
+    StringBuilder out=new StringBuilder(METIN_BELGESI_BASLIK).append('\n');
+    metinDugumunuYaz(value,out,0);
+    if(out.length()>64L*1024L*1024L)throw new IOException("Metin belgesi 64 MB sinirini asti");
+    return out.toString();
+  }
+  private static void metinDegeriniEkle(Object[] root,ArrayList<MetinKare> stack,Object value)throws Exception{
+    if(stack.isEmpty()){if(root[0]!=null)throw new IOException("Birden fazla kok deger var");root[0]=value;return;}
+    MetinKare parent=stack.get(stack.size()-1);
+    if(parent.deger instanceof JSONObject){
+      if(parent.anahtar==null)throw new IOException("Nesne alani icin ad eksik");
+      ((JSONObject)parent.deger).put(parent.anahtar,value);parent.anahtar=null;
+    }else if(parent.deger instanceof JSONArray)((JSONArray)parent.deger).put(value);
+    else throw new IOException("Metin belge kapsayicisi gecersiz");
+  }
+  private static Object firebaseMetinBelgesiniCoz(String source)throws Exception{
+    if(source==null||!source.startsWith(METIN_BELGESI_BASLIK+"\n"))throw new IOException("Desteklenmeyen metin belge basligi");
+    String[] lines=source.split("\n",-1);ArrayList<MetinKare> stack=new ArrayList<MetinKare>();Object[] root=new Object[1];int records=0;
+    for(int i=1;i<lines.length;i++){
+      String line=lines[i];if(i==lines.length-1&&line.length()==0)continue;if(line.length()==0)throw new IOException("Bos metin kaydi");
+      if(++records>200000)throw new IOException("Metin kaydi sayisi siniri asildi");
+      int tab=line.indexOf('\t');String type=tab<0?line:line.substring(0,tab);String raw=tab<0?"":line.substring(tab+1);
+      if("K".equals(type)){
+        if(stack.isEmpty()||!(stack.get(stack.size()-1).deger instanceof JSONObject))throw new IOException("Beklenmeyen alan adi");
+        MetinKare f=stack.get(stack.size()-1);if(f.anahtar!=null)throw new IOException("Onceki alanin degeri eksik");f.anahtar=metinAlaniniAc(raw);
+      }else if("O".equals(type)||"A".equals(type)){
+        if(tab>=0)throw new IOException("Kapsayici kaydi gecersiz");
+        Object container="O".equals(type)?(Object)new JSONObject():(Object)new JSONArray();
+        metinDegeriniEkle(root,stack,container);stack.add(new MetinKare(container));
+      }else if("E".equals(type)){
+        if(tab>=0||stack.isEmpty())throw new IOException("Kapsayici kapanisi gecersiz");
+        MetinKare f=stack.get(stack.size()-1);if(f.anahtar!=null)throw new IOException("Nesne alani degeri eksik");stack.remove(stack.size()-1);
+      }else{
+        Object value;
+        if("S".equals(type))value=metinAlaniniAc(raw);
+        else if("N".equals(type)){if(!raw.matches("-?(0|[1-9][0-9]*)(\\\\.[0-9]+)?([eE][+-]?[0-9]+)?"))throw new IOException("Sayisal alan gecersiz");
+          try{value=raw.indexOf('.')<0&&raw.indexOf('e')<0&&raw.indexOf('E')<0? (Object)Long.valueOf(raw):(Object)Double.valueOf(raw);}catch(Exception ex){value=Double.valueOf(raw);}}
+        else if("B".equals(type)){if(!"true".equals(raw)&&!"false".equals(raw))throw new IOException("Mantiksal alan gecersiz");value=Boolean.valueOf(raw);}
+        else if("Z".equals(type)){if(tab>=0)throw new IOException("Bos deger kaydi gecersiz");value=JSONObject.NULL;}
+        else throw new IOException("Bilinmeyen metin kaydi");
+        metinDegeriniEkle(root,stack,value);
+      }
+    }
+    if(!stack.isEmpty()||root[0]==null)throw new IOException("Metin belgesi tamamlanmamis");
+    return root[0];
+  }
+  private static String firebaseMetniniNormalizeEt(String value){
+    if(value==null)return "";
+    if(value.startsWith(METIN_BELGESI_BASLIK+"\n"))return value;
+    String t=value.trim();
+    if(!t.startsWith("{")&&!t.startsWith("["))return value;
+    try{return firebaseDegeriniMetinBelgesineCevir(t.startsWith("{")?(Object)new JSONObject(t):(Object)new JSONArray(t));}
+    catch(Exception e){return value;}
+  }
+  private static String firebaseWireDegeriniHazirla(String text)throws Exception{
+    if(text!=null&&text.startsWith(METIN_BELGESI_BASLIK+"\n"))return firebaseDegeriniWireYaz(firebaseMetinBelgesiniCoz(text));
+    return JSONObject.quote(text==null?"":text);
+  }
+  private static String firebaseDegeriniWireYaz(Object value)throws Exception{
+    if(value==null||value==JSONObject.NULL)return "null";
+    if(value instanceof JSONObject||value instanceof JSONArray)return value.toString();
+    if(value instanceof String)return JSONObject.quote((String)value);
+    if(value instanceof Number||value instanceof Boolean)return String.valueOf(value);
+    return JSONObject.quote(String.valueOf(value));
+  }
+  private static String firebaseGelenVerisiniMetneCevir(String raw){
+    if(raw==null||raw.trim().length()==0)raw="null";
+    try{
+      String t=raw.trim();Object value;
+      if(t.startsWith("{"))value=new JSONObject(t);
+      else if(t.startsWith("["))value=new JSONArray(t);
+      else if("null".equals(t))value=JSONObject.NULL;
+      else if("true".equals(t)||"false".equals(t))value=Boolean.valueOf(t);
+      else if(t.startsWith("\""))value=new JSONArray("["+t+"]").get(0);
+      else if(t.matches("-?(0|[1-9][0-9]*)(\\\\.[0-9]+)?([eE][+-]?[0-9]+)?"))value=t.indexOf('.')<0&&t.indexOf('e')<0&&t.indexOf('E')<0?(Object)Long.valueOf(t):(Object)Double.valueOf(t);
+      else return raw;
+      return firebaseDegeriniMetinBelgesineCevir(value);
+    }catch(Exception e){return raw;}
+  }
+  private static String firebaseIstekAdresiniHazirla(String base,String path,String token,boolean yazma)throws Exception{
+    if(base==null||!base.trim().startsWith("https://"))throw new IOException("HTTPS veri tabani adresi gerekli");
+    String clean=base.trim();while(clean.endsWith("/"))clean=clean.substring(0,clean.length()-1);
+    URL parsed=new URL(clean);String host=parsed.getHost().toLowerCase(Locale.US);
+    if(!"https".equalsIgnoreCase(parsed.getProtocol())||parsed.getUserInfo()!=null||parsed.getQuery()!=null||parsed.getRef()!=null||
+       !(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))throw new IOException("Yalnizca gecerli Firebase HTTPS veri tabani adresi kabul edilir");
+    String p=path==null?"":path.trim();while(p.startsWith("/"))p=p.substring(1);while(p.endsWith("/"))p=p.substring(0,p.length()-1);
+    if(yazma&&p.length()==0)throw new IOException("Guvenlik icin veri tabani kokune yazma engellendi");
+    if(p.endsWith(".json"))throw new IOException("Konum adina dosya uzantisi eklemeyin");
+    if(p.length()>0){String[] parts=p.split("/");for(String part:parts){
+      if(part.length()==0||".".equals(part)||"..".equals(part)||part.matches(".*[.#$\\\\[\\\\]\\\\p{Cntrl}].*"))throw new IOException("Veri konumu gecersiz");
+    }}
+    StringBuilder url=new StringBuilder(clean).append("/");if(p.length()>0)url.append(Uri.encode(p,"/"));url.append(".json");
+    if(token!=null&&token.length()>0)url.append("?auth=").append(URLEncoder.encode(token,"UTF-8"));
+    return url.toString();
+  }
+  private String firebaseMetinIstek(String method,String base,String path,String token,String payload){
+    HttpURLConnection connection=null;
+    try{
+      String address=firebaseIstekAdresiniHazirla(base,path,token,"PUT".equals(method));
+      byte[] bytes=payload==null?new byte[0]:payload.getBytes("UTF-8");
+      if(bytes.length>64L*1024L*1024L)return "BASARILI=false\nHATA=Veri 64 MB sinirini asti";
+      connection=(HttpURLConnection)new URL(address).openConnection();connection.setRequestMethod(method);
+      connection.setConnectTimeout(15000);connection.setReadTimeout(30000);connection.setRequestProperty("Accept","application/json");
+      if("PUT".equals(method)){connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+        connection.setFixedLengthStreamingMode(bytes.length);OutputStream out=connection.getOutputStream();try{out.write(bytes);out.flush();}finally{out.close();}}
+      int status=connection.getResponseCode();InputStream response=status>=200&&status<300?connection.getInputStream():connection.getErrorStream();String body="";
+      if(response!=null){ByteArrayOutputStream out=new ByteArrayOutputStream();try{kopyalaSinirli(response,out,64L*1024L*1024L);}finally{response.close();}body=out.toString("UTF-8");}
+      boolean ok=status>=200&&status<300;String content=firebaseGelenVerisiniMetneCevir(body);
+      return "BASARILI="+ok+"\nHTTP_KODU="+status+"\nISLEM="+("GET".equals(method)?"VERI_ALMA":"VERI_GONDERME")+"\nKONUM="+(path==null?"":path)+"\n"+(ok?"VERI:\n":"HATA:\n")+content;
+    }catch(Exception e){return "BASARILI=false\nHATA="+(e.getMessage()==null?"Ag istegi tamamlanamadi":e.getMessage());}
+    finally{if(connection!=null)connection.disconnect();}
+  }
+  private void firebaseMetinAktariminiBaslat(final String islem,final String method,final String base,final String path,final String token,final String payload){
+    new Thread(new Runnable(){public void run(){
+      final String result=firebaseMetinIstek(method,base,path,token,payload);final boolean ok=result.startsWith("BASARILI=true\n");
+      form.runOnUiThread(new Runnable(){public void run(){FirebaseMetinAktarimSonucu(islem,ok,result);}});
+    }},"Haydutlar-Firebase-Metin").start();
+  }
+
   @SimpleFunction(description="Yerel parola ile dogrulanmis TXT yedeginin acilmis veri metnini verir; veriyi otomatik olarak baska bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
     try{return txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context));}catch(Exception e){return "";}
