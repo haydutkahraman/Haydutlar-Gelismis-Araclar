@@ -178,7 +178,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
       .putLong("gelen", kayit.getLong("gelen", 0) + deltaRx)
       .putLong("sonTx", tx).putLong("sonRx", rx)
-      .putString("sonOlcumTarihSaat", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()))
+      .putString("sonOlcumTarihSaat", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date())).remove("sonOlcumZamani")
       .putString("sonBaglantiTuru", tur)
       .putString("agGun", gun).putString("agAy", ay)
       .putString("sonAgGun", gun).putString("sonAgAy", ay)
