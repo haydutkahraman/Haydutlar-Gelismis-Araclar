@@ -1010,7 +1010,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Otomatik olusturulan Haydutlar Chat ana klasorunun cihazdaki yolunu verir.")
   public String HaydutlarKlasorKonumunuGetir(){try{return haydutlarYerelKlasoru(context).getAbsolutePath();}catch(Exception e){return "";}}
 
-  @SimpleFunction(description = "Yalnizca HTTPS uzerinden guvenli baglantiyle resmi, videoyu veya dosyayi indirir; HTTP ve guvensiz yonlendirmeleri reddeder")
+  @SimpleFunction(description = "HTTPS uzerinden dosya indirir, uzantisini koruyarak Haydutlar Chat icindeki uygun klasore otomatik kaydeder; guvensiz HTTP yonlendirmelerini reddeder")
   public void DosyaIndir(final String adres) {
     if (indirmeDevamEdiyor) {
       IndirmeDurumu(false, "Baska bir indirme islemi devam ediyor", ""); return;
