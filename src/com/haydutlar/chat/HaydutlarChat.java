@@ -1132,7 +1132,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     GelismisBildirimGoster(numara,kanal,baslik,icerik,kapat);
   }
-  @SimpleFunction(description = "Sesli mesaj turune ozel bildirim")   @SimpleFunction(description = "Resim mesaji turune ozel bildirim")   @SimpleFunction(description = "Normal metin mesaji bildirimi")   @SimpleFunction(description = "Bu cihazda sistem duyurusu turunde yerel bildirim gosterir") 
 
   // REHBER: yalnizca kullanici izni ile okunur
   @SimpleFunction(description = "Rehber okuma izni ister")
