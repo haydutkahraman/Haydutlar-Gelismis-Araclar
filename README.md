@@ -238,3 +238,34 @@ Bu surumde eski parola korumali `.hcb` yedekleme akisi ve eski tarih/sure blokla
 - JobScheduler kesin zamanli calisma garantisi vermez.
 - Firebase geri yukleme yalnizca Realtime Database REST JSON semasina uygundur; Firestore veya baska veritabani turlerine yazmaz.
 - Derleme basarisi kaynak kodun paketlendigini gosterir; iki fiziksel cihazda calistigi anlamina gelmez.
+
+
+## v8.0.0 — Ağ ve internet trafiği
+
+Ağ modülü tek bir ortak sayaç motoru kullanır. Eski 24 ağ metodu korunmuştur; haftalık dönem için 6 ek metot eklenmiştir. Toplam 30 metot ve 6 olay vardır.
+
+### Blok grupları
+- **Genel trafik:** `GonderilenVeri`, `AlinanVeri`, `ToplamVeri`, `BaglantiTuruGetir`, `SonAgOlcumZamani`, `AgIstatistikleriniJSON`
+- **Wi-Fi:** `WifiGonderilenVeri`, `WifiAlinanVeri`
+- **Mobil veri:** `MobilGonderilenVeri`, `MobilAlinanVeri`
+- **Günlük:** toplam, Wi-Fi ve mobil veri için gönderim/alım metotları
+- **Haftalık:** toplam, Wi-Fi ve mobil veri için gönderim/alım metotları; hafta pazartesi başlar
+- **Aylık:** toplam, Wi-Fi ve mobil veri için gönderim/alım metotları
+- **Takip kontrolü:** `ArkaPlanAgTakibiniBaslat`, `ArkaPlanAgTakibiniDurdur`
+
+### Olaylar
+- `BaglantiTuruDegisti(eskiTur, yeniTur)`
+- `AgBaglantisiKesildi()`
+- `AgTrafikGuncellendi(istatistikJSON)`
+- `WifiTrafikGuncellendi(gidenBayt, alinanBayt)`
+- `MobilVeriTrafikGuncellendi(gidenBayt, alinanBayt)`
+- `HaftalikAgTrafikGuncellendi(haftalikJSON)`
+
+Uygulama açıkken ağ değişimleri Android `NetworkCallback` ile, trafik sayaçları 15 saniyelik örneklemeyle izlenir. Uygulama kapalıyken izleme istenirse `ArkaPlanAgTakibiniBaslat(aralikSaniye)` çağrılmalıdır. Android zamanlanmış işleri ve arka plan hizmetlerini pil ve işletim sistemi politikalarına göre sınırlayabilir; kesintisiz çalışma garantisi yoktur.
+
+**Ölçüm kapsamı:** `TrafficStats.getUidTxBytes/getUidRxBytes` ile bu uygulamanın Android UID trafiği ölçülür; cihazdaki diğer uygulamaların veya tüm telefonun trafiği değildir. Wi-Fi/mobil ayrımı, iki ölçüm arasındaki etkin bağlantı türüne göre yapılır. Bağlantı değişimi sırasında ölçüm örnekleri arasına düşen trafik az miktarda yanlış kategoriye yazılabilir. Bu nedenle Wi-Fi/mobil dağılımı tahminidir; cihazın operatör fatura sayacıyla birebir eşit olduğu iddia edilmez.
+
+Günlük, haftalık ve aylık dönemler cihazın yerel takvimine göre tutulur. Ölçüm aralığı dönem sınırını aşarsa önceki dönemden kalan fark yeni döneme aktarılmaz. Sayaçlar uygulama verileri temizlenince veya uygulama kaldırılınca sıfırlanabilir. JSON bloğu yalnızca metin üretir; Firebase'e veya başka bir sunucuya kendiliğinden veri göndermez.
+
+### Derleme durumu
+Rush 2.1.1 ile AIX derlemesi ve kaynak blok sayımı CI üzerinde doğrulanır. Bu doğrulama gerçek cihazda Wi-Fi/mobil geçişi, Android arka plan politikaları veya Kodular uygulama içi çalışma testinin yerine geçmez.
