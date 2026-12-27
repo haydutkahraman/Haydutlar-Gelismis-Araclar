@@ -1290,7 +1290,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Mesajlari ve Haydutlar Chat klasorundeki dosyalari tek sifreli HCB arsivinde yedekler")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
-    if (parola == null || parola.length() < 12) { YedekDurumu(false, "Yeni HCB yedekleri icin parola en az 12 karakter olmali"); return; }
+    if (parola == null || parola.length() < 12 || parola.length() > 48) { YedekDurumu(false, "Yeni HCB yedekleri icin parola 12-48 karakter arasinda olmali"); return; }
     if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
     try {
       bekleyenYedek = mesajlar == null ? "" : mesajlar;
