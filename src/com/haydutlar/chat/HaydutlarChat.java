@@ -878,32 +878,52 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  private byte[] yedekZipOlustur(String mesajlar) throws Exception {
-    byte[] txt = (mesajlar == null ? "" : mesajlar).getBytes("UTF-8");
-    if (txt.length > MAKS_YEDEK_KAYIT_BAYT)
-      throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
-    ByteArrayOutputStream tampon = new ByteArrayOutputStream();
-    ZipOutputStream zip = new ZipOutputStream(tampon);
-    try {
-      zip.putNextEntry(new ZipEntry("Haydutlar Chat.txt"));
-      zip.write(txt);
-      zip.closeEntry();
-      String hamMesaj = mesajlar == null ? "" : mesajlar;
-      String json;
-      try { json = new JSONObject(hamMesaj).toString(); }
-      catch (Exception nesneDegil) {
-        try { json = new org.json.JSONArray(hamMesaj).toString(); }
-        catch (Exception diziDegil) {
-          json = new JSONObject().put("mesajlar", hamMesaj).toString();
+
+  private static void zipOrtakKlasor(Context c,Uri tree,Uri klasor,String yol,ZipOutputStream zip,long[] toplam,int derinlik)throws Exception{
+    if(derinlik>20)throw new IOException("Arsiv klasor derinligi sinirini asti");
+    String id=DocumentsContract.getDocumentId(klasor);
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
+    Cursor cur=c.getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+      DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
+    if(cur==null)return;
+    try{
+      while(cur.moveToNext()){
+        String childId=cur.getString(0),name=cur.getString(1),mime=cur.getString(2);
+        if(name==null||name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0)continue;
+        Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,childId);
+        String entryName=yol+name;
+        if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
+          zip.putNextEntry(new ZipEntry(entryName+"/"));zip.closeEntry();
+          zipOrtakKlasor(c,tree,child,entryName+"/",zip,toplam,derinlik+1);
+        }else{
+          InputStream in=c.getContentResolver().openInputStream(child);
+          if(in==null)continue;
+          zip.putNextEntry(new ZipEntry(entryName));
+          long n;
+          try{n=kopyalaSinirli(in,zip,MAKS_YEDEK_KAYIT_BAYT);}finally{in.close();}
+          zip.closeEntry();toplam[0]+=n;
+          if(toplam[0]>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)throw new IOException("Arsivdeki dosyalarin toplami 128 MB sinirini asiyor");
         }
       }
-      byte[] jsonBayt = json.getBytes("UTF-8");
-      if (jsonBayt.length > MAKS_YEDEK_KAYIT_BAYT)
-        throw new IOException("JSON yedegi 64 MB sinirini asiyor");
-      zip.putNextEntry(new ZipEntry("Haydutlar Chat.json"));
-      zip.write(jsonBayt);
-      zip.closeEntry();
-    } finally { zip.close(); }
+    }finally{cur.close();}
+  }
+
+  private byte[] yedekZipOlustur(String mesajlar) throws Exception {
+    byte[] txt=(mesajlar==null?"":mesajlar).getBytes("UTF-8");
+    if(txt.length>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
+    ByteArrayOutputStream tampon=new ByteArrayOutputStream();
+    ZipOutputStream zip=new ZipOutputStream(tampon);
+    try{
+      zip.putNextEntry(new ZipEntry("Haydutlar Chat/"));zip.closeEntry();
+      zip.putNextEntry(new ZipEntry("Haydutlar Chat/Mesajlar/"));zip.closeEntry();
+      zip.putNextEntry(new ZipEntry("Haydutlar Chat/Mesajlar/Haydutlar Chat.txt"));
+      zip.write(txt);zip.closeEntry();
+      Uri tree=haydutlarKokUri(context);
+      if(tree!=null){
+        Uri root=haydutlarAltKlasoru(context);
+        zipOrtakKlasor(context,tree,root,"Haydutlar Chat/",zip,new long[]{txt.length},0);
+      }
+    }finally{zip.close();}
     return tampon.toByteArray();
   }
 
@@ -919,7 +939,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
           throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
         String ad = entry.getName();
-        if ("Haydutlar Chat.txt".equals(ad)) txt = new String(veri.toByteArray(), "UTF-8");
+        if ("Haydutlar Chat.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(veri.toByteArray(), "UTF-8");
         else if ("Haydutlar Chat.json".equals(ad)) json = new String(veri.toByteArray(), "UTF-8");
         zip.closeEntry();
       }
