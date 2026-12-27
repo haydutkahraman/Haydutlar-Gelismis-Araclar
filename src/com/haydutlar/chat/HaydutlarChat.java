@@ -3074,3 +3074,5 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 // Build trigger: four direct-text time blocks and updated AIX validation.
 
 // Build trigger: exact legacy block-name validation.
+
+// Build trigger: corrected exact-name regex validation.
