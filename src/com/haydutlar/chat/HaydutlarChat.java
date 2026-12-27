@@ -2958,21 +2958,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private void havaAyarla(String anahtar,boolean etkin){kayit.edit().putBoolean("yerel_hava_"+anahtar,etkin).apply();}
   private boolean havaEtkin(String anahtar){return kayit.getBoolean("yerel_hava_"+anahtar,false);}
 
-  @SimpleFunction(description="Yerel hava gorunumunu sec: kar, yagmur, sis, bulut, gunes, firtina veya temiz. Gercek hava verisi almaz.")
+  @SimpleFunction(description="Yerel hava gorunumunu sec: kar, yagmur, sis, bulut, gunes, firtina veya temiz. Gercek hava verisi almaz. Gecersiz deger verilirse mevcut efektler korunur.")
   public void HavaKosulunuSec(String kosul){
-    if(kosul==null)return;
+    if(kosul==null){
+      IslemSonucu("HavaKosulunuSec",false,"Kosul bos olamaz. Desteklenen degerler: kar, yagmur, sis, bulut, gunes, firtina, temiz.");
+      return;
+    }
     String k=kosul.trim().toLowerCase(Locale.ROOT);
-    havaAyarla("kar",k.equals("kar")||k.equals("snow"));
-    havaAyarla("yagmur",k.equals("yagmur")||k.equals("yağmur")||k.equals("rain"));
-    havaAyarla("sis",k.equals("sis")||k.equals("fog"));
-    havaAyarla("bulut",k.equals("bulut")||k.equals("bulutlu")||k.equals("cloud"));
-    havaAyarla("gunes",k.equals("gunes")||k.equals("güneş")||k.equals("gunesli")||k.equals("sun"));
-    havaAyarla("firtina",k.equals("firtina")||k.equals("fırtına")||k.equals("simsek")||k.equals("şimşek")||k.equals("storm"));
-    if(k.equals("temiz")||k.equals("clear")){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);}
-    HavaEfektiDegisti(k);
-    YerelHavaEfektiBildirimiGoster(k);
+    boolean kar=k.equals("kar")||k.equals("snow");
+    boolean yagmur=k.equals("yagmur")||k.equals("yağmur")||k.equals("rain");
+    boolean sis=k.equals("sis")||k.equals("fog");
+    boolean bulut=k.equals("bulut")||k.equals("bulutlu")||k.equals("cloud");
+    boolean gunes=k.equals("gunes")||k.equals("güneş")||k.equals("gunesli")||k.equals("sun");
+    boolean firtina=k.equals("firtina")||k.equals("fırtına")||k.equals("simsek")||k.equals("şimşek")||k.equals("storm");
+    boolean temiz=k.equals("temiz")||k.equals("clear");
+    if(!(kar||yagmur||sis||bulut||gunes||firtina||temiz)){
+      IslemSonucu("HavaKosulunuSec",false,"Gecersiz kosul. Desteklenen degerler: kar, yagmur, sis, bulut, gunes, firtina, temiz.");
+      return;
+    }
+    havaAyarla("kar",kar);
+    havaAyarla("yagmur",yagmur);
+    havaAyarla("sis",sis);
+    havaAyarla("bulut",bulut);
+    havaAyarla("gunes",gunes);
+    havaAyarla("firtina",firtina);
+    HavaEfektiDegisti(temiz?"temiz":k);
+    YerelHavaEfektiBildirimiGoster(temiz?"temiz":k);
     HavaEfektleriniEkranaUygulaSonuc();
     havaGorunumunuYenile();
+    IslemSonucu("HavaKosulunuSec",true,"Yerel gorunum kosulu guncellendi.");
   }
   @SimpleFunction(description="Kar animasyonunu bagimsiz acar veya kapatir.") public void KarEfektiniEtkinlestir(boolean etkin){havaAyarla("kar",etkin);HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
   @SimpleFunction(description="Yagmur animasyonunu bagimsiz acar veya kapatir.") public void YagmurEfektiniEtkinlestir(boolean etkin){havaAyarla("yagmur",etkin);HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
