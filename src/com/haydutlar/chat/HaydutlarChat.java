@@ -780,7 +780,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           form.runOnUiThread(new Runnable() {
             public void run() {
               for (int n=0; n<yollar.size(); n++) ResimSecildi(yollar.get(n), uriler.get(n));
-              ResimlerSecildi(yolJson.toString(), uriJson.toString(), yollar.size());
+              ResimlerSecildi(android.text.TextUtils.join("\n", yollar), android.text.TextUtils.join("\n", uriler), yollar.size());
             }
           });
           // Metadata sorgulari arka planda yapilir; secim olaylari once gonderilir.
@@ -793,7 +793,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }).start();
   }
 
-  @SimpleEvent(description = "Secilen resim dosya yollarini ve URI degerlerini JSON dizileri olarak verir")
+  @SimpleEvent(description = "Secilen resim dosya yollarini ve URI degerlerini satir satir metin olarak verir")
   public void ResimlerSecildi(String dosyaYollari, String uriListesi, int adet) {
     EventDispatcher.dispatchEvent(this, "ResimlerSecildi", dosyaYollari, uriListesi, adet);
   }
@@ -2482,7 +2482,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return root+"_v"+v; } catch(Exception e) { return ""; }
   }
 
-  @SimpleFunction(description="Parola korumali tasinabilir AES-256 anahtari olusturur, Android Keystore'a yukler ve ayni anahtarin sifreli yedek paketini verir; Android 6+ gerekir")
+  @SimpleFunction(description="Parola korumali tasinabilir AES-256 anahtari olusturur, Android Keystore'a yukler ve ayni anahtarin metin tabanli sifreli yedek paketini verir; Android 6+ gerekir")
   public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
     byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
@@ -2499,11 +2499,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         .setRandomizedEncryptionRequired(true).build();
       KeyStore ks=androidKeyStore();
       ks.setEntry(alias,new KeyStore.SecretKeyEntry(new SecretKeySpec(raw,"AES")),protection);
-      JSONObject j=new JSONObject(); j.put("format","HCHAT-PORTABLE-KEY-1"); j.put("name",alias); j.put("iterations",600000);
-      j.put("salt",android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP));
-      j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
-      j.put("key",android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP));
-      return j.toString();
+      StringBuilder paket=new StringBuilder("HAYDUTLAR-KEY-BACKUP-1\n");
+      paket.append("NAME=").append(alias).append("\n");
+      paket.append("ITERATIONS=600000\n");
+      paket.append("SALT=").append(android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP)).append("\n");
+      paket.append("IV=").append(android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP)).append("\n");
+      paket.append("KEY=").append(android.util.Base64.encodeToString(enc,android.util.Base64.NO_WRAP));
+      return paket.toString();
     }catch(Exception e){return "";}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
       if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
@@ -2513,7 +2515,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
       if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
-      JSONObject j=new JSONObject(paket);
+      JSONObject j;
+      String paketMetni=paket==null?"":paket.trim();
+      if(paketMetni.startsWith("{")) {
+        j=new JSONObject(paketMetni); // Onceki surumlerin paketleriyle geriye uyumluluk.
+      } else {
+        String[] satirlar=paketMetni.split("\\r?\\n");
+        if(satirlar.length<6 || !"HAYDUTLAR-KEY-BACKUP-1".equals(satirlar[0]))return "";
+        j=new JSONObject();j.put("format","HCHAT-PORTABLE-KEY-1");
+        for(int i=1;i<satirlar.length;i++){int esittir=satirlar[i].indexOf('=');if(esittir<=0)continue;
+          j.put(satirlar[i].substring(0,esittir),satirlar[i].substring(esittir+1));}
+      }
       if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
       String alias=guvenliEtiket(j.getString("name"));
       if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
