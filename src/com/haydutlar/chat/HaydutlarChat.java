@@ -920,7 +920,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private byte[] yedekZipOlustur(String mesajlar) throws Exception {
-    byte[] txt=(mesajlar==null?"":mesajlar).getBytes("UTF-8");
+    byte[] txt=firebaseMetniniNormalizeEt(mesajlar==null?"":mesajlar).getBytes("UTF-8");
     if(txt.length>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
     ByteArrayOutputStream tampon=new ByteArrayOutputStream();
     ZipOutputStream zip=new ZipOutputStream(tampon);
@@ -978,8 +978,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         zip.closeEntry();
       }
     } finally { zip.close(); }
-    if (txt != null) return txt;
-    if (json != null) return json;
+    if (txt != null) return firebaseMetniniNormalizeEt(txt);
+    if (json != null) return firebaseMetniniNormalizeEt(json);
     throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
   }
 
@@ -2202,7 +2202,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Parola kullanarak tasinabilir TXT yedegi acar ve orijinal veri metnini verir. Dosya baska cihazda da ayni parola ile acilabilir.")
   public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
-    try{return txtYedekCoz(context,dosyaYolu,parola);}catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek acilamadi",e);return "";}
+    try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,parola));}catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek acilamadi",e);return "";}
   }
   @SimpleFunction(description="Verilen parola ile TXT yedegini dogrular; yanlis parola, bozuk veri veya desteklenmeyen formatta false verir.")
   public boolean OtomatikYedeklemeTXTParolaylaDogrula(String dosyaYolu,String parola){
@@ -2304,7 +2304,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Uygulamaya ozel dosya alanindaki UTF-8 metin dosyasini okur; en fazla 16 MB")
   public String DosyaOku(String goreliYol) {
-    try { return dosyaOkuSinirli(guvenliDosya(goreliYol),16L*1024L*1024L); } catch(Exception e) { return ""; }
+    try { return firebaseMetniniNormalizeEt(dosyaOkuSinirli(guvenliDosya(goreliYol),16L*1024L*1024L)); } catch(Exception e) { return ""; }
   }
   @SimpleFunction(description="Uygulamaya ozel dosyanin varligini kontrol eder")
   public boolean DosyaVarMi(String goreliYol) { try { return guvenliDosya(goreliYol).isFile(); } catch(Exception e) { return false; } }
@@ -2386,7 +2386,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob")) return false;
-      String v=veri==null?"":veri;
+      String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
       if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
       if(hash.equals(p.getString("lastInputHash","")))return false;
@@ -2653,7 +2653,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private boolean OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(String veri){
     try {
-      String v=veri==null?"":veri;
+      String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(hash.equals(p.getString("lastInputHash",""))) return false;
