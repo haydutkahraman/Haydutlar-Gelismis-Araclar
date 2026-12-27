@@ -1027,6 +1027,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // varsa hicbir hedef dosyaya dokunma. Geri yukleme ancak dogrulama bitince baslar.
     ZipInputStream kontrol = new ZipInputStream(new ByteArrayInputStream(arsiv));
     String txt = null, json = null;
+    boolean ortakKlasorGerekli = false;
     long toplamAcilan = 0; int entryCount = 0;
     try {
       ZipEntry entry;
@@ -1037,6 +1038,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
           throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
         String ad = entry.getName();
+        if (ad != null && ad.startsWith("Haydutlar Chat/") && !ad.startsWith("Haydutlar Chat/Uygulama Dosyalari/"))
+          ortakKlasorGerekli = true;
         byte[] entryBytes = veri.toByteArray();
         if ("Haydutlar Chat.txt".equals(ad) || "Haydutlar Chat - Mesajlar.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
         else if ("Haydutlar Chat.json".equals(ad)) json = new String(entryBytes, "UTF-8");
@@ -1044,6 +1047,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
     } finally { kontrol.close(); }
     if (txt == null && json == null) throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
+    if (ortakKlasorGerekli && haydutlarKokUri(context) == null)
+      throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
 
     // IKINCI GECIS: arşiv butunluk ve boyut kontrolunu gectikten sonra dosyalari yaz.
     ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
