@@ -76,6 +76,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final long MAKS_YEDEK_KAYIT_BAYT = 64L * 1024L * 1024L;
   private static final long MAKS_YEDEK_TOPLAM_ACILMIS_BAYT = 128L * 1024L * 1024L;
   private int resimKodu;
+  private int klasorKodu;
   private int yedekKodu;
   private int yedekIslem = 0;
   private String bekleyenYedek = "";
@@ -628,6 +629,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
+    if (klasorKodu != 0 && istek == klasorKodu) {
+      if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
+        IslemSonucu("HaydutlarKlasorunuSec",false,"Klasor secimi iptal edildi"); return;
+      }
+      Uri tree=veri.getData();
+      try {
+        int flags=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        context.getContentResolver().takePersistableUriPermission(tree,flags);
+        context.getSharedPreferences("haydutlar_chat_storage",Context.MODE_PRIVATE).edit().putString("rootTreeUri",tree.toString()).apply();
+        haydutlarAltKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+        haydutlarAltKlasoru(context,"Haydutlar Yedekleme","Manuel Yedekler");
+        haydutlarAltKlasoru(context,"Haydutlar Yedekleme","Yedek Geçmişi");
+        haydutlarAltKlasoru(context,"İndirilen Dosyalar","Belgeler");
+        haydutlarAltKlasoru(context,"İndirilen Dosyalar","Arşivler");
+        haydutlarAltKlasoru(context,"İndirilen Dosyalar","Resimler");
+        haydutlarAltKlasoru(context,"İndirilen Dosyalar","Videolar");
+        haydutlarAltKlasoru(context,"İndirilen Dosyalar","Diğer Dosyalar");
+        haydutlarAltKlasoru(context,"Resimler");haydutlarAltKlasoru(context,"Görseller");haydutlarAltKlasoru(context,"Videolar");
+        IslemSonucu("HaydutlarKlasorunuSec",true,"Haydutlar Chat klasor yapisi hazirlandi");
+      } catch(Exception e){IslemSonucu("HaydutlarKlasorunuSec",false,"Klasorler olusturulamadi: "+e.getMessage());}
+      return;
+    }
     if (indirmeKodu != 0 && istek == indirmeKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
         indirmeDevamEdiyor = false;
@@ -906,6 +929,65 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
   }
 
+
+  // ORTAK ANDROID DOSYA ALANI: kullanicinin sectigi Haydutlar Chat kok klasoru.
+  private static Uri haydutlarKokUri(Context c) {
+    try { String raw=c.getSharedPreferences("haydutlar_chat_storage",Context.MODE_PRIVATE).getString("rootTreeUri","");
+      return raw==null||raw.length()==0?null:Uri.parse(raw);
+    } catch(Exception e){return null;}
+  }
+  private static Uri klasorBulVeyaOlustur(Context c,Uri tree,Uri parent,String ad)throws Exception{
+    ContentResolver cr=c.getContentResolver();String parentId=DocumentsContract.getDocumentId(parent);
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);Cursor cur=null;
+    try{cur=cr.query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
+      if(cur!=null)while(cur.moveToNext()){if(ad.equals(cur.getString(1))&&DocumentsContract.Document.MIME_TYPE_DIR.equals(cur.getString(2)))
+        return DocumentsContract.buildDocumentUriUsingTree(tree,cur.getString(0));}
+    }finally{if(cur!=null)cur.close();}
+    Uri made=DocumentsContract.createDocument(cr,parent,DocumentsContract.Document.MIME_TYPE_DIR,ad);
+    if(made==null)throw new IOException("Klasor olusturulamadi: "+ad);return made;
+  }
+  private static Uri haydutlarAltKlasoru(Context c,String... parcalar)throws Exception{
+    Uri tree=haydutlarKokUri(c);if(tree==null)throw new IOException("Haydutlar Chat ana klasoru secilmedi");
+    Uri current=tree;for(String p:parcalar)current=klasorBulVeyaOlustur(c,tree,current,p);return current;
+  }
+  private static Uri haydutlarDosyaOlustur(Context c,String klasor,String ad,String mime)throws Exception{
+    Uri parent=haydutlarAltKlasoru(c,"İndirilen Dosyalar",klasor);
+    Uri file=DocumentsContract.createDocument(c.getContentResolver(),parent,mime==null?"application/octet-stream":mime,ad);
+    if(file==null)throw new IOException("Dosya hedefi olusturulamadi");return file;
+  }
+  private static Uri haydutlarYedekDosyasiOlustur(Context c,String alt,String ad,String mime)throws Exception{
+    Uri parent=haydutlarAltKlasoru(c,"Haydutlar Yedekleme",alt);
+    Uri file=DocumentsContract.createDocument(c.getContentResolver(),parent,mime,ad);
+    if(file==null)throw new IOException("Yedek dosyasi olusturulamadi");return file;
+  }
+  private static void haydutlarIcerikYaz(Context c,Uri hedef,byte[] veri)throws Exception{
+    OutputStream out=c.getContentResolver().openOutputStream(hedef,"wt");
+    if(out==null)throw new IOException("Ortak depolama dosyasi acilamadi");
+    try{out.write(veri);out.flush();}finally{out.close();}
+  }
+  private static String indirmeKategorisi(String ad,String mime){
+    String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad==null?"":ad);ext=ext==null?"":ext.toLowerCase(Locale.ROOT);
+    if(mime!=null&&mime.startsWith("image/"))return "Resimler";
+    if(mime!=null&&mime.startsWith("video/"))return "Videolar";
+    if("zip".equals(ext)||"rar".equals(ext)||"7z".equals(ext)||"tar".equals(ext)||"gz".equals(ext))return "Arşivler";
+    if(mime!=null&&(mime.startsWith("text/")||mime.contains("pdf")||mime.contains("officedocument")||mime.contains("msword")))return "Belgeler";
+    return "Diğer Dosyalar";
+  }
+  private void haydutlarKlasorSecicisiniAc(){
+    try{if(klasorKodu==0)klasorKodu=form.registerForActivityResult(this);
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      if(Build.VERSION.SDK_INT>=26){Uri onceki=haydutlarKokUri(context);if(onceki!=null)i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,onceki);}
+      form.startActivityForResult(i,klasorKodu);
+    }catch(Exception e){IslemSonucu("HaydutlarKlasorunuSec",false,"Klasor secici acilamadi: "+e.getMessage());}
+  }
+  @SimpleFunction(description="Android Dosyalar uygulamasinda Haydutlar Chat ana klasorunun olusturulacagi konumu bir kez secer. Alt klasorleri uygulama otomatik olusturur.")
+  public void HaydutlarKlasorunuSec(){haydutlarKlasorSecicisiniAc();}
+  @SimpleFunction(description="Secilmis Haydutlar Chat ana klasorunun kalici content URI adresini verir.")
+  public String HaydutlarKlasorKonumunuGetir(){Uri u=haydutlarKokUri(context);return u==null?"":u.toString();}
+  @SimpleFunction(description="Haydutlar Chat ana klasoru secilmis mi bildirir.")
+  public boolean HaydutlarKlasoruHazirMi(){return haydutlarKokUri(context)!=null;}
+
   @SimpleFunction(description = "Yalnizca HTTPS uzerinden guvenli baglantiyle resmi, videoyu veya dosyayi indirir; HTTP ve guvensiz yonlendirmeleri reddeder")
   public void DosyaIndir(final String adres) {
     if (indirmeDevamEdiyor) {
@@ -968,6 +1050,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String dosyaAdi = ad;
         form.runOnUiThread(new Runnable(){ public void run(){
           try {
+            if (haydutlarKokUri(context) != null) {
+              new Thread(new Runnable(){public void run(){
+                InputStream in=null;OutputStream out=null;
+                try{
+                  String mime2=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(dosyaAdi));
+                  Uri hedefUri=haydutlarDosyaOlustur(context,indirmeKategorisi(dosyaAdi,mime2),dosyaAdi,mime2);
+                  in=new FileInputStream(indirilen);out=context.getContentResolver().openOutputStream(hedefUri,"wt");
+                  if(out==null)throw new IOException("Dosya hedefi acilamadi");
+                  kopyala(in,out);out.flush();indirmeDurumuBildir(true,"Dosya Haydutlar Chat klasorune kaydedildi",dosyaAdi);
+                }catch(Exception e){indirmeDurumuBildir(false,"Haydutlar klasorune kaydetme hatasi: "+e.getMessage(),dosyaAdi);}
+                finally{try{if(in!=null)in.close();}catch(Exception ignored){}try{if(out!=null)out.close();}catch(Exception ignored){}
+                  if(indirilen!=null)indirilen.delete();indirmeDevamEdiyor=false;}
+              }}).start();return;
+            }
             if (indirmeKodu == 0) indirmeKodu = form.registerForActivityResult(HaydutlarChat.this);
             bekleyenIndirme = indirilen; bekleyenIndirmeAdi = dosyaAdi;
             String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
@@ -1872,6 +1968,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
     String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
     File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
+    if(haydutlarKokUri(c)!=null){
+      Uri ortak=haydutlarYedekDosyasiOlustur(c,"Otomatik Yedekler",target.getName(),"text/plain");
+      String ortakIcerik="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
+        "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
+        "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
+        "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
+      haydutlarIcerikYaz(c,ortak,ortakIcerik.getBytes("UTF-8"));
+    }
     File temp=new File(dir,target.getName()+".tmp");
     String body="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
       "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
