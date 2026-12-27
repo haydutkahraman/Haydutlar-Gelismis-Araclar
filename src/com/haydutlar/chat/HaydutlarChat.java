@@ -788,6 +788,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         } catch (final Exception e) {
           for (String yol : yollar) try { new File(yol).delete(); } catch (Exception ignored) {}
           android.util.Log.e("HaydutlarChat", "Resim secimi tamamlanamadi", e);
+          final String hata=e.getMessage()==null?"Resim dosyalari kopyalanamadi":e.getMessage();
+          form.runOnUiThread(new Runnable(){public void run(){
+            IslemSonucu("ResimSec",false,"Resim secimi tamamlanamadi: "+hata);
+          }});
         }
       }
     }).start();
