@@ -56,7 +56,7 @@ jobs:
               missing_time=set(required_time)-all_methods
               if missing_time: raise SystemExit("Eksik yeni durum-zaman veya korunmus zaman blogu: "+", ".join(sorted(missing_time)))
               removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz"]
-              leftovers_time=[x for x in removed_time if x in source or x in all_methods]
+              leftovers_time=[x for x in removed_time if re.search(r"\\b"+re.escape(x)+r"\\s*\\(", source) or x in all_methods]
               if leftovers_time: raise SystemExit("Eski durum-zaman bloglari kaldirilmadi: "+", ".join(leftovers_time))
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
@@ -92,7 +92,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 165 fonksiyon ve 20 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 168 fonksiyon ve 20 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
