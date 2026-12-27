@@ -45,7 +45,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=178: raise SystemExit(f"Kaynakta 178 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=180: raise SystemExit(f"Kaynakta 180 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -65,7 +65,7 @@ jobs:
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
-              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
+              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.WAKE_LOCK","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
@@ -85,10 +85,12 @@ jobs:
               if "finally" not in source[source.find("private void performHttps"):source.find("@Override public void onTaskRemoved", source.find("private void performHttps"))]: raise SystemExit("HTTPS baglanti kapatma finally blogu eksik")
               if 'android:foregroundServiceType="dataSync"' in "\n".join(info.get("activities", [])): raise SystemExit("Uzun sureli servis dataSync zaman asimina bagli")
               if "FOREGROUND_SERVICE_TYPE_SPECIAL_USE" not in source: raise SystemExit("Android 14+ foreground servis tipi acikca secilmemis")
+              if "PilOptimizasyonundanMuafMi" not in source or "PilOptimizasyonuAyarlariniAc" not in source: raise SystemExit("Pil optimizasyonu uyumluluk bloklari eksik")
+              if "PARTIAL_WAKE_LOCK" not in source: raise SystemExit("Ekran kapaliyken CPU zamanlamasi icin istege bagli wake lock destegi eksik")
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 178 fonksiyon ve 20 olay iceriyor; 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 180 fonksiyon ve 20 olay iceriyor; 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
