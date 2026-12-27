@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -44,8 +44,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=135: raise SystemExit(f"Kaynakta 135 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=132: raise SystemExit(f"Kaynakta 132 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=18: raise SystemExit(f"Kaynakta 18 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -85,22 +85,21 @@ jobs:
               if missing_folder: raise SystemExit("Haydutlar Chat ortak klasor sistemi eksik: "+", ".join(sorted(missing_folder)))
               for marker in ["ACTION_OPEN_DOCUMENT_TREE","Haydutlar Yedekleme","İndirilen Dosyalar","Otomatik Yedekler","Arşivler","Diğer Dosyalar","haydutlarDosyaOlustur"]:
                   if marker not in source: raise SystemExit("Android klasor yonetimi eksik: "+marker)
-              required_text_transfer=["FirebaseVerisiniMetinOlarakGetir","FirebaseVerisiniMetinOlarakGonder"]
-              missing_transfer=set(required_text_transfer)-all_methods
-              if missing_transfer: raise SystemExit("Firebase metin aktarim bloklari eksik: "+", ".join(sorted(missing_transfer)))
-              if "FirebaseMetinAktarimSonucu" not in all_events: raise SystemExit("Firebase metin aktarim sonucu olayi eksik")
-              for marker in ["HAYDUTLAR-TEXT-1","firebaseMetinBelgesiniCoz","firebaseWireDegeriniHazirla","firebaseGelenVerisiniMetneCevir"]:
-                  if marker not in source: raise SystemExit("Tur-korumali TXT veri donusumu eksik: "+marker)
+              removed_cloud_backup=["FirebaseVerisiniMetinOlarakGetir","FirebaseVerisiniMetinOlarakGonder","OtomatikYedeklemeVeritabaninaGeriYukle","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]
+              leftovers_cloud=[x for x in removed_cloud_backup if x in all_methods or x in source]
+              if leftovers_cloud: raise SystemExit("Yerel yedekleme akimindan kaldirilmasi gereken bulut yedek bloglari bulundu: "+", ".join(leftovers_cloud))
+              if "FirebaseMetinAktarimSonucu" in all_events or "OtomatikYedeklemeVeritabaniSonucu" in all_events:
+                  raise SystemExit("Kaldirilan bulut yedek sonucu olaylari kaynakta kaldi")
               if re.search(r'@Simple(Function|Event)\(description=[^)]*(?:JSON|json)', source):
                   raise SystemExit("Kullaniciya acik blok aciklamasinda dahili veri bicimi ifadesi bulundu")
               if re.search(r'public\s+\w+\s+\w+\([^)]*(?:JSON|json)[^)]*\)', source):
                   raise SystemExit("Kullaniciya acik blok parametresinde dahili veri bicimi ifadesi bulundu")
-              for marker in ["firebaseMetniniNormalizeEt(txtYedekCoz","firebaseMetniniNormalizeEt(dosyaOkuSinirli","firebaseWireDegeriniHazirla(content)","firebaseMetinAktariminiBaslat"]:
+              for marker in ["firebaseMetniniNormalizeEt(txtYedekCoz","firebaseMetniniNormalizeEt(dosyaOkuSinirli"]:
                   if marker not in source: raise SystemExit("Kullaniciya acik cikis metin donusumu eksik: "+marker)
-              required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeDogrula","OtomatikYedeklemeGecmisiGetir"]
+              required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeSisteminiBaslat","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeDogrula","OtomatikYedeklemeGecmisiGetir"]
               missing_txt=set(required_txt_backup)-all_methods
               if missing_txt: raise SystemExit("TXT yedekleme bloklari eksik: "+", ".join(sorted(missing_txt)))
-              for marker in ["HAYDUTLAR-TXT-BACKUP-1","PBKDF2-HMAC-SHA256","AES-256-GCM","txtYedekOnbellekGetir(c)","yedek_gecmisi.txt"]:
+              for marker in ["HAYDUTLAR-TXT-BACKUP-1","PBKDF2-HMAC-SHA256","AES-256-GCM","txtYedekOnbellekGetir(c)","yedek_gecmisi.txt","txtYedekDosyaMetniniOku","content://","Otomatik Yedekler","OtomatikYedeklemeSisteminiBaslatSonuc"]:
                   if marker not in source: raise SystemExit("TXT yedekleme guvenlik/format parcasi eksik: "+marker)
               if 'getString("history","[]")' in source: raise SystemExit("Otomatik yedekleme gecmisi JSON olarak saklaniyor")
               removed_notification_blocks=["BildirimIzniIste","BildirimSil","BildirimKanaliOlustur","TumBildirimleriSil","SesliMesajBildirimiGoster","ResimBildirimiGoster","NormalMesajBildirimiGoster","SistemMesajiBildirimiGoster","AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
@@ -136,9 +135,9 @@ jobs:
               if leftovers: raise SystemExit("Silinmesi gereken arka plan gorev sembolleri kaldi: "+", ".join(leftovers))
               if "WAKE_LOCK" in info.get("permissions", []): raise SystemExit("Arka plan motorundan kalan WAKE_LOCK izni temizlenmedi")
               names={m["name"] for m in methods}
-              for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
+              for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 135 fonksiyon ve 20 olay iceriyor; Firebase veri al/gonder islemleri tur-korumali TXT metin belgesiyle sunuluyor; parola korumali tasinabilir TXT yedekleme sistemi eklendi; ag istatistikleri tek tetikleyici ve tum degerleri veren tek sonuc olayinda birlestirildi; URL/dosya adi uzantisina gore mesaj siniflandirici eklendi; eski bildirim bloklari kaldirildi; ag takibi, otomatik yedekleme, dosya aktarimi, hava efektleri ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 132 fonksiyon ve 18 olay iceriyor; otomatik yedekleme Firebase aktarimindan ayrildi; parola korumali yerel TXT yedekleri kullanici takvimiyle Haydutlar Chat ortak klasorune kaydediliyor; NFC, ag, dosya aktarimi ve diger korunan kaynaklar yerinde.")
           PY
       - uses: actions/upload-artifact@v4
         with:
