@@ -31,6 +31,7 @@ import com.google.appinventor.components.runtime.AndroidNonvisibleComponent;
 import com.google.appinventor.components.runtime.ComponentContainer;
 import com.google.appinventor.components.runtime.EventDispatcher;
 import com.google.appinventor.components.runtime.PermissionResultHandler;
+import com.google.appinventor.components.runtime.Clock;
 
 import java.io.*;
 import java.net.*;
@@ -239,11 +240,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public long AylikWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("ayWifiGiden", 0); }
   @SimpleFunction(description = "Bu ay Wi-Fi alinan bayt")
   public long AylikWifiAlinanVeri() { agGuncelle(); return kayit.getLong("ayWifiGelen", 0); }
-  @SimpleFunction(description = "Bu ay mobil veri gonderilen bayt")
+  @SimpleFunction(description = "Aylik mobil veri gonderim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (A cikisi -> A girisi).")
   public long AylikMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("ayMobilGiden", 0); }
-  @SimpleFunction(description = "Bu ay mobil veri alinan bayt")
+  @SimpleFunction(description = "Aylik mobil veri alim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (B cikisi -> A girisi).")
   public long AylikMobilAlinanVeri() { agGuncelle(); return kayit.getLong("ayMobilGelen", 0); }
-  @SimpleFunction(description = "Son ag sayaci olcum zamanini Unix milisaniye olarak verir")
+  @SimpleFunction(description = "Son ag sayaci olcum zamanini Unix milisaniye olarak verir. Bu bayt miktari degildir; VeriBicimlendir bloguna baglamayin. Tarih-saat gostermek icin Unix zaman damgasi donusturme bloklarina baglayin.")
   public long SonAgOlcumZamani() { return kayit.getLong("sonOlcumZamani", 0); }
   @SimpleFunction(description = "Ag istatistiklerini Firebase veya baska veri tabanina kaydetmek icin JSON metni verir")
   public String AgIstatistikleriniJSON() {
@@ -508,7 +509,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
   }
 
-  @SimpleFunction(description = "Bayti uygun B, KB, MB, GB, TB, PB veya EB biriminde yazar; negatif degerde Bilinmiyor doner")
+  @SimpleFunction(description = "Bayt sayisini B, KB, MB, GB, TB, PB veya EB olarak yazar. Girise ag/veri sayaci bloklarindan birinin bayt cinsinden sayisal cikisini baglayin: AylikMobilGonderilenVeri, AylikMobilAlinanVeri, GunlukMobilGonderilenVeri, GunlukMobilAlinanVeri veya Wi-Fi sayaclari. SonAgOlcumZamani zaman damgasidir; bunu bu bloga baglamayin.")
   public String VeriBicimlendir(long bayt) {
     if (bayt < 0) return "Bilinmiyor";
     if (bayt < 1024L) return bayt + " B";
@@ -3039,6 +3040,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // GENEL ARKA PLAN GOREV MOTORU
   private static final String BG_PREFS = "haydutlar_bg_tasks";
+  private static final String SIMPLE_CLOCK_TASK_ID = "kodular_clock_timer";
+
+  @SimpleFunction(description = "Kodular Clock bileseninin TimerInterval degerini otomatik alarak bagimsiz Android arka plan zamanlayicisini baslatir. Button.Click olayindan bu blogu cagirip Clock1 bilesenini girise baglayin. gorevId, sure, tur veya JSON girmeniz gerekmez. Uygulama ekrandan ciktiginda servis calismayi surdurur; Android zorla durdurma ve pil/uretici kisitlamalari istisnadir. Bu blok Kodular Clock.Timer olayini uygulama kapaliyken calistirmaz; sayac ve ArkaPlanSaatTetiklendi olayi uygulama sureci erisilebilirken guncellenir.")
+  public void ClockArkaPlanGoreviniBaslat(Clock saat) {
+    try {
+      if (saat == null) throw new IllegalArgumentException("Clock bileseni baglanmamis. Button.Click blogundan Clock1 bilesenini girise baglayin.");
+      int interval = saat.TimerInterval();
+      if (interval < 1000 || interval > 86400000)
+        throw new IllegalArgumentException("Clock.TimerInterval 1000 ile 86400000 milisaniye arasinda olmali.");
+      ArkaPlanGoreviniBaslat(SIMPLE_CLOCK_TASK_ID, interval, "clock", "{}");
+    } catch (Exception e) {
+      ArkaPlanGorevBaslatmaSonucu(SIMPLE_CLOCK_TASK_ID, false, e.getMessage() == null ? e.toString() : e.getMessage());
+    }
+  }
+
+  @SimpleFunction(description = "ClockArkaPlanGoreviniBaslat bloguyla baslatilan bagimsiz Clock zamanlayicisini durdurur. Giris gerekmez; diger arka plan gorevlerine dokunmaz.")
+  public void ClockArkaPlanGoreviniDurdur() {
+    ArkaPlanGoreviniDurdur(SIMPLE_CLOCK_TASK_ID);
+  }
+
+  @SimpleFunction(description = "Basit Clock arka plan zamanlayicisinin durumunu JSON olarak verir. running, tickCount, lastTickMs ve lastError alanlarini kontrol edin.")
+  public String ClockArkaPlanGorevDurumunuGetir() {
+    return ArkaPlanGorevDurumunuGetir(SIMPLE_CLOCK_TASK_ID);
+  }
+
+  @SimpleEvent(description = "Bagimsiz Clock zamanlayicisinin her basarili tetiklenmesinde bildirilir. Uygulama sureci tamamen kapatilmissa Kodular blok olayi calistirilamaz; servis sayaci kaydetmeye devam eder ve uygulama yeniden acildiginda ClockArkaPlanGorevDurumunuGetir ile sayac okunabilir.")
+  public void ArkaPlanSaatTetiklendi(String gorevId, long tetikSayisi, long zamanUnixMs) {
+    EventDispatcher.dispatchEvent(this, "ArkaPlanSaatTetiklendi", gorevId, tetikSayisi, zamanUnixMs);
+  }
   private static final String BG_ACTION_START = "com.haydutlar.chat.BG_TASK_START";
   private static final String BG_ACTION_STOP = "com.haydutlar.chat.BG_TASK_STOP";
   private static final String BG_ACTION_STOP_ALL = "com.haydutlar.chat.BG_TASK_STOP_ALL";
@@ -3047,7 +3077,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
   }
 
-  @SimpleFunction(description = "Arka plan gorevini baslatir. Sonuc ArkaPlanGorevBaslatmaSonucu olayindan bildirilir. Tur: clock veya https.")
+  @SimpleFunction(description = "Gelismis kullanim: gorev kimligi, aralik (ms), clock/https turu ve JSON ayarlarini elle vererek gorev baslatir. Kolay Clock kullanimi icin ClockArkaPlanGoreviniBaslat blogunu tercih edin. Ayni gorevId degerini durum sorgulama ve durdurma bloglarina aynen baglayin.")
   public void ArkaPlanGoreviniBaslat(String gorevId, int aralikMs, String gorevTuru, String ayarlarJSON) {
     String id = gorevId == null ? "" : gorevId.trim();
     String stateKey = id.length() == 0 ? "" : bgConfigKey(id);
@@ -3102,7 +3132,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "ArkaPlanGorevBaslatmaSonucu", gorevId, basarili, mesaj);
   }
 
-  @SimpleFunction(description = "Belirtilen arka plan gorevini durdurur.")
+  @SimpleFunction(description = "Gelismis baslatma blogunda kullandiginiz gorevId metnini aynen baglayarak o gorevi durdurur. Basit Clock gorevi icin girissiz ClockArkaPlanGoreviniDurdur blogunu kullanin.")
   public void ArkaPlanGoreviniDurdur(String gorevId) {
     if (gorevId == null || gorevId.trim().length() == 0) return;
     String key = bgConfigKey(gorevId.trim());
@@ -3126,7 +3156,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     catch (Exception ex) { android.util.Log.e("HaydutlarChat", "Arka plan gorevleri durdurulamadi", ex); }
   }
 
-  @SimpleFunction(description = "Bir arka plan gorevinin durumunu JSON olarak verir.")
+  @SimpleFunction(description = "Arka plan gorevinin durumunu JSON verir. Baslatma blogunun gorevId cikisini aynen bu girise baglayin; gorev kimligini degistirmeyin. Basit Clock gorevi icin ClockArkaPlanGorevDurumunuGetir blogu girissizdir.")
   public String ArkaPlanGorevDurumunuGetir(String gorevId) {
     try {
       if (gorevId == null) return "{}";
@@ -3374,6 +3404,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         p.edit().putLong("ticks_" + key, tick).putLong("lastTick_" + key, now)
             .putLong("lastAttempt_" + key, now).putString("result_" + key, "OK")
             .putString("error_" + key, "").apply();
+        final HaydutlarChat owner = etkinBilesen;
+        if (owner != null && "clock".equals(type)) {
+          final String eventId = id;
+          final long eventTick = tick;
+          final long eventTime = now;
+          try {
+            owner.form.runOnUiThread(new Runnable() {
+              @Override public void run() {
+                try { owner.ArkaPlanSaatTetiklendi(eventId, eventTick, eventTime); }
+                catch (Exception eventError) { android.util.Log.w("HaydutlarChat", "Clock arka plan olayi iletilemedi", eventError); }
+              }
+            });
+          } catch (Exception eventError) {
+            android.util.Log.w("HaydutlarChat", "Clock arka plan olayi kuyruga alinamadi", eventError);
+          }
+        }
       } catch (Exception e) {
         p.edit().putLong("lastAttempt_" + key, System.currentTimeMillis())
             .putLong("failureCount_" + key, p.getLong("failureCount_" + key, 0) + 1)
