@@ -30,7 +30,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final int KAMERA_KODU;
   private Uri bekleyenKameraUri;
   private final ArrayList<JSONObject> kameraListesi = new ArrayList<JSONObject>();
-  private boolean sonucBekleniyor = false;
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
@@ -55,6 +54,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Kamerayi acar. Her cekimden sonra ayni blogu yeniden cagirarak baska fotograf ekleyebilirsin. Cekimler onaylanana kadar liste halinde tutulur.")
   public void KamerayiBaslat() {
+    if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29 &&
+        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+      form.askPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE, new PermissionResultHandler() {
+        @Override public void HandlePermissionResponse(String permission, boolean granted) {
+          if (granted) kamerayiIzinSonrasiBaslat();
+          else ResimIslemHatasi("Fotografi ortak klasore kaydetmek icin depolama izni verilmedi.");
+        }
+      });
+      return;
+    }
+    kamerayiIzinSonrasiBaslat();
+  }
+
+  private void kamerayiIzinSonrasiBaslat() {
     try {
       Intent kamera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
       if (kamera.resolveActivity(context.getPackageManager()) == null) {
@@ -96,7 +109,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     kameraListesi.clear();
     bekleyenKameraUri = null;
-    sonucBekleniyor = false;
     KameraIslemiTamamlandi(0, "[]");
   }
 
@@ -179,8 +191,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } finally { c.close(); }
     }
     if (mime == null) mime = "image/*";
-    long simdi = System.currentTimeMillis();
-    if (tarih <= 0) tarih = simdi;
+    boolean tarihSaglayicidan = tarih > 0;
+    if (tarih <= 0) tarih = System.currentTimeMillis();
     j.put("uri", uri.toString());
     j.put("dosyaYolu", yol);
     j.put("dosyaAdi", ad);
@@ -189,7 +201,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     j.put("boyutKB", boyut >= 0 ? boyut / 1024.0 : -1);
     j.put("boyutMB", boyut >= 0 ? boyut / 1048576.0 : -1);
     j.put("tarihSaat", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date(tarih)));
-    j.put("tarihKaynak", tarih == simdi ? tarihKaynakNotu : "Medya saglayicisi");
+    j.put("tarihKaynak", tarihSaglayicidan ? "Medya saglayicisi" : tarihKaynakNotu);
     j.put("gpsEnlem", JSONObject.NULL);
     j.put("gpsBoylam", JSONObject.NULL);
     j.put("konumHaritaURL", "");
