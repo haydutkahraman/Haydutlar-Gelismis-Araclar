@@ -90,6 +90,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent {
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
   private static volatile HaydutlarChat etkinBilesen;
   private final android.os.Handler agOlayHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+  private android.net.ConnectivityManager agBaglantiYoneticisi;
+  private android.net.ConnectivityManager.NetworkCallback agAgCallback;
   private final Runnable agOlayDongusu = new Runnable() {
     @Override public void run() {
       if (etkinBilesen != HaydutlarChat.this) return;
@@ -109,12 +111,40 @@ public class HaydutlarChat extends AndroidNonvisibleComponent {
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     etkinBilesen = this;
     agGuncelle();
-    // Uygulama açıkken bağlantı değişikliklerini ve trafik artışlarını otomatik örnekle.
+    // Uygulama açıkken bağlantı değişikliklerini olayla, trafik artışlarını 15 saniyede bir otomatik örnekle.
     agOlayHandler.removeCallbacks(agOlayDongusu);
     agOlayHandler.postDelayed(agOlayDongusu, 15000L);
+    agAgDegisimiDinlemeyiBaslat();
     if (kayit.getBoolean("agTakibiEtkin", false)) {
       agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
       agZamanliIsiniPlanla(context);
+    }
+  }
+
+  private void agAgDegisimiDinlemeyiBaslat() {
+    try {
+      agBaglantiYoneticisi = (android.net.ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+      if (agBaglantiYoneticisi == null) return;
+      agAgCallback = new android.net.ConnectivityManager.NetworkCallback() {
+        private void olcumuKuyrugaAl() {
+          agOlayHandler.post(new Runnable() {
+            @Override public void run() { agGuncelle(context); }
+          });
+        }
+        @Override public void onAvailable(android.net.Network network) { olcumuKuyrugaAl(); }
+        @Override public void onLost(android.net.Network network) { olcumuKuyrugaAl(); }
+        @Override public void onCapabilitiesChanged(android.net.Network network, android.net.NetworkCapabilities capabilities) {
+          olcumuKuyrugaAl();
+        }
+      };
+      if (Build.VERSION.SDK_INT >= 24) {
+        agBaglantiYoneticisi.registerDefaultNetworkCallback(agAgCallback);
+      } else if (Build.VERSION.SDK_INT >= 21) {
+        agBaglantiYoneticisi.registerNetworkCallback(
+          new android.net.NetworkRequest.Builder().build(), agAgCallback);
+      }
+    } catch (Exception e) {
+      android.util.Log.w("HaydutlarChat", "Ağ değişikliği dinleyicisi açılamadı; 15 saniyelik ölçüm devam edecek.", e);
     }
   }
 
