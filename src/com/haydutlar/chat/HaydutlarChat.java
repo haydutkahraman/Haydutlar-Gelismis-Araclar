@@ -387,7 +387,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       else aralikMs = p.getInt("agTakipAraligiMs", 60000);
       aralikMs = Math.max(15000, Math.min(3600000, aralikMs));
       p.edit().putInt("agTakipAraligiMs", aralikMs).apply();
-      startForeground(BILDIRIM_ID, takipBildirimi());
+      if (Build.VERSION.SDK_INT >= 34) {
+        startForeground(BILDIRIM_ID, takipBildirimi(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+      } else {
+        startForeground(BILDIRIM_ID, takipBildirimi());
+      }
       calisiyor = true;
       handler.removeCallbacks(olcumDongusu);
       agGuncelle(getApplicationContext());
@@ -3183,7 +3187,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             .setContentText("Baslatilan gorevler calistiriliyor")
             .setOngoing(true).build();
       }
-      startForeground(NOTIFICATION_ID, n);
+      if (Build.VERSION.SDK_INT >= 34) {
+        startForeground(NOTIFICATION_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+      } else {
+        startForeground(NOTIFICATION_ID, n);
+      }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
