@@ -161,9 +161,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Haydutlar/Haydutlar Chat Sohbet/Cekilen Fotograflar");
       v.put(MediaStore.Images.Media.IS_PENDING, 1);
     } else {
-      File dir = new File(Environment.getExternalStorageDirectory(), "Haydutlar/Haydutlar Chat Sohbet/Cekilen Fotograflar");
+      java.io.File dir = new java.io.File(Environment.getExternalStorageDirectory(), "Haydutlar/Haydutlar Chat Sohbet/Cekilen Fotograflar");
       if (!dir.exists() && !dir.mkdirs()) throw new IOException("Fotograf klasoru olusturulamadi");
-      v.put(MediaStore.Images.Media.DATA, new File(dir, ad).getAbsolutePath());
+      v.put(MediaStore.Images.Media.DATA, new java.io.File(dir, ad).getAbsolutePath());
     }
     Uri u = context.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
     if (u == null) throw new IOException("Medya kaydi olusturulamadi");
