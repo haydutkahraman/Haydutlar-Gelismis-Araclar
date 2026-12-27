@@ -47,8 +47,8 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@Extension(description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari")
-@DesignerComponent(version = 6, description = "Haydutlar Sohbet icin gelismis ag, NFC, Keystore, yedekleme, dosya ve sistem araclari",
+@Extension(description = "Haydutlar Sohbet icin ag, Keystore, yerel yedekleme, dosya ve sistem araclari. Android 5.0+; Keystore tabanli AES ve otomatik sifreli yedekleme ozellikleri Android 6.0+ gerektirir.")
+@DesignerComponent(version = 6, description = "Haydutlar Sohbet icin ag, Keystore, yerel yedekleme, dosya ve sistem araclari. Android 5.0+; Keystore tabanli AES ve otomatik sifreli yedekleme ozellikleri Android 6.0+ gerektirir.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
@@ -228,7 +228,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       ayGiden, ayGelen, ayGiden + ayGelen, ayWifiGiden, ayWifiGelen, ayMobilGiden, ayMobilGelen,
       agOlcumBilgisi(context));
   }
-  @SimpleEvent(description = "Ag istatistiklerinin tamamini verir. Bayt degerleri VeriBicimlendir bloguna baglanabilir; toplam, Wi-Fi, mobil, gunluk ve aylik gonderim/alimi tek olayda sunulur.")
+  @SimpleEvent(description = "Bu uygulamanin UID ag trafigini verir; cihazdaki diger uygulamalar dahil degildir. Wi-Fi/mobil alt toplamlar yalnizca ard arda iki olcumde baglanti turu ayniysa siniflandirilir; aradaki gecisler toplamda kalir ancak alt kategoriye atanmaz. Android olcum araliklari nedeniyle degerler yaklasiktir.")
   public void AgIstatistikleriHazir(String baglantiTuru,
       long toplamDonemGonderilenBayt, long toplamDonemAlinanBayt, long toplamDonemTrafikBayt,
       long wifiGonderilenBayt, long wifiAlinanBayt, long mobilGonderilenBayt, long mobilAlinanBayt,
@@ -302,7 +302,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description = "Ag trafigini Android on plan hizmetiyle uygulama ekrani kapaliyken takip etmeye baslar. Aralik saniyedir.")
+  @SimpleFunction(description = "Uygulama ekrani kapaliyken ag trafigi sayacini on plan hizmeti ve periyodik sistem isiyle izlemeye calisir. Android pil ve arka plan kurallari olcumleri erteleyebilir; kesin zaman garantisi yoktur. Aralik saniyedir.")
   public void ArkaPlanAgTakibiniBaslat(int aralikSaniye) {
     int ms = Math.max(15, Math.min(3600, aralikSaniye)) * 1000;
     kayit.edit().putBoolean("agTakibiEtkin", true).putInt("agTakipAraligiMs", ms).apply();
@@ -1816,16 +1816,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean CihazSifrelemeAnahtariOlusturSonuc(){
     try{aesAnahtariOlustur(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
   }
-  @SimpleFunction(description="Bu cihaz icin yerel AES-256-GCM sifreleme anahtarini hazirlar; anahtar adini kullaniciya gostermez")
+  @SimpleFunction(description="Android 6.0+ cihazlarda bu cihaz icin yerel AES-256-GCM sifreleme anahtarini hazirlar; anahtar adini kullaniciya gostermez.")
   public void CihazSifrelemeAnahtariOlustur(){
     boolean sonuc=CihazSifrelemeAnahtariOlusturSonuc();
     IslemSonucu("CihazSifrelemeAnahtariOlustur",sonuc,sonuc?"Cihaz sifreleme anahtari hazir.":"Cihaz anahtari hazirlanamadi.");
   }
-  @SimpleFunction(description="Metni bu cihazin sifreleme anahtariyla AES-GCM kullanarak surumlu TXT paketine donusturur")
+  @SimpleFunction(description="Android 6.0+ cihazlarda metni bu cihazin Keystore AES-GCM anahtariyla surumlu TXT paketine donusturur.")
   public String CihazAnahtariylaSifrele(String metin){
     try{return aesSifrele(USER_AES_ALIAS,metin);}catch(Exception e){return "";}
   }
-  @SimpleFunction(description="TXT sifre paketini yalnizca ayni cihazdaki sifreleme anahtariyla acar")
+  @SimpleFunction(description="Android 6.0+ cihazlarda TXT sifre paketini yalnizca ayni cihazdaki Keystore anahtariyla acar.")
   public String CihazAnahtariylaSifreCoz(String sifreliMetin){
     try{return aesCoz(USER_AES_ALIAS,sifreliMetin);}catch(Exception e){return "";}
   }
@@ -2114,7 +2114,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek kurulumu basarisiz",e);return false;}
   }
-  @SimpleFunction(description="Otomatik TXT yedekleme icin en az 12 karakterli parola belirler. Parola cihazda Android Keystore ile korunur; olusturulan TXT dosyalari ayni parola ile baska cihazda da acilabilir.")
+  @SimpleFunction(description="Android 6.0+ cihazlarda otomatik TXT yedekleme icin en az 12 karakterli parola belirler. Parola cihazda Android Keystore ile korunur; olusturulan TXT dosyalari ayni parola ile baska cihazda da acilabilir.")
   public void OtomatikYedeklemeParolasiniAyarla(String parola){
     boolean sonuc=txtYedekParolasiniSakla(parola);
     IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
