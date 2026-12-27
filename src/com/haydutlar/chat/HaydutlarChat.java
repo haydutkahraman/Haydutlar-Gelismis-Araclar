@@ -2145,8 +2145,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!hedef.renameTo(backup))throw new IOException("Mevcut dosya yedeklenemedi");
       }
       if(!temp.renameTo(hedef)){
-        if(backup!=null&&backup.exists())backup.renameTo(hedef);
-        throw new IOException("Yeni dosya atomik olarak yerlestirilemedi");
+        if(backup!=null&&backup.exists()&&!backup.renameTo(hedef))
+          throw new IOException("Yeni dosya yerlestirilemedi; eski dosya kurtarma kopyasi korunuyor: "+backup.getAbsolutePath());
+        throw new IOException("Yeni dosya atomik olarak yerlestirilemedi; eski dosya geri alindi");
       }
       if(backup!=null)backup.delete();
     }finally{if(temp.exists())temp.delete();}
@@ -2327,13 +2328,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(int off=0;off<all.length;off+=chunk){byte[] part=Arrays.copyOfRange(all,off,Math.min(all.length,off+chunk));
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,hash+".chunk");
       if(!f.isFile()){String enc=autoCrypto(c,android.util.Base64.encodeToString(part,2),true);
-        FileOutputStream out=new FileOutputStream(f);try{out.write(enc.getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}}
+        dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));}
       refs.put(hash);Arrays.fill(part,(byte)0);
     }
     JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
     m.put("chunkSize",chunk);m.put("totalBytes",all.length);m.put("chunkCount",refs.length());m.put("chunks",refs);
-    File outFile=new File(dir,"otomatik_artimli_"+System.currentTimeMillis()+".hca");FileOutputStream out=new FileOutputStream(outFile);
-    try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return outFile.getAbsolutePath();
+    File outFile=new File(dir,"otomatik_artimli_"+System.currentTimeMillis()+".hca");dosyayiAtomikYaz(outFile,m.toString().getBytes("UTF-8"));return outFile.getAbsolutePath();
   }
 
   // UYGULAMA OZELI DOSYA SISTEMI: yalnizca filesDir altinda erisim.
@@ -2371,7 +2371,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!f.renameTo(backup))return false;
       }
       if(!temp.renameTo(f)){
-        if(backup!=null&&backup.exists())backup.renameTo(f);
+        if(backup!=null&&backup.exists()&&!backup.renameTo(f))
+          android.util.Log.e("HaydutlarChat","Dosya yazma basarisiz; eski dosya kurtarma kopyasi korunuyor: "+backup.getAbsolutePath());
         return false;
       }
       if(backup!=null)backup.delete();
@@ -2971,14 +2972,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));}catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
+    byte[] veri=null;
     try {
       File src=new File(kaynakYolu),dst=new File(hedefYol);
       if(!src.isFile() || src.length()>TXT_YEDEK_MAKS_DOSYA_BAYT || src.getCanonicalPath().equals(dst.getCanonicalPath())) return false;
-      File parent=dst.getParentFile(); if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
-      InputStream in=new FileInputStream(src); OutputStream out=new FileOutputStream(dst);
-      try{kopyalaSinirli(in,out,TXT_YEDEK_MAKS_DOSYA_BAYT);out.flush();}finally{in.close();out.close();}
+      ByteArrayOutputStream buf=new ByteArrayOutputStream();
+      InputStream in=new FileInputStream(src);
+      try{kopyalaSinirli(in,buf,TXT_YEDEK_MAKS_DOSYA_BAYT);}finally{in.close();}
+      veri=buf.toByteArray();
+      dosyayiAtomikYaz(dst,veri);
       return true;
-    }catch(Exception e){return false;}
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek disari aktarilamadi",e);return false;}
+    finally{if(veri!=null)Arrays.fill(veri,(byte)0);}
   }
 
   @SimpleFunction(description="Uygulama ozelindeki sifreli TXT yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir")
