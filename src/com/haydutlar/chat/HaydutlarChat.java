@@ -24,6 +24,7 @@ import java.util.*;
 @DesignerComponent(version = 1, description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera", category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION")
+// Android 5.0 (API 21) ve sonrasi icin ortak secici/kamera bileseni.
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
   private final Context context;
   private final int SECIM_KODU;
