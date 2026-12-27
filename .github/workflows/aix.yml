@@ -44,8 +44,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=133: raise SystemExit(f"Kaynakta 133 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=19: raise SystemExit(f"Kaynakta 19 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=135: raise SystemExit(f"Kaynakta 135 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -85,6 +85,12 @@ jobs:
               if missing_folder: raise SystemExit("Haydutlar Chat ortak klasor sistemi eksik: "+", ".join(sorted(missing_folder)))
               for marker in ["ACTION_OPEN_DOCUMENT_TREE","Haydutlar Yedekleme","İndirilen Dosyalar","Otomatik Yedekler","Arşivler","Diğer Dosyalar","haydutlarDosyaOlustur"]:
                   if marker not in source: raise SystemExit("Android klasor yonetimi eksik: "+marker)
+              required_text_transfer=["FirebaseVerisiniMetinOlarakGetir","FirebaseVerisiniMetinOlarakGonder"]
+              missing_transfer=set(required_text_transfer)-all_methods
+              if missing_transfer: raise SystemExit("Firebase metin aktarim bloklari eksik: "+", ".join(sorted(missing_transfer)))
+              if "FirebaseMetinAktarimSonucu" not in all_events: raise SystemExit("Firebase metin aktarim sonucu olayi eksik")
+              for marker in ["HAYDUTLAR-TEXT-1","firebaseMetinBelgesiniCoz","firebaseWireDegeriniHazirla","firebaseGelenVerisiniMetneCevir"]:
+                  if marker not in source: raise SystemExit("Tur-korumali TXT veri donusumu eksik: "+marker)
               required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeDogrula","OtomatikYedeklemeGecmisiGetir"]
               missing_txt=set(required_txt_backup)-all_methods
               if missing_txt: raise SystemExit("TXT yedekleme bloklari eksik: "+", ".join(sorted(missing_txt)))
@@ -126,7 +132,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 130 fonksiyon ve 19 olay iceriyor; parola korumali tasinabilir TXT yedekleme sistemi eklendi; ag istatistikleri tek tetikleyici ve tum degerleri veren tek sonuc olayinda birlestirildi; URL/dosya adi uzantisina gore mesaj siniflandirici eklendi; eski bildirim bloklari kaldirildi; ag takibi, otomatik yedekleme, dosya aktarimi, hava efektleri ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 135 fonksiyon ve 20 olay iceriyor; Firebase veri al/gonder islemleri tur-korumali TXT metin belgesiyle sunuluyor; parola korumali tasinabilir TXT yedekleme sistemi eklendi; ag istatistikleri tek tetikleyici ve tum degerleri veren tek sonuc olayinda birlestirildi; URL/dosya adi uzantisina gore mesaj siniflandirici eklendi; eski bildirim bloklari kaldirildi; ag takibi, otomatik yedekleme, dosya aktarimi, hava efektleri ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
