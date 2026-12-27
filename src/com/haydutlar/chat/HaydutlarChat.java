@@ -2422,47 +2422,45 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return new String(gunzipBytes(android.util.Base64.decode(base64,android.util.Base64.DEFAULT),64L*1024L*1024L),"UTF-8");}
     catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Iki .hca yedegini SHA-256 ve icerik uzunluguna gore karsilastirip JSON sonuc verir")
+  @SimpleFunction(description="Iki sifreli TXT yedegini yerel yedekleme parolasi ile acar ve icerik SHA-256 ozetlerini karsilastirir; JSON kullanmaz.")
   public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
-    try {
-      JSONObject a=new JSONObject(dosyaOkuSinirli(new File(ilkDosya),70L*1024L*1024L));
-      JSONObject b=new JSONObject(dosyaOkuSinirli(new File(ikinciDosya),70L*1024L*1024L));
-      String pa=a.optString("payload",a.toString()),pb=b.optString("payload",b.toString());
-      JSONObject out=new JSONObject(); out.put("ayni",pa.equals(pb)); out.put("ilkZaman",a.optLong("timestamp",0));
-      out.put("ikinciZaman",b.optLong("timestamp",0)); out.put("ilkSifreliBayt",new File(ilkDosya).length()); out.put("ikinciSifreliBayt",new File(ikinciDosya).length());
-      out.put("ilkSurum",a.optInt("version",-1)); out.put("ikinciSurum",b.optInt("version",-1)); return out.toString();
-    }catch(Exception e){return "{\"hata\":\"Yedek okunamadi veya uyumsuz\"}";}
+    try{
+      String parola=txtYedekParolasiniGetir(context);
+      String a=txtYedekCoz(context,ilkDosya,parola),b=txtYedekCoz(context,ikinciDosya,parola);
+      String ha=hexDizisi(MessageDigest.getInstance("SHA-256").digest(a.getBytes("UTF-8")));
+      String hb=hexDizisi(MessageDigest.getInstance("SHA-256").digest(b.getBytes("UTF-8")));
+      return "AYNI_ICERIK="+String.valueOf(ha.equals(hb))+"\\nILK_SHA256="+ha+"\\nIKINCI_SHA256="+hb+
+        "\\nILK_SIFRELI_BOYUT="+new File(ilkDosya).length()+"\\nIKINCI_SIFRELI_BOYUT="+new File(ikinciDosya).length();
+    }catch(Exception e){return "BASARILI=false\\nHATA=Yedek okunamadi, parola yanlis veya dosya bozuk";}
   }
-  @SimpleFunction(description="Geri yukleme onizlemesi icin .hca dosyasinin surum, zaman, boyut ve icerik turu bilgilerini verir; veriyi geri yuklemez")
+  @SimpleFunction(description="Sifreli TXT yedeginin surum, olusturulma zamani ve boyut bilgilerini duz metin olarak verir; icerigi geri yuklemez.")
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
-    try {
-      JSONObject file=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
-      String fmt=file.optString("format");String plain;
-      if("HAYDUTLAR-AUTO-1".equals(fmt))plain=aesCoz(AUTO_BACKUP_ALIAS,file.getString("payload"));
-      else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))plain=OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu);
-      else return "{\"gecerli\":false}";
-      JSONObject out=new JSONObject(); out.put("gecerli",true); out.put("surum",file.optInt("version",-1));
-      out.put("zaman",file.optLong("timestamp",0)); out.put("sifreliBoyut",new File(dosyaYolu).length());
-      out.put("icerikKarakter",plain.length()); out.put("jsonMu",isJsonMetin(plain)); return out.toString();
-    }catch(Exception e){return "{\"gecerli\":false,\"hata\":\"Parola/anahtar veya dosya dogrulamasi basarisiz\"}";}
+    try{
+      String parola=txtYedekParolasiniGetir(context);
+      String plain=txtYedekCoz(context,dosyaYolu,parola);
+      String raw=dosyaOkuSinirli(new File(dosyaYolu),TXT_YEDEK_MAKS_DOSYA_BAYT);
+      String created=txtAlan(raw.split("\\n"),"CREATED=");
+      return "GECERLI=true\\nFORMAT=HAYDUTLAR-TXT-BACKUP-1\\nSURUM=1\\nOLUSTURULMA="+created+
+        "\\nSIFRELI_BOYUT="+new File(dosyaYolu).length()+"\\nACILMIS_KARAKTER="+plain.length();
+    }catch(Exception e){return "GECERLI=false\\nHATA=Parola yanlis, dosya bozuk veya format desteklenmiyor";}
   }
   private static boolean isJsonMetin(String s){try{new JSONObject(s);return true;}catch(Exception e){try{new JSONArray(s);return true;}catch(Exception x){return false;}}}
-  @SimpleFunction(description="Dogrulanmis .hca yedek icerigini geri yukleme onizlemesinden sonra metin olarak verir; uygulama veritabanina otomatik yazmaz")
+  @SimpleFunction(description="Yerel parola ile dogrulanmis TXT yedeginin acilmis veri metnini verir; veriyi otomatik olarak baska bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
-    return OtomatikYedeklemeIceriginiGetir(dosyaYolu);
+    try{return txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context));}catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
     try {
       File src=new File(kaynakYolu),dst=new File(hedefYol);
-      if(!src.isFile() || src.length()>70L*1024L*1024L || src.getCanonicalPath().equals(dst.getCanonicalPath())) return false;
+      if(!src.isFile() || src.length()>TXT_YEDEK_MAKS_DOSYA_BAYT || src.getCanonicalPath().equals(dst.getCanonicalPath())) return false;
       File parent=dst.getParentFile(); if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
       InputStream in=new FileInputStream(src); OutputStream out=new FileOutputStream(dst);
-      try{kopyalaSinirli(in,out,70L*1024L*1024L);out.flush();}finally{in.close();out.close();}
+      try{kopyalaSinirli(in,out,TXT_YEDEK_MAKS_DOSYA_BAYT);out.flush();}finally{in.close();out.close();}
       return true;
     }catch(Exception e){return false;}
   }
 
-  @SimpleFunction(description="Uygulama ozelindeki .hca yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir")
+  @SimpleFunction(description="Uygulama ozelindeki sifreli TXT yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir")
   public void OtomatikYedegiDisariAktar(String kaynakYolu,String hedefYol) {
     boolean sonuc = OtomatikYedegiDisariAktarSonuc(kaynakYolu, hedefYol);
     IslemSonucu("OtomatikYedegiDisariAktar", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
