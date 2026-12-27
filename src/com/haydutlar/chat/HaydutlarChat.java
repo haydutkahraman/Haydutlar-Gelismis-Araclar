@@ -2958,7 +2958,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static byte[] parolaKdfSha256(String parola,byte[] salt,int iterations,int bits)throws Exception{
     char[] chars=parola.toCharArray();PBEKeySpec spec=new PBEKeySpec(chars,salt,iterations,bits);
     try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
-    finally{spec.clearPassword();Arrays.fill(chars,'\\0');}
+    finally{spec.clearPassword();Arrays.fill(chars,'\0');}
   }
 
   private boolean OtomatikYedeklemeParolaylaKilitleSonuc(String kaynakYolu,String hedefYolu,String parola){
