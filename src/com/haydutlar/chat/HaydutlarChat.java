@@ -178,7 +178,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
       .putLong("gelen", kayit.getLong("gelen", 0) + deltaRx)
       .putLong("sonTx", tx).putLong("sonRx", rx)
-      .putLong("sonOlcumZamani", System.currentTimeMillis())
+      .putString("sonOlcumTarihSaat", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()))
       .putString("sonBaglantiTuru", tur)
       .putString("agGun", gun).putString("agAy", ay)
       .putString("sonAgGun", gun).putString("sonAgAy", ay)
@@ -243,8 +243,50 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public long AylikMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("ayMobilGiden", 0); }
   @SimpleFunction(description = "Aylik mobil veri alim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (B cikisi -> A girisi).")
   public long AylikMobilAlinanVeri() { agGuncelle(); return kayit.getLong("ayMobilGelen", 0); }
-  @SimpleFunction(description = "Son ag sayaci olcum zamanini Unix milisaniye olarak verir. Bu bayt miktari degildir; VeriBicimlendir bloguna baglamayin. Tarih-saat gostermek icin Unix zaman damgasi donusturme bloklarina baglayin.")
-  public long SonAgOlcumZamani() { return kayit.getLong("sonOlcumZamani", 0); }
+  @SimpleFunction(description = "Son ag olcum saatini, son islemi ve olcumden beri gecen sureyi normal metin olarak verir.")
+  public String SonAgOlcumZamani() { return agOlcumBilgisi(context); }
+  // Ag olcum zamani cihaz yerel tarih-saat metni olarak saklanir.
+  private static Date agOlcumTarihiniCoz(String tarihSaat) {
+    if (tarihSaat == null || tarihSaat.trim().length() == 0) return null;
+    try {
+      java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT);
+      f.setLenient(false);
+      return f.parse(tarihSaat.trim());
+    } catch (Exception e) { return null; }
+  }
+
+  private static String agOlcumTarihSaatiniGetir(Context context) {
+    SharedPreferences p = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
+    String kayitli = p.getString("sonOlcumTarihSaat", "");
+    if (kayitli.length() > 0 && agOlcumTarihiniCoz(kayitli) != null) return kayitli;
+    long eski = p.getLong("sonOlcumZamani", 0L);
+    if (eski <= 0L) return "";
+    String yeni = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new Date(eski));
+    p.edit().putString("sonOlcumTarihSaat", yeni).remove("sonOlcumZamani").apply();
+    return yeni;
+  }
+
+  private static String agOlcumSaatiniGetir(Context context) {
+    Date d = agOlcumTarihiniCoz(agOlcumTarihSaatiniGetir(context));
+    return d == null ? "" : new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(d);
+  }
+
+  private static String agOlcumGecenSureyiGetir(Context context) {
+    Date d = agOlcumTarihiniCoz(agOlcumTarihSaatiniGetir(context));
+    if (d == null) return "Olcum bilgisi yok";
+    long dakika = Math.max(0L, (System.currentTimeMillis() - d.getTime()) / 60000L);
+    long saat = dakika / 60L, kalan = dakika % 60L;
+    if (saat == 0L && kalan == 0L) return "1 dakikadan az";
+    if (saat == 0L) return kalan + " dakika";
+    return saat + " saat" + (kalan > 0L ? " " + kalan + " dakika" : "");
+  }
+
+  private static String agOlcumBilgisi(Context context) {
+    String saat = agOlcumSaatiniGetir(context);
+    if (saat.length() == 0) return "Henuz ag olcumu yapilmadi";
+    return "Son ag olcumu: " + saat + " | Gecen sure: " + agOlcumGecenSureyiGetir(context) + " | Son islem: Ag sayaclari guncellendi";
+  }
+
   @SimpleFunction(description = "Ag istatistiklerini Firebase veya baska veri tabanina kaydetmek icin JSON metni verir")
   public String AgIstatistikleriniJSON() {
     agGuncelle();
@@ -270,7 +312,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       j.put("aylikMobilGidenBayt", kayit.getLong("ayMobilGiden", 0));
       j.put("aylikMobilAlinanBayt", kayit.getLong("ayMobilGelen", 0));
       j.put("sonBaglantiTuru", kayit.getString("sonBaglantiTuru", "bilinmiyor"));
-      j.put("sonOlcumZamani", kayit.getLong("sonOlcumZamani", 0));
+      j.put("sonOlcumZamani", agOlcumBilgisi(context));
+       j.put("sonOlcumSaati", agOlcumSaatiniGetir(context));
+       j.put("sonOlcumGecenSure", agOlcumGecenSureyiGetir(context));
+       j.put("sonOlcumIslemi", "Ag sayaclari guncellendi");
       j.put("olcumKapsami", "uygulama_UID_toplam_trafigi");
       j.put("wifiMobilDagilimi", "aktif_baglanti_turune_gore_tahmini");
       j.put("donemSayaciNotu", "Olcum araligi gun veya ay sinirini asarsa ara donem trafigi yeni doneme eklenmez; gunluk ve aylik degerler ornekleme sirasina baglidir.");
@@ -816,16 +861,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     final long boyutSon = boyut;
     final String boyutMetni = boyut < 0 ? "Bilinmiyor" : VeriBicimlendir(boyut);
-    final long tarihSon = tarih;
+    final String tarihSaatSon = tarih > 0 ? new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new Date(tarih)) : "Bilinmiyor";
     final String kaynakSon = kaynak;
     form.runOnUiThread(new Runnable() { public void run() {
-      ResimBilgisi(yol, boyutSon, boyutMetni, tarihSon, kaynakSon);
+      ResimBilgisi(yol, boyutSon, boyutMetni, tarihSaatSon, kaynakSon);
     }});
   }
 
-  @SimpleEvent(description = "Secilen resmin dosya boyutu ve mevcut belge tarih bilgisini verir; cekim tarihi garanti edilmez")
-  public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, long tarihUnixMs, String tarihKaynagi) {
-    EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihUnixMs, tarihKaynagi);
+  @SimpleEvent(description = "Secilen resmin dosya boyutunu ve belge/kopyalama tarihinden elde edilen yerel saat bilgisini HH:mm metniyle verir; cekim saati garanti edilmez")
+  public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi) {
+    EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihSaat, tarihKaynagi);
   }
 
   @SimpleFunction(description = "En az ve en cok dahil rastgele tam sayi")
@@ -2118,72 +2163,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description="Uygulama tema tercihi degistirildiginde sonucunu bildirir")
   public void TemaTercihiDegisti(String tema,boolean basarili,String mesaj) {
     EventDispatcher.dispatchEvent(this,"TemaTercihiDegisti",tema,basarili,mesaj);
-  }
-
-
-  // BAGIMSIZ UNIX ZAMAN DAMGASI DONUSTURME MODULU.
-  // Mevcut Sure* ve IkiMesaj* bloklarina dokunmaz; farkli adlarla sunulur.
-  @SimpleFunction(description="Unix zaman damgasini milisaniye cinsinden verir; negatif veya gecersiz degerde -1")
-  public long UnixZamanDamgasiniMilisaniyeYap(String zamanDamgasi, boolean saniyeMi) {
-    try {
-      if (zamanDamgasi == null || !zamanDamgasi.trim().matches("-?[0-9]{1,19}")) return -1L;
-      long v = Long.parseLong(zamanDamgasi.trim());
-      if (saniyeMi) {
-        if (v > Long.MAX_VALUE / 1000L || v < Long.MIN_VALUE / 1000L) return -1L;
-        v *= 1000L;
-      }
-      return v;
-    } catch (Exception e) { return -1L; }
-  }
-
-  @SimpleFunction(description="Unix zaman damgasini belirtilen saat diliminde tarih-saat metnine cevirir. Birim saniye veya milisaniye")
-  public String UnixZamanDamgasiniTarihSaatYap(String zamanDamgasi, boolean saniyeMi, String saatDilimi, String desen) {
-    try {
-      long ms = UnixZamanDamgasiniMilisaniyeYap(zamanDamgasi, saniyeMi);
-      if (ms == -1L) return "";
-      TimeZone tz = (saatDilimi == null || saatDilimi.trim().length() == 0)
-          ? TimeZone.getDefault() : TimeZone.getTimeZone(saatDilimi.trim());
-      if (saatDilimi != null && saatDilimi.trim().length() > 0 &&
-          "GMT".equals(tz.getID()) && !"GMT".equalsIgnoreCase(saatDilimi.trim()) &&
-          !"UTC".equalsIgnoreCase(saatDilimi.trim())) return "";
-      String pattern = (desen == null || desen.trim().length() == 0) ? "yyyy-MM-dd HH:mm:ss" : desen.trim();
-      java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat(pattern, Locale.ROOT);
-      sdf.setLenient(false); sdf.setTimeZone(tz);
-      return sdf.format(new Date(ms));
-    } catch (Exception e) { return ""; }
-  }
-
-  @SimpleFunction(description="Tarih-saat metnini Unix zaman damgasina cevirir. SaniyeMi true ise saniye, false ise milisaniye dondurur")
-  public long TarihSaattenUnixZamanDamgasiYap(String tarihSaat, String desen, String saatDilimi, boolean saniyeMi) {
-    try {
-      if (tarihSaat == null || tarihSaat.trim().length() == 0) return -1L;
-      String pattern = (desen == null || desen.trim().length() == 0) ? "yyyy-MM-dd HH:mm:ss" : desen.trim();
-      TimeZone tz = (saatDilimi == null || saatDilimi.trim().length() == 0)
-          ? TimeZone.getDefault() : TimeZone.getTimeZone(saatDilimi.trim());
-      if (saatDilimi != null && saatDilimi.trim().length() > 0 &&
-          "GMT".equals(tz.getID()) && !"GMT".equalsIgnoreCase(saatDilimi.trim()) &&
-          !"UTC".equalsIgnoreCase(saatDilimi.trim())) return -1L;
-      java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat(pattern, Locale.ROOT);
-      sdf.setLenient(false); sdf.setTimeZone(tz);
-      java.text.ParsePosition pp = new java.text.ParsePosition(0);
-      Date d = sdf.parse(tarihSaat.trim(), pp);
-      if (d == null || pp.getIndex() != tarihSaat.trim().length()) return -1L;
-      long ms = d.getTime();
-      return saniyeMi ? Math.floorDiv(ms, 1000L) : ms;
-    } catch (Exception e) { return -1L; }
-  }
-
-  @SimpleFunction(description="Cihazda tanimli saat dilimi kimligini verir; ornek Europe/Istanbul")
-  public String VarsayilanSaatDiliminiGetir() {
-    try { return TimeZone.getDefault().getID(); } catch (Exception e) { return "UTC"; }
-  }
-
-  @SimpleFunction(description="Verilen saat dilimi kimliginin desteklenip desteklenmedigini kontrol eder")
-  public boolean SaatDilimiGecerliMi(String saatDilimi) {
-    if (saatDilimi == null || saatDilimi.trim().length() == 0) return false;
-    String id = saatDilimi.trim();
-    for (String mevcut : TimeZone.getAvailableIDs()) if (mevcut.equals(id)) return true;
-    return "UTC".equalsIgnoreCase(id) || "GMT".equalsIgnoreCase(id);
   }
 
 
