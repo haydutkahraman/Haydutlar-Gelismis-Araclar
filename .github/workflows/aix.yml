@@ -34,9 +34,8 @@ jobs:
               if bad: raise SystemExit("Bozuk AIX: "+bad)
               root="com.haydutlar.chat/"
               components=json.loads(z.read(root+"components.json"))
-              print("COMPONENT_METADATA_DEBUG:",json.dumps(components,ensure_ascii=False))
-              comp=next((c for c in components if len(c.get("methods", []))>=170),None)
-              if comp is None: raise SystemExit("HaydutlarChat bileseninin eski bloklari bulunamadi")
+              comp=next((c for c in components if c.get("type")=="com.haydutlar.chat.HaydutlarChat" or c.get("name")=="HaydutlarChat"),None)
+              if comp is None: raise SystemExit("HaydutlarChat bileseni components.json icinde bulunamadi")
               methods=comp.get("methods", [])
               events=comp.get("events", [])
               source=pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
