@@ -3017,4 +3017,325 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description="Yerel hava efekti secimi degistiginde tetiklenir.")
   public void HavaEfektiDegisti(String kosul){EventDispatcher.dispatchEvent(this,"HavaEfektiDegisti",kosul);}
 
+
+
+  // GENEL ARKA PLAN GOREV MOTORU
+  private static final String BG_PREFS = "haydutlar_bg_tasks";
+  private static final String BG_ACTION_START = "com.haydutlar.chat.BG_TASK_START";
+  private static final String BG_ACTION_STOP = "com.haydutlar.chat.BG_TASK_STOP";
+  private static final String BG_ACTION_STOP_ALL = "com.haydutlar.chat.BG_TASK_STOP_ALL";
+
+  private String bgConfigKey(String id) {
+    return "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  @SimpleFunction(description = "Desteklenen bir arka plan gorevini baslatir. Tur: clock veya https. HTTPS ayarlari JSON olarak verilir.")
+  public boolean ArkaPlanGoreviniBaslat(String gorevId, int aralikMs, String gorevTuru, String ayarlarJSON) {
+    try {
+      if (gorevId == null || gorevId.trim().length() == 0 || gorevId.length() > 64) return false;
+      final String id = gorevId.trim();
+      final String tur = gorevTuru == null ? "" : gorevTuru.trim().toLowerCase(Locale.ROOT);
+      if (!"clock".equals(tur) && !"https".equals(tur)) return false;
+      final int interval = Math.max(1000, Math.min(86400000, aralikMs));
+      JSONObject settings = (ayarlarJSON == null || ayarlarJSON.trim().length() == 0)
+          ? new JSONObject() : new JSONObject(ayarlarJSON);
+      if ("https".equals(tur)) {
+        String url = settings.optString("url", "");
+        if (!url.startsWith("https://")) return false;
+        String method = settings.optString("method", "POST").toUpperCase(Locale.ROOT);
+        if (!("GET".equals(method) || "POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method))) return false;
+      }
+      JSONObject config = new JSONObject();
+      config.put("id", id);
+      config.put("type", tur);
+      config.put("intervalMs", interval);
+      config.put("settings", settings);
+      SharedPreferences p = context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+      p.edit().putString(bgConfigKey(id), config.toString()).putBoolean("running_" + bgConfigKey(id), true)
+          .putLong("started_" + bgConfigKey(id), System.currentTimeMillis()).apply();
+      Intent i = new Intent(context, ArkaPlanGorevServisi.class);
+      i.setAction(BG_ACTION_START);
+      i.putExtra("config", config.toString());
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i); else context.startService(i);
+      return true;
+    } catch (Exception e) {
+      android.util.Log.e("HaydutlarChat", "Arka plan gorevi baslatilamadi", e);
+      return false;
+    }
+  }
+
+  @SimpleFunction(description = "Belirtilen arka plan gorevini durdurur.")
+  public void ArkaPlanGoreviniDurdur(String gorevId) {
+    if (gorevId == null || gorevId.trim().length() == 0) return;
+    String key = bgConfigKey(gorevId.trim());
+    context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE).edit().putBoolean("running_" + key, false).apply();
+    Intent i = new Intent(context, ArkaPlanGorevServisi.class);
+    i.setAction(BG_ACTION_STOP);
+    i.putExtra("id", gorevId.trim());
+    try { if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i); else context.startService(i); }
+    catch (Exception e) { android.util.Log.e("HaydutlarChat", "Arka plan gorevi durdurulamadi", e); }
+  }
+
+  @SimpleFunction(description = "Kayitli tum arka plan gorevlerini durdurur.")
+  public void TumArkaPlanGorevleriniDurdur() {
+    SharedPreferences p = context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+    SharedPreferences.Editor e = p.edit();
+    for (String key : p.getAll().keySet()) if (key.startsWith("running_cfg_")) e.putBoolean(key, false);
+    e.apply();
+    Intent i = new Intent(context, ArkaPlanGorevServisi.class);
+    i.setAction(BG_ACTION_STOP_ALL);
+    try { if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i); else context.startService(i); }
+    catch (Exception ex) { android.util.Log.e("HaydutlarChat", "Arka plan gorevleri durdurulamadi", ex); }
+  }
+
+  @SimpleFunction(description = "Bir arka plan gorevinin durumunu JSON olarak verir.")
+  public String ArkaPlanGorevDurumunuGetir(String gorevId) {
+    try {
+      if (gorevId == null) return "{}";
+      String key = bgConfigKey(gorevId.trim());
+      SharedPreferences p = context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+      JSONObject out = new JSONObject();
+      out.put("id", gorevId);
+      out.put("running", p.getBoolean("running_" + key, false));
+      out.put("tickCount", p.getLong("ticks_" + key, 0));
+      out.put("lastTickMs", p.getLong("lastTick_" + key, 0));
+      out.put("lastResult", p.getString("result_" + key, ""));
+      out.put("lastError", p.getString("error_" + key, ""));
+      out.put("intervalMs", p.getInt("interval_" + key, 0));
+      return out.toString();
+    } catch (Exception e) { return "{}"; }
+  }
+
+  @SimpleFunction(description = "Kayitli arka plan gorevlerini ve durumlarini JSON dizisi olarak verir.")
+  public String ArkaPlanGorevleriniGetir() {
+    try {
+      SharedPreferences p = context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+      JSONArray list = new JSONArray();
+      for (String key : p.getAll().keySet()) {
+        if (!key.startsWith("cfg_")) continue;
+        String raw = p.getString(key, "");
+        if (raw.length() == 0) continue;
+        JSONObject cfg = new JSONObject(raw);
+        String id = cfg.optString("id", "");
+        String stateKey = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        JSONObject item = new JSONObject();
+        item.put("id", id);
+        item.put("type", cfg.optString("type", ""));
+        item.put("intervalMs", cfg.optInt("intervalMs", 0));
+        item.put("running", p.getBoolean("running_" + stateKey, false));
+        item.put("tickCount", p.getLong("ticks_" + stateKey, 0));
+        item.put("lastTickMs", p.getLong("lastTick_" + stateKey, 0));
+        item.put("lastResult", p.getString("result_" + stateKey, ""));
+        item.put("lastError", p.getString("error_" + stateKey, ""));
+        list.put(item);
+      }
+      return list.toString();
+    } catch (Exception e) { return "[]"; }
+  }
+
+  @SimpleFunction(description = "Arka plan motorunun destekledigi gorev turlerini JSON olarak verir: clock ve https.")
+  public String ArkaPlanGorevTurleriniGetir() {
+    return "[{\"type\":\"clock\",\"description\":\"Zamanlayici vurus sayaci ve Unix milisaniye kaydi\"},{\"type\":\"https\",\"description\":\"HTTPS GET/POST/PUT/DELETE istegi; Firebase Realtime Database REST endpoint'i dahil\"}]";
+  }
+
+  public static class ArkaPlanGorevServisi extends Service {
+    private static final int NOTIFICATION_ID = 74110;
+    private static final String CHANNEL_ID = "haydutlar_background_tasks";
+    private final java.util.concurrent.ScheduledExecutorService executor =
+        java.util.concurrent.Executors.newScheduledThreadPool(2);
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ScheduledFuture<?>> jobs =
+        new java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ScheduledFuture<?>>();
+
+    @Override public void onCreate() {
+      super.onCreate();
+      if (Build.VERSION.SDK_INT >= 26) {
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Arka plan gorevleri", NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription("Kullanicinin baslattigi arka plan gorevlerinin calisma durumu");
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.createNotificationChannel(channel);
+      }
+    }
+
+    private void foreground() {
+      Notification n;
+      if (Build.VERSION.SDK_INT >= 26) {
+        n = new Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("Arka plan gorevleri etkin")
+            .setContentText("Baslatilan gorevler calistiriliyor")
+            .setOngoing(true).build();
+      } else {
+        n = new Notification.Builder(this)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("Arka plan gorevleri etkin")
+            .setContentText("Baslatilan gorevler calistiriliyor")
+            .setOngoing(true).build();
+      }
+      startForeground(NOTIFICATION_ID, n);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+      try {
+        foreground();
+        String action = intent == null ? "" : intent.getAction();
+        SharedPreferences p = getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+        if (BG_ACTION_START.equals(action)) {
+          String raw = intent.getStringExtra("config");
+          if (raw != null) scheduleConfig(new JSONObject(raw));
+        } else if (BG_ACTION_STOP.equals(action)) {
+          String id = intent.getStringExtra("id");
+          if (id != null) stopTask(id);
+        } else if (BG_ACTION_STOP_ALL.equals(action)) {
+          for (String id : new ArrayList<String>(jobs.keySet())) stopTask(id);
+        } else {
+          restoreTasks(p);
+        }
+        if (jobs.isEmpty() && !hasEnabledTasks(p)) {
+          stopForeground(true);
+          stopSelfResult(startId);
+        }
+      } catch (Exception e) {
+        android.util.Log.e("HaydutlarChat", "Arka plan gorev servisi hatasi", e);
+      }
+      return START_STICKY;
+    }
+
+    private boolean hasEnabledTasks(SharedPreferences p) {
+      for (String key : p.getAll().keySet()) if (key.startsWith("running_cfg_") && p.getBoolean(key, false)) return true;
+      return false;
+    }
+
+    private void restoreTasks(SharedPreferences p) {
+      for (String key : p.getAll().keySet()) {
+        if (!key.startsWith("cfg_")) continue;
+        try {
+          String raw = p.getString(key, "");
+          if (raw.length() == 0) continue;
+          JSONObject cfg = new JSONObject(raw);
+          String id = cfg.optString("id", "");
+          String stateKey = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
+              .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+          if (p.getBoolean("running_" + stateKey, false)) scheduleConfig(cfg);
+        } catch (Exception e) { android.util.Log.e("HaydutlarChat", "Kayitli gorev geri yuklenemedi", e); }
+      }
+    }
+
+    private void scheduleConfig(final JSONObject cfg) throws Exception {
+      final String id = cfg.getString("id");
+      final String key = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
+          .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      final int interval = Math.max(1000, Math.min(86400000, cfg.optInt("intervalMs", 60000)));
+      final String type = cfg.optString("type", "");
+      final SharedPreferences p = getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+      p.edit().putInt("interval_" + key, interval).putString("error_" + key, "").apply();
+      java.util.concurrent.ScheduledFuture<?> old = jobs.remove(id);
+      if (old != null) old.cancel(false);
+      java.util.concurrent.ScheduledFuture<?> future = executor.scheduleAtFixedRate(new Runnable() {
+        @Override public void run() { executeTask(id, key, type, cfg.optJSONObject("settings")); }
+      }, 0, interval, java.util.concurrent.TimeUnit.MILLISECONDS);
+      jobs.put(id, future);
+    }
+
+    private void stopTask(String id) {
+      java.util.concurrent.ScheduledFuture<?> f = jobs.remove(id);
+      if (f != null) f.cancel(false);
+      String key = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
+          .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE).edit().putBoolean("running_" + key, false).apply();
+    }
+
+    private void executeTask(String id, String key, String type, JSONObject settings) {
+      SharedPreferences p = getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+      try {
+        if (!p.getBoolean("running_" + key, false)) { stopTask(id); return; }
+        long now = System.currentTimeMillis();
+        long tick = p.getLong("ticks_" + key, 0) + 1;
+        if ("https".equals(type)) {
+          if (settings == null) throw new IllegalArgumentException("HTTPS ayarlari eksik");
+          performHttps(settings, id, tick, now);
+        } else if (!"clock".equals(type)) {
+          throw new IllegalArgumentException("Desteklenmeyen gorev turu: " + type);
+        }
+        p.edit().putLong("ticks_" + key, tick).putLong("lastTick_" + key, now)
+            .putString("result_" + key, "OK").putString("error_" + key, "").apply();
+      } catch (Exception e) {
+        p.edit().putLong("lastTick_" + key, System.currentTimeMillis())
+            .putString("result_" + key, "ERROR").putString("error_" + key, e.getMessage() == null ? e.toString() : e.getMessage()).apply();
+        android.util.Log.e("HaydutlarChat", "Arka plan gorevi calistirilamadi: " + id, e);
+      }
+    }
+
+    private void performHttps(JSONObject settings, String id, long tick, long now) throws Exception {
+      String address = settings.optString("url", "");
+      if (!address.startsWith("https://")) throw new SecurityException("Yalnizca HTTPS adresleri kabul edilir");
+      String method = settings.optString("method", "POST").toUpperCase(Locale.ROOT);
+      if (!("GET".equals(method) || "POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method)))
+        throw new IllegalArgumentException("Desteklenmeyen HTTP metodu");
+      String body = settings.optString("body", "");
+      body = body.replace("{{taskId}}", id).replace("{{tick}}", String.valueOf(tick))
+          .replace("{{timestamp}}", String.valueOf(now / 1000L)).replace("{{timestampMs}}", String.valueOf(now));
+      HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
+      c.setInstanceFollowRedirects(false);
+      c.setConnectTimeout(12000);
+      c.setReadTimeout(12000);
+      c.setRequestMethod(method);
+      c.setUseCaches(false);
+      c.setRequestProperty("Accept", "application/json");
+      JSONObject headers = settings.optJSONObject("headers");
+      if (headers != null) {
+        java.util.Iterator<String> it = headers.keys();
+        while (it.hasNext()) {
+          String h = it.next();
+          if (!"host".equalsIgnoreCase(h) && !"content-length".equalsIgnoreCase(h))
+            c.setRequestProperty(h, headers.optString(h, ""));
+        }
+      }
+      if ("POST".equals(method) || "PUT".equals(method)) {
+        c.setDoOutput(true);
+        if (c.getRequestProperty("Content-Type") == null) c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+        byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(bytes.length);
+        java.io.OutputStream out = c.getOutputStream();
+        out.write(bytes); out.flush(); out.close();
+      }
+      int code = c.getResponseCode();
+      if (code < 200 || code >= 300) throw new IOException("HTTPS yanit kodu: " + code);
+      c.disconnect();
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+      // Kullanici gorev listesinden uygulamayi kaldirdiginda acik gorevler kullanici durdurana kadar korunur.
+      super.onTaskRemoved(rootIntent);
+    }
+
+    @Override public void onDestroy() {
+      for (java.util.concurrent.ScheduledFuture<?> f : jobs.values()) f.cancel(false);
+      jobs.clear();
+      executor.shutdownNow();
+      super.onDestroy();
+    }
+
+    @Override public android.os.IBinder onBind(Intent intent) { return null; }
+  }
+
+  public static class ArkaPlanGorevBaslatmaAlicisi extends BroadcastReceiver {
+    @Override public void onReceive(Context context, Intent intent) {
+      if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+      SharedPreferences p = context.getSharedPreferences(BG_PREFS, Context.MODE_PRIVATE);
+      boolean enabled = false;
+      for (String key : p.getAll().keySet()) {
+        if (key.startsWith("running_cfg_") && p.getBoolean(key, false)) { enabled = true; break; }
+      }
+      if (!enabled) return;
+      try {
+        Intent service = new Intent(context, ArkaPlanGorevServisi.class);
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service); else context.startService(service);
+      } catch (Exception e) {
+        android.util.Log.e("HaydutlarChat", "Yeniden baslatma sonrasi arka plan gorevleri acilamadi", e);
+      }
+    }
+  }
+
 }
