@@ -1212,21 +1212,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String dosyaAdi = ad;
         form.runOnUiThread(new Runnable(){ public void run(){
             new Thread(new Runnable(){ public void run(){
-              InputStream in=null; OutputStream out=null;
+              InputStream in=null; FileOutputStream out=null; File geciciHedef=null;
               try {
                 String mime2=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                     android.webkit.MimeTypeMap.getFileExtensionFromUrl(dosyaAdi));
                 String kategori=indirmeKategorisi(dosyaAdi,mime2);
                 File klasor=haydutlarYerelKlasoru(context,"İndirilen Dosyalar",kategori);
                 File hedefDosya=haydutlarBenzersizDosya(klasor,dosyaAdi);
-                in=new FileInputStream(indirilen); out=new FileOutputStream(hedefDosya);
-                kopyala(in,out); out.flush();
+                geciciHedef=File.createTempFile(".haydut_indir_",".tmp",klasor);
+                in=new FileInputStream(indirilen); out=new FileOutputStream(geciciHedef);
+                kopyala(in,out); out.flush(); out.getFD().sync(); out.close(); out=null;
+                if(hedefDosya.exists()) throw new IOException("Ayni adla baska bir dosya olusturuldu; yeniden deneyin");
+                if(!geciciHedef.renameTo(hedefDosya)) throw new IOException("Gecici dosya hedef konuma guvenli sekilde tasinamadi");
+                geciciHedef=null;
                 indirmeDurumuBildir(true,"Dosya otomatik olarak Haydutlar Chat klasorune kaydedildi: "+hedefDosya.getAbsolutePath(),hedefDosya.getName());
               } catch(Exception e) {
                 indirmeDurumuBildir(false,"Otomatik kaydetme hatasi: "+e.getMessage(),dosyaAdi);
               } finally {
                 try{if(in!=null)in.close();}catch(Exception ignored){}
                 try{if(out!=null)out.close();}catch(Exception ignored){}
+                if(geciciHedef!=null&&geciciHedef.exists())geciciHedef.delete();
                 if(indirilen!=null)indirilen.delete();
                 indirmeDevamEdiyor=false;
               }
