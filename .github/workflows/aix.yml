@@ -44,8 +44,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 122 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=16: raise SystemExit(f"Kaynakta 16 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=108: raise SystemExit(f"Kaynakta 108 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=15: raise SystemExit(f"Kaynakta 15 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -105,44 +105,45 @@ jobs:
               removed_nfc_blocks=["NFCDestegiVarMi","NFCHCEDestegiVarMi","NFCEtkinMi","NFCEslesmeHazirla","NFCOkuyucuModunuBaslat","NFCOkuyucuModunuDurdur","NFCGuvenlikOnayla","NFCEslesmeParmakIziniGetir","NFCGuvenliVeriyiSifrele","NFCGuvenliVeriyiCoz"]
               leftover_nfc=[x for x in removed_nfc_blocks if x in all_methods or re.search(r"public\s+\w+\s+"+re.escape(x)+r"\s*\(",source)]
               if leftover_nfc: raise SystemExit("Kaldirilmasi istenen NFC bloklari kaldi: "+", ".join(leftover_nfc))
-              if "NFCEslesmeSonucu" in all_events or "NFCGuvenlikOnaySonucu" in all_events:
-                  raise SystemExit("Kaldirilmasi istenen NFC olay bloklari kaldi")
               removed_notification_blocks=["BildirimIzniIste","BildirimSil","BildirimKanaliOlustur","TumBildirimleriSil","SesliMesajBildirimiGoster","ResimBildirimiGoster","NormalMesajBildirimiGoster","SistemMesajiBildirimiGoster","AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
               leftovers_notification=[x for x in removed_notification_blocks if x in all_methods or x in all_events]
               if leftovers_notification: raise SystemExit("Eski bildirim bloklari kaldi: "+", ".join(leftovers_notification))
               if "BildirimIzniSonucu" in all_events: raise SystemExit("Eski bildirim izni olayi kaldi")
               for marker in ["private void BildirimGoster(","private void GelismisBildirimGoster(","private Notification takipBildirimi()","startForeground(BILDIRIM_ID, takipBildirimi()"]:
                   if marker not in source: raise SystemExit("Korunmasi gereken dahili bildirim altyapisi eksik: "+marker)
-              for marker in ["OtomatikYedeklemeSonucu","CihazlarArasiAktarimSonucu","HavaEfektiDegisti"]:
+              for marker in ["OtomatikYedeklemeSonucu","HavaEfektiDegisti"]:
                   if marker not in all_events: raise SystemExit("Bildirimden bagimsiz ozellik olayi eksik: "+marker)
               if "akilliYedekBildirimi(dosyaYolu)" in source or "akilliDosyaBildirimi(yol)" in source or "YerelHavaEfektiBildirimiGoster(" in source:
                   raise SystemExit("Kaldirilan istege bagli bildirim cagrisi hala kullaniliyor")
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
-              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
+              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.RECEIVE_BOOT_COMPLETED"}
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
-              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
+              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$AgTakipBaslatmaAlicisi"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               aars=[n for n in z.namelist() if n.endswith(".aar")]
               if not aars: raise SystemExit("AIX icinde AAR bulunamadi")
-              nfc=False
-              for n in aars:
-                  with zipfile.ZipFile(z.open(n)) as a:
-                      if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in a.namelist(): nfc=True
-              if not nfc: raise SystemExit("NFC APDU XML kaynagi AAR icinde yok")
               if info.get("androidMinSdk") != ["21"]: raise SystemExit("Minimum Android API 21 korunmadi")
               removed_symbols=["ClockArkaPlanGoreviniBaslat","ClockArkaPlanGoreviniDurdur","ClockArkaPlanGorevDurumunuGetir","ArkaPlanGoreviniBaslat","ArkaPlanGoreviniDurdur","TumArkaPlanGorevleriniDurdur","ArkaPlanGorevDurumunuGetir","ArkaPlanGorevleriniGetir","PilOptimizasyonundanMuafMi","PilOptimizasyonuAyarlariniAc","ArkaPlanGorevTurleriniGetir","ArkaPlanSaatTetiklendi","ArkaPlanGorevBaslatmaSonucu","PilOptimizasyonuAyarlariAcildi","ArkaPlanGorevServisi","ArkaPlanGorevBaslatmaAlicisi"]
               leftovers=[x for x in removed_symbols if x in source or x in metadata_methods or x in metadata_events]
               if leftovers: raise SystemExit("Silinmesi gereken arka plan gorev sembolleri kaldi: "+", ".join(leftovers))
               if "WAKE_LOCK" in info.get("permissions", []): raise SystemExit("Arka plan motorundan kalan WAKE_LOCK izni temizlenmedi")
               names={m["name"] for m in methods}
-              for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
-                  if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 122 fonksiyon ve 16 olay iceriyor; istenen NFC kullanici bloklari kaldirildi; cihazlar arasi aktarimla baglantili dahili HCE/anahtar altyapisi korundu; otomatik yedekleme yerel parola korumali TXT olarak calisiyor.")
+              removed_peer=["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","CihazlarArasiBaglantiDurumuGetir","OrtakSifreliOturumBaslat","OrtakSifreliOturumDurumunuGetir","OrtakSifreliOturumuKapat","CihazlarArasiAktarimYuzdesiAyarla","CihazlarArasiAktarimYuzdesiniGetir","CihazlarArasiAktarimTamamlandiDogrula","CihazRSAKimligiOlustur","CihazAcikAnahtariniGetir","VeriyiCihazAnahtariylaSifrele","CihazAnahtariylaVeriyiCoz"]
+              leftovers_peer=[x for x in removed_peer if x in names or re.search(r"\\b"+re.escape(x)+r"\\s*\\(",source)]
+              if leftovers_peer: raise SystemExit("Cihazlar arasi aktarim altyapisindan kalan bloklar: "+", ".join(leftovers_peer))
+              if "CihazlarArasiAktarimSonucu" in all_events: raise SystemExit("CihazlarArasiAktarimSonucu olayi kaldi")
+              for marker in ["CihazlarArasi","OrtakSifreli","nfcOrtakAnahtari","NfcHceServisi","HostApduService","IsoDep","CIHAZ_AKTARIM_MAKS"]:
+                  if marker in source: raise SystemExit("Cihazlar arasi aktarim altyapisindan kalan kaynak: "+marker)
+              if "CihazKimlikParmakIziniGetir" not in all_methods or "CihazKimlikParmakIziniGetir" not in source:
+                  raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
+              for name in ["OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
+                  if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
+              print("Dogrulandi: kaynak/AIX 108 fonksiyon ve 15 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
