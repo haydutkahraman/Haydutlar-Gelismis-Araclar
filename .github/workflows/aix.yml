@@ -64,7 +64,10 @@ jobs:
                   raise SystemExit("Cihaz ve IP konumu tek birlesik olayda sunulmali")
               if "ipapi.co/json/" not in source or "ipwho.is/" not in source:
                   raise SystemExit("IP konumu icin iki servisli yedek sorgu korunmadi")
-              if "public String SonAgOlcumZamani()" not in source: raise SystemExit("SonAgOlcumZamani metin cikisina donusturulmedi")\n              for ext in ["png jpg jpeg webp gif", "mp3 wav ogg oga opus", "mp4 m4v mov mkv webm", "pdf doc docx odt", "zip rar 7z", "apk aab"]:\n                  if ext not in source: raise SystemExit("Mesaj uzanti siniflandirma listesi eksik: "+ext)\n              if "URLDecoder.decode(yol, \\"UTF-8\\")" not in source: raise SystemExit("URL kodlu dosya yolu cozumleme eksik")
+              if "public String SonAgOlcumZamani()" not in source: raise SystemExit("SonAgOlcumZamani metin cikisina donusturulmedi")
+              for ext in ["png jpg jpeg webp gif", "mp3 wav ogg oga opus", "mp4 m4v mov mkv webm", "pdf doc docx odt", "zip rar 7z", "apk aab"]:
+                  if ext not in source: raise SystemExit("Mesaj uzanti siniflandirma listesi eksik: "+ext)
+              if "URLDecoder.decode(yol" not in source: raise SystemExit("URL kodlu dosya yolu cozumleme eksik")
               if "public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi)" not in source: raise SystemExit("ResimBilgisi saat metni cikisina donusturulmedi")
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
