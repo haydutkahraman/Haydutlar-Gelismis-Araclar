@@ -44,7 +44,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=108: raise SystemExit(f"Kaynakta 108 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=107: raise SystemExit(f"Kaynakta 107 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=15: raise SystemExit(f"Kaynakta 15 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -139,11 +139,13 @@ jobs:
               if "CihazlarArasiAktarimSonucu" in all_events: raise SystemExit("CihazlarArasiAktarimSonucu olayi kaldi")
               for marker in ["CihazlarArasi","OrtakSifreli","nfcOrtakAnahtari","NfcHceServisi","HostApduService","IsoDep","CIHAZ_AKTARIM_MAKS"]:
                   if marker in source: raise SystemExit("Cihazlar arasi aktarim altyapisindan kalan kaynak: "+marker)
+              if "RastgeleSayi" in all_methods or re.search(r"public\\s+\\w+\\s+RastgeleSayi\\s*\\(", source): raise SystemExit("Kaldirilmasi istenen RastgeleSayi blogu kaldi")
+              if "private final SecureRandom rastgele = new SecureRandom();" not in source: raise SystemExit("Sifreleme icin guvenli rastgele uretici korunmadi")
               if "CihazKimlikParmakIziniGetir" not in all_methods or "CihazKimlikParmakIziniGetir" not in source:
                   raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
               for name in ["OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
-              print("Dogrulandi: kaynak/AIX 108 fonksiyon ve 15 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
+              print("Dogrulandi: kaynak/AIX 107 fonksiyon ve 15 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
