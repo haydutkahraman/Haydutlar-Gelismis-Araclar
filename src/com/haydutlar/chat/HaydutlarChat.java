@@ -925,8 +925,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     ZipOutputStream zip=new ZipOutputStream(tampon);
     try{
       zip.putNextEntry(new ZipEntry("Haydutlar Chat/"));zip.closeEntry();
-      zip.putNextEntry(new ZipEntry("Haydutlar Chat/Mesajlar/"));zip.closeEntry();
-      zip.putNextEntry(new ZipEntry("Haydutlar Chat/Mesajlar/Haydutlar Chat.txt"));
+      zip.putNextEntry(new ZipEntry("Haydutlar Chat - Mesajlar.txt"));
       zip.write(txt);zip.closeEntry();
       Uri tree=haydutlarKokUri(context);
       if(tree!=null){
@@ -973,7 +972,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         String ad = entry.getName();
         byte[] entryBytes=veri.toByteArray();
         if(haydutlarKokUri(context)!=null)zipArsivYolunuGeriYukle(ad,entryBytes);
-        if ("Haydutlar Chat.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
+        if ("Haydutlar Chat.txt".equals(ad) || "Haydutlar Chat - Mesajlar.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
         else if ("Haydutlar Chat.json".equals(ad)) json = new String(entryBytes, "UTF-8");
         zip.closeEntry();
       }
