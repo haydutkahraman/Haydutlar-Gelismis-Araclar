@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -45,8 +45,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=183: raise SystemExit(f"Kaynakta 183 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=23: raise SystemExit(f"Kaynakta 23 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=172: raise SystemExit(f"Kaynakta 172 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -60,20 +60,16 @@ jobs:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
               required_smart=["AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
-              required_clock=["ClockArkaPlanGoreviniBaslat","ClockArkaPlanGoreviniDurdur","ClockArkaPlanGorevDurumunuGetir"]
-              missing_clock=set(required_clock)-all_methods
-              if missing_clock: raise SystemExit("Eksik basit Clock bloklari: "+str(sorted(missing_clock)))
-              if "ArkaPlanSaatTetiklendi" not in all_events: raise SystemExit("Eksik Clock tetikleme olayi")
               missing_smart=set(required_smart)-all_methods
               if missing_smart: raise SystemExit("Eksik akilli bildirim blogu: "+", ".join(sorted(missing_smart)))
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
-              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.WAKE_LOCK","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
+              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
-              required_components=["HaydutlarChat$ArkaPlanGorevServisi","HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi","HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
+              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               aars=[n for n in z.namelist() if n.endswith(".aar")]
@@ -84,17 +80,14 @@ jobs:
                       if "res/xml/com_haydutlar_chat_haydutlar_nfc_apdu.xml" in a.namelist(): nfc=True
               if not nfc: raise SystemExit("NFC APDU XML kaynagi AAR icinde yok")
               if info.get("androidMinSdk") != ["21"]: raise SystemExit("Minimum Android API 21 korunmadi")
-              if "scheduleAtFixedRate" in source: raise SystemExit("Arka plan gorevinde sabit hizli tekrar kullanilmis; istekler ust uste binebilir")
-              if "scheduleWithFixedDelay" not in source: raise SystemExit("Arka plan gorevinde sabit gecikmeli tekrar eksik")
-              if "finally" not in source[source.find("private void performHttps"):source.find("@Override public void onTaskRemoved", source.find("private void performHttps"))]: raise SystemExit("HTTPS baglanti kapatma finally blogu eksik")
-              if 'android:foregroundServiceType="dataSync"' in "\n".join(info.get("activities", [])): raise SystemExit("Uzun sureli servis dataSync zaman asimina bagli")
-              if "FOREGROUND_SERVICE_TYPE_SPECIAL_USE" not in source: raise SystemExit("Android 14+ foreground servis tipi acikca secilmemis")
-              if "PilOptimizasyonundanMuafMi" not in source or "PilOptimizasyonuAyarlariniAc" not in source: raise SystemExit("Pil optimizasyonu uyumluluk bloklari eksik")
-              if "PARTIAL_WAKE_LOCK" not in source: raise SystemExit("Ekran kapaliyken CPU zamanlamasi icin istege bagli wake lock destegi eksik")
+              removed_symbols=["ClockArkaPlanGoreviniBaslat","ClockArkaPlanGoreviniDurdur","ClockArkaPlanGorevDurumunuGetir","ArkaPlanGoreviniBaslat","ArkaPlanGoreviniDurdur","TumArkaPlanGorevleriniDurdur","ArkaPlanGorevDurumunuGetir","ArkaPlanGorevleriniGetir","PilOptimizasyonundanMuafMi","PilOptimizasyonuAyarlariniAc","ArkaPlanGorevTurleriniGetir","ArkaPlanSaatTetiklendi","ArkaPlanGorevBaslatmaSonucu","PilOptimizasyonuAyarlariAcildi","ArkaPlanGorevServisi","ArkaPlanGorevBaslatmaAlicisi"]
+              leftovers=[x for x in removed_symbols if x in source or x in metadata_methods or x in metadata_events]
+              if leftovers: raise SystemExit("Silinmesi gereken arka plan gorev sembolleri kaldi: "+", ".join(leftovers))
+              if "WAKE_LOCK" in info.get("permissions", []): raise SystemExit("Arka plan motorundan kalan WAKE_LOCK izni temizlenmedi")
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 183 fonksiyon ve 23 olay iceriyor; basit Clock arka plan bloklari, 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 172 fonksiyon ve 20 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
