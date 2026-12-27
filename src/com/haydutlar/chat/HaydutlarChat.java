@@ -3072,3 +3072,5 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 // Build trigger: unified status-time engine validation correction.
 
 // Build trigger: four direct-text time blocks and updated AIX validation.
+
+// Build trigger: exact legacy block-name validation.
