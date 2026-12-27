@@ -2706,11 +2706,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject nesne=(JSONObject)deger; java.util.Iterator<String> it=nesne.keys();
       while(it.hasNext()){String anahtar=it.next();String yeni=yol.length()==0?anahtar:yol+"."+anahtar;
         jsonDegeriniSatirlaraYaz(nesne.get(anahtar),yeni,sonuc);}
-      if(nesne.length()==0)sonuc.append(yol.length()==0?"SONUC":" "+yol).append(": (bos nesne)\\n");
+      if(nesne.length()==0)sonuc.append(yol.length()==0?"SONUC":" "+yol).append(": (bos nesne)\n");
     } else if(deger instanceof JSONArray) {
       JSONArray dizi=(JSONArray)deger;
       for(int i=0;i<dizi.length();i++) jsonDegeriniSatirlaraYaz(dizi.get(i),yol+"["+(i+1)+"]",sonuc);
-      if(dizi.length()==0) sonuc.append(yol.length()==0?"SONUC":yol).append(": (bos liste)\\n");
+      if(dizi.length()==0) sonuc.append(yol.length()==0?"SONUC":yol).append(": (bos liste)\n");
     } else if(deger instanceof String && (((String)deger).trim().startsWith("{") || ((String)deger).trim().startsWith("["))) {
       String ic=(String)deger; String t=ic.trim();
       try {
