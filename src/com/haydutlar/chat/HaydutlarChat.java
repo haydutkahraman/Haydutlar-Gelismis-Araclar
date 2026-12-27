@@ -1370,134 +1370,97 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description = "Konum izninin sonucunu bildirir")
   public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
 
-  @SimpleFunction(description = "Son bilinen cihaz konumunu adres bilgileriyle getirir")
+  @SimpleFunction(description = "Cihaz konumunu ve genel IP konumunu tek islemde sorgular; iki sonucu tek olayda bildirir")
   public void KonumuGetir() {
-    if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-        context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      KonumIzniSonucu(false);
-      return;
-    }
+    final boolean izinVar = Build.VERSION.SDK_INT < 23 ||
+      context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+      context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if (!izinVar) KonumIzniSonucu(false);
     new Thread(new Runnable(){ public void run(){
-      try {
-        LocationManager lm = (LocationManager)context.getSystemService(Context.LOCATION_SERVICE);
-        Location loc = null;
-        try { loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch(Exception ignored) {}
-        try { Location gps = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); if(gps != null && (loc == null || gps.getTime() > loc.getTime())) loc = gps; } catch(Exception ignored) {}
-        if(loc == null) throw new Exception("Son bilinen konum yok. Cihaz konumunu acip tekrar deneyin.");
-        final double lat = loc.getLatitude(), lon = loc.getLongitude();
-        String adres = "", sehir = "", ulke = "", posta = "";
-        if (Build.VERSION.SDK_INT >= 21 && Geocoder.isPresent()) {
-          try {
-            List<Address> a = new Geocoder(context, java.util.Locale.getDefault()).getFromLocation(lat, lon, 1);
-            if (a != null && !a.isEmpty()) {
-              Address x = a.get(0);
-              adres = x.getAddressLine(0) == null ? "" : x.getAddressLine(0);
-              sehir = x.getLocality();
-              if (sehir == null || sehir.trim().length() == 0) sehir = x.getSubAdminArea();
-              if (sehir == null || sehir.trim().length() == 0) sehir = x.getAdminArea();
-              ulke = x.getCountryName() == null ? "" : x.getCountryName();
-              posta = x.getPostalCode() == null ? "" : x.getPostalCode();
-            }
-          } catch(Exception ignored) {}
-        }
-        final String fa=adres, fs=sehir, fu=ulke, fp=posta;
-        form.runOnUiThread(new Runnable(){ public void run(){ KonumSonucu(lat,lon,fa,fs,fu,fp); }});
-      } catch(final Exception e) {
-        android.util.Log.w("HaydutlarChat", "Son bilinen konum alinamadi", e);
-      }
-    }}).start();
-  }
-  @SimpleEvent(description = "Son bilinen konumun koordinat ve adres bilgilerini verir")
-  public void KonumSonucu(double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu) {
-    EventDispatcher.dispatchEvent(this, "KonumSonucu", enlem, boylam, adres, sehir, ulke, postaKodu);
-  }
-  @SimpleFunction(description = "Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular")
-  public void IPKonumunuSorgula() {
-    new Thread(new Runnable(){ public void run(){
-      String ip = "", ulke = "", kod = "", sehir = "", bolge = "", posta = "", org = "", saat = "";
-      String hata1 = "", hata2 = "";
-      try {
-        JSONObject j = ipJsonOku("https://ipapi.co/json/");
-        ip = ipDeger(j, "ip");
-        ulke = ipDeger(j, "country_name");
-        kod = ipDeger(j, "country_code");
-        sehir = ipDeger(j, "city");
-        bolge = ipDeger(j, "region");
-        posta = ipDeger(j, "postal");
-        org = ipDeger(j, "org");
-        saat = ipDeger(j, "timezone");
-      } catch (Exception e) { hata1 = String.valueOf(e.getMessage()); }
+      boolean cihazOk=false; double lat=0.0, lon=0.0;
+      String adres="", cihazSehir="", cihazUlke="", cihazPosta="", cihazHata="";
+      if (izinVar) try {
+        LocationManager lm=(LocationManager)context.getSystemService(Context.LOCATION_SERVICE);
+        Location loc=null;
+        try { loc=lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch(Exception ignored) {}
+        try { Location gps=lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); if(gps!=null&&(loc==null||gps.getTime()>loc.getTime()))loc=gps; } catch(Exception ignored) {}
+        if(loc==null) throw new Exception("Son bilinen cihaz konumu bulunamadi. Konum hizmetini acip tekrar deneyin.");
+        lat=loc.getLatitude(); lon=loc.getLongitude();
+        if(Build.VERSION.SDK_INT>=21&&Geocoder.isPresent()) try {
+          List<Address> a=new Geocoder(context,java.util.Locale.getDefault()).getFromLocation(lat,lon,1);
+          if(a!=null&&!a.isEmpty()){
+            Address x=a.get(0); adres=x.getAddressLine(0)==null?"":x.getAddressLine(0);
+            cihazSehir=x.getLocality();
+            if(cihazSehir==null||cihazSehir.trim().length()==0)cihazSehir=x.getSubAdminArea();
+            if(cihazSehir==null||cihazSehir.trim().length()==0)cihazSehir=x.getAdminArea();
+            cihazUlke=x.getCountryName()==null?"":x.getCountryName();
+            cihazPosta=x.getPostalCode()==null?"":x.getPostalCode();
+          }
+        } catch(Exception ignored) {}
+        cihazOk=true;
+      } catch(Exception e) { cihazHata=e.getMessage()==null?"Cihaz konumu alinamadi":e.getMessage(); android.util.Log.w("HaydutlarChat","Cihaz konumu alinamadi",e); }
+      else cihazHata="Cihaz konum izni verilmedi";
 
-      // Ilk servis eksik veya hatali donerse ikinci kaynaktan eksik alanlari tamamla.
-      if (ip.length() == 0 || ulke.length() == 0 || kod.length() == 0 ||
-          sehir.length() == 0 || bolge.length() == 0 || org.length() == 0 || saat.length() == 0) {
-        try {
-          JSONObject j = ipJsonOku("https://ipwho.is/");
-          JSONObject baglanti = j.optJSONObject("connection");
-          JSONObject zaman = j.optJSONObject("timezone");
-          if (ip.length() == 0) ip = ipDeger(j, "ip");
-          if (ulke.length() == 0) ulke = ipDeger(j, "country");
-          if (kod.length() == 0) kod = ipDeger(j, "country_code");
-          if (sehir.length() == 0) sehir = ipDeger(j, "city");
-          if (bolge.length() == 0) bolge = ipDeger(j, "region");
-          if (posta.length() == 0) posta = ipDeger(j, "postal");
-          if (org.length() == 0 && baglanti != null) org = ipDeger(baglanti, "isp");
-          if (saat.length() == 0 && zaman != null) saat = ipDeger(zaman, "id");
-          if (j.has("success") && !j.optBoolean("success", true) && ip.length() == 0)
-            throw new Exception(ipDeger(j, "message"));
-        } catch (Exception e) { hata2 = String.valueOf(e.getMessage()); }
-      }
-
-      final String fIp=ip, fUlke=ulke, fKod=kod, fSehir=sehir, fBolge=bolge,
-        fPosta=posta, fOrg=org, fSaat=saat;
-      String hata = "";
-      if (fIp.length() == 0) {
-        hata = "IP konum servislerinden veri alinamadi. " + hata1 + " " + hata2;
-      } else if (fUlke.length() == 0 || fKod.length() == 0 || fSehir.length() == 0 ||
-          fBolge.length() == 0 || fOrg.length() == 0 || fSaat.length() == 0) {
-        hata = "IP adresi bulundu; bazi konum alanlari servis tarafindan saglanmadi veya gizlendi.";
-      }
-      final String fHata = hata;
-      form.runOnUiThread(new Runnable(){ public void run(){
-        IPKonumSonucu(fIp.length() > 0, fIp, fUlke, fKod, fSehir, fBolge, fPosta, fOrg, fSaat, fHata);
+      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="", hata2="";
+      try {
+        JSONObject j=ipJsonOku("https://ipapi.co/json/");
+        ip=ipDeger(j,"ip"); ipUlke=ipDeger(j,"country_name"); ipKod=ipDeger(j,"country_code");
+        ipSehir=ipDeger(j,"city"); ipBolge=ipDeger(j,"region"); ipPosta=ipDeger(j,"postal");
+        ipOrg=ipDeger(j,"org"); ipSaat=ipDeger(j,"timezone");
+      } catch(Exception e){hata1=String.valueOf(e.getMessage());}
+      if(ip.length()==0||ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0) try {
+        JSONObject j=ipJsonOku("https://ipwho.is/");
+        JSONObject baglanti=j.optJSONObject("connection"), zaman=j.optJSONObject("timezone");
+        if(ip.length()==0)ip=ipDeger(j,"ip"); if(ipUlke.length()==0)ipUlke=ipDeger(j,"country");
+        if(ipKod.length()==0)ipKod=ipDeger(j,"country_code"); if(ipSehir.length()==0)ipSehir=ipDeger(j,"city");
+        if(ipBolge.length()==0)ipBolge=ipDeger(j,"region"); if(ipPosta.length()==0)ipPosta=ipDeger(j,"postal");
+        if(ipOrg.length()==0&&baglanti!=null)ipOrg=ipDeger(baglanti,"isp");
+        if(ipSaat.length()==0&&zaman!=null)ipSaat=ipDeger(zaman,"id");
+        if(j.has("success")&&!j.optBoolean("success",true)&&ip.length()==0)throw new Exception(ipDeger(j,"message"));
+      } catch(Exception e){hata2=String.valueOf(e.getMessage());}
+      boolean ipOk=ip.length()>0; String ipHata="";
+      if(!ipOk)ipHata="IP konum servislerinden veri alinamadi. "+hata1+" "+hata2;
+      else if(ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0)
+        ipHata="IP bulundu; bazi konum alanlari servis tarafindan saglanmadi veya gizlendi.";
+      final boolean fCihazOk=cihazOk,fIpOk=ipOk; final double fLat=lat,fLon=lon;
+      final String fAdres=adres,fCihazSehir=cihazSehir,fCihazUlke=cihazUlke,fCihazPosta=cihazPosta;
+      final String fIp=ip,fIpUlke=ipUlke,fIpKod=ipKod,fIpSehir=ipSehir,fIpBolge=ipBolge,fIpPosta=ipPosta,
+        fIpOrg=ipOrg,fIpSaat=ipSaat,fCihazHata=cihazHata,fIpHata=ipHata;
+      form.runOnUiThread(new Runnable(){public void run(){
+        KonumVeIPKonumSonucu(fCihazOk,fLat,fLon,fAdres,fCihazSehir,fCihazUlke,fCihazPosta,
+          fIpOk,fIp,fIpUlke,fIpKod,fIpSehir,fIpBolge,fIpPosta,fIpOrg,fIpSaat,fCihazHata,fIpHata);
       }});
     }}).start();
   }
 
+  @SimpleEvent(description = "KonumuGetir isleminin cihaz ve IP konumu sonuclarini birlikte bildirir. IP konumu genel ag cikisina gore tahminidir.")
+  public void KonumVeIPKonumSonucu(boolean cihazKonumuBasarili,double enlem,double boylam,String adres,
+    String cihazSehri,String cihazUlkesi,String cihazPostaKodu,boolean ipKonumuBasarili,String ip,
+    String ipUlkesi,String ipUlkeKodu,String ipSehri,String ipBolgesi,String ipPostaKodu,
+    String ipServisSaglayici,String ipSaatDilimi,String cihazKonumHatasi,String ipKonumHatasi) {
+    EventDispatcher.dispatchEvent(this,"KonumVeIPKonumSonucu",cihazKonumuBasarili,enlem,boylam,adres,
+      cihazSehri,cihazUlkesi,cihazPostaKodu,ipKonumuBasarili,ip,ipUlkesi,ipUlkeKodu,ipSehri,ipBolgesi,
+      ipPostaKodu,ipServisSaglayici,ipSaatDilimi,cihazKonumHatasi,ipKonumHatasi);
+  }
+
   private JSONObject ipJsonOku(String adres) throws Exception {
-    HttpURLConnection baglanti = null;
+    HttpURLConnection c=null;
     try {
-      baglanti = (HttpURLConnection)new URL(adres).openConnection();
-      baglanti.setRequestMethod("GET");
-      baglanti.setConnectTimeout(12000);
-      baglanti.setReadTimeout(12000);
-      baglanti.setRequestProperty("Accept", "application/json");
-      baglanti.setRequestProperty("User-Agent", "HaydutlarChat-Android");
-      int kod = baglanti.getResponseCode();
-      InputStream akis = (kod >= 200 && kod < 300) ? baglanti.getInputStream() : baglanti.getErrorStream();
-      if (akis == null) throw new IOException("HTTP " + kod + " yaniti alindi");
-      StringBuilder metin = new StringBuilder();
-      BufferedReader okuyucu = new BufferedReader(new InputStreamReader(akis, "UTF-8"));
-      try {
-        String satir;
-        while ((satir = okuyucu.readLine()) != null) metin.append(satir);
-      } finally { okuyucu.close(); }
-      if (kod < 200 || kod >= 300) throw new IOException("HTTP " + kod + ": " + metin.toString());
+      c=(HttpURLConnection)new URL(adres).openConnection(); c.setRequestMethod("GET");
+      c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setRequestProperty("Accept","application/json");
+      c.setRequestProperty("User-Agent","HaydutlarChat-Android");
+      int kod=c.getResponseCode(); InputStream akis=(kod>=200&&kod<300)?c.getInputStream():c.getErrorStream();
+      if(akis==null)throw new IOException("HTTP "+kod+" yaniti alindi");
+      StringBuilder metin=new StringBuilder(); BufferedReader okuyucu=new BufferedReader(new InputStreamReader(akis,"UTF-8"));
+      try{String satir;while((satir=okuyucu.readLine())!=null)metin.append(satir);}finally{okuyucu.close();}
+      if(kod<200||kod>=300)throw new IOException("HTTP "+kod+": "+metin.toString());
       return new JSONObject(metin.toString());
-    } finally {
-      if (baglanti != null) baglanti.disconnect();
-    }
+    } finally {if(c!=null)c.disconnect();}
   }
-
-  private String ipDeger(JSONObject nesne, String anahtar) {
-    if (nesne == null || !nesne.has(anahtar) || nesne.isNull(anahtar)) return "";
-    String deger = nesne.optString(anahtar, "").trim();
-    return ("null".equalsIgnoreCase(deger) || "N/A".equalsIgnoreCase(deger)) ? "" : deger;
-  }
-
-  @SimpleEvent(description = "Genel IP adresi ve IP konum servislerinden gelen alanlari verir; bos alanlar servis tarafinda bulunamamis olabilir")
-  public void IPKonumSonucu(boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata) {
-    EventDispatcher.dispatchEvent(this,"IPKonumSonucu",basarili,ip,ulke,ulkeKodu,sehir,bolge,posta,servisSaglayici,saatDilimi,hata);
+  private String ipDeger(JSONObject nesne,String anahtar) {
+    if(nesne==null||!nesne.has(anahtar)||nesne.isNull(anahtar))return "";
+    String deger=nesne.optString(anahtar,"").trim();
+    return ("null".equalsIgnoreCase(deger)||"N/A".equalsIgnoreCase(deger))?"":deger;
   }
 
   private void indirmeDurumuBildir(final boolean basarili, final String mesaj, final String dosyaAdi) {
