@@ -15,7 +15,9 @@
 <service android:name="com.haydutlar.chat.HaydutlarChat$ArkaPlanGorevServisi" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
 <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started ongoing background tasks configured by the app user"/>
 </service>
-<service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi" android:exported="false" android:foregroundServiceType="dataSync"/>
+<service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi" android:exported="false" android:foregroundServiceType="specialUse">
+<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled continuous measurement of this app network traffic counters"/>
+</service>
 <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
 <service android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
 <service android:name="com.haydutlar.chat.HaydutlarChat$NfcHceServisi" android:exported="true" android:permission="android.permission.BIND_NFC_SERVICE">
