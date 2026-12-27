@@ -2925,8 +2925,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Animasyon yogunlugunu 1-100 araliginda ayarlar.") public void EfektYogunluguAyarla(int yogunluk){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,yogunluk))).apply();havaGorunumunuYenile();}
   @SimpleFunction(description="Otomatik yerel gunduz/gece temasini acar veya kapatir.") public void DinamikTemayiEtkinlestir(boolean etkin){kayit.edit().putBoolean("yerel_hava_dinamik_tema",etkin).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
   @SimpleFunction(description="Tema modunu otomatik, gunduz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String mod){if(mod==null)return;String m=mod.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece")){kayit.edit().putString("yerel_hava_tema",m).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}}
-  @SimpleFunction(description="Etkin yerel efektleri JSON olarak verir; sicaklik veya meteorolojik veri icermez.")
-  public String EtkinEfektleriJSON(){try{JSONObject j=new JSONObject();j.put("kar",havaEtkin("kar"));j.put("yagmur",havaEtkin("yagmur"));j.put("sis",havaEtkin("sis"));j.put("bulut",havaEtkin("bulut"));j.put("gunes",havaEtkin("gunes"));j.put("firtina",havaEtkin("firtina"));j.put("yogunluk",kayit.getInt("yerel_hava_yogunluk",45));j.put("tema",kayit.getString("yerel_hava_tema","otomatik"));return j.toString();}catch(Exception e){return "{}";}}
 
   @SimpleFunction(description="Cevrimdisi animasyon HTML icerigini verir. Kodular WebViewer bileseninin LoadHtml bloguna aktararak ekranda goster.")
   public String HavaEfektiHTMLGetir(){
