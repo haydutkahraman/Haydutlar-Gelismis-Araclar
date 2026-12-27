@@ -45,8 +45,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=180: raise SystemExit(f"Kaynakta 180 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=22: raise SystemExit(f"Kaynakta 22 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=183: raise SystemExit(f"Kaynakta 183 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=23: raise SystemExit(f"Kaynakta 23 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -60,6 +60,10 @@ jobs:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
               required_smart=["AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
+              required_clock=["ClockArkaPlanGoreviniBaslat","ClockArkaPlanGoreviniDurdur","ClockArkaPlanGorevDurumunuGetir"]
+              missing_clock=set(required_clock)-all_methods
+              if missing_clock: raise SystemExit("Eksik basit Clock bloklari: "+str(sorted(missing_clock)))
+              if "ArkaPlanSaatTetiklendi" not in all_events: raise SystemExit("Eksik Clock tetikleme olayi")
               missing_smart=set(required_smart)-all_methods
               if missing_smart: raise SystemExit("Eksik akilli bildirim blogu: "+", ".join(sorted(missing_smart)))
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
@@ -90,7 +94,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 180 fonksiyon ve 22 olay iceriyor; 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 183 fonksiyon ve 23 olay iceriyor; basit Clock arka plan bloklari, 4 akilli bildirim, 15 hava blogu, izinler, servisler ve NFC kaynaklari mevcut.")
           PY
       - uses: actions/upload-artifact@v4
         with:
