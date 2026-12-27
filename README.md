@@ -28,10 +28,10 @@ JSON içindeki her resim nesnesi şu alanları taşır: `uri`, `dosyaYolu`, `dos
 
 ## Bilinen kapsam sınırları (ilk sürüm)
 
-- Galeriden seçilen resimler özgün içerik URI'siyle döndürülür; bu ilk sürümde seçilen resim ayrıca Haydutlar klasörüne kopyalanmaz.
+- Galeriden seçilen resimler Haydutlar fotoğraf klasörüne kopyalanır; olayda kopyalanan dosyanın URI'si ve erişilebilen dosya bilgileri döndürülür.
 - Android 10+ cihazlarda gerçek fiziksel dosya yolu yerine URI sunulabilir. `dosyaYolu` bu nedenle boş olabilir; URI esas alınmalıdır.
-- Bu ilk derlemede GPS/EXIF konumu okunmuyor; konum alanları boş döner. GPS bilgisi varmış gibi uydurulmaz.
-- Kamera çekimi ortak medya klasörüne doğrudan kaydedilir. Onay/iptal akışı olay ve silme yönetimi sağlar; Android 10+ pending medya kaydı ile gerçek gizli geçici depolama ayrıca geliştirilmelidir.
+- Android 7.0/API 24 ve sonrasında EXIF çekim tarihi ve EXIF GPS koordinatları okunur. Android 5.0–6.x üzerinde platformun yerleşik EXIF akış okuyucusu bulunmadığından bu metadata alanları boş kalabilir. Fotoğrafta GPS etiketi yoksa koordinat üretilmez.
+- Android 10+ kamera çekimleri onaylanana kadar MediaStore `IS_PENDING` durumunda tutulur; onayda görünür yapılır, iptalde silinir. Android 5.0–9 sürümlerinde kamera uygulamasına verilen ortak depolama URI'si nedeniyle dosya onay öncesinde de medya sağlayıcısında görünebilir; bu eski sürümlerde tam gizli geçici dosya akışı henüz sağlanmıyor.
 - Kodular AIX derlemesinin başarılı olması gerçek cihaz davranışını kanıtlamaz. Android 5, 6–9, 10–13, 14–17 ve Android 18 beta üzerinde ayrı cihaz/emülatör testleri gerekir.
 
 ## Derleme
