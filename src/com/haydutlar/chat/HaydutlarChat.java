@@ -1974,7 +1974,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Otomatik TXT yedekleme durumunu Etkin, Duraklatildi veya Tanimlanmadi olarak verir.")
   public String OtomatikYedeklemeDurumunuGetir(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    return !p.contains("txtCacheBlob")||!p.contains("txtPasswordBlob")?"Tanimlanmadi":(p.getBoolean("enabled",false)?"Etkin":"Duraklatildi");
+    return !p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob")?"Tanimlanmadi":(p.getBoolean("enabled",false)?"Etkin":"Duraklatildi");
   }
   @SimpleFunction(description="TXT otomatik yedekleme gecmisini sekmeyle ayrilmis duz metin satirlari olarak verir.")
   public String OtomatikYedeklemeGecmisiGetir(){
@@ -2163,7 +2163,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean OtomatikYedeklemeVerisiniGuncelleSonuc(String veri) {
     try {
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      if(!p.contains("txtCacheBlob")||!p.contains("txtPasswordBlob")) return false;
+      if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob")) return false;
       String v=veri==null?"":veri;
       if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
