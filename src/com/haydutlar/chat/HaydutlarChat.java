@@ -2205,14 +2205,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static void txtGecmisiEkle(Context c,long zaman,boolean ok,String mesaj,String path){
     try{
-      File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists())dir.mkdirs();
+      File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT gecmis klasoru olusturulamadi");
       File history=new File(dir,"yedek_gecmisi.txt");ArrayList<String> lines=new ArrayList<String>();
       if(history.isFile()&&history.length()<1024L*1024L){BufferedReader br=new BufferedReader(new InputStreamReader(new FileInputStream(history),"UTF-8"));try{String line;while((line=br.readLine())!=null)lines.add(line);}finally{br.close();}}
       String safe=(mesaj==null?"":mesaj).replace("\t"," ").replace("\r"," ").replace("\n"," ");
       String safePath=(path==null?"":path).replace("\t"," ").replace("\r"," ").replace("\n"," ");
-      lines.add(zaman+"\t"+(ok?"BASARILI":"BASARISIZ")+"\t"+new File(safePath).getName()+"\t"+txtYedekDosyaBoyutunuGetir(c,safePath)+"\t"+safe);
+      String fileLabel=safePath.startsWith("content://")?String.valueOf(Uri.parse(safePath).getLastPathSegment()):new File(safePath).getName();
+      lines.add(zaman+"\t"+(ok?"BASARILI":"BASARISIZ")+"\t"+fileLabel+"\t"+txtYedekDosyaBoyutunuGetir(c,safePath)+"\t"+safe);
       while(lines.size()>100)lines.remove(0);
-      FileOutputStream out=new FileOutputStream(history,false);try{for(String line:lines){out.write(line.getBytes("UTF-8"));out.write('\n');}out.flush();out.getFD().sync();}finally{out.close();}
+      StringBuilder historyText=new StringBuilder();
+      for(String line:lines)historyText.append(line).append('\n');
+      dosyayiAtomikYaz(history,historyText.toString().getBytes("UTF-8"));
       if(haydutlarKokUri(c)!=null){
         Uri folder=haydutlarAltKlasoru(c,"Haydutlar Yedekleme","Yedek Geçmişi");
         Uri tree=haydutlarKokUri(c);
