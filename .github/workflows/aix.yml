@@ -44,8 +44,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=163: raise SystemExit(f"Kaynakta 163 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=162: raise SystemExit(f"Kaynakta 162 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=19: raise SystemExit(f"Kaynakta 19 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -58,6 +58,12 @@ jobs:
               removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz","UnixZamanDamgasiniMilisaniyeYap","UnixZamanDamgasiniTarihSaatYap","TarihSaattenUnixZamanDamgasiYap","VarsayilanSaatDiliminiGetir","SaatDilimiGecerliMi"]
               leftovers_time=[x for x in removed_time if re.search(r"\b"+re.escape(x)+r"\s*\(", source) or x in all_methods]
               if leftovers_time: raise SystemExit("Eski durum-zaman bloglari kaldirilmadi: "+", ".join(leftovers_time))
+              if "public void KonumuGetir()" not in source or "IPKonumunuSorgula" in all_methods:
+                  raise SystemExit("KonumuGetir birlesik cihaz+IP sorgusu olmali; ayri IP sorgu blogu kaldirilmali")
+              if "KonumVeIPKonumSonucu" not in all_events or "KonumSonucu" in all_events or "IPKonumSonucu" in all_events:
+                  raise SystemExit("Cihaz ve IP konumu tek birlesik olayda sunulmali")
+              if "ipapi.co/json/" not in source or "ipwho.is/" not in source:
+                  raise SystemExit("IP konumu icin iki servisli yedek sorgu korunmadi")
               if "public String SonAgOlcumZamani()" not in source: raise SystemExit("SonAgOlcumZamani metin cikisina donusturulmedi")
               if "public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi)" not in source: raise SystemExit("ResimBilgisi saat metni cikisina donusturulmedi")
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
@@ -94,7 +100,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 163 fonksiyon ve 20 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 162 fonksiyon ve 19 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
