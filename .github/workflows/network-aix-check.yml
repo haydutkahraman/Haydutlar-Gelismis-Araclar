@@ -26,8 +26,8 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re, zipfile
           source = pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
-          methods = set(re.findall(r'@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+\\w+\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
-          events = set(re.findall(r'@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+\\w+\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+          methods = set(re.findall(r'@SimpleFunction\b[\s\S]{0,1000}?public\s+\w+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
+          events = set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+\w+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
           original = {
             "GonderilenVeri","AlinanVeri","ToplamVeri","BaglantiTuruGetir",
             "WifiGonderilenVeri","WifiAlinanVeri","MobilGonderilenVeri","MobilAlinanVeri",
@@ -63,3 +63,10 @@ jobs:
               if not classes: raise SystemExit("AIX içinde AAR bulunamadı")
           print("Doğrulandı: 24 eski ağ metodu + 6 haftalık metot = 30 metot; 6 ağ olayı; AIX ZIP paketi sağlam.")
           PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HaydutlarChat-Ag-Trafik-AIX
+          path: out/*.aix
+          if-no-files-found: error
+          retention-days: 30
