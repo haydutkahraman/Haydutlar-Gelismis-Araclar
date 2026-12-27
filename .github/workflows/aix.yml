@@ -183,7 +183,15 @@ jobs:
                   raise SystemExit("AES anahtar boyutu ayarinda tekrar eden cagrilar bulundu")
               if "if(!otomatikYedekIsiniPlanla(context,interval))return false;" not in source:
                   raise SystemExit("TXT yedekleme zamanlayici sonuc kontrolu eksik")
-              print("Dogrulandi: kaynak/AIX 105 fonksiyon ve 16 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; genel guvenli oturum parmak izi ve yerel TXT yedekleme korundu.")
+              for marker in ["new android.util.AtomicFile(hedef)","atomic.startWrite()","atomic.finishWrite(out)","atomic.failWrite(out)"]:
+                  if marker not in source: raise SystemExit("AtomicFile yazma/geri alma guvencesi eksik: "+marker)
+              for marker in ["Yedek klasoru okunamiyor:","Ortak depolama klasoru listelenemedi:","Yedek dosyasi okunamadi: "+'"+entryName',"Yedekleme sirasinda dosya degisti veya eksik okundu"]:
+                  if marker not in source: raise SystemExit("HCB eksik dosya tespit kontrolu eksik: "+marker)
+              if "if(cur==null)return;" in source or "if(in==null)continue;" in source or "if(items==null)return;" in source:
+                  raise SystemExit("HCB yedekleme okunamayan dosya/klasoru sessizce atlayabilir")
+              if "long boyut=(sizeIndex<0||meta.isNull(sizeIndex))?-1L:meta.getLong(sizeIndex);" not in source:
+                  raise SystemExit("SAF NULL dosya boyutu uyumluluk yolu eksik")
+              print("Dogrulandi: kaynak/AIX 105 fonksiyon ve 16 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
