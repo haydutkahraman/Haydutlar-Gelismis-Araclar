@@ -56,7 +56,7 @@ jobs:
               missing_time=set(required_time)-all_methods
               if missing_time: raise SystemExit("Eksik yeni durum-zaman veya korunmus zaman blogu: "+", ".join(sorted(missing_time)))
               removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz"]
-              leftovers_time=[x for x in removed_time if re.search(r"\\b"+re.escape(x)+r"\\s*\\(", source) or x in all_methods]
+              leftovers_time=[x for x in removed_time if re.search(r"\b"+re.escape(x)+r"\s*\(", source) or x in all_methods]
               if leftovers_time: raise SystemExit("Eski durum-zaman bloglari kaldirilmadi: "+", ".join(leftovers_time))
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
