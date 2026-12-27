@@ -1784,17 +1784,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // NFC HCE: bir telefon kart emulasyonu yapar, digeri okuyucu olur.
   // NFC yalnizca anahtar anlasmasini baslatir; buyuk veri aktarimi ag uzerinden yapilmalidir.
-  @SimpleFunction(description="Cihazda NFC donanimi bulunup bulunmadigini bildirir")
-  public boolean NFCDestegiVarMi() { return context.getPackageManager().hasSystemFeature("android.hardware.nfc"); }
 
-  @SimpleFunction(description="Cihazin NFC Host Card Emulation yani telefon-kart emulasyonu destegini bildirir")
-  public boolean NFCHCEDestegiVarMi() { return context.getPackageManager().hasSystemFeature("android.hardware.nfc.hce"); }
 
-  @SimpleFunction(description="NFC donanim ve ayar durumunun acik olup olmadigini bildirir")
-  public boolean NFCEtkinMi() {
-    try { NfcAdapter a=NfcAdapter.getDefaultAdapter(context); return a!=null && a.isEnabled(); }
-    catch(Exception e) { return false; }
-  }
+
+
+
 
   private boolean NFCEslesmeHazirlaSonuc() {
     try {
@@ -1806,11 +1800,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","NFC anahtari hazirlanamadi",e); return false; }
   }
 
-  @SimpleFunction(description="NFC eslesmesi icin gecici ECDH P-256 anahtar ciftini hazirlar; iki cihazda da dokunmadan once cagrilmalidir")
-  public void NFCEslesmeHazirla() {
-    boolean sonuc = NFCEslesmeHazirlaSonuc();
-    IslemSonucu("NFCEslesmeHazirla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
-  }
+
 
   private boolean NFCOkuyucuModunuBaslatSonuc() {
     try {
@@ -1843,17 +1833,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","NFC okuyucu baslatilamadi",e); return false; }
   }
 
-  @SimpleFunction(description="Bu cihazi NFC okuyucu yapar; karsi cihazda NFC acik ve NFCEslesmeHazirla cagrilmis olmalidir")
-  public void NFCOkuyucuModunuBaslat() {
-    boolean sonuc = NFCOkuyucuModunuBaslatSonuc();
-    IslemSonucu("NFCOkuyucuModunuBaslat", sonuc, sonuc ? "Komut kabul edildi; ayrintili sonuc ilgili olaydan bildirilecek." : "Komut baslatilamadi.");
-  }
 
-  @SimpleFunction(description="NFC okuyucu modunu kapatir")
-  public void NFCOkuyucuModunuDurdur() {
-    try { NfcAdapter a=NfcAdapter.getDefaultAdapter(context); if(a!=null && form instanceof Activity) a.disableReaderMode((Activity)form); }
-    catch(Exception ignored) {}
-  }
+
+
 
   private static byte[] hexByte(String h) {
     byte[] b=new byte[h.length()/2]; for(int i=0;i<b.length;i++) b[i]=(byte)Integer.parseInt(h.substring(i*2,i*2+2),16); return b;
@@ -1886,22 +1868,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private void nfcOlay(final boolean ok,final String mesaj,final String kod) {
-    form.runOnUiThread(new Runnable(){ public void run(){ NFCEslesmeSonucu(ok,mesaj,kod); }});
+    form.runOnUiThread(new Runnable(){ public void run(){ IslemSonucu("NFC",ok,mesaj+(kod==null||kod.length()==0?"":" | Guvenlik kodu: "+kod)); }});
   }
 
-  @SimpleFunction(description="Iki cihazda gorunen 6 haneli guvenlik kodunu karsilastirir; yalnizca ayni kod gorunuyorsa onaylayin")
-  public boolean NFCGuvenlikOnayla(String gorulenKod) {
-    String expected=kayit.getString("nfc_peer_code","");
-    boolean ok=expected.length()==6 && expected.equals(gorulenKod==null?"":gorulenKod.trim());
-    kayit.edit().putBoolean("nfc_peer_approved",ok).apply();
-    NFCGuvenlikOnaySonucu(ok,ok?"Eslesme onaylandi":"Guvenlik kodu eslesmedi; veri aktarimi engellendi");
-    return ok;
-  }
 
-  @SimpleFunction(description="Onaylanmis NFC eslesmesinin SHA-256 parmak izini verir")
-  public String NFCEslesmeParmakIziniGetir() {
-    return kayit.getBoolean("nfc_peer_approved",false)?kayit.getString("nfc_peer_fingerprint",""):"";
-  }
+
+
 
   private byte[] nfcOrtakAnahtariniCoz() throws Exception {
     if(!kayit.getBoolean("nfc_peer_approved",false)) throw new SecurityException("NFC eslesmesi onayli degil");
@@ -1910,33 +1882,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(key.length!=32) throw new SecurityException("Gecersiz NFC anahtari");
     return key;
   }
-  @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla AES-256-GCM sifreli paket olusturur")
-  public String NFCGuvenliVeriyiSifrele(String veri) {
-    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-      c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
-      return metinPaketiOlustur("HCHAT-NFC-GCM-1",kayit.getString("nfc_peer_fingerprint",""),
-        android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP),
-        android.util.Base64.encodeToString(c.doFinal((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP));
-    }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
-  }
-  @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla gelen AES-256-GCM paketi acar")
-  public String NFCGuvenliVeriyiCoz(String paketMetni) {
-    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();String[] alan=metinPaketiCoz(paketMetni,"HCHAT-NFC-GCM-1",3);
-      if(!kayit.getString("nfc_peer_fingerprint","").equals(alan[0]))return "";
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),
-        new GCMParameterSpec(128,android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)));
-      return new String(c.doFinal(android.util.Base64.decode(alan[2],android.util.Base64.DEFAULT)),"UTF-8");
-    }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
-  }
 
-  @SimpleEvent(description="NFC anahtar anlasmasi sonucunu ve iki cihazda karsilastirilacak guvenlik kodunu verir")
-  public void NFCEslesmeSonucu(boolean basarili,String mesaj,String guvenlikKodu) {
-    EventDispatcher.dispatchEvent(this,"NFCEslesmeSonucu",basarili,mesaj,guvenlikKodu);
-  }
-  @SimpleEvent(description="NFC guvenlik kodu kullanici onayinin sonucunu bildirir")
-  public void NFCGuvenlikOnaySonucu(boolean basarili,String mesaj) {
-    EventDispatcher.dispatchEvent(this,"NFCGuvenlikOnaySonucu",basarili,mesaj);
-  }
+
+
+
+
 
   public static class NfcHceServisi extends HostApduService {
     private static final byte[] OK=hexByte("9000");
@@ -2932,7 +2882,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
       android.net.NetworkInfo ni=cm==null?null:cm.getActiveNetworkInfo();
       j.put("internet",ni!=null&&ni.isConnected());
-      j.put("nfc",NFCEtkinMi());
+      NfcAdapter nfcAdapter=NfcAdapter.getDefaultAdapter(context); j.put("nfc",nfcAdapter!=null && nfcAdapter.isEnabled());
       j.put("bluetooth",context.getPackageManager().hasSystemFeature("android.hardware.bluetooth"));
       j.put("wifiDirect",context.getPackageManager().hasSystemFeature("android.hardware.wifi.direct"));
       JSONArray ips=new JSONArray();java.util.Enumeration<java.net.NetworkInterface> nets=java.net.NetworkInterface.getNetworkInterfaces();
