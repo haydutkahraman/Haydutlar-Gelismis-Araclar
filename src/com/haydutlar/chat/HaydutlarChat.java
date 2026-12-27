@@ -1170,10 +1170,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Mesaj turunu URL veya dosya adi uzantisina gore belirler. Resim, Ses, Video, Belge, Arsiv, Uygulama Dosyasi, Diger Dosya veya Metin dondurur. Ag istegi yapmaz.")
   public String MesajTurunuDosyaUzantisindanBelirle(String mesajMetni, String dosyaURL, String dosyaAdi) {
-    String uzanti = mesajDosyaUzantisiniBul(dosyaURL);
-    if (uzanti.length() == 0) uzanti = mesajDosyaUzantisiniBul(dosyaAdi);
-    String tur = mesajUzantisiniTureCevir(uzanti);
-    if (tur.length() > 0) return tur;
+    String urlUzantisi = mesajDosyaUzantisiniBul(dosyaURL);
+    String urlTuru = mesajUzantisiniTureCevir(urlUzantisi);
+    if (urlTuru.length() > 0 && !"Diger Dosya".equals(urlTuru)) return urlTuru;
+    String adUzantisi = mesajDosyaUzantisiniBul(dosyaAdi);
+    String adTuru = mesajUzantisiniTureCevir(adUzantisi);
+    if (adTuru.length() > 0 && !"Diger Dosya".equals(adTuru)) return adTuru;
     if ((dosyaURL != null && dosyaURL.trim().length() > 0) ||
         (dosyaAdi != null && dosyaAdi.trim().length() > 0)) return "Diger Dosya";
     if (mesajMetni != null && mesajMetni.trim().length() > 0) return "Metin";
