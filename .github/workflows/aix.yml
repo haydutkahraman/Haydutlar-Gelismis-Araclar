@@ -91,6 +91,12 @@ jobs:
               if "FirebaseMetinAktarimSonucu" not in all_events: raise SystemExit("Firebase metin aktarim sonucu olayi eksik")
               for marker in ["HAYDUTLAR-TEXT-1","firebaseMetinBelgesiniCoz","firebaseWireDegeriniHazirla","firebaseGelenVerisiniMetneCevir"]:
                   if marker not in source: raise SystemExit("Tur-korumali TXT veri donusumu eksik: "+marker)
+              if re.search(r'@Simple(Function|Event)\\(description=[^)]*(?:JSON|json)', source):
+                  raise SystemExit("Kullaniciya acik blok aciklamasinda dahili veri bicimi ifadesi bulundu")
+              if re.search(r'public\\s+\\w+\\s+\\w+\\([^)]*(?:JSON|json)[^)]*\\)', source):
+                  raise SystemExit("Kullaniciya acik blok parametresinde dahili veri bicimi ifadesi bulundu")
+              for marker in ["firebaseMetniniNormalizeEt(txtYedekCoz","firebaseMetniniNormalizeEt(dosyaOkuSinirli","firebaseWireDegeriniHazirla(content)","firebaseMetinAktariminiBaslat"]:
+                  if marker not in source: raise SystemExit("Kullaniciya acik cikis metin donusumu eksik: "+marker)
               required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeDogrula","OtomatikYedeklemeGecmisiGetir"]
               missing_txt=set(required_txt_backup)-all_methods
               if missing_txt: raise SystemExit("TXT yedekleme bloklari eksik: "+", ".join(sorted(missing_txt)))
