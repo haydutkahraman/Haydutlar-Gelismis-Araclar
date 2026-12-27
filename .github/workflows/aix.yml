@@ -103,7 +103,7 @@ jobs:
                   if marker not in source: raise SystemExit("TXT yedekleme guvenlik/format parcasi eksik: "+marker)
               if 'getString("history","[]")' in source: raise SystemExit("Otomatik yedekleme gecmisi JSON olarak saklaniyor")
               removed_nfc_blocks=["NFCDestegiVarMi","NFCHCEDestegiVarMi","NFCEtkinMi","NFCEslesmeHazirla","NFCOkuyucuModunuBaslat","NFCOkuyucuModunuDurdur","NFCGuvenlikOnayla","NFCEslesmeParmakIziniGetir","NFCGuvenliVeriyiSifrele","NFCGuvenliVeriyiCoz"]
-              leftover_nfc=[x for x in removed_nfc_blocks if x in all_methods or re.search(r"public\s+\\w+\\s+"+re.escape(x)+r"\s*\(",source)]
+              leftover_nfc=[x for x in removed_nfc_blocks if x in all_methods or re.search(r"public\s+\w+\s+"+re.escape(x)+r"\s*\(",source)]
               if leftover_nfc: raise SystemExit("Kaldirilmasi istenen NFC bloklari kaldi: "+", ".join(leftover_nfc))
               if "NFCEslesmeSonucu" in all_events or "NFCGuvenlikOnaySonucu" in all_events:
                   raise SystemExit("Kaldirilmasi istenen NFC olay bloklari kaldi")
