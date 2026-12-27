@@ -899,7 +899,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       while(cur.moveToNext()){
         String childId=cur.getString(0),name=cur.getString(1),mime=cur.getString(2);
-        if(name==null||name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0)continue;
+        if(name==null||name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||name.toLowerCase(Locale.ROOT).endsWith(".hcb"))continue;
         Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,childId);
         String entryName=yol+name;
         if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
@@ -934,6 +934,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         zipOrtakKlasor(context,tree,root,"Haydutlar Chat/",zip,new long[]{txt.length},0);
       }
     }finally{zip.close();}
+    if(tampon.size()>MAKS_YEDEK_GIRIS_BAYT-35L)throw new IOException("Tam arsiv 128 MB yedek sinirini asiyor");
     return tampon.toByteArray();
   }
 
@@ -2206,6 +2207,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false;String msg="";String path="";long now=System.currentTimeMillis();
         try{
           if(!p.getBoolean("enabled",false))throw new IllegalStateException("TXT yedekleme etkin degil");
+          if(haydutlarKokUri(c)==null)throw new IllegalStateException("Haydutlar Chat ortak klasor izni bulunamadi; klasoru yeniden secin");
           String plain=txtYedekOnbellekGetir(c),password=txtYedekParolasiniGetir(c);
           if(plain.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Veri boyut sinirini asti");
           String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
