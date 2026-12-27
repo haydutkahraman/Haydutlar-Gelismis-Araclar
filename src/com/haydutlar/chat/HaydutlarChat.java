@@ -2176,8 +2176,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(parent==null||(!parent.exists()&&!parent.mkdirs())||!parent.isDirectory())throw new IOException("Hedef klasor olusturulamadi");
     File temp=File.createTempFile(".hchat_copy_",".tmp",parent),backup=null;
     try{
-      InputStream in=new FileInputStream(kaynak);FileOutputStream out=new FileOutputStream(temp);
-      try{kopyalaSinirli(in,out,sinir);out.flush();out.getFD().sync();}finally{try{in.close();}finally{out.close();}}
+      long beklenen=kaynak.length(),kopyalanan=0;
+      InputStream in=new FileInputStream(kaynak);
+      try{
+        FileOutputStream out=new FileOutputStream(temp);
+        try{kopyalanan=kopyalaSinirli(in,out,sinir);out.flush();out.getFD().sync();}
+        finally{out.close();}
+      }finally{in.close();}
+      if(kopyalanan!=beklenen||kaynak.length()!=beklenen)throw new IOException("Kaynak aktarim sirasinda degisti veya eksik kopyalandi");
       if(hedef.exists()){
         backup=new File(parent,hedef.getName()+".old_"+System.currentTimeMillis());
         if(!hedef.renameTo(backup))throw new IOException("Mevcut hedef dosya korunamadi");
