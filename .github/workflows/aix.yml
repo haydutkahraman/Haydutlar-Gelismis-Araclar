@@ -44,8 +44,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=132: raise SystemExit(f"Kaynakta 132 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=18: raise SystemExit(f"Kaynakta 18 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 122 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=16: raise SystemExit(f"Kaynakta 16 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -102,6 +102,11 @@ jobs:
               for marker in ["HAYDUTLAR-TXT-BACKUP-1","PBKDF2-HMAC-SHA256","AES-256-GCM","txtYedekOnbellekGetir(c)","yedek_gecmisi.txt","txtYedekDosyaMetniniOku","content://","Otomatik Yedekler","OtomatikYedeklemeSisteminiBaslatSonuc"]:
                   if marker not in source: raise SystemExit("TXT yedekleme guvenlik/format parcasi eksik: "+marker)
               if 'getString("history","[]")' in source: raise SystemExit("Otomatik yedekleme gecmisi JSON olarak saklaniyor")
+              removed_nfc_blocks=["NFCDestegiVarMi","NFCHCEDestegiVarMi","NFCEtkinMi","NFCEslesmeHazirla","NFCOkuyucuModunuBaslat","NFCOkuyucuModunuDurdur","NFCGuvenlikOnayla","NFCEslesmeParmakIziniGetir","NFCGuvenliVeriyiSifrele","NFCGuvenliVeriyiCoz"]
+              leftover_nfc=[x for x in removed_nfc_blocks if x in all_methods or re.search(r"public\\s+\\w+\\s+"+re.escape(x)+r"\\s*\\(",source)]
+              if leftover_nfc: raise SystemExit("Kaldirilmasi istenen NFC bloklari kaldi: "+", ".join(leftover_nfc))
+              if "NFCEslesmeSonucu" in all_events or "NFCGuvenlikOnaySonucu" in all_events:
+                  raise SystemExit("Kaldirilmasi istenen NFC olay bloklari kaldi")
               removed_notification_blocks=["BildirimIzniIste","BildirimSil","BildirimKanaliOlustur","TumBildirimleriSil","SesliMesajBildirimiGoster","ResimBildirimiGoster","NormalMesajBildirimiGoster","SistemMesajiBildirimiGoster","AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
               leftovers_notification=[x for x in removed_notification_blocks if x in all_methods or x in all_events]
               if leftovers_notification: raise SystemExit("Eski bildirim bloklari kaldi: "+", ".join(leftovers_notification))
@@ -137,7 +142,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 132 fonksiyon ve 18 olay iceriyor; otomatik yedekleme Firebase aktarimindan ayrildi; parola korumali yerel TXT yedekleri kullanici takvimiyle Haydutlar Chat ortak klasorune kaydediliyor; NFC, ag, dosya aktarimi ve diger korunan kaynaklar yerinde.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 122 fonksiyon ve 16 olay iceriyor; istenen NFC kullanici bloklari kaldirildi; cihazlar arasi aktarimla baglantili dahili HCE/anahtar altyapisi korundu; otomatik yedekleme yerel parola korumali TXT olarak calisiyor.")
           PY
       - uses: actions/upload-artifact@v4
         with:
