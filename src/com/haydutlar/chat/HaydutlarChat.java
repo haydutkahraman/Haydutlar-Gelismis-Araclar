@@ -737,6 +737,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     secilenResimler.clear();
     if (veri.getClipData() != null) {
       android.content.ClipData clip = veri.getClipData();
+      if(clip.getItemCount()>20){
+        secilenResimler.clear();
+        IslemSonucu("ResimSec",false,"Tek seferde en fazla 20 resim secilebilir.");
+        return;
+      }
       for (int n = 0; n < clip.getItemCount(); n++) secilenResimler.add(clip.getItemAt(n).getUri());
     } else if (veri.getData() != null) secilenResimler.add(veri.getData());
     if (secilenResimler.isEmpty()) return;
@@ -747,6 +752,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final ArrayList<String> uriler = new ArrayList<String>();
         try {
           File kok = haydutlarYerelKlasoru(context, "Resimler");
+          long toplamResimBayti=0L;
           for (Uri uri : kopya) {
             String mime = context.getContentResolver().getType(uri);
             String uzanti = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
@@ -758,11 +764,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             OutputStream cikis = null;
             try {
               cikis = new FileOutputStream(hedef);
-              kopyala(giris, cikis); cikis.flush();
+              kopyalaSinirli(giris, cikis,20L*1024L*1024L); cikis.flush();
             } finally {
               try { giris.close(); } catch (Exception ignored) {}
               try { if (cikis != null) cikis.close(); } catch (Exception ignored) {}
             }
+            toplamResimBayti+=hedef.length();
+            if(toplamResimBayti>100L*1024L*1024L){hedef.delete();throw new IOException("Toplam secilen resim boyutu 100 MB sinirini asti");}
             yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
           }
           final org.json.JSONArray yolJson = new org.json.JSONArray();
@@ -1630,10 +1638,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private void aesAnahtariOlustur(String alias) throws Exception {
     if(alias==null || !alias.matches("[A-Za-z0-9._-]{1,80}")) throw new IllegalArgumentException("Gecersiz anahtar adi");
     KeyStore ks=androidKeyStore(); if(ks.containsAlias(alias)) return;
+    if(Build.VERSION.SDK_INT<23)throw new UnsupportedOperationException("Android Keystore AES anahtari icin Android 6.0 veya ustu gerekir");
     KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
     g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
       .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-      .setKeySize(256).setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
+      .setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
   }
 
   private static String metinPaketiOlustur(String baslik,String... alanlar){
@@ -2495,7 +2504,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return OtomatikYedeklemeZamanlaSonuc(veri,dakika);
   }
 
-  @SimpleFunction(description="Yeni .hca otomatik yedekleme sistemini gunluk, haftalik veya aylik takvimle planlar; .hcb sisteminden bagimsizdir")
+  @SimpleFunction(description="Sifreli TXT otomatik yedekleme sistemini gunluk, haftalik veya aylik takvimle planlar; parola ve secilen klasor izni gerekir.")
   public void OtomatikYedeklemeTakvimiAyarla(String veri,String takvim) {
     boolean sonuc = OtomatikYedeklemeTakvimiAyarlaSonuc(veri, takvim);
     IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
