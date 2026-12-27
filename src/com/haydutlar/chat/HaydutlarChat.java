@@ -1672,6 +1672,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static String hexDizisi(byte[] b) {
     StringBuilder s=new StringBuilder(); for(byte x:b) s.append(String.format(Locale.US,"%02X",x&255)); return s.toString();
   }
+  private static String sha256Hex(byte[] b) throws Exception {
+    return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b));
+  }
 
   private boolean CihazSifrelemeAnahtariOlusturSonuc(){
     try{aesAnahtariOlustur(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
