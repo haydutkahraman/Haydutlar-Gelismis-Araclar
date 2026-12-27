@@ -199,52 +199,56 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     e.apply();
   }
 
-  @SimpleFunction(description = "Uygulamanin bu kurulumdan beri gonderdigi toplam bayt")
-  public long GonderilenVeri() { agGuncelle(); return kayit.getLong("giden", 0); }
-  @SimpleFunction(description = "Uygulamanin bu kurulumdan beri aldigi toplam bayt")
-  public long AlinanVeri() { agGuncelle(); return kayit.getLong("gelen", 0); }
-  @SimpleFunction(description = "Uygulamanin bu kurulumdan beri toplam ag trafigi bayt")
-  public long ToplamVeri() { return GonderilenVeri() + AlinanVeri(); }
-  @SimpleFunction(description = "Aktif baglanti turunu Wi-Fi, Mobil, Diger veya Bilinmiyor olarak verir")
-  public String BaglantiTuruGetir() {
-    String t = agBaglantiTuru(context);
-    return "wifi".equals(t) ? "Wi-Fi" : ("mobil".equals(t) ? "Mobil veri" :
-        ("diger".equals(t) ? "Diger" : "Bilinmiyor"));
+  @SimpleFunction(description = "Ag istatistiklerini tek seferde okur ve tum baglanti, toplam, Wi-Fi, mobil, gunluk ve aylik degerleri AgIstatistikleriHazir olayinda verir.")
+  public void AgIstatistikleriniOku() {
+    agGuncelle();
+    long giden = kayit.getLong("giden", 0);
+    long gelen = kayit.getLong("gelen", 0);
+    long wifiGiden = kayit.getLong("wifiGiden", 0);
+    long wifiGelen = kayit.getLong("wifiGelen", 0);
+    long mobilGiden = kayit.getLong("mobilGiden", 0);
+    long mobilGelen = kayit.getLong("mobilGelen", 0);
+    long gunGiden = kayit.getLong("gunGiden", 0);
+    long gunGelen = kayit.getLong("gunGelen", 0);
+    long gunWifiGiden = kayit.getLong("gunWifiGiden", 0);
+    long gunWifiGelen = kayit.getLong("gunWifiGelen", 0);
+    long gunMobilGiden = kayit.getLong("gunMobilGiden", 0);
+    long gunMobilGelen = kayit.getLong("gunMobilGelen", 0);
+    long ayGiden = kayit.getLong("ayGiden", 0);
+    long ayGelen = kayit.getLong("ayGelen", 0);
+    long ayWifiGiden = kayit.getLong("ayWifiGiden", 0);
+    long ayWifiGelen = kayit.getLong("ayWifiGelen", 0);
+    long ayMobilGiden = kayit.getLong("ayMobilGiden", 0);
+    long ayMobilGelen = kayit.getLong("ayMobilGelen", 0);
+    String baglanti = agBaglantiTuru(context);
+    String baglantiMetni = "wifi".equals(baglanti) ? "Wi-Fi" : ("mobil".equals(baglanti) ? "Mobil veri" :
+        ("diger".equals(baglanti) ? "Diger" : "Bilinmiyor"));
+    AgIstatistikleriHazir(baglantiMetni,
+      giden, gelen, giden + gelen, wifiGiden, wifiGelen, mobilGiden, mobilGelen,
+      gunGiden, gunGelen, gunGiden + gunGelen, gunWifiGiden, gunWifiGelen, gunMobilGiden, gunMobilGelen,
+      ayGiden, ayGelen, ayGiden + ayGelen, ayWifiGiden, ayWifiGelen, ayMobilGiden, ayMobilGelen,
+      agOlcumBilgisi(context));
   }
-  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac")
-  public long WifiGonderilenVeri() { agGuncelle(); return kayit.getLong("wifiGiden", 0); }
-  @SimpleFunction(description = "Bu kurulumdan beri Wi-Fi uzerinden alinan bayt; baglanti turu bazli tahmini sayac")
-  public long WifiAlinanVeri() { agGuncelle(); return kayit.getLong("wifiGelen", 0); }
-  @SimpleFunction(description = "Bu kurulumdan beri mobil veri uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac")
-  public long MobilGonderilenVeri() { agGuncelle(); return kayit.getLong("mobilGiden", 0); }
-  @SimpleFunction(description = "Bu kurulumdan beri mobil veri uzerinden alinan bayt; baglanti turu bazli tahmini sayac")
-  public long MobilAlinanVeri() { agGuncelle(); return kayit.getLong("mobilGelen", 0); }
-  @SimpleFunction(description = "Bugun gonderilen veri bayt")
-  public long GunlukGonderilenVeri() { agGuncelle(); return kayit.getLong("gunGiden", 0); }
-  @SimpleFunction(description = "Bugun alinan veri bayt")
-  public long GunlukAlinanVeri() { agGuncelle(); return kayit.getLong("gunGelen", 0); }
-  @SimpleFunction(description = "Bugun Wi-Fi gonderilen veri bayt")
-  public long GunlukWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("gunWifiGiden", 0); }
-  @SimpleFunction(description = "Bugun Wi-Fi alinan veri bayt")
-  public long GunlukWifiAlinanVeri() { agGuncelle(); return kayit.getLong("gunWifiGelen", 0); }
-  @SimpleFunction(description = "Bugun mobil veri gonderilen bayt")
-  public long GunlukMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("gunMobilGiden", 0); }
-  @SimpleFunction(description = "Bugun mobil veri alinan bayt")
-  public long GunlukMobilAlinanVeri() { agGuncelle(); return kayit.getLong("gunMobilGelen", 0); }
-  @SimpleFunction(description = "Bu ay gonderilen toplam bayt")
-  public long AylikGonderilenVeri() { agGuncelle(); return kayit.getLong("ayGiden", 0); }
-  @SimpleFunction(description = "Bu ay alinan toplam bayt")
-  public long AylikAlinanVeri() { agGuncelle(); return kayit.getLong("ayGelen", 0); }
-  @SimpleFunction(description = "Bu ay Wi-Fi gonderilen bayt")
-  public long AylikWifiGonderilenVeri() { agGuncelle(); return kayit.getLong("ayWifiGiden", 0); }
-  @SimpleFunction(description = "Bu ay Wi-Fi alinan bayt")
-  public long AylikWifiAlinanVeri() { agGuncelle(); return kayit.getLong("ayWifiGelen", 0); }
-  @SimpleFunction(description = "Aylik mobil veri gonderim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (A cikisi -> A girisi).")
-  public long AylikMobilGonderilenVeri() { agGuncelle(); return kayit.getLong("ayMobilGiden", 0); }
-  @SimpleFunction(description = "Aylik mobil veri alim miktarini bayt olarak verir. Insan okunur gostermek icin cikisini VeriBicimlendir blogunun bayt girisine baglayin (B cikisi -> A girisi).")
-  public long AylikMobilAlinanVeri() { agGuncelle(); return kayit.getLong("ayMobilGelen", 0); }
-  @SimpleFunction(description = "Son ag olcum saatini, son islemi ve olcumden beri gecen sureyi normal metin olarak verir.")
-  public String SonAgOlcumZamani() { return agOlcumBilgisi(context); }
+  @SimpleEvent(description = "Ag istatistiklerinin tamamini verir. Bayt degerleri VeriBicimlendir bloguna baglanabilir; toplam, Wi-Fi, mobil, gunluk ve aylik gonderim/alimi tek olayda sunulur.")
+  public void AgIstatistikleriHazir(String baglantiTuru,
+      long toplamDonemGonderilenBayt, long toplamDonemAlinanBayt, long toplamDonemTrafikBayt,
+      long wifiGonderilenBayt, long wifiAlinanBayt, long mobilGonderilenBayt, long mobilAlinanBayt,
+      long gunlukGonderilenBayt, long gunlukAlinanBayt, long gunlukToplamTrafikBayt,
+      long gunlukWifiGonderilenBayt, long gunlukWifiAlinanBayt,
+      long gunlukMobilGonderilenBayt, long gunlukMobilAlinanBayt,
+      long aylikGonderilenBayt, long aylikAlinanBayt, long aylikToplamTrafikBayt,
+      long aylikWifiGonderilenBayt, long aylikWifiAlinanBayt,
+      long aylikMobilGonderilenBayt, long aylikMobilAlinanBayt, String sonOlcumBilgisi) {
+    EventDispatcher.dispatchEvent(this, "AgIstatistikleriHazir", baglantiTuru,
+      toplamDonemGonderilenBayt, toplamDonemAlinanBayt, toplamDonemTrafikBayt,
+      wifiGonderilenBayt, wifiAlinanBayt, mobilGonderilenBayt, mobilAlinanBayt,
+      gunlukGonderilenBayt, gunlukAlinanBayt, gunlukToplamTrafikBayt,
+      gunlukWifiGonderilenBayt, gunlukWifiAlinanBayt,
+      gunlukMobilGonderilenBayt, gunlukMobilAlinanBayt,
+      aylikGonderilenBayt, aylikAlinanBayt, aylikToplamTrafikBayt,
+      aylikWifiGonderilenBayt, aylikWifiAlinanBayt,
+      aylikMobilGonderilenBayt, aylikMobilAlinanBayt, sonOlcumBilgisi);
+  }
   // Ag olcum zamani cihaz yerel tarih-saat metni olarak saklanir.
   private static Date agOlcumTarihiniCoz(String tarihSaat) {
     if (tarihSaat == null || tarihSaat.trim().length() == 0) return null;
