@@ -2932,8 +2932,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
 
-  @SimpleFunction(description="Dogrulanmis .hca tam veya artimli yedegini Firebase Realtime Database REST adresine JSON PUT ile geri yukler")
-  public String OtomatikYedeklemeVeritabaninaGeriYukle(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
+  private String OtomatikYedeklemeVeritabaninaGeriYukleDahili(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
     if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()) return "{\"basarili\":false,\"hata\":\"Ana is parcaciginda ag istegi engellendi; OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat blogunu kullanin\"}";
     HttpURLConnection conn=null;
     try{
@@ -2962,13 +2961,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
 
+  @SimpleFunction(description="Dogrulanmis yedegi secilen Firebase veri konumuna geri yukler ve sonucu okunabilir metin olarak verir")
+  public String OtomatikYedeklemeVeritabaninaGeriYukle(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
+    return jsonMetniniDuzYaziyaCevir(OtomatikYedeklemeVeritabaninaGeriYukleDahili(yedekYolu,veritabaniURL,dugumYolu,kimlikTokeni));
+  }
+
   private boolean OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslatSonuc(final String yedekYolu,final String veritabaniURL,final String dugumYolu,final String kimlikTokeni){
     if(yedekYolu==null||veritabaniURL==null||dugumYolu==null)return false;
     new Thread(new Runnable(){public void run(){
-      final String result=OtomatikYedeklemeVeritabaninaGeriYukle(yedekYolu,veritabaniURL,dugumYolu,kimlikTokeni);
+      final String result=OtomatikYedeklemeVeritabaninaGeriYukleDahili(yedekYolu,veritabaniURL,dugumYolu,kimlikTokeni);
       try{final JSONObject j=new JSONObject(result);form.runOnUiThread(new Runnable(){public void run(){
-        OtomatikYedeklemeVeritabaniSonucu(j.optBoolean("basarili",false),result);
-      }});}catch(Exception e){form.runOnUiThread(new Runnable(){public void run(){OtomatikYedeklemeVeritabaniSonucu(false,result);}});}
+        OtomatikYedeklemeVeritabaniSonucu(j.optBoolean("basarili",false),jsonMetniniDuzYaziyaCevir(result));
+      }});}catch(Exception e){form.runOnUiThread(new Runnable(){public void run(){OtomatikYedeklemeVeritabaniSonucu(false,jsonMetniniDuzYaziyaCevir(result));}});}
     }},"Haydutlar-DB-GeriYukleme").start();return true;
   }
 
