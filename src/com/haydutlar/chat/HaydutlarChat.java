@@ -2067,8 +2067,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
     String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
     File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
+    String ortakYol="";
     if(haydutlarKokUri(c)!=null){
       Uri ortak=haydutlarYedekDosyasiOlustur(c,"Otomatik Yedekler",target.getName(),"text/plain");
+      ortakYol=ortak.toString();
       String ortakIcerik="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
         "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
         "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
@@ -2083,11 +2085,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     FileOutputStream out=new FileOutputStream(temp);
     try{out.write(body.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();Arrays.fill(encrypted,(byte)0);}
     if(!temp.renameTo(target)){if(target.exists())target.delete();if(!temp.renameTo(target)){temp.delete();throw new IOException("TXT yedek dosyasi guvenli sekilde tamamlanamadi");}}
-    return target.getAbsolutePath();
+    return ortakYol.length()>0?ortakYol:target.getAbsolutePath();
+  }
+  private static String txtYedekDosyaMetniniOku(Context c,String dosyaYolu)throws Exception{
+    if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("TXT yedek konumu bos");
+    if(dosyaYolu.startsWith("content://")){
+      Uri uri=Uri.parse(dosyaYolu);InputStream in=c.getContentResolver().openInputStream(uri);
+      if(in==null)throw new IOException("Ortak depolamadaki TXT yedek acilamadi");
+      ByteArrayOutputStream out=new ByteArrayOutputStream();
+      try{kopyalaSinirli(in,out,TXT_YEDEK_MAKS_DOSYA_BAYT);}finally{in.close();}
+      return out.toString("UTF-8");
+    }
+    return dosyaOkuStatik(new File(dosyaYolu),TXT_YEDEK_MAKS_DOSYA_BAYT);
   }
   private static String txtYedekCoz(Context c,String dosyaYolu,String parola)throws Exception{
-    File f=new File(dosyaYolu);if(!f.isFile()||f.length()>TXT_YEDEK_MAKS_DOSYA_BAYT)throw new IOException("TXT dosyasi bulunamadi veya boyut sinirini asti");
-    String raw=dosyaOkuStatik(f,TXT_YEDEK_MAKS_DOSYA_BAYT);
+    String raw=txtYedekDosyaMetniniOku(c,dosyaYolu);
     String[] lines=raw.split("\\n");
     if(lines.length!=10||!"HAYDUTLAR-TXT-BACKUP-1".equals(lines[0]))throw new IOException("Desteklenmeyen TXT yedek formati");
     String version=txtAlan(lines,"VERSION="),createdS=txtAlan(lines,"CREATED="),kdf=txtAlan(lines,"KDF="),
@@ -2162,11 +2174,36 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc=txtYedekParolasiniSakla(parola);
     IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
   }
-  @SimpleFunction(description="Paylasilan Haydutlar Chat klasoru secildikten sonra parola korumali TXT otomatik yedek gorevini kurar. Veri uygulamanin verdigi guncel metin anlik goruntusudur; aralik dakika cinsindendir.")
+  @SimpleFunction(description="Secilen Haydutlar Chat klasorune parola korumali yerel TXT otomatik yedekleme gorevini kurar. Veri anlik goruntudur; aralik dakika cinsindendir.")
   public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Once HaydutlarKlasorunuSec bloguyla ortak klasoru secin, yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
   }
+  private boolean OtomatikYedeklemeSisteminiBaslatSonuc(String veri,String siklik,int ozelAralikDakika){
+    if(siklik==null)return false;
+    String secim=siklik.trim().toLowerCase(Locale.ROOT);
+    int dakika;
+    if("15dakika".equals(secim)||"15_dakika".equals(secim))dakika=15;
+    else if("saatlik".equals(secim))dakika=60;
+    else if("gunluk".equals(secim)||"günlük".equals(secim))dakika=1440;
+    else if("haftalik".equals(secim)||"haftalık".equals(secim))dakika=10080;
+    else if("aylik".equals(secim)||"aylık".equals(secim))dakika=43200;
+    else if("ozel".equals(secim)||"özel".equals(secim)){
+      if(ozelAralikDakika<15||ozelAralikDakika>525600)return false;
+      dakika=ozelAralikDakika;
+    }else return false;
+    if(!OtomatikYedeklemeZamanlaSonuc(veri,dakika))return false;
+    context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+      .putString("scheduleType",secim).putInt("interval",dakika).apply();
+    otomatikYedekIsiniPlanla(context,dakika);
+    return true;
+  }
+  @SimpleFunction(description="Yerel TXT otomatik yedeklemeyi kullanicinin sectigi 15 dakika, saatlik, gunluk, haftalik, aylik veya ozel aralikla baslatir. Ozel aralik 15 ile 525600 dakika arasindadir.")
+  public void OtomatikYedeklemeSisteminiBaslat(String veri,String siklik,int ozelAralikDakika){
+    boolean ok=OtomatikYedeklemeSisteminiBaslatSonuc(veri,siklik,ozelAralikDakika);
+    IslemSonucu("OtomatikYedeklemeSisteminiBaslat",ok,ok?"Yerel TXT otomatik yedekleme kullanici takvimine gore planlandi.":"Klasor iznini ve yedekleme parolasini kontrol edin; siklik 15 dakika ile 365 gun arasinda olmali.");
+  }
+
   private boolean OtomatikYedeklemeyiDurdurSonuc(){
     try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;
@@ -2193,7 +2230,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="TXT yedek dosyasinin surumunu verir; desteklenmeyen veya bozuk dosyada -1.")
   public int OtomatikYedeklemeSurumunuGetir(String dosyaYolu){
-    try{String head=dosyaOkuSinirli(new File(dosyaYolu),TXT_YEDEK_MAKS_DOSYA_BAYT);if(!head.startsWith("HAYDUTLAR-TXT-BACKUP-1\\n"))return -1;return Integer.parseInt(txtAlan(head.split("\\n"),"VERSION="));}catch(Exception e){return -1;}
+    try{String head=txtYedekDosyaMetniniOku(context,dosyaYolu);if(!head.startsWith("HAYDUTLAR-TXT-BACKUP-1\\n"))return -1;return Integer.parseInt(txtAlan(head.split("\\n"),"VERSION="));}catch(Exception e){return -1;}
   }
   private String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
   @SimpleFunction(description="Bu cihazda kayitli yedekleme parolasiyla TXT dosyasinin GCM butunlugunu ve sikistirilmis icerigini dogrular.")
@@ -2413,7 +2450,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch(Exception e) { return ""; }
   }
 
-  @SimpleFunction(description="Son basarili otomatik yedek dosyasinin uygulama ici tam yolunu verir")
+  @SimpleFunction(description="Son basarili otomatik yedegin ortak depolamadaki content URI konumunu verir")
   public String OtomatikYedeklemeSonDosyaYolunuGetir() {
     return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getString("lastPath","");
   }
@@ -2693,7 +2730,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       String parola=txtYedekParolasiniGetir(context);
       String plain=txtYedekCoz(context,dosyaYolu,parola);
-      String raw=dosyaOkuSinirli(new File(dosyaYolu),TXT_YEDEK_MAKS_DOSYA_BAYT);
+      String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
       String created=txtAlan(raw.split("\\n"),"CREATED=");
       return "GECERLI=true\\nFORMAT=HAYDUTLAR-TXT-BACKUP-1\\nSURUM=1\\nOLUSTURULMA="+created+
         "\\nSIFRELI_BOYUT="+new File(dosyaYolu).length()+"\\nACILMIS_KARAKTER="+plain.length();
@@ -3120,80 +3157,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     MessageDigest md=MessageDigest.getInstance("SHA-256");InputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;try{while((n=in.read(b))!=-1)md.update(b,0,n);}finally{in.close();}return hexDizisi(md.digest());
     }catch(Exception e){return "";}}
 
-
-
-  private String OtomatikYedeklemeVeritabaninaGeriYukleDahili(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
-    if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()) return "{\"basarili\":false,\"hata\":\"Ana is parcaciginda ag istegi engellendi; OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat blogunu kullanin\"}";
-    HttpURLConnection conn=null;
-    try{
-      if(veritabaniURL==null||!veritabaniURL.startsWith("https://"))return "{\"basarili\":false,\"hata\":\"HTTPS Firebase RTDB adresi gerekli\"}";
-      JSONObject backup=new JSONObject(dosyaOkuSinirli(new File(yedekYolu),90L*1024L*1024L));String fmt=backup.optString("format"),content;
-      if("HAYDUTLAR-AUTO-1".equals(fmt))content=aesCoz(AUTO_BACKUP_ALIAS,backup.getString("payload"));
-      else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))content=OtomatikYedeklemeArtimliYedegiGeriKurDahili(yedekYolu);
-      else return "{\"basarili\":false,\"hata\":\"Desteklenmeyen yedek formati\"}";
-      if(content.startsWith(METIN_BELGESI_BASLIK+"\n"))content=firebaseWireDegeriniHazirla(content);
-      else if(!isJsonMetin(content))return "{\"basarili\":false,\"hata\":\"Yedek metin belgesi veya desteklenen eski veri biciminde degil\"}";
-      String base=veritabaniURL.trim();while(base.endsWith("/"))base=base.substring(0,base.length()-1);
-      java.net.URL u=new java.net.URL(base);String host=u.getHost().toLowerCase(Locale.US);
-      if(!(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))return "{\"basarili\":false,\"hata\":\"Yalnizca Firebase Realtime Database HTTPS adresi kabul edilir\"}";
-      String path=dugumYolu==null?"":dugumYolu.trim();while(path.startsWith("/"))path=path.substring(1);while(path.endsWith("/"))path=path.substring(0,path.length()-1);if(path.length()==0)return "{\"basarili\":false,\"hata\":\"Guvenlik icin veritabani kokune geri yukleme engellendi; hedef dugum belirtin\"}";
-      StringBuilder full=new StringBuilder(base).append("/");if(path.length()>0)full.append(android.net.Uri.encode(path,"/"));full.append(".json");
-      if(kimlikTokeni!=null&&kimlikTokeni.length()>0)full.append("?auth=").append(java.net.URLEncoder.encode(kimlikTokeni,"UTF-8"));
-      conn=(HttpURLConnection)new java.net.URL(full.toString()).openConnection();conn.setRequestMethod("PUT");conn.setConnectTimeout(15000);conn.setReadTimeout(30000);conn.setDoOutput(true);
-      conn.setRequestProperty("Content-Type","application/json; charset=utf-8");byte[] bytes=content.getBytes("UTF-8");
-      if(bytes.length>64L*1024L*1024L)return "{\"basarili\":false,\"hata\":\"Geri yukleme 64 MB sinirini asti\"}";
-      conn.setFixedLengthStreamingMode(bytes.length);OutputStream out=conn.getOutputStream();try{out.write(bytes);out.flush();}finally{out.close();}
-      int status=conn.getResponseCode();InputStream response=status>=200&&status<400?conn.getInputStream():conn.getErrorStream();String body="";
-      if(response!=null){ByteArrayOutputStream b=new ByteArrayOutputStream();try{kopyalaSinirli(response,b,1024L*1024L);}finally{response.close();}body=b.toString("UTF-8");}
-      JSONObject result=new JSONObject();result.put("basarili",status>=200&&status<300);result.put("httpKodu",status);result.put("hedef",path.length()==0?"/":path);result.put("yanit",body);return result.toString();
-    }catch(Exception e){try{JSONObject j=new JSONObject();j.put("basarili",false);j.put("hata",e.getMessage());return j.toString();}catch(Exception ignored){return "{\"basarili\":false}";}}
-    finally{if(conn!=null)conn.disconnect();}
-  }
-
-
-
-  @SimpleFunction(description="Firebase veri konumundaki kaydi arka planda alir ve tur-korumali TXT metin belgesi olarak bildirir. Kok konum okunabilir.")
-  public void FirebaseVerisiniMetinOlarakGetir(final String veritabaniURL,final String dugumYolu,final String kimlikTokeni){
-    firebaseMetinAktariminiBaslat("ALMA","GET",veritabaniURL,dugumYolu,kimlikTokeni,null);
-    IslemSonucu("FirebaseVerisiniMetinOlarakGetir",true,"Veri alma istegi baslatildi; sonuc FirebaseMetinAktarimSonucu olayinda bildirilecek.");
-  }
-  @SimpleFunction(description="Verilen metin belgesini Firebase veri konumuna arka planda gonderir. Duz metin degerleri metin olarak saklanir; tur-korumali belge yapisi korunur.")
-  public void FirebaseVerisiniMetinOlarakGonder(final String veritabaniURL,final String dugumYolu,final String kimlikTokeni,final String veriMetni){
-    try{
-      final String wire=firebaseWireDegeriniHazirla(veriMetni);
-      firebaseMetinAktariminiBaslat("GONDERME","PUT",veritabaniURL,dugumYolu,kimlikTokeni,wire);
-      IslemSonucu("FirebaseVerisiniMetinOlarakGonder",true,"Veri gonderme istegi baslatildi; sonuc FirebaseMetinAktarimSonucu olayinda bildirilecek.");
-    }catch(Exception e){IslemSonucu("FirebaseVerisiniMetinOlarakGonder",false,"Metin belgesi okunamadi; veri gonderilmedi.");}
-  }
-  @SimpleEvent(description="Firebase veri alma veya gonderme isleminin basarisini ve TXT bicimindeki sonucunu bildirir.")
-  public void FirebaseMetinAktarimSonucu(String islem,boolean basarili,String sonucMetni){
-    EventDispatcher.dispatchEvent(this,"FirebaseMetinAktarimSonucu",islem,basarili,sonucMetni);
-  }
-
-  @SimpleFunction(description="Dogrulanmis yedegi secilen Firebase veri konumuna geri yukler ve sonucu okunabilir metin olarak verir")
-  public String OtomatikYedeklemeVeritabaninaGeriYukle(String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni){
-    return jsonMetniniDuzYaziyaCevir(OtomatikYedeklemeVeritabaninaGeriYukleDahili(yedekYolu,veritabaniURL,dugumYolu,kimlikTokeni));
-  }
-
-  private boolean OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslatSonuc(final String yedekYolu,final String veritabaniURL,final String dugumYolu,final String kimlikTokeni){
-    if(yedekYolu==null||veritabaniURL==null||dugumYolu==null)return false;
-    new Thread(new Runnable(){public void run(){
-      final String result=OtomatikYedeklemeVeritabaninaGeriYukleDahili(yedekYolu,veritabaniURL,dugumYolu,kimlikTokeni);
-      try{final JSONObject j=new JSONObject(result);form.runOnUiThread(new Runnable(){public void run(){
-        OtomatikYedeklemeVeritabaniSonucu(j.optBoolean("basarili",false),jsonMetniniDuzYaziyaCevir(result));
-      }});}catch(Exception e){form.runOnUiThread(new Runnable(){public void run(){OtomatikYedeklemeVeritabaniSonucu(false,jsonMetniniDuzYaziyaCevir(result));}});}
-    }},"Haydutlar-DB-GeriYukleme").start();return true;
-  }
-
-  @SimpleFunction(description="Firebase Realtime Database geri yuklemesini arka planda baslatir; sonuc OtomatikYedeklemeVeritabaniSonucu olayiyla bildirilir")
-  public void OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat(final String yedekYolu,final String veritabaniURL,final String dugumYolu,final String kimlikTokeni) {
-    boolean sonuc = OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslatSonuc(yedekYolu, veritabaniURL, dugumYolu, kimlikTokeni);
-    IslemSonucu("OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat", sonuc, sonuc ? "Komut kabul edildi; ayrintili sonuc ilgili olaydan bildirilecek." : "Komut baslatilamadi.");
-  }
-  @SimpleEvent(description="Arka planda calisan Firebase Realtime Database geri yuklemesinin okunabilir sonucunu bildirir")
-  public void OtomatikYedeklemeVeritabaniSonucu(boolean basarili,String sonucMetni){
-    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeritabaniSonucu",basarili,sonucMetni);
-  }
 
 
   // GERCEK CIHAZLAR ARASI TASIMA: NFC ile onaylanmis ortak anahtar + ayni yerel ag TCP.
