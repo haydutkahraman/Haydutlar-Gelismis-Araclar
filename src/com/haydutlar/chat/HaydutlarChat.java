@@ -1662,7 +1662,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int kod=c.getResponseCode(); InputStream akis=(kod>=200&&kod<300)?c.getInputStream():c.getErrorStream();
       if(akis==null)throw new IOException("HTTP "+kod+" yaniti alindi");
       StringBuilder metin=new StringBuilder(); BufferedReader okuyucu=new BufferedReader(new InputStreamReader(akis,"UTF-8"));
-      try{String satir;while((satir=okuyucu.readLine())!=null)metin.append(satir);}finally{okuyucu.close();}
+      try{
+        char[] buf=new char[4096];int n;
+        while((n=okuyucu.read(buf))!=-1){
+          if(metin.length()+n>1024*1024)throw new IOException("IP konum yaniti 1 MB sinirini asti");
+          metin.append(buf,0,n);
+        }
+      }finally{okuyucu.close();}
       if(kod<200||kod>=300)throw new IOException("HTTP "+kod+": "+metin.toString());
       return new JSONObject(metin.toString());
     } finally {if(c!=null)c.disconnect();}
@@ -2248,14 +2254,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Uygulamaya ozel klasor icerigini ad, tur ve boyut bilgileriyle okunabilir metin olarak verir")
   public String DosyaListesiGetir(String goreliKlasor) {
-    try { File d=guvenliDosya(goreliKlasor); if(!d.isDirectory()) return "Klasor bulunamadi.";
-      StringBuilder sonuc=new StringBuilder(); File[] fs=d.listFiles();
-      if(fs!=null) for(File f:fs) { if(sonuc.length()>0) sonuc.append("\n");
-        sonuc.append(f.isDirectory()?"KLASOR":"DOSYA").append(": ").append(f.getName());
-        if(f.isFile()) sonuc.append(" | BOYUT: ").append(f.length()).append(" bayt");
+    try {
+      File d=guvenliDosya(goreliKlasor);if(!d.isDirectory())return "Klasor bulunamadi.";
+      StringBuilder sonuc=new StringBuilder();File[] fs=d.listFiles();
+      if(fs!=null){
+        Arrays.sort(fs,new Comparator<File>(){public int compare(File a,File b){return a.getName().compareToIgnoreCase(b.getName());}});
+        int adet=0;
+        for(File f:fs){
+          if(adet++>=1000){sonuc.append("\n... Liste 1000 kayitla sinirlandi.");break;}
+          if(sonuc.length()>0)sonuc.append("\n");
+          sonuc.append(f.isDirectory()?"KLASOR":"DOSYA").append(": ").append(f.getName());
+          if(f.isFile())sonuc.append(" | BOYUT: ").append(f.length()).append(" bayt");
+          if(sonuc.length()>256*1024){sonuc.append("\n... Cikti boyut siniri uygulandi.");break;}
+        }
       }
       return sonuc.length()==0?"Klasor bos.":sonuc.toString();
-    } catch(Exception e) { return "Klasor listelenemedi."; }
+    }catch(Exception e){return "Klasor listelenemedi.";}
   }
   @SimpleFunction(description="Uygulamaya ozel dosyanin SHA-256 ozetini hesaplar; en fazla 128 MB")
   public String DosyaSHA256Getir(String goreliYol) {
@@ -2273,9 +2287,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Android sistem animasyon ayarlarindan pencere ve gecis animasyonlarinin acikligini bildirir")
   public boolean SistemAnimasyonlariEtkinMi() {
-    try { float a=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f);
-      float t=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.TRANSITION_ANIMATION_SCALE,1f); return a>0f || t>0f;
-    } catch(Exception e) { return true; }
+    try {
+      float a=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f);
+      float t=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.TRANSITION_ANIMATION_SCALE,1f);
+      float w=Settings.Global.getFloat(context.getContentResolver(),Settings.Global.WINDOW_ANIMATION_SCALE,1f);
+      return a>0f||t>0f||w>0f;
+    }catch(Exception e){return true;}
   }
   @SimpleFunction(description="Android sistem dilini BCP-47 etiketinde verir; ornek tr-TR")
   public String SistemDiliniGetir() {
@@ -2842,8 +2859,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
       m.put("chunkSize",chunk);m.put("totalBytes",all.length);m.put("chunkCount",count);m.put("chunks",refs);
-      File mf=new File(backups,"artimli_"+System.currentTimeMillis()+".hca");FileOutputStream out=new FileOutputStream(mf);
-      try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return mf.getAbsolutePath();
+      File temp=File.createTempFile("hca_manifest_",".tmp",backups);
+      File mf=new File(backups,"artimli_"+System.currentTimeMillis()+".hca");
+      try{
+        FileOutputStream out=new FileOutputStream(temp);
+        try{out.write(m.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
+        if(!temp.renameTo(mf))throw new IOException("HCA manifest atomik olarak kaydedilemedi");
+        return mf.getAbsolutePath();
+      }finally{if(temp.exists())temp.delete();}
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
   }
   private String OtomatikYedeklemeArtimliYedegiGeriKurDahili(String manifestYolu){
