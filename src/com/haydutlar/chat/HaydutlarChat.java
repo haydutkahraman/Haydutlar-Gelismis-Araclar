@@ -2031,22 +2031,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return new String(plain,"UTF-8");}finally{Arrays.fill(plain,(byte)0);}
   }
   private boolean txtYedekOnbellegeYaz(String veri){
-    File temp=null,backup=null;byte[] plain=null,encrypted=null;
+    File temp=null,backup=null,target=null;byte[] plain=null,encrypted=null;
     try{
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);plain=v.getBytes("UTF-8");
       if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,txtYerelAnahtar(context));
-      encrypted=cp.doFinal(plain);File target=txtYedekOnbellekDosyasi(context);
+      encrypted=cp.doFinal(plain);target=txtYedekOnbellekDosyasi(context);
       temp=new File(target.getParentFile(),target.getName()+".tmp");backup=new File(target.getParentFile(),target.getName()+".bak");
+      if(backup.exists()){
+        if(!target.exists()&&!backup.renameTo(target))throw new IOException("Onceki TXT onbellek kurtarma kopyasi geri alinamadi: "+backup.getAbsolutePath());
+        else if(target.exists()&&!backup.delete())android.util.Log.w("HaydutlarChat","Eski TXT onbellek yedegi silinemedi: "+backup.getAbsolutePath());
+      }
       FileOutputStream out=new FileOutputStream(temp,false);
       try{out.write(cp.getIV());out.write(encrypted);out.flush();out.getFD().sync();}finally{out.close();}
-      if(backup.exists())backup.delete();
       if(target.exists()&&!target.renameTo(backup))throw new IOException("Onceki TXT onbellek guvenli sekilde yedeklenemedi");
-      if(!temp.renameTo(target)){if(backup.exists())backup.renameTo(target);throw new IOException("Yeni TXT onbellek etkinlestirilemedi");}
-      if(backup.exists())backup.delete();
+      if(!temp.renameTo(target)){
+        if(backup.exists()&&!backup.renameTo(target))
+          throw new IOException("Yeni TXT onbellek etkinlestirilemedi; kurtarma kopyasi korunuyor: "+backup.getAbsolutePath());
+        throw new IOException("Yeni TXT onbellek etkinlestirilemedi; onceki onbellek geri alindi");
+      }
+      if(backup.exists()&&!backup.delete())android.util.Log.w("HaydutlarChat","Eski TXT onbellek yedegi silinemedi: "+backup.getAbsolutePath());
       context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("txtCacheReady",true).apply();
       return true;
-    }catch(Exception e){if(temp!=null&&temp.exists())temp.delete();android.util.Log.e("HaydutlarChat","TXT yedek onbellegi korunamadi",e);return false;}
+    }catch(Exception e){
+      if(temp!=null&&temp.exists())temp.delete();
+      if(backup!=null&&backup.exists()&&target!=null&&!target.exists()&&!backup.renameTo(target))
+        android.util.Log.e("HaydutlarChat","TXT onbellek kurtarma kopyasi korunuyor: "+backup.getAbsolutePath(),e);
+      android.util.Log.e("HaydutlarChat","TXT yedek onbellegi korunamadi",e);return false;}
     finally{if(plain!=null)Arrays.fill(plain,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
   private static byte[] txtPbkdf2(String parola,byte[] salt)throws Exception{
