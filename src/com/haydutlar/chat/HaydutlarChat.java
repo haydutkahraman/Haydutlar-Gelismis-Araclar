@@ -3007,7 +3007,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject check=new JSONObject(new String(plain,"UTF-8"));
       String fmt=check.optString("format");
       if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))return false;
-      dosyayiAtomikYaz(new File(hedefYolu),plain);
+      dosyayiAtomikYaz(new File(hedefYol),plain);
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA yedek kilidi acilamadi",e);return false;}
     finally{if(plain!=null)Arrays.fill(plain,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
