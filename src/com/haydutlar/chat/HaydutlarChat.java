@@ -717,29 +717,36 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable() { public void run() {
         try {
           if (islem == 1) {
-            byte[] arsiv = yedekZipOlustur(mesaj);
-            byte[] tuz = new byte[16], iv = new byte[12];
-            rastgele.nextBytes(tuz); rastgele.nextBytes(iv);
-            byte[] sifreli = sifreci(Cipher.ENCRYPT_MODE, parola, tuz, iv).doFinal(arsiv);
-            ByteArrayOutputStream paket = new ByteArrayOutputStream();
-            paket.write("HCHAT01".getBytes("UTF-8"));
-            paket.write(tuz); paket.write(iv); paket.write(sifreli);
-            haydutlarIcerikYaz(context,hedefUri,paket.toByteArray());
-            durumBildir(true, "Haydutlar Chat yedegi TXT verisi ve klasor yapisiyla olusturuldu", null);
+            byte[] arsiv=null,tuz=new byte[16],iv=new byte[12],sifreli=null,paketVerisi=null;
+            try{
+              arsiv=yedekZipOlustur(mesaj);
+              rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
+              sifreli=sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv).doFinal(arsiv);
+              ByteArrayOutputStream paket=new ByteArrayOutputStream();
+              paket.write("HCHAT01".getBytes("UTF-8"));paket.write(tuz);paket.write(iv);paket.write(sifreli);
+              paketVerisi=paket.toByteArray();
+              haydutlarIcerikYaz(context,hedefUri,paketVerisi);
+              durumBildir(true,"Haydutlar Chat yedegi TXT verisi ve klasor yapisiyla olusturuldu",null);
+            }finally{
+              if(arsiv!=null)Arrays.fill(arsiv,(byte)0);Arrays.fill(tuz,(byte)0);Arrays.fill(iv,(byte)0);
+              if(sifreli!=null)Arrays.fill(sifreli,(byte)0);if(paketVerisi!=null)Arrays.fill(paketVerisi,(byte)0);
+            }
           } else if (islem == 2) {
-            InputStream giris = context.getContentResolver().openInputStream(hedefUri);
-            if (giris == null) throw new IOException("Yedek dosyasi okunamadi");
-            ByteArrayOutputStream tampon = new ByteArrayOutputStream();
-            try { kopyalaSinirli(giris, tampon, MAKS_YEDEK_GIRIS_BAYT); } finally { giris.close(); }
-            byte[] d = tampon.toByteArray();
-            byte[] imza = "HCHAT01".getBytes("UTF-8");
-            if (d.length < 35 || !Arrays.equals(imza, Arrays.copyOfRange(d,0,7)))
-              throw new IOException("Bu dosya Haydutlar Chat yedegi degil veya bozuk");
-            byte[] acik = sifreci(Cipher.DECRYPT_MODE, parola,
-                Arrays.copyOfRange(d,7,23), Arrays.copyOfRange(d,23,35))
+            byte[] d=null,acik=null;
+            try{
+              InputStream giris=context.getContentResolver().openInputStream(hedefUri);
+              if(giris==null)throw new IOException("Yedek dosyasi okunamadi");
+              ByteArrayOutputStream tampon=new ByteArrayOutputStream();
+              try{kopyalaSinirli(giris,tampon,MAKS_YEDEK_GIRIS_BAYT);}finally{giris.close();}
+              d=tampon.toByteArray();
+              byte[] imza="HCHAT01".getBytes("UTF-8");
+              if(d.length<35||!Arrays.equals(imza,Arrays.copyOfRange(d,0,7)))
+                throw new IOException("Bu dosya Haydutlar Chat yedegi degil veya bozuk");
+              acik=sifreci(Cipher.DECRYPT_MODE,parola,Arrays.copyOfRange(d,7,23),Arrays.copyOfRange(d,23,35))
                 .doFinal(d,35,d.length-35);
-            String metin = yedekZipOku(acik);
-            durumBildir(true, "Yedek dosyasi acildi", metin);
+              String metin=yedekZipOku(acik);
+              durumBildir(true,"Yedek dosyasi acildi",metin);
+            }finally{if(d!=null)Arrays.fill(d,(byte)0);if(acik!=null)Arrays.fill(acik,(byte)0);}
           }
         } catch (Exception e) {
           String hata = e instanceof javax.crypto.AEADBadTagException
@@ -1206,6 +1213,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(out==null)throw new IOException("Ortak depolama dosyasi acilamadi");
       out.write(veri);out.flush();out.close();out=null;
     }catch(Exception yazmaHatasi){
+      if(out!=null){try{out.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}out=null;}
       try{
         if(eskiVardi){
           OutputStream geri=cr.openOutputStream(hedef,"wt");
@@ -1339,17 +1347,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private void manuelYedegiOrtakKlasoreKaydet(final String mesajlar,final String parola){
     new Thread(new Runnable(){public void run(){
+      byte[] arsiv=null,tuz=null,iv=null,sifreli=null,paketVerisi=null;
       try{
-        byte[] arsiv=yedekZipOlustur(mesajlar),tuz=new byte[16],iv=new byte[12];
+        arsiv=yedekZipOlustur(mesajlar);tuz=new byte[16];iv=new byte[12];
         rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
-        byte[] sifreli=sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv).doFinal(arsiv);
+        sifreli=sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv).doFinal(arsiv);
         ByteArrayOutputStream paket=new ByteArrayOutputStream();
         paket.write("HCHAT01".getBytes("UTF-8"));paket.write(tuz);paket.write(iv);paket.write(sifreli);
+        paketVerisi=paket.toByteArray();
         String ad="Haydutlar Chat_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date())+".hcb";
         Uri hedef=haydutlarYedekDosyasiOlustur(context,"Manuel Yedekler",ad,"application/octet-stream");
-        haydutlarIcerikYaz(context,hedef,paket.toByteArray());
+        haydutlarIcerikYaz(context,hedef,paketVerisi);
         yedekIslem=0;durumBildir(true,"Klasor yapisi ve dosyalar tek sifreli HCB arsivinde yedeklendi",null);
       }catch(Exception e){yedekIslem=0;durumBildir(false,"Manuel yedek olusturulamadi: "+e.getMessage(),null);}
+      finally{
+        if(arsiv!=null)Arrays.fill(arsiv,(byte)0);if(tuz!=null)Arrays.fill(tuz,(byte)0);
+        if(iv!=null)Arrays.fill(iv,(byte)0);if(sifreli!=null)Arrays.fill(sifreli,(byte)0);
+        if(paketVerisi!=null)Arrays.fill(paketVerisi,(byte)0);
+      }
     }},"Haydutlar-Manuel-Yedek").start();
   }
 
