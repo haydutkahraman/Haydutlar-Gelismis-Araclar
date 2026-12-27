@@ -2898,10 +2898,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if(!hash.matches("[A-F0-9]{64}"))return "";byte[] part=android.util.Base64.decode(item.getString("data"),2);
           if(!sha256Hex(part).equals(hash))return "";String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
           File cf=new File(root,hash+".chunk");
-          File tmpChunk=File.createTempFile(hash,".tmp",root);
-          FileOutputStream fo=new FileOutputStream(tmpChunk);
-          try{fo.write(enc.getBytes("UTF-8"));fo.flush();fo.getFD().sync();}finally{fo.close();}
-          if(!tmpChunk.renameTo(cf)){tmpChunk.delete();throw new IOException("Tasınabilir HCA parcasi kaydedilemedi");}
+          dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
           Arrays.fill(part,(byte)0);
         }
         File dir=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())return "";
