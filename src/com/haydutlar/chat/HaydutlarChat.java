@@ -3026,8 +3026,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final String BG_ACTION_STOP_ALL = "com.haydutlar.chat.BG_TASK_STOP_ALL";
 
   private String bgConfigKey(String id) {
-    return "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
-        .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    return "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
   }
 
   @SimpleFunction(description = "Desteklenen bir arka plan gorevini baslatir. Tur: clock veya https. HTTPS ayarlari JSON olarak verilir.")
@@ -3118,8 +3117,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (raw.length() == 0) continue;
         JSONObject cfg = new JSONObject(raw);
         String id = cfg.optString("id", "");
-        String stateKey = "cfg_" + java.util.Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String stateKey = "cfg_" + android.util.Base64.encodeToString(id.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
         JSONObject item = new JSONObject();
         item.put("id", id);
         item.put("type", cfg.optString("type", ""));
