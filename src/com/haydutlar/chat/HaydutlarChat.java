@@ -89,6 +89,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent {
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
   private static volatile HaydutlarChat etkinBilesen;
+  private final android.os.Handler agOlayHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+  private final Runnable agOlayDongusu = new Runnable() {
+    @Override public void run() {
+      if (etkinBilesen != HaydutlarChat.this) return;
+      agGuncelle(context);
+      agOlayHandler.postDelayed(this, 15000L);
+    }
+  };
   private KeyPair nfcEfemerAnahtar;
   private String nfcBekleyenKod = "";
   private String nfcBekleyenParmakIzi = "";
@@ -101,6 +109,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent {
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     etkinBilesen = this;
     agGuncelle();
+    // Uygulama açıkken bağlantı değişikliklerini ve trafik artışlarını otomatik örnekle.
+    agOlayHandler.removeCallbacks(agOlayDongusu);
+    agOlayHandler.postDelayed(agOlayDongusu, 15000L);
     if (kayit.getBoolean("agTakibiEtkin", false)) {
       agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
       agZamanliIsiniPlanla(context);
