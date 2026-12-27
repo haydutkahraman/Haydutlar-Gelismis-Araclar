@@ -2571,6 +2571,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String TekKullanimlikSifreleVeSil(String anahtarAdi,String veri){
     try {
       if(anahtarAdi==null||!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}"))return "";
+      if(!androidKeyStore().containsAlias(anahtarAdi))return "";
       String out=aesSifrele(anahtarAdi,veri);
       if(out.length()==0)return "";
       androidKeyStore().deleteEntry(anahtarAdi);
