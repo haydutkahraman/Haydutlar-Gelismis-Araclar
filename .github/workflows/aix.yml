@@ -44,7 +44,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=81: raise SystemExit(f"Kaynakta 81 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=71: raise SystemExit(f"Kaynakta 71 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=14: raise SystemExit(f"Kaynakta 14 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -145,7 +145,7 @@ jobs:
                   raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
               for name in ["OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
-              print("Dogrulandi: kaynak/AIX 81 fonksiyon ve 14 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; kullaniciya acik tema/sistem/guvenli oturum ve bagimsiz dosya API bloklari kaldirildi; dahili yedekleme dosya islemleri korundu.")
+              print("Dogrulandi: kaynak/AIX 71 fonksiyon ve 14 olay; cihazlar arasi aktarim, oturum, NFC-HCE ve aktarim RSA bloklari kaldirildi; tema/sistem/oturum, bagimsiz dosya API'leri ve kullanilmayan cihaz/aktarilabilir anahtar yonetimi bloklari kaldirildi; dahili yedekleme sifreleme ve dosya islemleri korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
