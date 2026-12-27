@@ -104,7 +104,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       agZamanliIsiniPlanla(context);
     }
     SharedPreferences auto = context.getSharedPreferences("haydutlar_auto_backup", Context.MODE_PRIVATE);
-    if (auto.getBoolean("enabled", false) && auto.contains("payload")) {
+    if (auto.getBoolean("enabled", false) && auto.contains("txtCacheBlob") && auto.contains("txtPasswordBlob")) {
       otomatikYedekIsiniPlanla(context, auto.getInt("interval", 60));
     }
   }
@@ -1762,102 +1762,246 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
-  // BAGIMSIZ OTOMATIK YEDEKLEME: eski .hcb bloklarina dokunmaz.
-  private static void otomatikYedekIsiniPlanla(Context c,int dakika) {
-    try {
-      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-      if(js==null) return;
+  // PAROLA KORUMALI TASINABILIR TXT YEDEKLEME MOTORU.
+  private static final String TXT_YEDEK_KASA_ALIAS = "haydutlar_txt_backup_local_v1";
+  private static final int TXT_YEDEK_ITERASYON = 600000;
+  private static final long TXT_YEDEK_MAKS_ACIK_BAYT = 64L*1024L*1024L;
+  private static final long TXT_YEDEK_MAKS_DOSYA_BAYT = 100L*1024L*1024L;
+
+  private static SecretKey txtYerelAnahtar(Context c)throws Exception{
+    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+    if(!ks.containsAlias(TXT_YEDEK_KASA_ALIAS)){
+      KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+      kg.init(new KeyGenParameterSpec.Builder(TXT_YEDEK_KASA_ALIAS,
+          KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+          .setRandomizedEncryptionRequired(true).build());
+      kg.generateKey();
+    }
+    return (SecretKey)ks.getKey(TXT_YEDEK_KASA_ALIAS,null);
+  }
+  private static String txtYerelSifrele(Context c,String plain)throws Exception{
+    Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,txtYerelAnahtar(c));
+    byte[] encrypted=cp.doFinal((plain==null?"":plain).getBytes("UTF-8"));
+    return android.util.Base64.encodeToString(cp.getIV(),android.util.Base64.NO_WRAP)+"\n"+
+        android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP);
+  }
+  private static String txtYerelCoz(Context c,String blob)throws Exception{
+    if(blob==null)throw new SecurityException("Yerel veri bulunamadi");
+    String[] p=blob.split("\\n",2);if(p.length!=2)throw new SecurityException("Yerel veri bicimi bozuk");
+    Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
+    cp.init(Cipher.DECRYPT_MODE,txtYerelAnahtar(c),new GCMParameterSpec(128,android.util.Base64.decode(p[0],android.util.Base64.DEFAULT)));
+    return new String(cp.doFinal(android.util.Base64.decode(p[1],android.util.Base64.DEFAULT)),"UTF-8");
+  }
+  private boolean txtYedekParolasiniSakla(String parola){
+    try{
+      if(parola==null||parola.length()<12||parola.length()>256)return false;
+      String blob=txtYerelSifrele(context,parola);
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+          .putString("txtPasswordBlob",blob).remove("lastScheduledHash").apply();
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek parolasi korunamadi",e);return false;}
+  }
+  private static String txtYedekParolasiniGetir(Context c)throws Exception{
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    return txtYerelCoz(c,p.getString("txtPasswordBlob",null));
+  }
+  private static String txtYedekOnbellekGetir(Context c)throws Exception{
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    return txtYerelCoz(c,p.getString("txtCacheBlob",null));
+  }
+  private boolean txtYedekOnbellegeYaz(String veri){
+    try{
+      String v=veri==null?"":veri;
+      if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+      String blob=txtYerelSifrele(context,v);
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putString("txtCacheBlob",blob).apply();
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek onbellegi korunamadi",e);return false;}
+  }
+  private static byte[] txtPbkdf2(String parola,byte[] salt)throws Exception{
+    char[] chars=parola.toCharArray();
+    PBEKeySpec spec=new PBEKeySpec(chars,salt,TXT_YEDEK_ITERASYON,256);
+    try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
+    finally{spec.clearPassword();Arrays.fill(chars,'\\0');}
+  }
+  private static String txtYedekAad(long created,String saltB64,String ivB64){
+    return "HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
+      "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
+      "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64;
+  }
+  private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
+    byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
+    if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
+    byte[] compressed=gzipBytes(plain),salt=new byte[16],iv=new byte[12];
+    SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(iv);
+    String saltB64=android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP);
+    String ivB64=android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP);
+    long created=System.currentTimeMillis();
+    byte[] key=txtPbkdf2(parola,salt),encrypted;
+    try{
+      Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
+      cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+      cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
+      encrypted=cp.doFinal(compressed);
+    }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
+    File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
+    String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
+    File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
+    File temp=new File(dir,target.getName()+".tmp");
+    String body="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
+      "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
+      "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
+      "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
+    FileOutputStream out=new FileOutputStream(temp);
+    try{out.write(body.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();Arrays.fill(encrypted,(byte)0);}
+    if(!temp.renameTo(target)){if(target.exists())target.delete();if(!temp.renameTo(target)){temp.delete();throw new IOException("TXT yedek dosyasi guvenli sekilde tamamlanamadi");}}
+    return target.getAbsolutePath();
+  }
+  private static String txtYedekCoz(Context c,String dosyaYolu,String parola)throws Exception{
+    File f=new File(dosyaYolu);if(!f.isFile()||f.length()>TXT_YEDEK_MAKS_DOSYA_BAYT)throw new IOException("TXT dosyasi bulunamadi veya boyut sinirini asti");
+    String raw=dosyaOkuStatik(f,TXT_YEDEK_MAKS_DOSYA_BAYT);
+    String[] lines=raw.split("\\n");
+    if(lines.length!=10||!"HAYDUTLAR-TXT-BACKUP-1".equals(lines[0]))throw new IOException("Desteklenmeyen TXT yedek formati");
+    String version=txtAlan(lines,"VERSION="),createdS=txtAlan(lines,"CREATED="),kdf=txtAlan(lines,"KDF="),
+      iterations=txtAlan(lines,"ITERATIONS="),cipherName=txtAlan(lines,"CIPHER="),compression=txtAlan(lines,"COMPRESSION="),
+      saltB64=txtAlan(lines,"SALT="),ivB64=txtAlan(lines,"IV="),dataB64=txtAlan(lines,"DATA=");
+    if(!"1".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||!String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||
+       !"AES-256-GCM".equals(cipherName)||!"GZIP".equals(compression))throw new IOException("TXT yedek baslik bilgileri uyumsuz");
+    long created=Long.parseLong(createdS);byte[] salt=android.util.Base64.decode(saltB64,android.util.Base64.DEFAULT);
+    byte[] iv=android.util.Base64.decode(ivB64,android.util.Base64.DEFAULT);
+    if(salt.length!=16||iv.length!=12)throw new IOException("TXT yedek salt/IV uzunlugu gecersiz");
+    byte[] key=txtPbkdf2(parola,salt),compressed;
+    try{
+      Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
+      cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+      cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
+      compressed=cp.doFinal(android.util.Base64.decode(dataB64,android.util.Base64.DEFAULT));
+    }finally{Arrays.fill(key,(byte)0);}
+    byte[] plain=gunzipBytes(compressed,TXT_YEDEK_MAKS_ACIK_BAYT);Arrays.fill(compressed,(byte)0);
+    String result=new String(plain,"UTF-8");Arrays.fill(plain,(byte)0);return result;
+  }
+  private static String txtAlan(String[] lines,String prefix)throws IOException{
+    for(String line:lines)if(line.startsWith(prefix))return line.substring(prefix.length()).trim();
+    throw new IOException("Eksik TXT alan: "+prefix);
+  }
+  private static String dosyaOkuStatik(File f,long max)throws Exception{
+    if(!f.isFile()||f.length()>max)throw new IOException("Dosya boyut sinirini asti");
+    ByteArrayOutputStream out=new ByteArrayOutputStream();InputStream in=new FileInputStream(f);
+    try{kopyalaSinirli(in,out,max);}finally{in.close();}return out.toString("UTF-8");
+  }
+  private static void txtGecmisiEkle(Context c,long zaman,boolean ok,String mesaj,String path){
+    try{
+      File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists())dir.mkdirs();
+      File history=new File(dir,"yedek_gecmisi.txt");ArrayList<String> lines=new ArrayList<String>();
+      if(history.isFile()&&history.length()<1024L*1024L){BufferedReader br=new BufferedReader(new InputStreamReader(new FileInputStream(history),"UTF-8"));try{String line;while((line=br.readLine())!=null)lines.add(line);}finally{br.close();}}
+      String safe=(mesaj==null?"":mesaj).replace("\\t"," ").replace("\\r"," ").replace("\\n"," ");
+      String safePath=(path==null?"":path).replace("\\t"," ").replace("\\r"," ").replace("\\n"," ");
+      lines.add(zaman+"\\t"+(ok?"BASARILI":"BASARISIZ")+"\\t"+new File(safePath).getName()+"\\t"+(safePath.length()==0?0:new File(safePath).length())+"\\t"+safe);
+      while(lines.size()>100)lines.remove(0);
+      FileOutputStream out=new FileOutputStream(history,false);try{for(String line:lines){out.write(line.getBytes("UTF-8"));out.write('\\n');}out.flush();out.getFD().sync();}finally{out.close();}
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek gecmisi yazilamadi",e);}
+  }
+  private static void otomatikYedekIsiniPlanla(Context c,int dakika){
+    try{
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js==null)return;
       android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
       long ms=Math.max(15,Math.min(525600,dakika))*60L*1000L;
       android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true).setPeriodic(ms).build();
       js.schedule(info);
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik yedek planlanamadi",e); }
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek planlanamadi",e);}
   }
-
-  private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika) {
-    try {
-      String kaynak=veri==null?"":veri;
-      if(kaynak.getBytes("UTF-8").length>64L*1024L*1024L) return false;
-      String payload=aesSifrele(AUTO_BACKUP_ALIAS,kaynak);
+  private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika){
+    try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(!p.contains("txtPasswordBlob"))return false;
+      String v=veri==null?"":veri;if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+      if(!txtYedekOnbellegeYaz(v))return false;
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
       int interval=Math.max(15,Math.min(525600,aralikDakika));
-      p.edit().putString("payload",payload).putInt("interval",interval).putBoolean("enabled",true).apply();
-      otomatikYedekIsiniPlanla(context,interval); return true;
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik yedek kurulumu basarisiz",e); return false; }
+      p.edit().putString("lastInputHash",hash).putInt("interval",interval).putBoolean("enabled",true).apply();
+      otomatikYedekIsiniPlanla(context,interval);return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek kurulumu basarisiz",e);return false;}
   }
-
-  @SimpleFunction(description="Eski .hcb sisteminden bagimsiz otomatik yedek gorevi kurar; veri bu cihazin Keystore anahtariyla sifrelenir. Aralik dakika, en az 15")
-  public void OtomatikYedeklemeZamanla(String veri,int aralikDakika) {
-    boolean sonuc = OtomatikYedeklemeZamanlaSonuc(veri, aralikDakika);
-    IslemSonucu("OtomatikYedeklemeZamanla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+  @SimpleFunction(description="Otomatik TXT yedekleme icin en az 12 karakterli parola belirler. Parola cihazda Android Keystore ile korunur; olusturulan TXT dosyalari ayni parola ile baska cihazda da acilabilir.")
+  public void OtomatikYedeklemeParolasiniAyarla(String parola){
+    boolean sonuc=txtYedekParolasiniSakla(parola);
+    IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
   }
-
-  private boolean OtomatikYedeklemeyiDurdurSonuc() {
-    try {
-      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
-      android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-      if(js!=null) js.cancel(74110); return true;
-    } catch(Exception e) { return false; }
+  @SimpleFunction(description="Parola korumali TXT otomatik yedek gorevini kurar. Veri uygulamanin verdigi guncel metin anlik goruntusudur; aralik dakika cinsindendir.")
+  public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
+    boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
+    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Once yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
   }
-
-  @SimpleFunction(description="Bagimsiz otomatik yedek gorevini duraklatir; dosya ve gecmis korunur")
-  public void OtomatikYedeklemeyiDurdur() {
-    boolean sonuc = OtomatikYedeklemeyiDurdurSonuc();
-    IslemSonucu("OtomatikYedeklemeyiDurdur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+  private boolean OtomatikYedeklemeyiDurdurSonuc(){
+    try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;
+    }catch(Exception e){return false;}
   }
-
-  private boolean OtomatikYedeklemeyeDevamEtSonuc() {
+  @SimpleFunction(description="TXT otomatik yedekleme gorevini duraklatir; olusturulmus dosyalar ve gecmis korunur.")
+  public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
+  private boolean OtomatikYedeklemeyeDevamEtSonuc(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    if(!p.contains("payload")) return false;
-    p.edit().putBoolean("enabled",true).apply(); otomatikYedekIsiniPlanla(context,p.getInt("interval",60)); return true;
+    if(!p.contains("txtCacheBlob")||!p.contains("txtPasswordBlob"))return false;
+    p.edit().putBoolean("enabled",true).apply();otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));return true;
   }
-
-  @SimpleFunction(description="Kaydedilmis bagimsiz otomatik yedek gorevini devam ettirir")
-  public void OtomatikYedeklemeyeDevamEt() {
-    boolean sonuc = OtomatikYedeklemeyeDevamEtSonuc();
-    IslemSonucu("OtomatikYedeklemeyeDevamEt", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
-  }
-
-  @SimpleFunction(description="Otomatik yedekleme gorev durumunu Etkin, Duraklatildi veya Tanimlanmadi olarak verir")
-  public String OtomatikYedeklemeDurumunuGetir() {
+  @SimpleFunction(description="Kaydedilmis TXT otomatik yedekleme gorevini devam ettirir.")
+  public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
+  @SimpleFunction(description="Otomatik TXT yedekleme durumunu Etkin, Duraklatildi veya Tanimlanmadi olarak verir.")
+  public String OtomatikYedeklemeDurumunuGetir(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    return !p.contains("payload")?"Tanimlanmadi":(p.getBoolean("enabled",false)?"Etkin":"Duraklatildi");
+    return !p.contains("txtCacheBlob")||!p.contains("txtPasswordBlob")?"Tanimlanmadi":(p.getBoolean("enabled",false)?"Etkin":"Duraklatildi");
   }
-
-  @SimpleFunction(description="Otomatik yedekleme gecmisini tarih, saat, dosya, sonuc ve boyut alanlariyla JSON olarak verir")
-  public String OtomatikYedeklemeGecmisiGetir() {
-    return context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getString("history","[]");
+  @SimpleFunction(description="TXT otomatik yedekleme gecmisini sekmeyle ayrilmis duz metin satirlari olarak verir.")
+  public String OtomatikYedeklemeGecmisiGetir(){
+    try{File f=new File(context.getFilesDir(),"haydutlar_auto_backups/yedek_gecmisi.txt");return f.isFile()?dosyaOkuSinirli(f,1024L*1024L):"";}catch(Exception e){return "";}
   }
-
-  @SimpleFunction(description="Otomatik .hca dosyasinin surumunu verir; desteklenmeyen veya bozuk dosyada -1")
-  public int OtomatikYedeklemeSurumunuGetir(String dosyaYolu) {
-    try { JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L)); return j.optInt("version",-1); }
-    catch(Exception e) { return -1; }
+  @SimpleFunction(description="TXT yedek dosyasinin surumunu verir; desteklenmeyen veya bozuk dosyada -1.")
+  public int OtomatikYedeklemeSurumunuGetir(String dosyaYolu){
+    try{String head=dosyaOkuSinirli(new File(dosyaYolu),TXT_YEDEK_MAKS_DOSYA_BAYT);if(!head.startsWith("HAYDUTLAR-TXT-BACKUP-1\\n"))return -1;return Integer.parseInt(txtAlan(head.split("\\n"),"VERSION="));}catch(Exception e){return -1;}
   }
-
-  private String dosyaOkuSinirli(File f,long max) throws Exception {
-    if(!f.isFile() || f.length()>max) throw new IOException("Dosya bulunamadi veya boyut sinirini asti");
-    ByteArrayOutputStream out=new ByteArrayOutputStream(); InputStream in=new FileInputStream(f);
-    try { kopyala(in,out); } finally { in.close(); } return out.toString("UTF-8");
+  private String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
+  @SimpleFunction(description="Bu cihazda kayitli yedekleme parolasiyla TXT dosyasinin GCM butunlugunu ve sikistirilmis icerigini dogrular.")
+  public boolean OtomatikYedeklemeDogrula(String dosyaYolu){
+    try{return txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context))!=null;}catch(Exception e){return false;}
   }
-
-  @SimpleFunction(description="Otomatik .hca yedegini Keystore ile acarak surum ve sifreli icerik dogrulamasi yapar")
-  public boolean OtomatikYedeklemeDogrula(String dosyaYolu) {
-    try {
-      JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
-      String fmt=j.optString("format");
-      if(j.optInt("version",-1)!=1)return false;
-      if("HAYDUTLAR-AUTO-1".equals(fmt)){aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload"));return true;}
-      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)){String restored=OtomatikYedeklemeArtimliYedegiGeriKur(dosyaYolu);return restored.length()>0||j.optLong("totalBytes",-1)==0;}
-      return false;
-    } catch(Exception e) { return false; }
+  @SimpleFunction(description="Parola kullanarak tasinabilir TXT yedegi acar ve orijinal veri metnini verir. Dosya baska cihazda da ayni parola ile acilabilir.")
+  public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
+    try{return txtYedekCoz(context,dosyaYolu,parola);}catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek acilamadi",e);return "";}
   }
-
-  @SimpleEvent(description="Bagimsiz otomatik yedek gorevinin sonucunu, dosya yolunu ve zamanini bildirir")
-  public void OtomatikYedeklemeSonucu(boolean basarili,String mesaj,String dosyaYolu,long zaman) {
+  @SimpleFunction(description="Verilen parola ile TXT yedegini dogrular; yanlis parola, bozuk veri veya desteklenmeyen formatta false verir.")
+  public boolean OtomatikYedeklemeTXTParolaylaDogrula(String dosyaYolu,String parola){
+    try{txtYedekCoz(context,dosyaYolu,parola);return true;}catch(Exception e){return false;}
+  }
+  @SimpleEvent(description="Otomatik TXT yedek gorevinin sonucunu, dosya yolunu ve zamanini bildirir.")
+  public void OtomatikYedeklemeSonucu(boolean basarili,String mesaj,String dosyaYolu,long zaman){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",basarili,mesaj,dosyaYolu,zaman);
   }
-
+  public static class OtomatikYedekServisi extends JobService{
+    @Override public boolean onStartJob(final JobParameters params){
+      new Thread(new Runnable(){public void run(){
+        Context c=getApplicationContext();SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        boolean ok=false;String msg="";String path="";long now=System.currentTimeMillis();
+        try{
+          if(!p.getBoolean("enabled",false))throw new IllegalStateException("TXT yedekleme etkin degil");
+          String plain=txtYedekOnbellekGetir(c),password=txtYedekParolasiniGetir(c);
+          if(plain.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Veri boyut sinirini asti");
+          String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
+          if(hash.equals(p.getString("lastScheduledHash",""))){ok=true;msg="Veri degismedi; yeni TXT yedegi olusturulmadi";path=p.getString("lastPath","");}
+          else{path=txtYedekOlustur(c,plain,password);ok=true;msg="Sifreli TXT yedegi olusturuldu";
+            p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",now).apply();}
+        }catch(Exception e){msg="TXT yedekleme basarisiz: "+e.getMessage();}
+        txtGecmisiEkle(c,now,ok,msg,path);
+        final boolean fOk=ok;final String fMsg=msg;final String fPath=path;final long fNow=now;
+        final HaydutlarChat active=etkinBilesen;
+        if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){active.OtomatikYedeklemeSonucu(fOk,fMsg,fPath,fNow);}});
+        jobFinished(params,false);
+      }},"Haydutlar-TXT-Yedek").start();return true;
+    }
+    @Override public boolean onStopJob(JobParameters params){return true;}
+  }
 
   private static String autoCrypto(Context c,String input,boolean encrypt)throws Exception{
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
@@ -1886,42 +2030,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     m.put("chunkSize",chunk);m.put("totalBytes",all.length);m.put("chunkCount",refs.length());m.put("chunks",refs);
     File outFile=new File(dir,"otomatik_artimli_"+System.currentTimeMillis()+".hca");FileOutputStream out=new FileOutputStream(outFile);
     try{out.write(m.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return outFile.getAbsolutePath();
-  }
-
-  public static class OtomatikYedekServisi extends JobService {
-    @Override public boolean onStartJob(final JobParameters params) {
-      new Thread(new Runnable(){ public void run(){
-        Context c=getApplicationContext();
-        SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-        boolean ok=false; String msg=""; String path=""; long now=System.currentTimeMillis();
-        try {
-          if(!p.getBoolean("enabled",false) || !p.contains("payload")) throw new IllegalStateException("Gorev etkin degil");
-          String plain=autoCrypto(c,p.getString("payload",""),false);
-          String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
-          if(hash.equals(p.getString("lastScheduledHash",""))){
-            path=p.getString("lastPath","");ok=true;msg="Veri degismedi; yeni artimli yedek olusturulmadi";
-          }else{
-            path=autoDeltaOlustur(c,plain);
-            p.edit().putString("lastScheduledHash",hash).apply();
-            ok=path.length()>0;msg=ok?"Otomatik artimli .hca yedek olusturuldu":"Artimli yedek olusturulamadi";
-          }
-        } catch(Exception e) { msg="Otomatik yedek basarisiz: "+e.getMessage(); }
-        try {
-          JSONArray hist=new JSONArray(p.getString("history","[]")); JSONObject rec=new JSONObject();
-          rec.put("timestamp",now); rec.put("file",path); rec.put("success",ok); rec.put("message",msg);
-          rec.put("size",path.length()==0?0:new File(path).length()); hist.put(rec);
-          while(hist.length()>100) { JSONArray trim=new JSONArray(); for(int i=1;i<hist.length();i++) trim.put(hist.get(i)); hist=trim; }
-          SharedPreferences.Editor ed=p.edit().putString("history",hist.toString());
-          if(ok) ed.putString("lastPath",path).putLong("lastTime",now);
-          ed.apply();
-        } catch(Exception ignored) {}
-        final boolean fOk=ok; final String fMsg=msg; final String fPath=path; final long fNow=now;
-        final HaydutlarChat active=etkinBilesen;
-        if(active!=null) active.form.runOnUiThread(new Runnable(){ public void run(){ active.OtomatikYedeklemeSonucu(fOk,fMsg,fPath,fNow); }});
-        jobFinished(params,false);
-      }}).start(); return true;
-    }
-    @Override public boolean onStopJob(JobParameters params) { return true; }
   }
 
   // UYGULAMA OZELI DOSYA SISTEMI: yalnizca filesDir altinda erisim.
@@ -2033,18 +2141,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean OtomatikYedeklemeVerisiniGuncelleSonuc(String veri) {
     try {
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      if(!p.contains("payload")) return false;
-      p.edit().putString("payload",aesSifrele(AUTO_BACKUP_ALIAS,veri==null?"":veri)).apply(); return true;
+      if(!p.contains("txtCacheBlob")||!p.contains("txtPasswordBlob")) return false;
+      String v=veri==null?"":veri;
+      if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
+      if(hash.equals(p.getString("lastInputHash","")))return false;
+      if(!txtYedekOnbellegeYaz(v))return false;
+      p.edit().putString("lastInputHash",hash).putLong("lastChangeAt",System.currentTimeMillis()).apply();
+      return true;
     } catch(Exception e) { return false; }
   }
 
-  @SimpleFunction(description="Otomatik yedek gorevinde saklanacak en son mesaj/veri goruntusunu gunceller; mevcut gorev araligi ve gecmis korunur")
+  @SimpleFunction(description="Otomatik TXT yedek gorevinde saklanacak son veri goruntusunu sifreli yerel onbellekte gunceller")
   public void OtomatikYedeklemeVerisiniGuncelle(String veri) {
     boolean sonuc = OtomatikYedeklemeVerisiniGuncelleSonuc(veri);
     IslemSonucu("OtomatikYedeklemeVerisiniGuncelle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
 
-  @SimpleFunction(description="Otomatik .hca yedek dosyasindaki sifreli icerigi bu cihazin Keystore anahtariyla acar")
+  @SimpleFunction(description="Eski HCA yedek icerigini acmak icin geriye donuk uyumluluk blogu")
   public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
     try {
       JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
