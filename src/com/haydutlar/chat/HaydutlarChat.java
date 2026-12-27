@@ -1210,7 +1210,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           ByteArrayOutputStream oldBytes=new ByteArrayOutputStream();
           try{kopyalaSinirli(oldIn,oldBytes,MAKS_YEDEK_GIRIS_BAYT);}finally{oldIn.close();}
           eski=oldBytes.toByteArray();eskiVardi=true;
-        }
       }
     }finally{if(meta!=null)meta.close();}
     OutputStream out=null;
