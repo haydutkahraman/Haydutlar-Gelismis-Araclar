@@ -937,6 +937,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return tampon.toByteArray();
   }
 
+
+  private void zipArsivYolunuGeriYukle(String ad,byte[] veri)throws Exception{
+    if(ad==null||!ad.startsWith("Haydutlar Chat/"))return;
+    String relative=ad.substring("Haydutlar Chat/".length());
+    if(relative.length()==0)return;
+    boolean klasor=relative.endsWith("/");
+    String temiz=klasor?relative.substring(0,relative.length()-1):relative;
+    String[] parcalar=temiz.split("/");
+    if(parcalar.length==0||parcalar.length>20)throw new IOException("Arsiv klasor yolu gecersiz");
+    for(String p:parcalar)if(p.length()==0||".".equals(p)||"..".equals(p)||p.indexOf('\\')>=0||p.indexOf(':')>=0)
+      throw new IOException("Arsivde guvensiz dosya yolu algilandi");
+    String[] dizinler=klasor?parcalar:Arrays.copyOf(parcalar,parcalar.length-1);
+    Uri parent=haydutlarAltKlasoru(context,dizinler);
+    if(klasor)return;
+    String adDosya=parcalar[parcalar.length-1];
+    String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(adDosya);
+    String mime=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
+    Uri hedef=dosyaBulVeyaOlustur(context,haydutlarKokUri(context),parent,adDosya,mime==null?"application/octet-stream":mime);
+    haydutlarIcerikYaz(context,hedef,veri);
+  }
+
   private String yedekZipOku(byte[] arsiv) throws Exception {
     ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
     String txt = null, json = null;
@@ -949,8 +970,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
           throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
         String ad = entry.getName();
-        if ("Haydutlar Chat.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(veri.toByteArray(), "UTF-8");
-        else if ("Haydutlar Chat.json".equals(ad)) json = new String(veri.toByteArray(), "UTF-8");
+        byte[] entryBytes=veri.toByteArray();
+        if(haydutlarKokUri(context)!=null)zipArsivYolunuGeriYukle(ad,entryBytes);
+        if ("Haydutlar Chat.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
+        else if ("Haydutlar Chat.json".equals(ad)) json = new String(entryBytes, "UTF-8");
         zip.closeEntry();
       }
     } finally { zip.close(); }
