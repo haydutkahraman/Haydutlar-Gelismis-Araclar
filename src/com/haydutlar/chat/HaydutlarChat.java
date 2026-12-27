@@ -760,6 +760,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               try { giris.close(); } catch (Exception ignored) {}
               try { if (cikis != null) cikis.close(); } catch (Exception ignored) {}
             }
+            if(haydutlarKokUri(context)!=null){
+              Uri resimKlasoru=haydutlarAltKlasoru(context,"Resimler");
+              Uri ortakResim=DocumentsContract.createDocument(context.getContentResolver(),resimKlasoru,
+                mime==null?"application/octet-stream":mime,hedef.getName());
+              if(ortakResim==null)throw new IOException("Ortak Resimler klasorune dosya eklenemedi");
+              InputStream ortakIn=context.getContentResolver().openInputStream(uri);
+              OutputStream ortakOut=context.getContentResolver().openOutputStream(ortakResim,"wt");
+              if(ortakIn==null||ortakOut==null)throw new IOException("Secilen resim ortak depolamaya kopyalanamadi");
+              try{kopyala(ortakIn,ortakOut);ortakOut.flush();}finally{try{ortakIn.close();}catch(Exception ignored){}try{ortakOut.close();}catch(Exception ignored){}}
+            }
             yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
           }
           final org.json.JSONArray yolJson = new org.json.JSONArray();
@@ -982,6 +992,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     Uri file=DocumentsContract.createDocument(c.getContentResolver(),parent,mime,ad);
     if(file==null)throw new IOException("Yedek dosyasi olusturulamadi");return file;
   }
+
+  private static Uri dosyaBulVeyaOlustur(Context c,Uri tree,Uri parent,String ad,String mime)throws Exception{
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getDocumentId(parent));
+    Cursor cur=null;
+    try{cur=c.getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+      DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
+      if(cur!=null)while(cur.moveToNext())if(ad.equals(cur.getString(1))&&!DocumentsContract.Document.MIME_TYPE_DIR.equals(cur.getString(2)))
+        return DocumentsContract.buildDocumentUriUsingTree(tree,cur.getString(0));
+    }finally{if(cur!=null)cur.close();}
+    Uri made=DocumentsContract.createDocument(c.getContentResolver(),parent,mime,ad);
+    if(made==null)throw new IOException("Dosya olusturulamadi: "+ad);return made;
+  }
+
   private static void haydutlarIcerikYaz(Context c,Uri hedef,byte[] veri)throws Exception{
     OutputStream out=c.getContentResolver().openOutputStream(hedef,"wt");
     if(out==null)throw new IOException("Ortak depolama dosyasi acilamadi");
@@ -1116,15 +1139,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description = "Dosya indirme ve kullanicinin sectigi konuma kaydetme sonucunu bildirir")
   public void IndirmeDurumu(boolean basarili,String mesaj,String dosyaAdi){EventDispatcher.dispatchEvent(this,"IndirmeDurumu",basarili,mesaj,dosyaAdi);}
 
-  @SimpleFunction(description = "Mesajlari tek Haydutlar Chat.hcb dosyasinda sifreli ZIP olarak yedekler; icinde TXT ve JSON bulunur")
+
+  private void manuelYedegiOrtakKlasoreKaydet(final String mesajlar,final String parola){
+    new Thread(new Runnable(){public void run(){
+      try{
+        byte[] arsiv=yedekZipOlustur(mesajlar),tuz=new byte[16],iv=new byte[12];
+        rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
+        byte[] sifreli=sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv).doFinal(arsiv);
+        ByteArrayOutputStream paket=new ByteArrayOutputStream();
+        paket.write("HCHAT01".getBytes("UTF-8"));paket.write(tuz);paket.write(iv);paket.write(sifreli);
+        String ad="Haydutlar Chat_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date())+".hcb";
+        Uri hedef=haydutlarYedekDosyasiOlustur(context,"Manuel Yedekler",ad,"application/octet-stream");
+        haydutlarIcerikYaz(context,hedef,paket.toByteArray());
+        yedekIslem=0;durumBildir(true,"Klasor yapisi ve dosyalar tek sifreli HCB arsivinde yedeklendi",null);
+      }catch(Exception e){yedekIslem=0;durumBildir(false,"Manuel yedek olusturulamadi: "+e.getMessage(),null);}
+    }},"Haydutlar-Manuel-Yedek").start();
+  }
+
+  @SimpleFunction(description = "Mesajlari ve Haydutlar Chat klasorundeki dosyalari tek sifreli HCB arsivinde yedekler")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
     if (parola == null || parola.length() < 6) { YedekDurumu(false, "Parola en az 6 karakter olmali"); return; }
     if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
     try {
-      if (yedekKodu == 0) yedekKodu = form.registerForActivityResult(this);
       bekleyenYedek = mesajlar == null ? "" : mesajlar;
       bekleyenParola = parola;
       yedekIslem = 1;
+      if(haydutlarKokUri(context)!=null){manuelYedegiOrtakKlasoreKaydet(bekleyenYedek,parola);return;}
+      if (yedekKodu == 0) yedekKodu = form.registerForActivityResult(this);
       Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
       i.addCategory(Intent.CATEGORY_OPENABLE);
       i.setType("application/octet-stream");
@@ -2050,6 +2091,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       lines.add(zaman+"\\t"+(ok?"BASARILI":"BASARISIZ")+"\\t"+new File(safePath).getName()+"\\t"+(safePath.length()==0?0:new File(safePath).length())+"\\t"+safe);
       while(lines.size()>100)lines.remove(0);
       FileOutputStream out=new FileOutputStream(history,false);try{for(String line:lines){out.write(line.getBytes("UTF-8"));out.write('\n');}out.flush();out.getFD().sync();}finally{out.close();}
+      if(haydutlarKokUri(c)!=null){
+        Uri folder=haydutlarAltKlasoru(c,"Haydutlar Yedekleme","Yedek Geçmişi");
+        Uri tree=haydutlarKokUri(c);
+        Uri publicHistory=dosyaBulVeyaOlustur(c,tree,folder,"yedek_gecmisi.txt","text/plain");
+        haydutlarIcerikYaz(c,publicHistory,dosyaOkuStatik(history,1024L*1024L).getBytes("UTF-8"));
+      }
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek gecmisi yazilamadi",e);}
   }
   private static void otomatikYedekIsiniPlanla(Context c,int dakika){
