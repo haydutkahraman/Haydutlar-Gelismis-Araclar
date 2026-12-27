@@ -2328,11 +2328,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc = DosyaYenidenAdlandirSonuc(eskiYol, yeniYol);
     IslemSonucu("DosyaYenidenAdlandir", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
-  @SimpleFunction(description="Uygulamaya ozel klasor icerigini ad, tur ve boyut alanlariyla JSON olarak verir")
+  @SimpleFunction(description="Uygulamaya ozel klasor icerigini ad, tur ve boyut bilgileriyle okunabilir metin olarak verir")
   public String DosyaListesiGetir(String goreliKlasor) {
-    try { File d=guvenliDosya(goreliKlasor); if(!d.isDirectory()) return "[]"; JSONArray a=new JSONArray();
-      File[] fs=d.listFiles(); if(fs!=null) for(File f:fs) { JSONObject j=new JSONObject(); j.put("ad",f.getName()); j.put("klasor",f.isDirectory()); j.put("boyut",f.isFile()?f.length():0); a.put(j); } return a.toString();
-    } catch(Exception e) { return "[]"; }
+    try { File d=guvenliDosya(goreliKlasor); if(!d.isDirectory()) return "Klasor bulunamadi.";
+      StringBuilder sonuc=new StringBuilder(); File[] fs=d.listFiles();
+      if(fs!=null) for(File f:fs) { if(sonuc.length()>0) sonuc.append("\n");
+        sonuc.append(f.isDirectory()?"KLASOR":"DOSYA").append(": ").append(f.getName());
+        if(f.isFile()) sonuc.append(" | BOYUT: ").append(f.length()).append(" bayt");
+      }
+      return sonuc.length()==0?"Klasor bos.":sonuc.toString();
+    } catch(Exception e) { return "Klasor listelenemedi."; }
   }
   @SimpleFunction(description="Uygulamaya ozel dosyanin SHA-256 ozetini hesaplar; en fazla 128 MB")
   public String DosyaSHA256Getir(String goreliYol) {
@@ -2359,10 +2364,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try { if(Build.VERSION.SDK_INT>=24) return context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
       return Locale.getDefault().toString(); } catch(Exception e) { return Locale.getDefault().toString(); }
   }
-  @SimpleFunction(description="Profil renk paletini HEX renk dizisi olarak JSON verir")
+  @SimpleFunction(description="Profil renk paletini satir satir HEX renk kodlari olarak verir")
   public String ProfilRenkPaletiGetir() {
-    try { JSONArray a=new JSONArray(); for(int c:varsayilanProfilRenkleri()) a.put(String.format(Locale.US,"#%08X",c)); return a.toString(); }
-    catch(Exception e) { return "[]"; }
+    try { StringBuilder a=new StringBuilder(); for(int c:varsayilanProfilRenkleri()) {
+      if(a.length()>0)a.append("\n"); a.append(String.format(Locale.US,"#%08X",c)); } return a.toString(); }
+    catch(Exception e) { return ""; }
   }
   private boolean ProfilRenkPaletiUygulaSonuc(String harf,int indeks) {
     int[] p=varsayilanProfilRenkleri(); if(harf==null||harf.trim().length()==0||indeks<0||indeks>=p.length) return false;
@@ -2532,7 +2538,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
       if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
   }
-  @SimpleFunction(description="Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle JSON verir; kesin guvenlik sertifikasi degildir")
+  @SimpleFunction(description="Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle okunabilir metin olarak verir; kesin guvenlik sertifikasi degildir")
   public String CihazGuvenlikPuaniniGetir() {
     int score=100; JSONArray issues=new JSONArray();
     try {
@@ -2546,8 +2552,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int dev=Settings.Global.getInt(context.getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0);
       if(dev==1){score-=5;issues.put("Gelistirici secenekleri acik");}
     } catch(Exception e){score-=10;issues.put("Bazi guvenlik kontrolleri okunamadi");}
-    try { JSONObject j=new JSONObject(); j.put("puan",Math.max(0,score)); j.put("kontrol","yerel_gostergeler"); j.put("uyarilar",issues); j.put("yama",Build.VERSION.SDK_INT>=23?Build.VERSION.SECURITY_PATCH:""); j.put("android",Build.VERSION.SDK_INT); return j.toString(); }
-    catch(Exception e){return "{\"puan\":0}";}
+    try { JSONObject j=new JSONObject(); j.put("puan",Math.max(0,score)); j.put("kontrol","yerel_gostergeler"); j.put("uyarilar",issues); j.put("yama",Build.VERSION.SDK_INT>=23?Build.VERSION.SECURITY_PATCH:""); j.put("android",Build.VERSION.SDK_INT); return jsonMetniniDuzYaziyaCevir(j.toString()); }
+    catch(Exception e){return "PUAN: 0";}
   }
   @SimpleFunction(description="Yeni bir uygulama oturumu kaydi acar ve oturum kimligini verir")
   public String GuvenliOturumBaslat(String kullaniciKimligi,String cihazEtiketi) {
@@ -2561,8 +2567,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       a.put(j); p.edit().putString("sessions",a.toString()).apply(); return id;
     } catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Kayitli guvenli oturumlari JSON olarak listeler")
-  public String GuvenliOturumlariGetir(){return context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE).getString("sessions","[]");}
+  @SimpleFunction(description="Kayitli guvenli oturumlari okunabilir satirlar halinde listeler")
+  public String GuvenliOturumlariGetir(){return jsonMetniniDuzYaziyaCevir(context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE).getString("sessions","[]"));}
   private boolean GuvenliOturumuSonlandirSonuc(String oturumKimligi){
     try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); JSONArray b=new JSONArray(); boolean found=false;
       for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i); if(j.optString("id").equals(oturumKimligi)){j.put("active",false);j.put("ended",System.currentTimeMillis());found=true;} b.put(j);}
@@ -2682,6 +2688,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return "GECERLI=false\\nHATA=Parola yanlis, dosya bozuk veya format desteklenmiyor";}
   }
   private static boolean isJsonMetin(String s){try{new JSONObject(s);return true;}catch(Exception e){try{new JSONArray(s);return true;}catch(Exception x){return false;}}}
+  // Dahili servis yanitlarini blok kullanicisina ham veri bicimini gostermeden okunabilir metne cevirir.
+  private static void jsonDegeriniSatirlaraYaz(Object deger,String yol,StringBuilder sonuc) throws Exception {
+    if(deger instanceof JSONObject) {
+      JSONObject nesne=(JSONObject)deger; java.util.Iterator<String> it=nesne.keys();
+      while(it.hasNext()){String anahtar=it.next();String yeni=yol.length()==0?anahtar:yol+"."+anahtar;
+        jsonDegeriniSatirlaraYaz(nesne.get(anahtar),yeni,sonuc);}
+    } else if(deger instanceof JSONArray) {
+      JSONArray dizi=(JSONArray)deger;
+      for(int i=0;i<dizi.length();i++) jsonDegeriniSatirlaraYaz(dizi.get(i),yol+"["+(i+1)+"]",sonuc);
+      if(dizi.length()==0) sonuc.append(yol).append(": (bos liste)\n");
+    } else {
+      sonuc.append(yol.length()==0?"DEGER":yol).append(": ");
+      if(deger==null||deger==JSONObject.NULL)sonuc.append("");
+      else sonuc.append(String.valueOf(deger));
+      sonuc.append('\n');
+    }
+  }
+  private static String jsonMetniniDuzYaziyaCevir(String ham) {
+    if(ham==null||ham.trim().length()==0)return "";
+    try {Object deger;String t=ham.trim();
+      if(t.startsWith("{"))deger=new JSONObject(t);
+      else if(t.startsWith("["))deger=new JSONArray(t);
+      else return ham;
+      StringBuilder sonuc=new StringBuilder();jsonDegeriniSatirlaraYaz(deger,"",sonuc);
+      if(sonuc.length()>0)sonuc.setLength(sonuc.length()-1);
+      return sonuc.toString();
+    } catch(Exception e) {return ham;}
+  }
   @SimpleFunction(description="Yerel parola ile dogrulanmis TXT yedeginin acilmis veri metnini verir; veriyi otomatik olarak baska bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
     try{return txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context));}catch(Exception e){return "";}
@@ -2709,7 +2743,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   // NFC SONRASI ORTAK OTURUM VE AKTARIM DURUMU. GERCEK TASIMA ICIN UYGULAMA TASIMA KANALINI SAGLAMALIDIR.
-  @SimpleFunction(description="Wi-Fi, mobil ag veya Bluetooth baglanti durumunu JSON olarak bildirir; NFC eslesmesini tek basina aktarim kanali saymaz")
+  @SimpleFunction(description="Wi-Fi, mobil ag veya Bluetooth baglanti durumunu okunabilir metinle bildirir; NFC eslesmesini tek basina aktarim kanali saymaz")
   public String CihazlarArasiBaglantiDurumuGetir(){
     try{
       JSONObject j=new JSONObject(); j.put("ag",agBaglantiTuru(context));
@@ -2722,8 +2756,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray ips=new JSONArray();java.util.Enumeration<java.net.NetworkInterface> nets=java.net.NetworkInterface.getNetworkInterfaces();
       while(nets!=null&&nets.hasMoreElements()){java.net.NetworkInterface ni2=nets.nextElement();java.util.Enumeration<java.net.InetAddress> addrs=ni2.getInetAddresses();
         while(addrs.hasMoreElements()){java.net.InetAddress ip=addrs.nextElement();if(!ip.isLoopbackAddress()&&ip instanceof java.net.Inet4Address&&ip.isSiteLocalAddress())ips.put(ip.getHostAddress());}}
-      j.put("yerelIPv4",ips);return j.toString();
-    }catch(Exception e){return "{\"internet\":false}";}
+      j.put("yerelIPv4",ips);return jsonMetniniDuzYaziyaCevir(j.toString());
+    }catch(Exception e){return "INTERNET: kullanilamiyor";}
   }
   @SimpleFunction(description="Onayli NFC eslesmesi ve ag erisimi varsa ortak oturum kaydi acar; veri tasima soketi kurmaz")
   public String OrtakSifreliOturumBaslat(String oturumEtiketi){
@@ -2737,13 +2771,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       kayit.edit().putString("ortakSifreliOturum",j.toString()).apply(); return id;
     }catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Ortak sifreli oturumun aktiflik ve eslesme bilgilerini JSON olarak verir")
+  @SimpleFunction(description="Ortak sifreli oturumun aktiflik ve eslesme bilgilerini okunabilir metin olarak verir")
   public String OrtakSifreliOturumDurumunuGetir(){
     try{
       JSONObject j=new JSONObject(kayit.getString("ortakSifreliOturum","{}"));
       boolean active=j.optBoolean("aktif",false)&&kayit.getBoolean("nfc_peer_approved",false);
-      j.put("aktif",active); j.put("baglanti",agBaglantiTuru(context)); return j.toString();
-    }catch(Exception e){return "{\"aktif\":false}";}
+      j.put("aktif",active); j.put("baglanti",agBaglantiTuru(context)); return jsonMetniniDuzYaziyaCevir(j.toString());
+    }catch(Exception e){return "AKTIF: false";}
   }
   private boolean OrtakSifreliOturumuKapatSonuc(){
     try{
@@ -2943,9 +2977,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc = OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslatSonuc(yedekYolu, veritabaniURL, dugumYolu, kimlikTokeni);
     IslemSonucu("OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat", sonuc, sonuc ? "Komut kabul edildi; ayrintili sonuc ilgili olaydan bildirilecek." : "Komut baslatilamadi.");
   }
-  @SimpleEvent(description="Arka planda calisan Firebase Realtime Database geri yuklemesinin JSON sonucunu bildirir")
-  public void OtomatikYedeklemeVeritabaniSonucu(boolean basarili,String sonucJSON){
-    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeritabaniSonucu",basarili,sonucJSON);
+  @SimpleEvent(description="Arka planda calisan Firebase Realtime Database geri yuklemesinin okunabilir sonucunu bildirir")
+  public void OtomatikYedeklemeVeritabaniSonucu(boolean basarili,String sonucMetni){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeritabaniSonucu",basarili,sonucMetni);
   }
 
 
