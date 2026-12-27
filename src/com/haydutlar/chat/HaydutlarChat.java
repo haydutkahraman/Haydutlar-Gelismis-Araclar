@@ -2898,48 +2898,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return firebaseDegeriniMetinBelgesineCevir(value);
     }catch(Exception e){try{return firebaseDegeriniMetinBelgesineCevir(raw);}catch(Exception ignored){return "METIN: okunamadi";}}
   }
-  private static String firebaseIstekAdresiniHazirla(String base,String path,String token,boolean yazma)throws Exception{
-    if(base==null||!base.trim().startsWith("https://"))throw new IOException("HTTPS veri tabani adresi gerekli");
-    String clean=base.trim();while(clean.endsWith("/"))clean=clean.substring(0,clean.length()-1);
-    URL parsed=new URL(clean);String host=parsed.getHost().toLowerCase(Locale.US);
-    if(!"https".equalsIgnoreCase(parsed.getProtocol())||parsed.getUserInfo()!=null||parsed.getQuery()!=null||parsed.getRef()!=null||
-       (parsed.getPath()!=null&&parsed.getPath().length()>0&&!"/".equals(parsed.getPath()))||(parsed.getPort()!=-1&&parsed.getPort()!=443)||
-       !(host.endsWith(".firebasedatabase.app")||host.endsWith(".firebaseio.com")))throw new IOException("Yalnizca gecerli Firebase HTTPS veri tabani adresi kabul edilir");
-    String p=path==null?"":path.trim();while(p.startsWith("/"))p=p.substring(1);while(p.endsWith("/"))p=p.substring(0,p.length()-1);
-    if(yazma&&p.length()==0)throw new IOException("Guvenlik icin veri tabani kokune yazma engellendi");
-    if(p.endsWith(".json"))throw new IOException("Konum adina dosya uzantisi eklemeyin");
-    if(p.length()>0){String[] parts=p.split("/");for(String part:parts){
-      if(part.length()==0||".".equals(part)||"..".equals(part))throw new IOException("Veri konumu gecersiz");
-      for(int i=0;i<part.length();i++){char ch=part.charAt(i);if(ch=='.'||ch=='#'||ch=='$'||ch=='['||ch==']'||ch<0x20)throw new IOException("Veri konumu gecersiz");}
-    }}
-    StringBuilder url=new StringBuilder(clean).append("/");if(p.length()>0)url.append(Uri.encode(p,"/"));url.append(".json");
-    if(token!=null&&token.length()>0)url.append("?auth=").append(URLEncoder.encode(token,"UTF-8"));
-    return url.toString();
-  }
-  private String firebaseMetinIstek(String method,String base,String path,String token,String payload){
-    HttpURLConnection connection=null;
-    try{
-      String address=firebaseIstekAdresiniHazirla(base,path,token,"PUT".equals(method));
-      byte[] bytes=payload==null?new byte[0]:payload.getBytes("UTF-8");
-      if(bytes.length>64L*1024L*1024L)return "BASARILI=false\nHATA=Veri 64 MB sinirini asti";
-      connection=(HttpURLConnection)new URL(address).openConnection();connection.setRequestMethod(method);
-      connection.setConnectTimeout(15000);connection.setReadTimeout(30000);connection.setRequestProperty("Accept","application/json");
-      if("PUT".equals(method)){connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-        connection.setFixedLengthStreamingMode(bytes.length);OutputStream out=connection.getOutputStream();try{out.write(bytes);out.flush();}finally{out.close();}}
-      int status=connection.getResponseCode();InputStream response=status>=200&&status<300?connection.getInputStream():connection.getErrorStream();String body="";
-      if(response!=null){ByteArrayOutputStream out=new ByteArrayOutputStream();try{kopyalaSinirli(response,out,64L*1024L*1024L);}finally{response.close();}body=out.toString("UTF-8");}
-      boolean ok=status>=200&&status<300;String content=firebaseGelenVerisiniMetneCevir(body);
-      return "BASARILI="+ok+"\nHTTP_KODU="+status+"\nISLEM="+("GET".equals(method)?"VERI_ALMA":"VERI_GONDERME")+"\nKONUM="+(path==null?"":path)+"\n"+(ok?"VERI:\n":"HATA:\n")+content;
-    }catch(Exception e){return "BASARILI=false\nHATA="+(e.getMessage()==null?"Ag istegi tamamlanamadi":e.getMessage());}
-    finally{if(connection!=null)connection.disconnect();}
-  }
-  private void firebaseMetinAktariminiBaslat(final String islem,final String method,final String base,final String path,final String token,final String payload){
-    new Thread(new Runnable(){public void run(){
-      final String result=firebaseMetinIstek(method,base,path,token,payload);final boolean ok=result.startsWith("BASARILI=true\n");
-      form.runOnUiThread(new Runnable(){public void run(){FirebaseMetinAktarimSonucu(islem,ok,result);}});
-    }},"Haydutlar-Firebase-Metin").start();
-  }
-
   @SimpleFunction(description="Yerel parola ile dogrulanmis TXT yedeginin acilmis veri metnini verir; veriyi otomatik olarak baska bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
     try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));}catch(Exception e){return "";}
