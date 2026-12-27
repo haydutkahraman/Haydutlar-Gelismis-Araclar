@@ -32,6 +32,7 @@ import com.google.appinventor.components.runtime.ComponentContainer;
 import com.google.appinventor.components.runtime.EventDispatcher;
 import com.google.appinventor.components.runtime.PermissionResultHandler;
 import com.google.appinventor.components.runtime.Clock;
+// Build trigger: validate simple Clock background timer and preserved blocks.
 
 import java.io.*;
 import java.net.*;
