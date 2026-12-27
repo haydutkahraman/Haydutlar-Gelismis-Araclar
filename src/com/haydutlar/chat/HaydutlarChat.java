@@ -1988,6 +1988,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(String line:lines)if(line.startsWith(prefix))return line.substring(prefix.length()).trim();
     throw new IOException("Eksik TXT alan: "+prefix);
   }
+  private static void dosyayiAtomikYaz(File hedef,byte[] veri)throws Exception{
+    if(hedef==null||hedef.isDirectory())throw new IOException("Dosya hedefi gecersiz");
+    File parent=hedef.getParentFile();
+    if(parent==null||(!parent.exists()&&!parent.mkdirs())||!parent.isDirectory())throw new IOException("Hedef klasor olusturulamadi");
+    File temp=File.createTempFile(".hchat_atomic_",".tmp",parent),backup=null;
+    try{
+      FileOutputStream out=new FileOutputStream(temp);
+      try{out.write(veri);out.flush();out.getFD().sync();}finally{out.close();}
+      if(hedef.exists()){
+        backup=new File(parent,hedef.getName()+".old_"+System.currentTimeMillis());
+        if(!hedef.renameTo(backup))throw new IOException("Mevcut dosya yedeklenemedi");
+      }
+      if(!temp.renameTo(hedef)){
+        if(backup!=null&&backup.exists())backup.renameTo(hedef);
+        throw new IOException("Yeni dosya atomik olarak yerlestirilemedi");
+      }
+      if(backup!=null)backup.delete();
+    }finally{if(temp.exists())temp.delete();}
+  }
   private static String dosyaOkuStatik(File f,long max)throws Exception{
     if(!f.isFile()||f.length()>max)throw new IOException("Dosya boyut sinirini asti");
     ByteArrayOutputStream out=new ByteArrayOutputStream();InputStream in=new FileInputStream(f);
@@ -2878,7 +2897,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         for(int i=0;i<packed.length();i++){JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
           if(!hash.matches("[A-F0-9]{64}"))return "";byte[] part=android.util.Base64.decode(item.getString("data"),2);
           if(!sha256Hex(part).equals(hash))return "";String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
-          File cf=new File(root,hash+".chunk");FileOutputStream fo=new FileOutputStream(cf);try{fo.write(enc.getBytes("UTF-8"));fo.getFD().sync();}finally{fo.close();}
+          File cf=new File(root,hash+".chunk");
+          File tmpChunk=File.createTempFile(hash,".tmp",root);
+          FileOutputStream fo=new FileOutputStream(tmpChunk);
+          try{fo.write(enc.getBytes("UTF-8"));fo.flush();fo.getFD().sync();}finally{fo.close();}
+          if(!tmpChunk.renameTo(cf)){tmpChunk.delete();throw new IOException("Tasınabilir HCA parcasi kaydedilemedi");}
           Arrays.fill(part,(byte)0);
         }
         File dir=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())return "";
@@ -2938,8 +2961,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(k.getEncoded(),"AES"));byte[] encrypted=c.doFinal(compressed);
       JSONObject j=new JSONObject();j.put("format","HAYDUTLAR-HCA-LOCK-1");j.put("version",1);j.put("salt",android.util.Base64.encodeToString(salt,2));
       j.put("iv",android.util.Base64.encodeToString(c.getIV(),2));j.put("data",android.util.Base64.encodeToString(encrypted,2));
-      File dst=new File(hedefYolu);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
-      FileOutputStream out=new FileOutputStream(dst);try{out.write(j.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}return true;
+      File dst=new File(hedefYolu);
+      dosyayiAtomikYaz(dst,j.toString().getBytes("UTF-8"));
+      return true;
     }catch(Exception e){return false;}finally{if(raw!=null)Arrays.fill(raw,(byte)0);}
   }
 
@@ -2956,7 +2980,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       plain=gunzipBytes(c.doFinal(android.util.Base64.decode(j.getString("data"),2)),70L*1024L*1024L);JSONObject check=new JSONObject(new String(plain,"UTF-8"));
       String fmt=check.optString("format");if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))return false;
       File dst=new File(hedefYol);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())return false;
-      FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.getFD().sync();}finally{out.close();}return true;
+      dosyayiAtomikYaz(dst,plain);return true;
     }catch(Exception e){return false;}finally{if(plain!=null)Arrays.fill(plain,(byte)0);}
   }
 
