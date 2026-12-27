@@ -948,7 +948,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static Uri haydutlarAltKlasoru(Context c,String... parcalar)throws Exception{
     Uri tree=haydutlarKokUri(c);if(tree==null)throw new IOException("Haydutlar Chat ana klasoru secilmedi");
-    Uri current=tree;for(String p:parcalar)current=klasorBulVeyaOlustur(c,tree,current,p);return current;
+    Uri rootDoc=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
+    Uri current=klasorBulVeyaOlustur(c,tree,rootDoc,"Haydutlar Chat");
+    for(String p:parcalar)current=klasorBulVeyaOlustur(c,tree,current,p);return current;
   }
   private static Uri haydutlarDosyaOlustur(Context c,String klasor,String ad,String mime)throws Exception{
     Uri parent=haydutlarAltKlasoru(c,"İndirilen Dosyalar",klasor);
