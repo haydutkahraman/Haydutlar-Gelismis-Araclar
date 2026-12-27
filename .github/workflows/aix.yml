@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -45,7 +45,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=172: raise SystemExit(f"Kaynakta 172 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=165: raise SystemExit(f"Kaynakta 165 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -53,6 +53,12 @@ jobs:
                   raise SystemExit("Kaynak/AIX olay farki: kaynakta eksik="+str(sorted(source_events-metadata_events))+"; AIX'te eksik="+str(sorted(metadata_events-source_events)))
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
+              required_time=["DurumZamaniniHesapla","SonAgOlcumZamani","UnixZamanDamgasiniMilisaniyeYap","UnixZamanDamgasiniTarihSaatYap","TarihSaattenUnixZamanDamgasiYap","VarsayilanSaatDiliminiGetir","SaatDilimiGecerliMi","OtomatikYedeklemeZamanla","OtomatikYedeklemeDurumunuGetir","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonZamaniniGetir","OtomatikYedeklemeSonDegisiklikZamani"]
+              missing_time=set(required_time)-all_methods
+              if missing_time: raise SystemExit("Eksik yeni durum-zaman veya korunmus zaman blogu: "+", ".join(sorted(missing_time)))
+              removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz"]
+              leftovers_time=[x for x in removed_time if x in source or x in all_methods]
+              if leftovers_time: raise SystemExit("Eski durum-zaman bloglari kaldirilmadi: "+", ".join(leftovers_time))
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
@@ -87,7 +93,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 172 fonksiyon ve 20 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 165 fonksiyon ve 20 olay iceriyor; arka plan gorev motoru bloklari/servisi/alici/izinleri kaldirildi; ag takibi, otomatik yedekleme, 4 akilli bildirim, 15 hava blogu ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
