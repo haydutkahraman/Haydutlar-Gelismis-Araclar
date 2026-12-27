@@ -1159,12 +1159,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private String mesajUzantisiniTureCevir(String uzanti) {
     if (uzanti.length() == 0) return "";
-    if ("png jpg jpeg webp gif bmp heic heif tif tiff avif svg".contains(" " + uzanti + " ")) return "Resim";
-    if ("mp3 wav ogg oga opus m4a aac amr flac mid midi caf 3gp 3gpp".contains(" " + uzanti + " ")) return "Ses";
-    if ("mp4 m4v mov mkv webm avi wmv 3g2".contains(" " + uzanti + " ")) return "Video";
-    if ("pdf doc docx odt rtf txt md xls xlsx ods csv ppt pptx odp".contains(" " + uzanti + " ")) return "Belge";
-    if ("zip rar 7z tar gz bz2 xz".contains(" " + uzanti + " ")) return "Arsiv";
-    if ("apk aab".contains(" " + uzanti + " ")) return "Uygulama Dosyasi";
+    if (" png jpg jpeg webp gif bmp heic heif tif tiff avif svg ".contains(" " + uzanti + " ")) return "Resim";
+    if (" mp3 wav ogg oga opus m4a aac amr flac mid midi caf 3gp 3gpp ".contains(" " + uzanti + " ")) return "Ses";
+    if (" mp4 m4v mov mkv webm avi wmv 3g2 ".contains(" " + uzanti + " ")) return "Video";
+    if (" pdf doc docx odt rtf txt md xls xlsx ods csv ppt pptx odp ".contains(" " + uzanti + " ")) return "Belge";
+    if (" zip rar 7z tar gz bz2 xz ".contains(" " + uzanti + " ")) return "Arsiv";
+    if (" apk aab ".contains(" " + uzanti + " ")) return "Uygulama Dosyasi";
     return "Diger Dosya";
   }
 
