@@ -291,42 +291,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return "Son ag olcumu: " + saat + " | Gecen sure: " + agOlcumGecenSureyiGetir(context) + " | Son islem: Ag sayaclari guncellendi";
   }
 
-  @SimpleFunction(description = "Ag istatistiklerini Firebase veya baska veri tabanina kaydetmek icin JSON metni verir")
-  public String AgIstatistikleriniJSON() {
-    agGuncelle();
-    try {
-      JSONObject j = new JSONObject();
-      j.put("gidenBayt", kayit.getLong("giden", 0));
-      j.put("alinanBayt", kayit.getLong("gelen", 0));
-      j.put("toplamBayt", kayit.getLong("giden", 0) + kayit.getLong("gelen", 0));
-      j.put("wifiGidenBayt", kayit.getLong("wifiGiden", 0));
-      j.put("wifiAlinanBayt", kayit.getLong("wifiGelen", 0));
-      j.put("mobilGidenBayt", kayit.getLong("mobilGiden", 0));
-      j.put("mobilAlinanBayt", kayit.getLong("mobilGelen", 0));
-      j.put("gunlukGidenBayt", kayit.getLong("gunGiden", 0));
-      j.put("gunlukAlinanBayt", kayit.getLong("gunGelen", 0));
-      j.put("gunlukWifiGidenBayt", kayit.getLong("gunWifiGiden", 0));
-      j.put("gunlukWifiAlinanBayt", kayit.getLong("gunWifiGelen", 0));
-      j.put("gunlukMobilGidenBayt", kayit.getLong("gunMobilGiden", 0));
-      j.put("gunlukMobilAlinanBayt", kayit.getLong("gunMobilGelen", 0));
-      j.put("aylikGidenBayt", kayit.getLong("ayGiden", 0));
-      j.put("aylikAlinanBayt", kayit.getLong("ayGelen", 0));
-      j.put("aylikWifiGidenBayt", kayit.getLong("ayWifiGiden", 0));
-      j.put("aylikWifiAlinanBayt", kayit.getLong("ayWifiGelen", 0));
-      j.put("aylikMobilGidenBayt", kayit.getLong("ayMobilGiden", 0));
-      j.put("aylikMobilAlinanBayt", kayit.getLong("ayMobilGelen", 0));
-      j.put("sonBaglantiTuru", kayit.getString("sonBaglantiTuru", "bilinmiyor"));
-      j.put("sonOlcumZamani", agOlcumBilgisi(context));
-       j.put("sonOlcumSaati", agOlcumSaatiniGetir(context));
-       j.put("sonOlcumGecenSure", agOlcumGecenSureyiGetir(context));
-       j.put("sonOlcumIslemi", "Ag sayaclari guncellendi");
-      j.put("olcumKapsami", "uygulama_UID_toplam_trafigi");
-      j.put("wifiMobilDagilimi", "aktif_baglanti_turune_gore_tahmini");
-      j.put("donemSayaciNotu", "Olcum araligi gun veya ay sinirini asarsa ara donem trafigi yeni doneme eklenmez; gunluk ve aylik degerler ornekleme sirasina baglidir.");
-      return j.toString();
-    } catch (Exception e) { return "{}"; }
-  }
-
   private static void agServisiniBaslat(Context context, int aralikMs) {
     try {
       Intent i = new Intent(context, AgTakipServisi.class);
