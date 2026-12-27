@@ -922,7 +922,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
     Cursor cur=c.getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
       DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
-    if(cur==null)return;
+    if(cur==null)throw new IOException("Ortak depolama klasoru listelenemedi: "+yol);
     try{
       while(cur.moveToNext()){
         if(++toplam[1]>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
@@ -937,7 +937,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           zipOrtakKlasor(c,tree,child,entryName+"/",zip,toplam,derinlik+1);
         }else{
           InputStream in=c.getContentResolver().openInputStream(child);
-          if(in==null)continue;
+          if(in==null)throw new IOException("Yedek dosyasi okunamadi: "+entryName);
           zip.putNextEntry(new ZipEntry(entryName));
           long n;
           try{n=kopyalaSinirli(in,zip,MAKS_YEDEK_KAYIT_BAYT);}finally{in.close();}
@@ -953,7 +953,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String rootPath=root.getCanonicalPath(),currentPath=current.getCanonicalPath();
     if(!currentPath.equals(rootPath)&&!currentPath.startsWith(rootPath+File.separator))
       throw new SecurityException("Yerel yedek klasoru kok dizin disina cikiyor");
-    File[] items=current.listFiles();if(items==null)return;
+    File[] items=current.listFiles();if(items==null)throw new IOException("Yedek klasoru okunamiyor: "+current.getAbsolutePath());
     Arrays.sort(items,new Comparator<File>(){public int compare(File a,File b){return a.getName().compareToIgnoreCase(b.getName());}});
     for(File item:items){
       if(++toplam[1]>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
@@ -965,11 +965,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         zip.putNextEntry(new ZipEntry(entry+"/"));zip.closeEntry();
         zipYerelKlasor(root,item,entry+"/",zip,toplam,derinlik+1);
       }else if(item.isFile()){
-        if(item.length()>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Yerel dosya 64 MB sinirini asiyor: "+name);
+        long expected=item.length();
+        if(expected>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Yerel dosya 64 MB sinirini asiyor: "+name);
         InputStream in=new FileInputStream(item);
         zip.putNextEntry(new ZipEntry(entry));
         long copied;try{copied=kopyalaSinirli(in,zip,MAKS_YEDEK_KAYIT_BAYT);}finally{in.close();}
-        zip.closeEntry();toplam[0]+=copied;
+        zip.closeEntry();
+        if(copied!=expected||item.length()!=expected)throw new IOException("Yedekleme sirasinda dosya degisti veya eksik okundu: "+name);
+        toplam[0]+=copied;
         if(toplam[0]>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)throw new IOException("Yedeklenen toplam dosya boyutu 128 MB sinirini asiyor");
       }
     }
@@ -1201,15 +1204,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       meta=cr.query(hedef,new String[]{DocumentsContract.Document.COLUMN_SIZE},null,null,null);
       if(meta==null||!meta.moveToFirst())throw new IOException("Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi");
       int sizeIndex=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
-      if(sizeIndex<0||meta.isNull(sizeIndex))throw new IOException("Hedef dosya boyutu dogrulanamadi; guvenli yazma iptal edildi");
-      long boyut=meta.getLong(sizeIndex);
-      if(boyut>0){
+      long boyut=(sizeIndex<0||meta.isNull(sizeIndex))?-1L:meta.getLong(sizeIndex);
+      // Bazi SAF saglayicilari yeni/uzak dosyalarda COLUMN_SIZE degerini NULL dondurur.
+      // Boyut bilinmiyorsa mevcut icerigi sinirli olarak okuyup geri alma kopyasi olustur.
+      if(boyut<0||boyut>0){
           if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut dosya 128 MB geri alma sinirini asiyor; guvenli yazma iptal edildi");
           InputStream oldIn=cr.openInputStream(hedef);
           if(oldIn==null)throw new IOException("Mevcut dosya guvenli geri alma icin okunamadi");
           ByteArrayOutputStream oldBytes=new ByteArrayOutputStream();
           try{kopyalaSinirli(oldIn,oldBytes,MAKS_YEDEK_GIRIS_BAYT);}finally{oldIn.close();}
-          eski=oldBytes.toByteArray();eskiVardi=true;
+          eski=oldBytes.toByteArray();eskiVardi=eski.length>0;
+          if(boyut>=0&&eski.length!=boyut)throw new IOException("Mevcut dosya boyutu dogrulanamadi; guvenli yazma iptal edildi");
       }
     }finally{if(meta!=null)meta.close();}
     OutputStream out=null;
@@ -2161,51 +2166,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     throw new IOException("Eksik TXT alan: "+prefix);
   }
   private static void dosyayiAtomikYaz(File hedef,byte[] veri)throws Exception{
-    if(hedef==null||hedef.isDirectory())throw new IOException("Dosya hedefi gecersiz");
+    if(hedef==null||veri==null||hedef.isDirectory())throw new IOException("Dosya hedefi veya veri gecersiz");
     File parent=hedef.getParentFile();
     if(parent==null||(!parent.exists()&&!parent.mkdirs())||!parent.isDirectory())throw new IOException("Hedef klasor olusturulamadi");
-    File temp=File.createTempFile(".hchat_atomic_",".tmp",parent),backup=null;
+    android.util.AtomicFile atomic=new android.util.AtomicFile(hedef);
+    FileOutputStream out=null;
     try{
-      FileOutputStream out=new FileOutputStream(temp);
-      try{out.write(veri);out.flush();out.getFD().sync();}finally{out.close();}
-      if(hedef.exists()){
-        backup=new File(parent,hedef.getName()+".old_"+System.currentTimeMillis());
-        if(!hedef.renameTo(backup))throw new IOException("Mevcut dosya yedeklenemedi");
-      }
-      if(!temp.renameTo(hedef)){
-        if(backup!=null&&backup.exists()&&!backup.renameTo(hedef))
-          throw new IOException("Yeni dosya yerlestirilemedi; eski dosya kurtarma kopyasi korunuyor: "+backup.getAbsolutePath());
-        throw new IOException("Yeni dosya atomik olarak yerlestirilemedi; eski dosya geri alindi");
-      }
-      if(backup!=null)backup.delete();
-    }finally{if(temp.exists())temp.delete();}
+      out=atomic.startWrite();
+      out.write(veri);
+      atomic.finishWrite(out);
+      out=null;
+    }catch(Exception e){
+      if(out!=null)atomic.failWrite(out);
+      throw e;
+    }
   }
   private static void dosyayiAtomikKopyala(File kaynak,File hedef,long sinir)throws Exception{
     if(kaynak==null||!kaynak.isFile()||kaynak.length()>sinir)throw new IOException("Kaynak dosya boyut sinirini asiyor");
-    if(kaynak.getCanonicalPath().equals(hedef.getCanonicalPath()))throw new IOException("Kaynak ve hedef ayni dosya olamaz");
+    if(hedef==null||hedef.isDirectory()||kaynak.getCanonicalPath().equals(hedef.getCanonicalPath()))
+      throw new IOException("Kaynak veya hedef dosya yolu gecersiz");
     File parent=hedef.getParentFile();
     if(parent==null||(!parent.exists()&&!parent.mkdirs())||!parent.isDirectory())throw new IOException("Hedef klasor olusturulamadi");
-    File temp=File.createTempFile(".hchat_copy_",".tmp",parent),backup=null;
+    android.util.AtomicFile atomic=new android.util.AtomicFile(hedef);
+    FileOutputStream out=null;
     try{
-      long beklenen=kaynak.length(),kopyalanan=0;
+      long beklenen=kaynak.length(),kopyalanan;
+      out=atomic.startWrite();
       InputStream in=new FileInputStream(kaynak);
-      try{
-        FileOutputStream out=new FileOutputStream(temp);
-        try{kopyalanan=kopyalaSinirli(in,out,sinir);out.flush();out.getFD().sync();}
-        finally{out.close();}
-      }finally{in.close();}
+      try{kopyalanan=kopyalaSinirli(in,out,sinir);}finally{in.close();}
       if(kopyalanan!=beklenen||kaynak.length()!=beklenen)throw new IOException("Kaynak aktarim sirasinda degisti veya eksik kopyalandi");
-      if(hedef.exists()){
-        backup=new File(parent,hedef.getName()+".old_"+System.currentTimeMillis());
-        if(!hedef.renameTo(backup))throw new IOException("Mevcut hedef dosya korunamadi");
-      }
-      if(!temp.renameTo(hedef)){
-        if(backup!=null&&backup.exists()&&!backup.renameTo(hedef))
-          throw new IOException("Kopya yerlestirilemedi; eski dosya kurtarma kopyasi korunuyor: "+backup.getAbsolutePath());
-        throw new IOException("Kopya atomik olarak yerlestirilemedi; eski dosya geri alindi");
-      }
-      if(backup!=null)backup.delete();
-    }finally{if(temp.exists())temp.delete();}
+      atomic.finishWrite(out);
+      out=null;
+    }catch(Exception e){
+      if(out!=null)atomic.failWrite(out);
+      throw e;
+    }
   }
 
   private static String dosyaOkuStatik(File f,long max)throws Exception{
