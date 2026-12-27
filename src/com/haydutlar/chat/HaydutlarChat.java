@@ -1668,6 +1668,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String ProfilAvatarDosyasiOlustur(String isim, int boyut) {
     Bitmap bitmap = null;
     FileOutputStream cikti = null;
+    File gecici=null, yedek=null;
     try {
       int px = Math.max(64, Math.min(1024, boyut));
       String harfler = profilBasHarfleri(isim);
@@ -1699,16 +1700,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         dosyaAdi = Integer.toHexString(ad.hashCode());
       }
       File hedef = new File(klasor, dosyaAdi + "_" + px + ".png");
-      cikti = new FileOutputStream(hedef);
+      gecici=File.createTempFile(".avatar_"," .png",klasor);
+      cikti = new FileOutputStream(gecici);
       if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, cikti))
         throw new IOException("Profil resmi PNG olarak kaydedilemedi");
-      cikti.flush();
+      cikti.flush();cikti.getFD().sync();cikti.close();cikti=null;
+      if(hedef.exists()){
+        yedek=new File(klasor,hedef.getName()+".old_"+System.currentTimeMillis());
+        if(!hedef.renameTo(yedek))throw new IOException("Mevcut profil resmi korunamadi");
+      }
+      if(!gecici.renameTo(hedef)){
+        if(yedek!=null&&yedek.exists()&&!yedek.renameTo(hedef))
+          throw new IOException("Profil resmi yazilamadi; eski dosya kurtarma kopyasi korunuyor: "+yedek.getAbsolutePath());
+        throw new IOException("Profil resmi guvenli sekilde kaydedilemedi");
+      }
+      gecici=null;if(yedek!=null){yedek.delete();yedek=null;}
       return hedef.getAbsolutePath();
     } catch (Exception e) {
       android.util.Log.e("HaydutlarChat", "Profil avatar dosyasi olusturulamadi", e);
       return "";
     } finally {
       try { if (cikti != null) cikti.close(); } catch (Exception ignored) {}
+      if(gecici!=null&&gecici.exists())gecici.delete();
       if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
     }
   }
