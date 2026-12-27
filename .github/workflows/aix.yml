@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -45,7 +45,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=172: raise SystemExit(f"Kaynakta 172 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=177: raise SystemExit(f"Kaynakta 172 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -65,11 +65,11 @@ jobs:
               infos=json.loads(z.read(root+"files/component_build_infos.json"))
               if len(infos)<1: raise SystemExit("Bilesen build bilgisi bulunamadi")
               info=infos[0]
-              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
+              required_permissions={"android.permission.INTERNET","android.permission.POST_NOTIFICATIONS","android.permission.READ_CONTACTS","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_NETWORK_STATE","android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC","android.permission.FOREGROUND_SERVICE_SPECIAL_USE","android.permission.RECEIVE_BOOT_COMPLETED","android.permission.NFC"}
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
-              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
+              required_components=["HaydutlarChat$ArkaPlanGorevServisi","HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi","HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$NfcHceServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","android.nfc.cardemulation.action.HOST_APDU_SERVICE","@xml/com_haydutlar_chat_haydutlar_nfc_apdu"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               aars=[n for n in z.namelist() if n.endswith(".aar")]
