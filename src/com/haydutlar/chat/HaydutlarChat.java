@@ -8,6 +8,8 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.media.ExifInterface;
+import android.media.MediaScannerConnection;
 import android.location.Location;
 import android.location.LocationManager;
 import android.Manifest;
@@ -44,6 +46,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Telefonun galeri veya dosya secicisini acar. Tekli ve coklu secimi secilen resim sayisina gore otomatik belirler.")
   public void ResimSec() {
+    if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29 &&
+        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+      form.askPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE, new PermissionResultHandler() {
+        @Override public void HandlePermissionResponse(String permission, boolean granted) {
+          if (granted) resimSeciciyiAc();
+          else ResimIslemHatasi("Secilen fotograflari Haydutlar klasorune kopyalamak icin depolama izni verilmedi.");
+        }
+      });
+      return;
+    }
+    resimSeciciyiAc();
+  }
+
+  private void resimSeciciyiAc() {
     try {
       Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
       i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -95,7 +111,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void KameraCekimleriniOnayla() {
     try {
       JSONArray liste = new JSONArray();
-      for (JSONObject j : kameraListesi) liste.put(j);
+      for (JSONObject j : kameraListesi) {
+        String u = j.optString("uri", "");
+        if (Build.VERSION.SDK_INT >= 29 && !u.isEmpty()) {
+          ContentValues values = new ContentValues();
+          values.put(MediaStore.Images.Media.IS_PENDING, 0);
+          context.getContentResolver().update(Uri.parse(u), values, null, null);
+        }
+        liste.put(j);
+      }
       KameraIslemiTamamlandi(kameraListesi.size(), liste.toString());
       kameraListesi.clear();
     } catch (Exception e) {
@@ -129,7 +153,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           for (int n=0; n<data.getClipData().getItemCount(); n++) secilen.add(data.getClipData().getItemAt(n).getUri());
         } else if (data.getData() != null) secilen.add(data.getData());
         JSONArray liste = new JSONArray();
-        for (Uri u : secilen) liste.put(resimBilgisi(u, "Secilen resim"));
+        for (Uri u : secilen) {
+          Uri kayitli = kopyalaHaydutlarKlasorune(u);
+          liste.put(resimBilgisi(kayitli, "Dosya tarihi bulunamadi; secim zamani"));
+        }
         String tur = secilen.size() == 1 ? "Tekli" : "Coklu";
         ResimSecimiTamamlandi(tur, secilen.size(), liste.toString());
       } catch (Exception e) {
@@ -143,7 +170,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         return;
       }
       try {
-        if (Build.VERSION.SDK_INT >= 29) { ContentValues tamam = new ContentValues(); tamam.put(MediaStore.Images.Media.IS_PENDING, 0); context.getContentResolver().update(bekleyenKameraUri, tamam, null, null); }
         JSONObject bilgi = resimBilgisi(bekleyenKameraUri, "Kamera cekim zamani");
         kameraListesi.add(bilgi);
         KameraOnizlemeHazir(bekleyenKameraUri.toString(), bilgi.optString("dosyaAdi",""), kameraListesi.size(), bilgi.toString());
@@ -172,6 +198,54 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return u;
   }
 
+  private Uri kopyalaHaydutlarKlasorune(Uri kaynak) throws Exception {
+    String kaynakAdi = "Fotograf.jpg";
+    Cursor adCursor = context.getContentResolver().query(kaynak, null, null, null, null);
+    if (adCursor != null) {
+      try {
+        if (adCursor.moveToFirst()) {
+          int ix = adCursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+          if (ix >= 0 && adCursor.getString(ix) != null) kaynakAdi = adCursor.getString(ix);
+        }
+      } finally { adCursor.close(); }
+    }
+    String temizAd = kaynakAdi.replaceAll("[^A-Za-z0-9._-]", "_");
+    if (temizAd.length() > 80) temizAd = temizAd.substring(0, 80);
+    String ad = "Haydutlar_" + System.currentTimeMillis() + "_" + temizAd;
+    ContentValues values = new ContentValues();
+    values.put(MediaStore.Images.Media.DISPLAY_NAME, ad);
+    String mime = context.getContentResolver().getType(kaynak);
+    values.put(MediaStore.Images.Media.MIME_TYPE, mime == null ? "image/jpeg" : mime);
+    if (Build.VERSION.SDK_INT >= 29) {
+      values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Haydutlar/Haydutlar Chat Sohbet/Cekilen Fotograflar");
+    } else {
+      java.io.File dir = new java.io.File(Environment.getExternalStorageDirectory(), "Haydutlar/Haydutlar Chat Sohbet/Cekilen Fotograflar");
+      if (!dir.exists() && !dir.mkdirs()) throw new IOException("Haydutlar fotograf klasoru olusturulamadi");
+      values.put(MediaStore.Images.Media.DATA, new java.io.File(dir, ad).getAbsolutePath());
+    }
+    Uri hedef = context.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+    if (hedef == null) throw new IOException("Fotograf hedef kaydi olusturulamadi");
+    boolean basarili = false;
+    try {
+      InputStream in = context.getContentResolver().openInputStream(kaynak);
+      OutputStream out = context.getContentResolver().openOutputStream(hedef, "w");
+      if (in == null || out == null) throw new IOException("Fotograf akisi acilamadi");
+      try {
+        byte[] buffer = new byte[16384];
+        int n;
+        while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+        out.flush();
+      } finally {
+        try { in.close(); } catch (Exception ignored) {}
+        try { out.close(); } catch (Exception ignored) {}
+      }
+      basarili = true;
+      return hedef;
+    } finally {
+      if (!basarili) try { context.getContentResolver().delete(hedef, null, null); } catch (Exception ignored) {}
+    }
+  }
+
   private JSONObject resimBilgisi(Uri uri, String tarihKaynakNotu) throws Exception {
     JSONObject j = new JSONObject();
     String ad = "Resim";
@@ -195,7 +269,31 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } finally { c.close(); }
     }
     if (mime == null) mime = "image/*";
-    boolean tarihSaglayicidan = tarih > 0;
+    String tarihKaynak = tarih > 0 ? "Medya saglayicisi" : tarihKaynakNotu;
+    Double enlem = null;
+    Double boylam = null;
+    if (Build.VERSION.SDK_INT >= 24) {
+      InputStream exifAkisi = null;
+      try {
+        exifAkisi = context.getContentResolver().openInputStream(uri);
+        if (exifAkisi != null) {
+          ExifInterface exif = new ExifInterface(exifAkisi);
+          String exifTarih = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL);
+          if (exifTarih != null) {
+            try {
+              Date d = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(exifTarih);
+              if (d != null) { tarih = d.getTime(); tarihKaynak = "EXIF cekim tarihi"; }
+            } catch (Exception ignored) {}
+          }
+          float[] koordinat = new float[2];
+          if (exif.getLatLong(koordinat)) {
+            enlem = (double) koordinat[0];
+            boylam = (double) koordinat[1];
+          }
+        }
+      } catch (Exception ignored) {
+      } finally { if (exifAkisi != null) try { exifAkisi.close(); } catch (Exception ignored) {} }
+    }
     if (tarih <= 0) tarih = System.currentTimeMillis();
     j.put("uri", uri.toString());
     j.put("dosyaYolu", yol);
@@ -205,11 +303,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     j.put("boyutKB", boyut >= 0 ? boyut / 1024.0 : -1);
     j.put("boyutMB", boyut >= 0 ? boyut / 1048576.0 : -1);
     j.put("tarihSaat", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date(tarih)));
-    j.put("tarihKaynak", tarihSaglayicidan ? "Medya saglayicisi" : tarihKaynakNotu);
-    j.put("gpsEnlem", JSONObject.NULL);
-    j.put("gpsBoylam", JSONObject.NULL);
-    j.put("konumHaritaURL", "");
-    j.put("konumKaynak", "GPS bilgisi bu surumde okunmadi");
+    j.put("tarihKaynak", tarihKaynak);
+    j.put("gpsEnlem", enlem == null ? JSONObject.NULL : enlem);
+    j.put("gpsBoylam", boylam == null ? JSONObject.NULL : boylam);
+    j.put("konumHaritaURL", enlem == null || boylam == null ? "" : "https://maps.google.com/?q=" + enlem + "," + boylam);
+    j.put("konumKaynak", enlem == null ? "EXIF GPS verisi bulunamadi" : "EXIF GPS");
     return j;
   }
 
