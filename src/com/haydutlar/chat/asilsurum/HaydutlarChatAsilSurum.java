@@ -35,7 +35,7 @@ public class HaydutlarChatAsilSurum extends AndroidNonvisibleComponent implement
   private Uri bekleyenKameraUri;
   private final ArrayList<JSONObject> kameraListesi = new ArrayList<JSONObject>();
 
-  public HaydutlarChat(ComponentContainer container) {
+  public HaydutlarChatAsilSurum(ComponentContainer container) {
     super(container.$form());
     context = container.$context();
     SECIM_KODU = form.registerForActivityResult(this);
