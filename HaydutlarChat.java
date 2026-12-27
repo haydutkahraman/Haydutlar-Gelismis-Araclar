@@ -25,19 +25,18 @@ import java.util.*;
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
-  private final Activity etkinlik;
   private final Context context;
-  private static final int SECIM_KODU = 4101;
-  private static final int KAMERA_KODU = 4102;
+  private final int SECIM_KODU;
+  private final int KAMERA_KODU;
   private Uri bekleyenKameraUri;
   private final ArrayList<JSONObject> kameraListesi = new ArrayList<JSONObject>();
   private boolean sonucBekleniyor = false;
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
-    etkinlik = container.$context();
     context = container.$context();
-    form.registerForActivityResult(this);
+    SECIM_KODU = form.registerForActivityResult(this);
+    KAMERA_KODU = form.registerForActivityResult(this);
   }
 
   @SimpleFunction(description = "Telefonun galeri veya dosya secicisini acar. Tekli ve coklu secimi secilen resim sayisina gore otomatik belirler.")
@@ -48,7 +47,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       i.setType("image/*");
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      form.startActivityForResult(i, SECIM_KODU, this);
+      form.startActivityForResult(i, SECIM_KODU);
     } catch (Exception e) {
       ResimIslemHatasi("Resim secici acilamadi: " + hata(e));
     }
@@ -69,7 +68,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       kamera.putExtra(MediaStore.EXTRA_OUTPUT, bekleyenKameraUri);
       kamera.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-      form.startActivityForResult(kamera, KAMERA_KODU, this);
+      form.startActivityForResult(kamera, KAMERA_KODU);
     } catch (Exception e) {
       ResimIslemHatasi("Kamera baslatilamadi: " + hata(e));
     }
@@ -128,6 +127,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         return;
       }
       try {
+        if (Build.VERSION.SDK_INT >= 29) { ContentValues tamam = new ContentValues(); tamam.put(MediaStore.Images.Media.IS_PENDING, 0); context.getContentResolver().update(bekleyenKameraUri, tamam, null, null); }
         JSONObject bilgi = resimBilgisi(bekleyenKameraUri, "Kamera cekim zamani");
         kameraListesi.add(bilgi);
         KameraOnizlemeHazir(bekleyenKameraUri.toString(), bilgi.optString("dosyaAdi",""), kameraListesi.size(), bilgi.toString());
