@@ -1656,21 +1656,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
       .setKeySize(256).setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
   }
+
+  private static String metinPaketiOlustur(String baslik,String... alanlar){
+    StringBuilder b=new StringBuilder(baslik);
+    for(String alan:alanlar)b.append('\n').append(android.util.Base64.encodeToString((alan==null?"":alan).getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP));
+    return b.toString();
+  }
+  private static String[] metinPaketiCoz(String paket,String beklenenBaslik,int alanSayisi)throws Exception{
+    if(paket==null)throw new IOException("Paket bos");
+    String[] satirlar=paket.split("\\n",-1);
+    if(satirlar.length!=alanSayisi+1||!beklenenBaslik.equals(satirlar[0]))throw new IOException("Desteklenmeyen metin paketi");
+    String[] alanlar=new String[alanSayisi];
+    for(int i=0;i<alanSayisi;i++)alanlar[i]=new String(android.util.Base64.decode(satirlar[i+1],android.util.Base64.DEFAULT),java.nio.charset.StandardCharsets.UTF_8);
+    return alanlar;
+  }
+
   private String aesSifrele(String alias,String veri) throws Exception {
     aesAnahtariOlustur(alias); javax.crypto.SecretKey k=(javax.crypto.SecretKey)androidKeyStore().getKey(alias,null);
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,k);
-    JSONObject j=new JSONObject(); j.put("v",1);
-    j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
-    j.put("data",android.util.Base64.encodeToString(c.doFinal((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP));
-    return j.toString();
+    byte[] encrypted=c.doFinal((veri==null?"":veri).getBytes("UTF-8"));
+    return metinPaketiOlustur("HCHAT-AES-GCM-1",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP),
+      android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP));
   }
   private String aesCoz(String alias,String paket) throws Exception {
-    JSONObject j=new JSONObject(paket); KeyStore ks=androidKeyStore();
-    if(!ks.containsAlias(alias)) throw new SecurityException("Bu cihazda gerekli Keystore anahtari yok");
+    String[] alan=metinPaketiCoz(paket,"HCHAT-AES-GCM-1",2);KeyStore ks=androidKeyStore();
+    if(!ks.containsAlias(alias)) throw new SecurityException("Bu cihazda gerekli cihaz anahtari yok");
     javax.crypto.SecretKey k=(javax.crypto.SecretKey)ks.getKey(alias,null);
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-    c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),android.util.Base64.DEFAULT)));
-    return new String(c.doFinal(android.util.Base64.decode(j.getString("data"),android.util.Base64.DEFAULT)),"UTF-8");
+    c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,android.util.Base64.decode(alan[0],android.util.Base64.DEFAULT)));
+    return new String(c.doFinal(android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)),"UTF-8");
   }
   private static String hexDizisi(byte[] b) {
     StringBuilder s=new StringBuilder(); for(byte x:b) s.append(String.format(Locale.US,"%02X",x&255)); return s.toString();
@@ -1744,26 +1758,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       byte[] body=aes.doFinal((veri==null?"":veri).getBytes("UTF-8"));
       Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
       rsa.init(Cipher.ENCRYPT_MODE,pub,new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
-      JSONObject out=new JSONObject(); out.put("format","HCHAT-PEER-1");
-      out.put("iv",android.util.Base64.encodeToString(aes.getIV(),android.util.Base64.NO_WRAP));
-      out.put("key",android.util.Base64.encodeToString(rsa.doFinal(sk.getEncoded()),android.util.Base64.NO_WRAP));
-      out.put("data",android.util.Base64.encodeToString(body,android.util.Base64.NO_WRAP)); return out.toString();
+      return metinPaketiOlustur("HCHAT-PEER-1",
+        android.util.Base64.encodeToString(aes.getIV(),android.util.Base64.NO_WRAP),
+        android.util.Base64.encodeToString(rsa.doFinal(sk.getEncoded()),android.util.Base64.NO_WRAP),
+        android.util.Base64.encodeToString(body,android.util.Base64.NO_WRAP));
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Alici cihaza sifreleme hatasi",e); return ""; }
   }
   @SimpleFunction(description="Alici cihaza hazirlanan HCHAT-PEER-1 paketini bu cihazdaki RSA ozel anahtariyla acar")
   public String CihazAnahtariylaVeriyiCoz(String anahtarAdi,String paketJSON) {
     byte[] raw=null;
     try {
-      JSONObject j=new JSONObject(paketJSON); if(!"HCHAT-PEER-1".equals(j.optString("format"))) return "";
+      String[] alan=metinPaketiCoz(paketJSON,"HCHAT-PEER-1",3);
       KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
       PrivateKey priv=(PrivateKey)ks.getKey(anahtarAdi,null);
       Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
       rsa.init(Cipher.DECRYPT_MODE,priv,new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
-      raw=rsa.doFinal(android.util.Base64.decode(j.getString("key"),android.util.Base64.DEFAULT));
+      raw=rsa.doFinal(android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT));
       Cipher aes=Cipher.getInstance("AES/GCM/NoPadding");
       aes.init(Cipher.DECRYPT_MODE,new javax.crypto.spec.SecretKeySpec(raw,"AES"),
-        new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),android.util.Base64.DEFAULT)));
-      return new String(aes.doFinal(android.util.Base64.decode(j.getString("data"),android.util.Base64.DEFAULT)),"UTF-8");
+        new GCMParameterSpec(128,android.util.Base64.decode(alan[0],android.util.Base64.DEFAULT)));
+      return new String(aes.doFinal(android.util.Base64.decode(alan[2],android.util.Base64.DEFAULT)),"UTF-8");
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Cihaz verisi acilamadi",e); return ""; }
     finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
   }
@@ -1900,19 +1914,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla AES-256-GCM sifreli paket olusturur")
   public String NFCGuvenliVeriyiSifrele(String veri) {
     byte[] key=null;try{key=nfcOrtakAnahtariniCoz();Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-      c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));JSONObject j=new JSONObject();j.put("format","HCHAT-NFC-GCM-1");
-      j.put("iv",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP));
-      j.put("data",android.util.Base64.encodeToString(c.doFinal((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP));
-      j.put("fingerprint",kayit.getString("nfc_peer_fingerprint",""));return j.toString();
+      c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
+      return metinPaketiOlustur("HCHAT-NFC-GCM-1",kayit.getString("nfc_peer_fingerprint",""),
+        android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP),
+        android.util.Base64.encodeToString(c.doFinal((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP));
     }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
   }
   @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla gelen AES-256-GCM paketi acar")
   public String NFCGuvenliVeriyiCoz(String paketJSON) {
-    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();JSONObject j=new JSONObject(paketJSON);
-      if(!"HCHAT-NFC-GCM-1".equals(j.optString("format"))||!kayit.getString("nfc_peer_fingerprint","").equals(j.optString("fingerprint")))return "";
+    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();String[] alan=metinPaketiCoz(paketJSON,"HCHAT-NFC-GCM-1",3);
+      if(!kayit.getString("nfc_peer_fingerprint","").equals(alan[0]))return "";
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),
-        new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),android.util.Base64.DEFAULT)));
-      return new String(c.doFinal(android.util.Base64.decode(j.getString("data"),android.util.Base64.DEFAULT)),"UTF-8");
+        new GCMParameterSpec(128,android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)));
+      return new String(c.doFinal(android.util.Base64.decode(alan[2],android.util.Base64.DEFAULT)),"UTF-8");
     }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
   }
 
@@ -2225,15 +2239,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private static String autoCrypto(Context c,String input,boolean encrypt)throws Exception{
-    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-    if(!ks.containsAlias(AUTO_BACKUP_ALIAS))throw new SecurityException("Otomatik yedek anahtari bulunamadi");
-    javax.crypto.SecretKey key=(javax.crypto.SecretKey)ks.getKey(AUTO_BACKUP_ALIAS,null);
-    if(encrypt){Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,key);JSONObject j=new JSONObject();
-      j.put("v",1);j.put("iv",android.util.Base64.encodeToString(cp.getIV(),2));
-      j.put("data",android.util.Base64.encodeToString(cp.doFinal(input.getBytes("UTF-8")),2));return j.toString();}
-    JSONObject j=new JSONObject(input);Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
-    cp.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,android.util.Base64.decode(j.getString("iv"),2)));
-    return new String(cp.doFinal(android.util.Base64.decode(j.getString("data"),2)),"UTF-8");
+    HaydutlarChat active=etkinBilesen;
+    if(active==null)throw new IllegalStateException("HaydutlarChat bileseni etkin degil");
+    return encrypt?active.aesSifrele(AUTO_BACKUP_ALIAS,input):active.aesCoz(AUTO_BACKUP_ALIAS,input);
   }
   private static String autoDeltaOlustur(Context c,String veri)throws Exception{
     byte[] all=veri.getBytes("UTF-8");if(all.length>64L*1024L*1024L)throw new IOException("Yedek 64 MB sinirini asti");
