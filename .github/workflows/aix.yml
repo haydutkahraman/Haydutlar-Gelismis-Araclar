@@ -125,8 +125,8 @@ jobs:
               required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$AgTakipBaslatmaAlicisi"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
-              aars=[n for n in z.namelist() if n.endswith(".aar")]
-              if not aars: raise SystemExit("AIX icinde AAR bulunamadi")
+              if any("nfc_apdu" in n.lower() or "nfc_hce" in n.lower() for n in z.namelist()):
+                  raise SystemExit("Kaldirilan NFC HCE kaynagi AIX icinde kaldi")
               if info.get("androidMinSdk") != ["21"]: raise SystemExit("Minimum Android API 21 korunmadi")
               removed_symbols=["ClockArkaPlanGoreviniBaslat","ClockArkaPlanGoreviniDurdur","ClockArkaPlanGorevDurumunuGetir","ArkaPlanGoreviniBaslat","ArkaPlanGoreviniDurdur","TumArkaPlanGorevleriniDurdur","ArkaPlanGorevDurumunuGetir","ArkaPlanGorevleriniGetir","PilOptimizasyonundanMuafMi","PilOptimizasyonuAyarlariniAc","ArkaPlanGorevTurleriniGetir","ArkaPlanSaatTetiklendi","ArkaPlanGorevBaslatmaSonucu","PilOptimizasyonuAyarlariAcildi","ArkaPlanGorevServisi","ArkaPlanGorevBaslatmaAlicisi"]
               leftovers=[x for x in removed_symbols if x in source or x in metadata_methods or x in metadata_events]
