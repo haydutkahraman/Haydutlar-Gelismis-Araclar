@@ -1052,9 +1052,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Android Dosyalar uygulamasinda Haydutlar Chat ana klasorunun olusturulacagi konumu bir kez secer. Alt klasorleri uygulama otomatik olusturur.")
   public void HaydutlarKlasorunuSec(){haydutlarKlasorSecicisiniAc();}
   @SimpleFunction(description="Secilmis Haydutlar Chat ana klasorunun kalici content URI adresini verir.")
-  public String HaydutlarKlasorKonumunuGetir(){Uri u=haydutlarKokUri(context);return u==null?"":u.toString();}
+  public String HaydutlarKlasorKonumunuGetir(){try{return haydutlarAltKlasoru(context).toString();}catch(Exception e){return "";}}
   @SimpleFunction(description="Haydutlar Chat ana klasoru secilmis mi bildirir.")
-  public boolean HaydutlarKlasoruHazirMi(){return haydutlarKokUri(context)!=null;}
+  public boolean HaydutlarKlasoruHazirMi(){try{haydutlarAltKlasoru(context);return true;}catch(Exception e){return false;}}
 
   @SimpleFunction(description = "Yalnizca HTTPS uzerinden guvenli baglantiyle resmi, videoyu veya dosyayi indirir; HTTP ve guvensiz yonlendirmeleri reddeder")
   public void DosyaIndir(final String adres) {
@@ -2133,6 +2133,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika){
     try{
+      if(haydutlarKokUri(context)==null)return false;
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(!p.contains("txtPasswordBlob"))return false;
       String v=veri==null?"":veri;if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
@@ -2148,10 +2149,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc=txtYedekParolasiniSakla(parola);
     IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
   }
-  @SimpleFunction(description="Parola korumali TXT otomatik yedek gorevini kurar. Veri uygulamanin verdigi guncel metin anlik goruntusudur; aralik dakika cinsindendir.")
+  @SimpleFunction(description="Paylasilan Haydutlar Chat klasoru secildikten sonra parola korumali TXT otomatik yedek gorevini kurar. Veri uygulamanin verdigi guncel metin anlik goruntusudur; aralik dakika cinsindendir.")
   public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
-    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Once yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
+    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Once HaydutlarKlasorunuSec bloguyla ortak klasoru secin, yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
   }
   private boolean OtomatikYedeklemeyiDurdurSonuc(){
     try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
@@ -2161,6 +2162,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="TXT otomatik yedekleme gorevini duraklatir; olusturulmus dosyalar ve gecmis korunur.")
   public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
+    if(haydutlarKokUri(context)==null)return false;
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
     p.edit().putBoolean("enabled",true).apply();otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));return true;
