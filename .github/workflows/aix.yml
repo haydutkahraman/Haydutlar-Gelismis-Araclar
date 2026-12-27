@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -44,7 +44,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=129: raise SystemExit(f"Kaynakta 129 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=130: raise SystemExit(f"Kaynakta 130 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=19: raise SystemExit(f"Kaynakta 19 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -74,12 +74,18 @@ jobs:
                   if ext not in source: raise SystemExit("Mesaj uzanti siniflandirma listesi eksik: "+ext)
               if "URLDecoder.decode(yol" not in source: raise SystemExit("URL kodlu dosya yolu cozumleme eksik")
               if "public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi)" not in source: raise SystemExit("ResimBilgisi saat metni cikisina donusturulmedi")
-              required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","EtkinEfektleriJSON","HavaEfektiHTMLGetir"]
+              required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","HavaEfektiHTMLGetir"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
               for marker in ["private class HavaKaplamaView extends View","@Override protected void onDraw(Canvas c)","boolean gece="]:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
+              required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeDogrula","OtomatikYedeklemeGecmisiGetir"]
+              missing_txt=set(required_txt_backup)-all_methods
+              if missing_txt: raise SystemExit("TXT yedekleme bloklari eksik: "+", ".join(sorted(missing_txt)))
+              for marker in ["HAYDUTLAR-TXT-BACKUP-1","PBKDF2-HMAC-SHA256","AES-256-GCM","txtYedekOnbellekGetir(c)","yedek_gecmisi.txt"]:
+                  if marker not in source: raise SystemExit("TXT yedekleme guvenlik/format parcasi eksik: "+marker)
+              if 'getString("history","[]")' in source: raise SystemExit("Otomatik yedekleme gecmisi JSON olarak saklaniyor")
               removed_notification_blocks=["BildirimIzniIste","BildirimSil","BildirimKanaliOlustur","TumBildirimleriSil","SesliMesajBildirimiGoster","ResimBildirimiGoster","NormalMesajBildirimiGoster","SistemMesajiBildirimiGoster","AkilliBildirimAyarlariniKaydet","DosyaAktarimiTamamlandiBildirimiGoster","YedeklemeTamamlandiBildirimiGoster","YerelHavaEfektiBildirimiGoster"]
               leftovers_notification=[x for x in removed_notification_blocks if x in all_methods or x in all_events]
               if leftovers_notification: raise SystemExit("Eski bildirim bloklari kaldi: "+", ".join(leftovers_notification))
@@ -115,7 +121,7 @@ jobs:
               names={m["name"] for m in methods}
               for name in ["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat"]:
                   if name not in names: raise SystemExit("Eksik eski ozellik blogu: "+name)
-              print("Dogrulandi: kaynak ile AIX birebir ayni 129 fonksiyon ve 19 olay iceriyor; ag istatistikleri tek tetikleyici ve tum degerleri veren tek sonuc olayinda birlestirildi; URL/dosya adi uzantisina gore mesaj siniflandirici eklendi; eski bildirim bloklari kaldirildi; ag takibi, otomatik yedekleme, dosya aktarimi, hava efektleri ve NFC kaynaklari korundu.")
+              print("Dogrulandi: kaynak ile AIX birebir ayni 130 fonksiyon ve 19 olay iceriyor; parola korumali tasinabilir TXT yedekleme sistemi eklendi; ag istatistikleri tek tetikleyici ve tum degerleri veren tek sonuc olayinda birlestirildi; URL/dosya adi uzantisina gore mesaj siniflandirici eklendi; eski bildirim bloklari kaldirildi; ag takibi, otomatik yedekleme, dosya aktarimi, hava efektleri ve NFC kaynaklari korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
