@@ -1199,9 +1199,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     Cursor meta=null;
     try{
       meta=cr.query(hedef,new String[]{DocumentsContract.Document.COLUMN_SIZE},null,null,null);
-      if(meta!=null&&meta.moveToFirst()){
-        long boyut=meta.isNull(0)?0:meta.getLong(0);
-        if(boyut>0){
+      if(meta==null||!meta.moveToFirst())throw new IOException("Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi");
+      int sizeIndex=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+      if(sizeIndex<0||meta.isNull(sizeIndex))throw new IOException("Hedef dosya boyutu dogrulanamadi; guvenli yazma iptal edildi");
+      long boyut=meta.getLong(sizeIndex);
+      if(boyut>0){
           if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut dosya 128 MB geri alma sinirini asiyor; guvenli yazma iptal edildi");
           InputStream oldIn=cr.openInputStream(hedef);
           if(oldIn==null)throw new IOException("Mevcut dosya guvenli geri alma icin okunamadi");
