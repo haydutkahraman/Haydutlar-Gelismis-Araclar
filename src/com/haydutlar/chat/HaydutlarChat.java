@@ -162,14 +162,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     long ayMobilTx = yeniAy ? 0 : kayit.getLong("ayMobilGiden", 0);
     long ayMobilRx = yeniAy ? 0 : kayit.getLong("ayMobilGelen", 0);
 
-    // Son olcum tarihi ile yeni olcum tarihi farkliysa ara donem trafigini yeni gun/aya yazma.
-    // Boylece gece yarisi veya ay degisiminde eski trafigin yeni doneme eklenmesi engellenir.
-    boolean ayniGun = gun.equals(kayit.getString("sonAgGun", ""));
-    boolean ayniAy = ay.equals(kayit.getString("sonAgAy", ""));
-    long gunDeltaTx = ayniGun ? deltaTx : 0;
-    long gunDeltaRx = ayniGun ? deltaRx : 0;
-    long ayDeltaTx = ayniAy ? deltaTx : 0;
-    long ayDeltaRx = ayniAy ? deltaRx : 0;
+    // Olcumler arasinda gun/ay degismisse aradaki trafik kaybolmasin:
+    // delta yeni olcumun ait oldugu doneme eklenir. Eski doneme dagitilamaz.
+    long gunDeltaTx = deltaTx;
+    long gunDeltaRx = deltaRx;
+    long ayDeltaTx = deltaTx;
+    long ayDeltaRx = deltaRx;
+    // Iki olcum arasinda baglanti turu degismisse trafik turunu kesin bilemeyiz.
+    // Toplamlara eklenir; Wi-Fi/mobil alt toplamlarina yanlis yazilmaz.
+    boolean baglantiTuruAyni = tur.equals(kayit.getString("sonBaglantiTuru", ""));
 
     android.content.SharedPreferences.Editor e = kayit.edit()
       .putLong("giden", kayit.getLong("giden", 0) + deltaTx)
@@ -182,12 +183,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .putLong("gunGiden", gunTx + gunDeltaTx).putLong("gunGelen", gunRx + gunDeltaRx)
       .putLong("ayGiden", ayTx + ayDeltaTx).putLong("ayGelen", ayRx + ayDeltaRx);
 
-    if ("wifi".equals(tur)) {
+    if (baglantiTuruAyni && "wifi".equals(tur)) {
       e.putLong("wifiGiden", kayit.getLong("wifiGiden", 0) + deltaTx)
        .putLong("wifiGelen", kayit.getLong("wifiGelen", 0) + deltaRx)
        .putLong("gunWifiGiden", gunWifiTx + gunDeltaTx).putLong("gunWifiGelen", gunWifiRx + gunDeltaRx)
        .putLong("ayWifiGiden", ayWifiTx + ayDeltaTx).putLong("ayWifiGelen", ayWifiRx + ayDeltaRx);
-    } else if ("mobil".equals(tur)) {
+    } else if (baglantiTuruAyni && "mobil".equals(tur)) {
       e.putLong("mobilGiden", kayit.getLong("mobilGiden", 0) + deltaTx)
        .putLong("mobilGelen", kayit.getLong("mobilGelen", 0) + deltaRx)
        .putLong("gunMobilGiden", gunMobilTx + gunDeltaTx).putLong("gunMobilGelen", gunMobilRx + gunDeltaRx)
@@ -759,19 +760,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if (uzanti == null || uzanti.trim().length() == 0) uzanti = "img";
             if ("jpeg".equalsIgnoreCase(uzanti)) uzanti = "jpg";
             File hedef = new File(kok, "resim_" + System.currentTimeMillis() + "_" + yollar.size() + "." + uzanti);
-            InputStream giris = context.getContentResolver().openInputStream(uri);
-            if (giris == null) throw new IOException("Secilen resim okunamadi");
-            OutputStream cikis = null;
+            File gecici = File.createTempFile(".resim_secim_", ".part", kok);
+            InputStream giris = null; OutputStream cikis = null;
+            boolean tamamlandi = false;
             try {
-              cikis = new FileOutputStream(hedef);
+              giris = context.getContentResolver().openInputStream(uri);
+              if (giris == null) throw new IOException("Secilen resim okunamadi");
+              cikis = new FileOutputStream(gecici);
               kopyalaSinirli(giris, cikis,20L*1024L*1024L); cikis.flush();
+              if (cikis instanceof FileOutputStream) ((FileOutputStream)cikis).getFD().sync();
+              cikis.close(); cikis = null;
+              long boyut = gecici.length();
+              if(toplamResimBayti+boyut>100L*1024L*1024L)throw new IOException("Toplam secilen resim boyutu 100 MB sinirini asti");
+              if(!gecici.renameTo(hedef))throw new IOException("Resim dosyasi guvenli sekilde tamamlanamadi");
+              toplamResimBayti+=boyut;
+              tamamlandi = true;
+              yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
             } finally {
-              try { giris.close(); } catch (Exception ignored) {}
+              try { if (giris != null) giris.close(); } catch (Exception ignored) {}
               try { if (cikis != null) cikis.close(); } catch (Exception ignored) {}
+              if (!tamamlandi && gecici.exists()) gecici.delete();
+              if (!tamamlandi && hedef.exists()) hedef.delete();
             }
-            toplamResimBayti+=hedef.length();
-            if(toplamResimBayti>100L*1024L*1024L){hedef.delete();throw new IOException("Toplam secilen resim boyutu 100 MB sinirini asti");}
-            yollar.add(hedef.getAbsolutePath()); uriler.add(uri.toString());
           }
           final org.json.JSONArray yolJson = new org.json.JSONArray();
           final org.json.JSONArray uriJson = new org.json.JSONArray();
@@ -1000,7 +1010,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }finally{if(temp.exists())temp.delete();}
       return;
     }
-    if(haydutlarKokUri(context)==null)return;
+    if(haydutlarKokUri(context)==null)throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
     String[] dizinler=klasor?parcalar:Arrays.copyOf(parcalar,parcalar.length-1);
     Uri parent=haydutlarAltKlasoru(context,dizinler);
     if(klasor)return;
@@ -1012,28 +1022,40 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private String yedekZipOku(byte[] arsiv) throws Exception {
-    ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
+    // ILK GECIS: butun ZIP girdilerini sinirlar dahilinde oku; CRC/format hatasi
+    // varsa hicbir hedef dosyaya dokunma. Geri yukleme ancak dogrulama bitince baslar.
+    ZipInputStream kontrol = new ZipInputStream(new ByteArrayInputStream(arsiv));
     String txt = null, json = null;
-    long toplamAcilan = 0;int entryCount=0;
+    long toplamAcilan = 0; int entryCount = 0;
     try {
       ZipEntry entry;
-      while ((entry = zip.getNextEntry()) != null) {
-        if(++entryCount>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
+      while ((entry = kontrol.getNextEntry()) != null) {
+        if (++entryCount > 10000) throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
         ByteArrayOutputStream veri = new ByteArrayOutputStream();
-        toplamAcilan += kopyalaSinirli(zip, veri, MAKS_YEDEK_KAYIT_BAYT);
+        toplamAcilan += kopyalaSinirli(kontrol, veri, MAKS_YEDEK_KAYIT_BAYT);
         if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
           throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
         String ad = entry.getName();
-        byte[] entryBytes=veri.toByteArray();
-        zipArsivYolunuGeriYukle(ad,entryBytes);
+        byte[] entryBytes = veri.toByteArray();
         if ("Haydutlar Chat.txt".equals(ad) || "Haydutlar Chat - Mesajlar.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
         else if ("Haydutlar Chat.json".equals(ad)) json = new String(entryBytes, "UTF-8");
+        kontrol.closeEntry();
+      }
+    } finally { kontrol.close(); }
+    if (txt == null && json == null) throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
+
+    // IKINCI GECIS: arşiv butunluk ve boyut kontrolunu gectikten sonra dosyalari yaz.
+    ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
+    try {
+      ZipEntry entry;
+      while ((entry = zip.getNextEntry()) != null) {
+        ByteArrayOutputStream veri = new ByteArrayOutputStream();
+        kopyalaSinirli(zip, veri, MAKS_YEDEK_KAYIT_BAYT);
+        zipArsivYolunuGeriYukle(entry.getName(), veri.toByteArray());
         zip.closeEntry();
       }
     } finally { zip.close(); }
-    if (txt != null) return firebaseMetniniNormalizeEt(txt);
-    if (json != null) return firebaseMetniniNormalizeEt(json);
-    throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
+    return firebaseMetniniNormalizeEt(txt != null ? txt : json);
   }
 
 
@@ -1786,7 +1808,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("CihazAnahtariniSil",sonuc,sonuc?"Cihaz sifreleme anahtari silindi.":"Cihaz anahtari silinemedi.");
   }
 
-      @SimpleFunction(description="Cihaz RSA acik anahtarinin SHA-256 parmak izini verir")
+      @SimpleFunction(description="Cihaz EC acik anahtarinin SHA-256 parmak izini verir")
   public String CihazKimlikParmakIziniGetir(String anahtarAdi) {
     try {
       String base=guvenliEtiket(anahtarAdi);if(base.length()==0)return "";
