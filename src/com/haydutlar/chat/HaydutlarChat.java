@@ -93,6 +93,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String nfcBekleyenParmakIzi = "";
   private static final String NFC_AID_HEX = "F0010203040506";
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
+  private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
@@ -1690,35 +1691,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     StringBuilder s=new StringBuilder(); for(byte x:b) s.append(String.format(Locale.US,"%02X",x&255)); return s.toString();
   }
 
-  private boolean KeystoreAESAnahtariOlusturSonuc(String anahtarAdi) {
-    try { aesAnahtariOlustur(anahtarAdi); return true; } catch(Exception e) { return false; }
+  private boolean CihazSifrelemeAnahtariOlusturSonuc(){
+    try{aesAnahtariOlustur(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
   }
-
-  @SimpleFunction(description="Android Keystore icinde cihaza ozel AES-256-GCM anahtari olusturur veya mevcut anahtari korur")
-  public void KeystoreAESAnahtariOlustur(String anahtarAdi) {
-    boolean sonuc = KeystoreAESAnahtariOlusturSonuc(anahtarAdi);
-    IslemSonucu("KeystoreAESAnahtariOlustur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+  @SimpleFunction(description="Bu cihaz icin yerel AES-256-GCM sifreleme anahtarini hazirlar; anahtar adini kullaniciya gostermez")
+  public void CihazSifrelemeAnahtariOlustur(){
+    boolean sonuc=CihazSifrelemeAnahtariOlusturSonuc();
+    IslemSonucu("CihazSifrelemeAnahtariOlustur",sonuc,sonuc?"Cihaz sifreleme anahtari hazir.":"Cihaz anahtari hazirlanamadi.");
   }
-  @SimpleFunction(description="Metni Android Keystore AES-GCM anahtariyla sifreleyip IV ve veri alanli JSON verir")
-  public String KeystoreIleSifrele(String anahtarAdi,String metin) {
-    try { return aesSifrele(anahtarAdi,metin); } catch(Exception e) { return ""; }
+  @SimpleFunction(description="Metni bu cihazin sifreleme anahtariyla AES-GCM kullanarak surumlu TXT paketine donusturur")
+  public String CihazAnahtariylaSifrele(String metin){
+    try{return aesSifrele(USER_AES_ALIAS,metin);}catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Keystore ile sifrelenmis JSON verisini yalnizca ayni cihazdaki anahtarla acar")
-  public String KeystoreIleSifreCoz(String anahtarAdi,String sifreliJSON) {
-    try { return aesCoz(anahtarAdi,sifreliJSON); } catch(Exception e) { return ""; }
+  @SimpleFunction(description="TXT sifre paketini yalnizca ayni cihazdaki sifreleme anahtariyla acar")
+  public String CihazAnahtariylaSifreCoz(String sifreliMetin){
+    try{return aesCoz(USER_AES_ALIAS,sifreliMetin);}catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Belirtilen Keystore anahtarinin mevcut olup olmadigini kontrol eder")
-  public boolean KeystoreAnahtariVarMi(String anahtarAdi) {
-    try { return androidKeyStore().containsAlias(anahtarAdi); } catch(Exception e) { return false; }
+  @SimpleFunction(description="Bu cihazda yerel sifreleme anahtari bulunup bulunmadigini bildirir")
+  public boolean CihazAnahtariVarMi(){
+    try{return androidKeyStore().containsAlias(USER_AES_ALIAS);}catch(Exception e){return false;}
   }
-  private boolean KeystoreAnahtariniSilSonuc(String anahtarAdi) {
-    try { KeyStore ks=androidKeyStore(); if(ks.containsAlias(anahtarAdi)) ks.deleteEntry(anahtarAdi); return true; } catch(Exception e) { return false; }
+  private boolean CihazAnahtariniSilSonuc(){
+    try{KeyStore ks=androidKeyStore();if(ks.containsAlias(USER_AES_ALIAS))ks.deleteEntry(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
   }
-
-  @SimpleFunction(description="Belirtilen Keystore anahtarini siler; bu anahtarla sifrelenen eski veriler artik acilamaz")
-  public void KeystoreAnahtariniSil(String anahtarAdi) {
-    boolean sonuc = KeystoreAnahtariniSilSonuc(anahtarAdi);
-    IslemSonucu("KeystoreAnahtariniSil", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+  @SimpleFunction(description="Bu cihazin yerel sifreleme anahtarini siler; bu anahtarla sifrelenmis eski veriler artik acilamaz")
+  public void CihazAnahtariniSil(){
+    boolean sonuc=CihazAnahtariniSilSonuc();
+    IslemSonucu("CihazAnahtariniSil",sonuc,sonuc?"Cihaz sifreleme anahtari silindi.":"Cihaz anahtari silinemedi.");
   }
   private boolean CihazRSAKimligiOlusturSonuc(String anahtarAdi) {
     try {
@@ -1765,10 +1764,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Alici cihaza sifreleme hatasi",e); return ""; }
   }
   @SimpleFunction(description="Alici cihaza hazirlanan HCHAT-PEER-1 paketini bu cihazdaki RSA ozel anahtariyla acar")
-  public String CihazAnahtariylaVeriyiCoz(String anahtarAdi,String paketJSON) {
+  public String CihazAnahtariylaVeriyiCoz(String anahtarAdi,String paketMetni) {
     byte[] raw=null;
     try {
-      String[] alan=metinPaketiCoz(paketJSON,"HCHAT-PEER-1",3);
+      String[] alan=metinPaketiCoz(paketMetni,"HCHAT-PEER-1",3);
       KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
       PrivateKey priv=(PrivateKey)ks.getKey(anahtarAdi,null);
       Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
@@ -1921,8 +1920,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return "";}finally{if(key!=null)Arrays.fill(key,(byte)0);}
   }
   @SimpleFunction(description="Onaylanmis NFC ECDH ortak anahtariyla gelen AES-256-GCM paketi acar")
-  public String NFCGuvenliVeriyiCoz(String paketJSON) {
-    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();String[] alan=metinPaketiCoz(paketJSON,"HCHAT-NFC-GCM-1",3);
+  public String NFCGuvenliVeriyiCoz(String paketMetni) {
+    byte[] key=null;try{key=nfcOrtakAnahtariniCoz();String[] alan=metinPaketiCoz(paketMetni,"HCHAT-NFC-GCM-1",3);
       if(!kayit.getString("nfc_peer_fingerprint","").equals(alan[0]))return "";
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),
         new GCMParameterSpec(128,android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)));
