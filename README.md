@@ -1,6 +1,6 @@
 # Haydutlar Chat Sohbet – Asıl Sürüm
 
-Kodular için ayrı geliştirilen, Android 5.0 (API 21) ve üzerini hedefleyen AIX uzantısı.
+Kodular için ayrı geliştirilen, `com.haydutlar.chat.asilsurum.HaydutlarChatAsilSurum` benzersiz bileşen kimliğine sahip, Android 5.0 (API 21) ve üzerini hedefleyen AIX uzantısı.
 
 ## İlk özellik: Resim seçme ve kamera
 
