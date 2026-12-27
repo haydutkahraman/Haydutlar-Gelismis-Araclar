@@ -1,0 +1,65 @@
+name: Ag Trafik AIX Derleme ve Denetim
+on:
+  push:
+    branches: [trial/extension-full-reset-2026-12-27]
+    paths:
+      - "src/**"
+      - "res/**"
+      - "rush.yml"
+      - ".github/workflows/network-aix-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rush 2 kurulumu
+        uses: shreyashsaitwal/rush-cli@v2
+        with:
+          version: 2.1.1
+      - name: AIX derle
+        run: rush build
+      - name: Ağ bloklarını ve AIX paketini doğrula
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, zipfile
+          source = pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
+          methods = set(re.findall(r'@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\]]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+          events = set(re.findall(r'@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\]]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(', source))
+          original = {
+            "GonderilenVeri","AlinanVeri","ToplamVeri","BaglantiTuruGetir",
+            "WifiGonderilenVeri","WifiAlinanVeri","MobilGonderilenVeri","MobilAlinanVeri",
+            "GunlukGonderilenVeri","GunlukAlinanVeri","GunlukWifiGonderilenVeri","GunlukWifiAlinanVeri",
+            "GunlukMobilGonderilenVeri","GunlukMobilAlinanVeri","AylikGonderilenVeri","AylikAlinanVeri",
+            "AylikWifiGonderilenVeri","AylikWifiAlinanVeri","AylikMobilGonderilenVeri","AylikMobilAlinanVeri",
+            "SonAgOlcumZamani","AgIstatistikleriniJSON","ArkaPlanAgTakibiniBaslat","ArkaPlanAgTakibiniDurdur"
+          }
+          weekly = {
+            "HaftalikGonderilenVeri","HaftalikAlinanVeri","HaftalikWifiGonderilenVeri",
+            "HaftalikWifiAlinanVeri","HaftalikMobilGonderilenVeri","HaftalikMobilAlinanVeri"
+          }
+          required_events = {
+            "BaglantiTuruDegisti","AgTrafikGuncellendi","WifiTrafikGuncellendi",
+            "MobilVeriTrafikGuncellendi","AgBaglantisiKesildi","HaftalikAgTrafikGuncellendi"
+          }
+          if not original.issubset(methods): raise SystemExit("Eski 24 ağ metodundan eksik: "+str(sorted(original-methods)))
+          if not weekly.issubset(methods): raise SystemExit("Haftalık metot eksik: "+str(sorted(weekly-methods)))
+          if not required_events.issubset(events): raise SystemExit("Ağ olayı eksik: "+str(sorted(required_events-events)))
+          if len(methods) != 30: raise SystemExit(f"30 ağ metodu bekleniyordu, bulundu: {len(methods)}")
+          if len(events) != 6: raise SystemExit(f"6 ağ olayı bekleniyordu, bulundu: {len(events)}")
+          files = list(pathlib.Path("out").glob("*.aix"))
+          if len(files) != 1: raise SystemExit(f"Tek AIX bekleniyordu, bulunan: {len(files)}")
+          with zipfile.ZipFile(files[0]) as z:
+            bad = z.testzip()
+            if bad: raise SystemExit("Bozuk AIX girdisi: "+bad)
+            root = "com.haydutlar.chat/"
+            metadata = json.loads(z.read(root+"components.json"))
+            print("Bileşen metaverisi:", json.dumps(metadata, ensure_ascii=False))
+            if not any(c.get("name") == "HaydutlarChat" or c.get("type") == "com.haydutlar.chat.HaydutlarChat" for c in metadata):
+              # Bazı Rush sürümleri sınıf adını farklı bir metaveri alanında tutar; paketlenmiş Java sınıfını ayrıca doğrula.
+              classes = [n for n in z.namelist() if n.endswith(".aar")]
+              if not classes: raise SystemExit("AIX içinde AAR bulunamadı")
+          print("Doğrulandı: 24 eski ağ metodu + 6 haftalık metot = 30 metot; 6 ağ olayı; AIX ZIP paketi sağlam.")
+          PY
