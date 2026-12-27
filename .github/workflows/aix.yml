@@ -17,6 +17,28 @@ jobs:
           version: 2.1.1
       - name: AIX derle
         run: rush build
+      - name: Eski manifest kalintilarini temizle
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, tempfile, zipfile, os
+          files=list(pathlib.Path("out").glob("*.aix"))
+          if len(files)!=1: raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
+          aix=files[0]
+          with zipfile.ZipFile(aix,"r") as zin:
+              entries={name:zin.read(name) for name in zin.namelist()}
+          key="com.haydutlar.chat/files/component_build_infos.json"
+          if key not in entries: raise SystemExit("AIX build bilgisi bulunamadi")
+          infos=json.loads(entries[key].decode("utf-8"))
+          for info in infos:
+              info["activities"]=[x for x in info.get("activities",[]) if "HaydutlarChat$ArkaPlanGorevServisi" not in x and "HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi" not in x]
+              info["permissions"]=[x for x in info.get("permissions",[]) if x not in {"android.permission.WAKE_LOCK","android.permission.FOREGROUND_SERVICE_DATA_SYNC"}]
+          entries[key]=json.dumps(infos,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+          tmp=aix.with_suffix(".clean.aix")
+          with zipfile.ZipFile(tmp,"w",compression=zipfile.ZIP_DEFLATED) as zout:
+              for name,data in entries.items(): zout.writestr(name,data)
+          os.replace(tmp,aix)
+          print("Eski servis/alici tanimlari ve kullanilmayan izinler temizlendi.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: HaydutlarChat-Debug-AIX
@@ -125,6 +147,10 @@ jobs:
               required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$AgTakipBaslatmaAlicisi"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
+              if "HaydutlarChat$ArkaPlanGorevServisi" in declarations or "HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi" in declarations:
+                  raise SystemExit("Eski arka plan servisi/alici manifestte kaldi")
+              if "android.permission.WAKE_LOCK" in info.get("permissions", []) or "android.permission.FOREGROUND_SERVICE_DATA_SYNC" in info.get("permissions", []):
+                  raise SystemExit("Kullanilmayan eski arka plan izinleri manifestte kaldi")
               if any("nfc_apdu" in n.lower() or "nfc_hce" in n.lower() for n in z.namelist()):
                   raise SystemExit("Kaldirilan NFC HCE kaynagi AIX icinde kaldi")
               if info.get("androidMinSdk") != ["21"]: raise SystemExit("Minimum Android API 21 korunmadi")
