@@ -2698,6 +2698,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray dizi=(JSONArray)deger;
       for(int i=0;i<dizi.length();i++) jsonDegeriniSatirlaraYaz(dizi.get(i),yol+"["+(i+1)+"]",sonuc);
       if(dizi.length()==0) sonuc.append(yol).append(": (bos liste)\n");
+    } else if(deger instanceof String && (((String)deger).trim().startsWith("{") || ((String)deger).trim().startsWith("["))) {
+      String ic=(String)deger; String t=ic.trim();
+      try {
+        Object alt=t.startsWith("{")?(Object)new JSONObject(t):(Object)new JSONArray(t);
+        jsonDegeriniSatirlaraYaz(alt,yol,sonuc);
+      } catch(Exception e) {
+        sonuc.append(yol.length()==0?"DEGER":yol).append(": ").append(ic).append('\n');
+      }
     } else {
       sonuc.append(yol.length()==0?"DEGER":yol).append(": ");
       if(deger==null||deger==JSONObject.NULL)sonuc.append("");
@@ -2707,14 +2715,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static String jsonMetniniDuzYaziyaCevir(String ham) {
     if(ham==null||ham.trim().length()==0)return "";
-    try {Object deger;String t=ham.trim();
-      if(t.startsWith("{"))deger=new JSONObject(t);
-      else if(t.startsWith("["))deger=new JSONArray(t);
-      else return ham;
+    String t=ham.trim();
+    if(!t.startsWith("{")&&!t.startsWith("["))return ham;
+    try {
+      Object deger=t.startsWith("{")?(Object)new JSONObject(t):(Object)new JSONArray(t);
       StringBuilder sonuc=new StringBuilder();jsonDegeriniSatirlaraYaz(deger,"",sonuc);
       if(sonuc.length()>0)sonuc.setLength(sonuc.length()-1);
       return sonuc.toString();
-    } catch(Exception e) {return ham;}
+    } catch(Exception e) {return "Sonuc metni okunamadi.";}
   }
   @SimpleFunction(description="Yerel parola ile dogrulanmis TXT yedeginin acilmis veri metnini verir; veriyi otomatik olarak baska bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
