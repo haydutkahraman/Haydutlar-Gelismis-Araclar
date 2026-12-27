@@ -134,7 +134,7 @@ jobs:
               if "WAKE_LOCK" in info.get("permissions", []): raise SystemExit("Arka plan motorundan kalan WAKE_LOCK izni temizlenmedi")
               names={m["name"] for m in methods}
               removed_peer=["CihazlarArasiSunucuyuBaslat","CihazlarArasiDosyaGonder","CihazlarArasiSunucuyuDurdur","CihazlarArasiBaglantiDurumuGetir","OrtakSifreliOturumBaslat","OrtakSifreliOturumDurumunuGetir","OrtakSifreliOturumuKapat","CihazlarArasiAktarimYuzdesiAyarla","CihazlarArasiAktarimYuzdesiniGetir","CihazlarArasiAktarimTamamlandiDogrula","CihazRSAKimligiOlustur","CihazAcikAnahtariniGetir","VeriyiCihazAnahtariylaSifrele","CihazAnahtariylaVeriyiCoz"]
-              leftovers_peer=[x for x in removed_peer if x in names or re.search(r"\\b"+re.escape(x)+r"\\s*\\(",source)]
+              leftovers_peer=[x for x in removed_peer if x in names or re.search(r"\b"+re.escape(x)+r"\s*\(",source)]
               if leftovers_peer: raise SystemExit("Cihazlar arasi aktarim altyapisindan kalan bloklar: "+", ".join(leftovers_peer))
               if "CihazlarArasiAktarimSonucu" in all_events: raise SystemExit("CihazlarArasiAktarimSonucu olayi kaldi")
               for marker in ["CihazlarArasi","OrtakSifreli","nfcOrtakAnahtari","NfcHceServisi","HostApduService","IsoDep","CIHAZ_AKTARIM_MAKS"]:
