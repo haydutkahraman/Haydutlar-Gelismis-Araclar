@@ -22,8 +22,8 @@ import java.io.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-@Extension(description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera", icon = "images/extension.png")
-@DesignerComponent(version = 1, description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera", category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
+@Extension(description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera")
+@DesignerComponent(version = 1, description = "Haydutlar Chat Sohbet Asil Surum - resim secme ve kamera", category = ComponentCategory.EXTENSION, nonVisible = true)
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE, android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION")
 // Android 5.0 (API 21) ve sonrasi icin ortak secici/kamera bileseni.
