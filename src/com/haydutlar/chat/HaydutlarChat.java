@@ -35,27 +35,11 @@ import com.google.appinventor.components.runtime.PermissionResultHandler;
 import java.io.*;
 import java.net.*;
 import java.security.SecureRandom;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.PublicKey;
-import java.security.PrivateKey;
-import java.security.KeyFactory;
 import java.security.KeyStore;
 import java.security.MessageDigest;
-import java.security.spec.X509EncodedKeySpec;
-import java.security.spec.MGF1ParameterSpec;
-import java.security.spec.ECGenParameterSpec;
-import javax.crypto.KeyAgreement;
-import javax.crypto.spec.OAEPParameterSpec;
-import javax.crypto.spec.PSource;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
-import android.nfc.NfcAdapter;
-import android.nfc.Tag;
-import android.nfc.tech.IsoDep;
-import android.nfc.cardemulation.HostApduService;
-import android.os.Bundle;
 import android.provider.Settings;
 import android.content.res.Configuration;
 import java.util.*;
@@ -88,10 +72,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
   private static volatile HaydutlarChat etkinBilesen;
-  private KeyPair nfcEfemerAnahtar;
-  private String nfcBekleyenKod = "";
-  private String nfcBekleyenParmakIzi = "";
-  private static final String NFC_AID_HEX = "F0010203040506";
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
@@ -99,6 +79,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     super(container.$form());
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
+    try { KeyStore old = androidKeyStore(); if (old.containsAlias("haydut_nfc_wrap_key")) old.deleteEntry("haydut_nfc_wrap_key"); } catch (Exception ignored) {}
+    kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_wrapped_key").remove("nfc_peer_code").remove("nfc_peer_fingerprint").remove("nfc_peer_approved").remove("ortakSifreliOturum").remove("aktarimYuzdesi").remove("aktarimTamamlanmaZamani").apply();
     etkinBilesen = this;
     agGuncelle();
     if (kayit.getBoolean("agTakibiEtkin", false)) {
@@ -1719,193 +1701,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc=CihazAnahtariniSilSonuc();
     IslemSonucu("CihazAnahtariniSil",sonuc,sonuc?"Cihaz sifreleme anahtari silindi.":"Cihaz anahtari silinemedi.");
   }
-  private boolean CihazRSAKimligiOlusturSonuc(String anahtarAdi) {
-    try {
-      if(Build.VERSION.SDK_INT<23) return false;
-      KeyStore ks=androidKeyStore(); if(ks.containsAlias(anahtarAdi)) return true;
-      KeyPairGenerator g=KeyPairGenerator.getInstance("RSA","AndroidKeyStore");
-      g.initialize(new KeyGenParameterSpec.Builder(anahtarAdi,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-        .setKeySize(2048).setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA1)
-        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP).build());
-      g.generateKeyPair(); return true;
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","RSA kimlik olusturma hatasi",e); return false; }
-  }
 
-  @SimpleFunction(description="Bu cihaz icin Android Keystore icinde RSA-2048 alici kimligi olusturur")
-  public void CihazRSAKimligiOlustur(String anahtarAdi) {
-    boolean sonuc = CihazRSAKimligiOlusturSonuc(anahtarAdi);
-    IslemSonucu("CihazRSAKimligiOlustur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
-  }
-  @SimpleFunction(description="Cihaz RSA acik anahtarini Base64 olarak verir; ozel anahtar Keystore disina cikmaz")
-  public String CihazAcikAnahtariniGetir(String anahtarAdi) {
-    try { KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
-      return android.util.Base64.encodeToString(ks.getCertificate(anahtarAdi).getPublicKey().getEncoded(),android.util.Base64.NO_WRAP);
-    } catch(Exception e) { return ""; }
-  }
-  @SimpleFunction(description="Cihaz RSA acik anahtarinin SHA-256 parmak izini verir")
+      @SimpleFunction(description="Cihaz RSA acik anahtarinin SHA-256 parmak izini verir")
   public String CihazKimlikParmakIziniGetir(String anahtarAdi) {
-    try { String p=CihazAcikAnahtariniGetir(anahtarAdi); if(p.length()==0) return "";
-      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(android.util.Base64.decode(p,android.util.Base64.DEFAULT)));
+    try { KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
+      byte[] encoded=ks.getCertificate(anahtarAdi).getPublicKey().getEncoded();
+      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(encoded));
     } catch(Exception e) { return ""; }
   }
-  @SimpleFunction(description="Veriyi alici cihazin RSA acik anahtariyla AES-GCM ve RSA-OAEP hibrit sifreleme kullanarak paketler")
-  public String VeriyiCihazAnahtariylaSifrele(String aliciAcikAnahtarBase64,String veri) {
-    try {
-      PublicKey pub=KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(android.util.Base64.decode(aliciAcikAnahtarBase64,android.util.Base64.DEFAULT)));
-      KeyGenerator kg=KeyGenerator.getInstance("AES"); kg.init(256); javax.crypto.SecretKey sk=kg.generateKey();
-      Cipher aes=Cipher.getInstance("AES/GCM/NoPadding"); aes.init(Cipher.ENCRYPT_MODE,sk);
-      byte[] body=aes.doFinal((veri==null?"":veri).getBytes("UTF-8"));
-      Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-      rsa.init(Cipher.ENCRYPT_MODE,pub,new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
-      return metinPaketiOlustur("HCHAT-PEER-1",
-        android.util.Base64.encodeToString(aes.getIV(),android.util.Base64.NO_WRAP),
-        android.util.Base64.encodeToString(rsa.doFinal(sk.getEncoded()),android.util.Base64.NO_WRAP),
-        android.util.Base64.encodeToString(body,android.util.Base64.NO_WRAP));
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Alici cihaza sifreleme hatasi",e); return ""; }
-  }
-  @SimpleFunction(description="Alici cihaza hazirlanan HCHAT-PEER-1 paketini bu cihazdaki RSA ozel anahtariyla acar")
-  public String CihazAnahtariylaVeriyiCoz(String anahtarAdi,String paketMetni) {
-    byte[] raw=null;
-    try {
-      String[] alan=metinPaketiCoz(paketMetni,"HCHAT-PEER-1",3);
-      KeyStore ks=androidKeyStore(); if(!ks.containsAlias(anahtarAdi)) return "";
-      PrivateKey priv=(PrivateKey)ks.getKey(anahtarAdi,null);
-      Cipher rsa=Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-      rsa.init(Cipher.DECRYPT_MODE,priv,new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
-      raw=rsa.doFinal(android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT));
-      Cipher aes=Cipher.getInstance("AES/GCM/NoPadding");
-      aes.init(Cipher.DECRYPT_MODE,new javax.crypto.spec.SecretKeySpec(raw,"AES"),
-        new GCMParameterSpec(128,android.util.Base64.decode(alan[0],android.util.Base64.DEFAULT)));
-      return new String(aes.doFinal(android.util.Base64.decode(alan[2],android.util.Base64.DEFAULT)),"UTF-8");
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","Cihaz verisi acilamadi",e); return ""; }
-    finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
-  }
-
-
-  // NFC HCE: bir telefon kart emulasyonu yapar, digeri okuyucu olur.
-  // NFC yalnizca anahtar anlasmasini baslatir; buyuk veri aktarimi ag uzerinden yapilmalidir.
-
-
-
-
-
-
-  private boolean NFCEslesmeHazirlaSonuc() {
-    try {
-      KeyPairGenerator g=KeyPairGenerator.getInstance("EC"); g.initialize(new ECGenParameterSpec("secp256r1"));
-      nfcEfemerAnahtar=g.generateKeyPair();
-      nfcBekleyenKod=""; nfcBekleyenParmakIzi="";
-      kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_code").remove("nfc_peer_fingerprint").putBoolean("nfc_peer_approved",false).apply();
-      return true;
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","NFC anahtari hazirlanamadi",e); return false; }
-  }
-
-
-
-  private boolean NFCOkuyucuModunuBaslatSonuc() {
-    try {
-      NfcAdapter a=NfcAdapter.getDefaultAdapter(context);
-      if(a==null || !a.isEnabled() || !(form instanceof Activity)) return false;
-      if(nfcEfemerAnahtar==null && !NFCEslesmeHazirlaSonuc()) return false;
-      a.enableReaderMode((Activity)form,new NfcAdapter.ReaderCallback() {
-        @Override public void onTagDiscovered(Tag tag) {
-          IsoDep iso=IsoDep.get(tag);
-          if(iso==null) { nfcOlay(false,"Karsi cihaz ISO-DEP/HCE desteklemiyor",""); return; }
-          try {
-            iso.connect(); iso.setTimeout(5000);
-            byte[] selected=iso.transceive(hexByte("00A4040007F001020304050600"));
-            if(selected.length<2 || selected[selected.length-2]!=(byte)0x90 || selected[selected.length-1]!=(byte)0x00)
-              throw new IOException("Karsi cihaz Haydutlar NFC hizmetini sunmuyor");
-            byte[] pub=nfcEfemerAnahtar.getPublic().getEncoded();
-            if(pub.length>240) throw new IOException("NFC acik anahtari APDU boyutunu asti");
-            byte[] cmd=new byte[5+pub.length]; cmd[0]=(byte)0x80; cmd[1]=(byte)0x10; cmd[2]=0; cmd[3]=0; cmd[4]=(byte)pub.length;
-            System.arraycopy(pub,0,cmd,5,pub.length);
-            byte[] response=iso.transceive(cmd);
-            if(response.length<3 || response[response.length-2]!=(byte)0x90 || response[response.length-1]!=(byte)0x00)
-              throw new IOException("Karsi cihaz anahtar yaniti vermedi");
-            nfcOrtakAnahtariKaydet(Arrays.copyOf(response,response.length-2));
-            nfcOlay(true,"Anahtar anlasmasi tamamlandi. Guvenlik kodunu iki cihazda karsilastirin.",nfcBekleyenKod);
-          } catch(Exception e) { nfcOlay(false,"NFC eslesme hatasi: "+e.getMessage(),""); }
-          finally { try { iso.close(); } catch(Exception ignored) {} }
-        }
-      },NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_NFC_B|NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,null);
-      return true;
-    } catch(Exception e) { android.util.Log.e("HaydutlarChat","NFC okuyucu baslatilamadi",e); return false; }
-  }
-
-
-
-
-
-  private static byte[] hexByte(String h) {
-    byte[] b=new byte[h.length()/2]; for(int i=0;i<b.length;i++) b[i]=(byte)Integer.parseInt(h.substring(i*2,i*2+2),16); return b;
-  }
-
-  private byte[] hceYerelAcikAnahtar() {
-    return nfcEfemerAnahtar==null?new byte[0]:nfcEfemerAnahtar.getPublic().getEncoded();
-  }
-
-  private void hceAnahtarAl(byte[] peer) {
-    try { nfcOrtakAnahtariKaydet(peer); nfcOlay(true,"Diger cihaz NFC uzerinden anahtarini paylasti. Guvenlik kodunu karsilastirin.",nfcBekleyenKod); }
-    catch(Exception e) { nfcOlay(false,"NFC anahtar dogrulamasi basarisiz: "+e.getMessage(),""); }
-  }
-
-  private void nfcOrtakAnahtariKaydet(byte[] peerEncoded) throws Exception {
-    if(nfcEfemerAnahtar==null) throw new IllegalStateException("NFC anahtari hazir degil");
-    PublicKey peer=KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(peerEncoded));
-    KeyAgreement ka=KeyAgreement.getInstance("ECDH"); ka.init(nfcEfemerAnahtar.getPrivate()); ka.doPhase(peer,true);
-    byte[] secret=ka.generateSecret(); byte[] key=MessageDigest.getInstance("SHA-256").digest(secret); Arrays.fill(secret,(byte)0);
-    String fp=hexDizisi(MessageDigest.getInstance("SHA-256").digest(key));
-    String alias="haydutlar_nfc_"+fp.substring(0,24);
-    // ECDH sirri dogrudan Android Keystore'a import edilmez; cihaz anahtariyla sarilip saklanir.
-    String wrapped=aesSifrele("haydut_nfc_wrap_key",android.util.Base64.encodeToString(key,android.util.Base64.NO_WRAP));
-    if(wrapped.length()==0) throw new IllegalStateException("NFC ortak anahtari korunamadi");
-    int code=(java.nio.ByteBuffer.wrap(key).getInt() & 0x7fffffff)%1000000;
-    nfcBekleyenKod=String.format(Locale.US,"%06d",code); nfcBekleyenParmakIzi=fp;
-    kayit.edit().putString("nfc_peer_alias",alias).putString("nfc_peer_wrapped_key",wrapped).putString("nfc_peer_code",nfcBekleyenKod)
-      .putString("nfc_peer_fingerprint",fp).putBoolean("nfc_peer_approved",false).apply();
-    Arrays.fill(key,(byte)0);
-  }
-
-  private void nfcOlay(final boolean ok,final String mesaj,final String kod) {
-    form.runOnUiThread(new Runnable(){ public void run(){ IslemSonucu("NFC",ok,mesaj+(kod==null||kod.length()==0?"":" | Guvenlik kodu: "+kod)); }});
-  }
-
-
-
-
-
-  private byte[] nfcOrtakAnahtariniCoz() throws Exception {
-    if(!kayit.getBoolean("nfc_peer_approved",false)) throw new SecurityException("NFC eslesmesi onayli degil");
-    String b64=aesCoz("haydut_nfc_wrap_key",kayit.getString("nfc_peer_wrapped_key",""));
-    byte[] key=android.util.Base64.decode(b64,android.util.Base64.DEFAULT);
-    if(key.length!=32) throw new SecurityException("Gecersiz NFC anahtari");
-    return key;
-  }
-
-
-
-
-
-
-  public static class NfcHceServisi extends HostApduService {
-    private static final byte[] OK=hexByte("9000");
-    private static final byte[] ERROR=hexByte("6A82");
-    @Override public byte[] processCommandApdu(byte[] apdu,Bundle extras) {
-      if(apdu==null) return ERROR;
-      if(Arrays.equals(apdu,hexByte("00A4040007F001020304050600"))) return OK;
-      if(apdu.length>=6 && apdu[0]==(byte)0x80 && apdu[1]==(byte)0x10) {
-        int n=apdu[4]&255; if(n==0 || apdu.length<5+n) return ERROR;
-        HaydutlarChat c=etkinBilesen; if(c==null) return ERROR;
-        c.hceAnahtarAl(Arrays.copyOfRange(apdu,5,5+n));
-        byte[] local=c.hceYerelAcikAnahtar(); if(local.length==0 || local.length>240) return ERROR;
-        byte[] out=Arrays.copyOf(local,local.length+2); out[out.length-2]=(byte)0x90; out[out.length-1]=0; return out;
-      }
-      return ERROR;
-    }
-    @Override public void onDeactivated(int reason) {}
-  }
-
+    
 
   // PAROLA KORUMALI TASINABILIR TXT YEDEKLEME MOTORU.
   private static final String TXT_YEDEK_KASA_ALIAS = "haydutlar_txt_backup_local_v1";
@@ -2875,78 +2679,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   // NFC SONRASI ORTAK OTURUM VE AKTARIM DURUMU. GERCEK TASIMA ICIN UYGULAMA TASIMA KANALINI SAGLAMALIDIR.
-  @SimpleFunction(description="Wi-Fi, mobil ag veya Bluetooth baglanti durumunu okunabilir metinle bildirir; NFC eslesmesini tek basina aktarim kanali saymaz")
-  public String CihazlarArasiBaglantiDurumuGetir(){
-    try{
-      JSONObject j=new JSONObject(); j.put("ag",agBaglantiTuru(context));
-      android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
-      android.net.NetworkInfo ni=cm==null?null:cm.getActiveNetworkInfo();
-      j.put("internet",ni!=null&&ni.isConnected());
-      NfcAdapter nfcAdapter=NfcAdapter.getDefaultAdapter(context); j.put("nfc",nfcAdapter!=null && nfcAdapter.isEnabled());
-      j.put("bluetooth",context.getPackageManager().hasSystemFeature("android.hardware.bluetooth"));
-      j.put("wifiDirect",context.getPackageManager().hasSystemFeature("android.hardware.wifi.direct"));
-      JSONArray ips=new JSONArray();java.util.Enumeration<java.net.NetworkInterface> nets=java.net.NetworkInterface.getNetworkInterfaces();
-      while(nets!=null&&nets.hasMoreElements()){java.net.NetworkInterface ni2=nets.nextElement();java.util.Enumeration<java.net.InetAddress> addrs=ni2.getInetAddresses();
-        while(addrs.hasMoreElements()){java.net.InetAddress ip=addrs.nextElement();if(!ip.isLoopbackAddress()&&ip instanceof java.net.Inet4Address&&ip.isSiteLocalAddress())ips.put(ip.getHostAddress());}}
-      j.put("yerelIPv4",ips);return jsonMetniniDuzYaziyaCevir(j.toString());
-    }catch(Exception e){return "INTERNET: kullanilamiyor";}
-  }
-  @SimpleFunction(description="Onayli NFC eslesmesi ve ag erisimi varsa ortak oturum kaydi acar; veri tasima soketi kurmaz")
-  public String OrtakSifreliOturumBaslat(String oturumEtiketi){
-    try{
-      if(!kayit.getBoolean("nfc_peer_approved",false)||kayit.getString("nfc_peer_alias","").length()==0)return "";
-      String network=agBaglantiTuru(context); if("bilinmiyor".equals(network))return "";
-      String id=UUID.randomUUID().toString();
-      JSONObject j=new JSONObject(); j.put("id",id); j.put("etiket",oturumEtiketi==null?"":oturumEtiketi);
-      j.put("baslangic",System.currentTimeMillis()); j.put("aktif",true); j.put("parmakIzi",kayit.getString("nfc_peer_fingerprint",""));
-      j.put("ag",network);
-      kayit.edit().putString("ortakSifreliOturum",j.toString()).apply(); return id;
-    }catch(Exception e){return "";}
-  }
-  @SimpleFunction(description="Ortak sifreli oturumun aktiflik ve eslesme bilgilerini okunabilir metin olarak verir")
-  public String OrtakSifreliOturumDurumunuGetir(){
-    try{
-      JSONObject j=new JSONObject(kayit.getString("ortakSifreliOturum","{}"));
-      boolean active=j.optBoolean("aktif",false)&&kayit.getBoolean("nfc_peer_approved",false);
-      j.put("aktif",active); j.put("baglanti",agBaglantiTuru(context)); return jsonMetniniDuzYaziyaCevir(j.toString());
-    }catch(Exception e){return "AKTIF: false";}
-  }
-  private boolean OrtakSifreliOturumuKapatSonuc(){
-    try{
-      JSONObject j=new JSONObject(kayit.getString("ortakSifreliOturum","{}")); j.put("aktif",false); j.put("bitis",System.currentTimeMillis());
-      kayit.edit().putString("ortakSifreliOturum",j.toString()).putInt("aktarimYuzdesi",0).apply(); return true;
-    }catch(Exception e){return false;}
-  }
 
-  @SimpleFunction(description="Ortak sifreli oturumu kapatir ve aktarim durumunu sifirlar")
-  public void OrtakSifreliOturumuKapat() {
-    boolean sonuc = OrtakSifreliOturumuKapatSonuc();
-    IslemSonucu("OrtakSifreliOturumuKapat", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
-  }
-  private boolean CihazlarArasiAktarimYuzdesiAyarlaSonuc(int yuzde){
-    try {
-      if(yuzde<0||yuzde>100||!new JSONObject(kayit.getString("ortakSifreliOturum","{}")).optBoolean("aktif",false))return false;
-      kayit.edit().putInt("aktarimYuzdesi",yuzde).apply(); return true;
-    } catch(Exception e) { return false; }
-  }
 
-  @SimpleFunction(description="Aktarim yuzdesini 0-100 araliginda kaydeder; aktarimi gerceklestirmez, arayuz ilerleme durumunu tutar")
-  public void CihazlarArasiAktarimYuzdesiAyarla(int yuzde) {
-    boolean sonuc = CihazlarArasiAktarimYuzdesiAyarlaSonuc(yuzde);
-    IslemSonucu("CihazlarArasiAktarimYuzdesiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
-  }
-  @SimpleFunction(description="Ortak oturumun kaydedilmis aktarim yuzdesini verir")
-  public int CihazlarArasiAktarimYuzdesiniGetir(){return kayit.getInt("aktarimYuzdesi",0);}
-  @SimpleFunction(description="Alinan aktarim verisinin SHA-256 ozetini beklenen ozetle karsilastirir; basariliysa oturum aktarimini tamamlandi isaretler")
-  public boolean CihazlarArasiAktarimTamamlandiDogrula(String alinanVeri,String beklenenSHA256){
-    try{
-      if(!new JSONObject(kayit.getString("ortakSifreliOturum","{}")).optBoolean("aktif",false))return false;
-      boolean ok=VeriSHA256Dogrula(alinanVeri,beklenenSHA256);
-      if(ok)kayit.edit().putInt("aktarimYuzdesi",100).putLong("aktarimTamamlanmaZamani",System.currentTimeMillis()).apply();
-      return ok;
-    }catch(Exception e){return false;}
-  }
-
+      
   // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
   @SimpleFunction(description="Veriyi SHA-256 parcalarina ayirip yalnizca yeni parcalari sifreli saklar; manifest yolu dondurur")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
@@ -3064,114 +2799,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeSHA256Getir(String dosyaYolu){try{File f=new File(dosyaYolu);if(!f.isFile()||f.length()>90L*1024L*1024L)return "";
     MessageDigest md=MessageDigest.getInstance("SHA-256");InputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;try{while((n=in.read(b))!=-1)md.update(b,0,n);}finally{in.close();}return hexDizisi(md.digest());
     }catch(Exception e){return "";}}
-
-
-
-  // GERCEK CIHAZLAR ARASI TASIMA: NFC ile onaylanmis ortak anahtar + ayni yerel ag TCP.
-  private volatile java.net.ServerSocket cihazAktarimSunucusu;
-  private volatile boolean cihazAktarimSunucusuCalisiyor=false;
-  private static final long CIHAZ_AKTARIM_MAKS=64L*1024L*1024L;
-
-  private void aktarimOlay(final boolean ok,final String mesaj,final String yol,final long bayt){
-    form.runOnUiThread(new Runnable(){public void run(){CihazlarArasiAktarimSonucu(ok,mesaj,yol,bayt);}});
-  }
-  private static String sha256Hex(byte[] b)throws Exception{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b));}
-
-  private boolean CihazlarArasiSunucuyuBaslatSonuc(final int port,final String hedefGoreliYol){
-    if(port<1024||port>65535||hedefGoreliYol==null||hedefGoreliYol.trim().length()==0||!kayit.getBoolean("nfc_peer_approved",false))return false;
-    try{
-      if(cihazAktarimSunucusu!=null)cihazAktarimSunucusu.close();
-      final java.net.ServerSocket server=new java.net.ServerSocket();server.setReuseAddress(true);
-      server.bind(new java.net.InetSocketAddress(port),1);server.setSoTimeout(120000);
-      cihazAktarimSunucusu=server;cihazAktarimSunucusuCalisiyor=true;
-      new Thread(new Runnable(){public void run(){
-        boolean ok=false;String message="Aktarim basarisiz";long size=0;
-        try{
-          java.net.Socket socket=server.accept();socket.setSoTimeout(120000);
-          DataInputStream in=new DataInputStream(new BufferedInputStream(socket.getInputStream()));
-          byte[] challenge=new byte[32];rastgele.nextBytes(challenge);
-          DataOutputStream challengeOut=new DataOutputStream(socket.getOutputStream());
-          challengeOut.write(challenge);challengeOut.flush();
-          byte[] receivedMac=new byte[32];in.readFully(receivedMac);
-          byte[] authKey=nfcOrtakAnahtariniCoz(),expectedMac;
-          try{javax.crypto.Mac authMac=javax.crypto.Mac.getInstance("HmacSHA256");
-            authMac.init(new SecretKeySpec(authKey,"HmacSHA256"));expectedMac=authMac.doFinal(challenge);
-          }finally{Arrays.fill(authKey,(byte)0);Arrays.fill(challenge,(byte)0);}
-          if(!MessageDigest.isEqual(receivedMac,expectedMac))throw new SecurityException("Gonderici NFC ortak anahtariyla dogrulanamadi");
-          Arrays.fill(receivedMac,(byte)0);Arrays.fill(expectedMac,(byte)0);
-          if(!"HCHAT-FILE-1".equals(in.readUTF()))throw new IOException("Protokol uyusmuyor");
-          long plainLen=in.readLong();String expected=in.readUTF();int ivLen=in.readInt();
-          if(plainLen<0||plainLen>CIHAZ_AKTARIM_MAKS||ivLen!=12||!expected.matches("[A-F0-9]{64}"))throw new IOException("Gecersiz aktarim basligi");
-          byte[] iv=new byte[ivLen];in.readFully(iv);long encLen=in.readLong();
-          if(encLen<16||encLen>CIHAZ_AKTARIM_MAKS+32)throw new IOException("Sifreli veri boyutu gecersiz");
-          byte[] encrypted=new byte[(int)encLen];int off=0;
-          while(off<encrypted.length){int n=in.read(encrypted,off,Math.min(8192,encrypted.length-off));if(n<0)throw new EOFException("Aktarim yarim kaldi");off+=n;kayit.edit().putInt("aktarimYuzdesi",(int)(off*100L/encrypted.length)).apply();}
-          byte[] key=nfcOrtakAnahtariniCoz(),plain;
-          try{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));plain=c.doFinal(encrypted);}
-          finally{Arrays.fill(key,(byte)0);Arrays.fill(encrypted,(byte)0);}
-          if(plain.length!=plainLen||!sha256Hex(plain).equals(expected))throw new SecurityException("SHA-256 veya uzunluk dogrulamasi basarisiz");
-          File dst=guvenliDosya(hedefGoreliYol);File parent=dst.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("Hedef klasor olusturulamadi");
-          FileOutputStream out=new FileOutputStream(dst);try{out.write(plain);out.flush();out.getFD().sync();}finally{out.close();Arrays.fill(plain,(byte)0);}
-          size=plainLen;DataOutputStream ack=new DataOutputStream(socket.getOutputStream());ack.writeUTF("OK:"+expected);ack.flush();ok=true;message="Sifreli aktarim alindi, SHA-256 dogrulandi ve gondericiye onay verildi";kayit.edit().putInt("aktarimYuzdesi",100).apply();socket.close();
-        }catch(Exception e){message="Aktarim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
-        finally{cihazAktarimSunucusuCalisiyor=false;try{server.close();}catch(Exception ignored){}cihazAktarimSunucusu=null;aktarimOlay(ok,message,ok?hedefGoreliYol:"",size);}
-      }},"Haydutlar-Cihaz-Alici").start();return true;
-    }catch(Exception e){cihazAktarimSunucusuCalisiyor=false;return false;}
-  }
-
-  @SimpleFunction(description="NFC ile onaylanmis cihazla ayni Wi-Fi/LAN uzerinden guvenli TCP dosya alicisini baslatir. Port 1024-65535; hedef yol uygulama dosya alanina gorelidir")
-  public void CihazlarArasiSunucuyuBaslat(final int port,final String hedefGoreliYol) {
-    boolean sonuc = CihazlarArasiSunucuyuBaslatSonuc(port, hedefGoreliYol);
-    IslemSonucu("CihazlarArasiSunucuyuBaslat", sonuc, sonuc ? "Komut kabul edildi; ayrintili sonuc ilgili olaydan bildirilecek." : "Komut baslatilamadi.");
-  }
-
-  private boolean CihazlarArasiDosyaGonderSonuc(final String hedefIP,final int port,final String kaynakGoreliYol){
-    if(hedefIP==null||port<1024||port>65535||!kayit.getBoolean("nfc_peer_approved",false))return false;
-    try{
-      final File src=guvenliDosya(kaynakGoreliYol);if(!src.isFile()||src.length()>CIHAZ_AKTARIM_MAKS)return false;
-      new Thread(new Runnable(){public void run(){
-        boolean ok=false;String msg="Aktarim basarisiz";long size=0;
-        try{
-          // Ikili dosyalari metin olarak degistirmeden oku.
-          byte[] plain;ByteArrayOutputStream raw=new ByteArrayOutputStream();InputStream fin=new FileInputStream(src);
-          try{kopyalaSinirli(fin,raw,CIHAZ_AKTARIM_MAKS);}finally{fin.close();}plain=raw.toByteArray();
-          String hash=sha256Hex(plain);byte[] key=nfcOrtakAnahtariniCoz(),encrypted,iv;
-          Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=c.getIV();encrypted=c.doFinal(plain);
-          java.net.Socket socket=new java.net.Socket();socket.connect(new java.net.InetSocketAddress(hedefIP,port),15000);socket.setSoTimeout(120000);
-          DataInputStream challengeIn=new DataInputStream(new BufferedInputStream(socket.getInputStream()));
-          byte[] challenge=new byte[32];challengeIn.readFully(challenge);
-          javax.crypto.Mac authMac=javax.crypto.Mac.getInstance("HmacSHA256");authMac.init(new SecretKeySpec(key,"HmacSHA256"));
-          byte[] responseMac=authMac.doFinal(challenge);Arrays.fill(challenge,(byte)0);Arrays.fill(key,(byte)0);
-          DataOutputStream out=new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
-          out.write(responseMac);Arrays.fill(responseMac,(byte)0);out.flush();
-          out.writeUTF("HCHAT-FILE-1");out.writeLong(plain.length);out.writeUTF(hash);out.writeInt(iv.length);out.write(iv);out.writeLong(encrypted.length);
-          int off=0;while(off<encrypted.length){int n=Math.min(8192,encrypted.length-off);out.write(encrypted,off,n);off+=n;kayit.edit().putInt("aktarimYuzdesi",(int)(off*100L/encrypted.length)).apply();}
-          out.flush();socket.shutdownOutput();String ackText=challengeIn.readUTF();socket.close();if(!("OK:"+hash).equals(ackText))throw new SecurityException("Alici dogrulama onayi vermedi");size=plain.length;ok=true;msg="Dosya sifreli gonderildi ve alicida SHA-256 dogrulandi";
-          Arrays.fill(plain,(byte)0);Arrays.fill(encrypted,(byte)0);
-        }catch(Exception e){msg="Gonderim hatasi: "+e.getMessage();kayit.edit().putInt("aktarimYuzdesi",0).apply();}
-        aktarimOlay(ok,msg,hedefIP+":"+port,size);
-      }},"Haydutlar-Cihaz-Gonderici").start();return true;
-    }catch(Exception e){return false;}
-  }
-
-  @SimpleFunction(description="NFC ile onaylanmis diger cihaza ayni Wi-Fi/LAN uzerinden dosyayi AES-256-GCM sifreleyerek gonderir; hedef IP ve port alici cihazdan alinmalidir")
-  public void CihazlarArasiDosyaGonder(final String hedefIP,final int port,final String kaynakGoreliYol) {
-    boolean sonuc = CihazlarArasiDosyaGonderSonuc(hedefIP, port, kaynakGoreliYol);
-    IslemSonucu("CihazlarArasiDosyaGonder", sonuc, sonuc ? "Komut kabul edildi; ayrintili sonuc ilgili olaydan bildirilecek." : "Komut baslatilamadi.");
-  }
-  private boolean CihazlarArasiSunucuyuDurdurSonuc(){
-    cihazAktarimSunucusuCalisiyor=false;try{if(cihazAktarimSunucusu!=null)cihazAktarimSunucusu.close();cihazAktarimSunucusu=null;return true;}catch(Exception e){return false;}
-  }
-
-  @SimpleFunction(description="Calisan cihazlar arasi TCP aktarim sunucusunu durdurur")
-  public void CihazlarArasiSunucuyuDurdur() {
-    boolean sonuc = CihazlarArasiSunucuyuDurdurSonuc();
-    IslemSonucu("CihazlarArasiSunucuyuDurdur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
-  }
-  @SimpleEvent(description="Gercek cihazlar arasi sifreli dosya aktariminin sonucunu bildirir")
-  public void CihazlarArasiAktarimSonucu(boolean basarili,String mesaj,String yol,long bayt){
-    EventDispatcher.dispatchEvent(this,"CihazlarArasiAktarimSonucu",basarili,mesaj,yol,bayt);
-  }
 
 
 
