@@ -1131,6 +1131,55 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     GelismisBildirimGoster(numara,kanal,baslik,icerik,kapat);
   }
 
+  // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler.
+  private String mesajDosyaUzantisiniBul(String kaynak) {
+    if (kaynak == null) return "";
+    String deger = kaynak.trim();
+    if (deger.length() == 0) return "";
+    try {
+      Uri uri = Uri.parse(deger);
+      String yol = uri.getEncodedPath();
+      if (yol != null && yol.length() > 0) {
+        yol = URLDecoder.decode(yol, "UTF-8");
+        while (yol.endsWith("/")) yol = yol.substring(0, yol.length() - 1);
+        int son = yol.lastIndexOf('/');
+        deger = son >= 0 ? yol.substring(son + 1) : yol;
+      }
+    } catch (Exception e) {
+      int soru = deger.indexOf('?'); if (soru >= 0) deger = deger.substring(0, soru);
+      int kare = deger.indexOf('#'); if (kare >= 0) deger = deger.substring(0, kare);
+      int bolu = deger.lastIndexOf('/'); if (bolu >= 0) deger = deger.substring(bolu + 1);
+    }
+    deger = deger.trim().toLowerCase(Locale.US);
+    int nokta = deger.lastIndexOf('.');
+    if (nokta < 0 || nokta == deger.length() - 1) return "";
+    String uzanti = deger.substring(nokta + 1);
+    return uzanti.matches("[a-z0-9]{1,10}") ? uzanti : "";
+  }
+
+  private String mesajUzantisiniTureCevir(String uzanti) {
+    if (uzanti.length() == 0) return "";
+    if ("png jpg jpeg webp gif bmp heic heif tif tiff avif svg".contains(" " + uzanti + " ")) return "Resim";
+    if ("mp3 wav ogg oga opus m4a aac amr flac mid midi caf 3gp 3gpp".contains(" " + uzanti + " ")) return "Ses";
+    if ("mp4 m4v mov mkv webm avi wmv 3g2".contains(" " + uzanti + " ")) return "Video";
+    if ("pdf doc docx odt rtf txt md xls xlsx ods csv ppt pptx odp".contains(" " + uzanti + " ")) return "Belge";
+    if ("zip rar 7z tar gz bz2 xz".contains(" " + uzanti + " ")) return "Arsiv";
+    if ("apk aab".contains(" " + uzanti + " ")) return "Uygulama Dosyasi";
+    return "Diger Dosya";
+  }
+
+  @SimpleFunction(description = "Mesaj turunu URL veya dosya adi uzantisina gore belirler. Resim, Ses, Video, Belge, Arsiv, Uygulama Dosyasi, Diger Dosya veya Metin dondurur. Ag istegi yapmaz.")
+  public String MesajTurunuDosyaUzantisindanBelirle(String mesajMetni, String dosyaURL, String dosyaAdi) {
+    String uzanti = mesajDosyaUzantisiniBul(dosyaURL);
+    if (uzanti.length() == 0) uzanti = mesajDosyaUzantisiniBul(dosyaAdi);
+    String tur = mesajUzantisiniTureCevir(uzanti);
+    if (tur.length() > 0) return tur;
+    if ((dosyaURL != null && dosyaURL.trim().length() > 0) ||
+        (dosyaAdi != null && dosyaAdi.trim().length() > 0)) return "Diger Dosya";
+    if (mesajMetni != null && mesajMetni.trim().length() > 0) return "Metin";
+    return "Bilinmiyor";
+  }
+
   // REHBER: yalnizca kullanici izni ile okunur
   @SimpleFunction(description = "Rehber okuma izni ister")
   public void RehberIzniIste() {
