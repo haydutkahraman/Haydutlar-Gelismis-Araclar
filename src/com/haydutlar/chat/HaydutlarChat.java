@@ -837,23 +837,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihSaat, tarihKaynagi);
   }
 
-  @SimpleFunction(description = "En az ve en cok dahil rastgele tam sayi")
-  public int RastgeleSayi(int enAz, int enCok) {
-    long alt = Math.min(enAz, enCok), ust = Math.max(enAz, enCok);
-    long aralik = ust - alt + 1L;
-    long maske = aralik - 1L;
-    long rastgeleDeger = rastgele.nextLong() >>> 1;
-    if ((aralik & maske) == 0L) {
-      rastgeleDeger &= maske;
-    } else {
-      long aday = rastgeleDeger;
-      while (aday + maske - (rastgeleDeger = aday % aralik) < 0L) {
-        aday = rastgele.nextLong() >>> 1;
-      }
-    }
-    return (int)(alt + rastgeleDeger);
-  }
-
   private Cipher sifreci(int mod, String parola, byte[] tuz, byte[] iv) throws Exception {
     char[] parolaKarakterleri = parola.toCharArray();
     PBEKeySpec anahtarSpec = new PBEKeySpec(parolaKarakterleri, tuz, 150000, 256);
