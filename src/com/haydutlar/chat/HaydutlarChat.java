@@ -882,6 +882,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(cur==null)return;
     try{
       while(cur.moveToNext()){
+        if(++toplam[1]>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
         String childId=cur.getString(0),name=cur.getString(1),mime=cur.getString(2);
         if(name==null||name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||
             "Haydutlar Yedekleme".equals(name)||name.toLowerCase(Locale.ROOT).endsWith(".hcb")||
@@ -912,6 +913,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     File[] items=current.listFiles();if(items==null)return;
     Arrays.sort(items,new Comparator<File>(){public int compare(File a,File b){return a.getName().compareToIgnoreCase(b.getName());}});
     for(File item:items){
+      if(++toplam[1]>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
       String name=item.getName();
       if(name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||
           name.endsWith(".tmp")||name.endsWith(".hcb")||name.endsWith(".hca"))continue;
@@ -940,7 +942,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       zip.putNextEntry(new ZipEntry("Haydutlar Chat - Mesajlar.txt"));
       zip.write(txt);zip.closeEntry();
       Uri tree=haydutlarKokUri(context);
-      long[] toplam={txt.length};
+      long[] toplam={txt.length,0};
       if(tree!=null){
         Uri root=haydutlarAltKlasoru(context);
         zipOrtakKlasor(context,tree,root,"Haydutlar Chat/",zip,toplam,0);
@@ -1008,10 +1010,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String yedekZipOku(byte[] arsiv) throws Exception {
     ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
     String txt = null, json = null;
-    long toplamAcilan = 0;
+    long toplamAcilan = 0;int entryCount=0;
     try {
       ZipEntry entry;
       while ((entry = zip.getNextEntry()) != null) {
+        if(++entryCount>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
         ByteArrayOutputStream veri = new ByteArrayOutputStream();
         toplamAcilan += kopyalaSinirli(zip, veri, MAKS_YEDEK_KAYIT_BAYT);
         if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
