@@ -538,6 +538,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent {
   }
 
 
+  // Ağ modülü denetim notu: 24 temel metot, 6 haftalık metot ve 6 olay korunur.
   // Haftalık trafik blokları
   @SimpleFunction(description = "Bu haftanın toplam gönderilen uygulama verisini bayt olarak verir. Hafta pazartesi başlar.")
   public long HaftalikGonderilenVeri() { agGuncelle(); return kayit.getLong("haftaGiden", 0); }
