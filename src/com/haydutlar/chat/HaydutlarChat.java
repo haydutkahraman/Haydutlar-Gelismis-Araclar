@@ -3170,18 +3170,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return false; }
   }
 
-  @SimpleFunction(description = "Kullanicinin pil optimizasyonu ayarlarini acarak uygulamaya arka plan izni vermesini saglar. Izin otomatik verilmez.")
-  public boolean PilOptimizasyonuAyarlariniAc() {
-    if (Build.VERSION.SDK_INT < 23) return false;
+  @SimpleFunction(description = "Kullanicinin pil optimizasyonu ayar ekranini acar. Muafiyet otomatik verilmez; sonuc PilOptimizasyonuAyarlariAcildi olayindan bildirilir.")
+  public void PilOptimizasyonuAyarlariniAc() {
+    if (Build.VERSION.SDK_INT < 23) {
+      PilOptimizasyonuAyarlariAcildi(false, "Bu Android surumunde pil optimizasyonu yonetimi bulunmuyor.");
+      return;
+    }
     try {
       Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
       i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
       context.startActivity(i);
-      return true;
+      PilOptimizasyonuAyarlariAcildi(true, "Pil optimizasyonu ayarlari acildi. Uygulamayi listeden kullanici olarak muaf tutmaniz gerekir.");
     } catch (Exception e) {
       android.util.Log.e("HaydutlarChat", "Pil optimizasyonu ayarlari acilamadi", e);
-      return false;
+      PilOptimizasyonuAyarlariAcildi(false, e.getMessage() == null ? e.toString() : e.getMessage());
     }
+  }
+
+  @SimpleEvent(description = "Pil optimizasyonu ayarlari ekraninin acilma sonucunu bildirir. Olayin basarili olmasi muafiyetin verildigi anlamina gelmez.")
+  public void PilOptimizasyonuAyarlariAcildi(boolean basarili, String mesaj) {
+    EventDispatcher.dispatchEvent(this, "PilOptimizasyonuAyarlariAcildi", basarili, mesaj);
   }
 
   @SimpleFunction(description = "Arka plan motorunun destekledigi gorev turlerini JSON olarak verir: clock ve https.")
