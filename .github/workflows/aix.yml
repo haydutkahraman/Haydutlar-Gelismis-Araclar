@@ -3,7 +3,7 @@ name: Haydutlar Chat Sohbet Asil Surum AIX Derleme
 on:
   push:
     branches: [feature/haydutlar-chat-asil-surum-image-picker-2026-12-28]
-    paths: ['HaydutlarChat.java', 'rush.yml', '.github/workflows/aix.yml']
+    paths: ['src/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
               if len(infos)!=1: raise SystemExit("Bilesen derleme bilgisi eksik")
               if infos[0].get("androidMinSdk") != ["21"]:
                   raise SystemExit("Android 5.0 / API 21 minimum destegi yok")
-              source=pathlib.Path("HaydutlarChat.java").read_text(encoding="utf-8")
+              source=pathlib.Path("src/com/haydutlar/chat/HaydutlarChat.java").read_text(encoding="utf-8")
               for marker in ["Intent.ACTION_OPEN_DOCUMENT","Intent.EXTRA_ALLOW_MULTIPLE","MediaStore.ACTION_IMAGE_CAPTURE","MediaStore.Images.Media.RELATIVE_PATH"]:
                   if marker not in source: raise SystemExit("Eksik resim/kamera davranisi: "+marker)
               print("AIX ZIP saglam. Tek bilesen, 4 fonksiyon, 4 olay ve minSdk 21 dogrulandi.")
