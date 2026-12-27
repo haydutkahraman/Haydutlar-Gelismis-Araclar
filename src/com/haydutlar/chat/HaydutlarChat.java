@@ -2950,19 +2950,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject m=new JSONObject(dosyaOkuSinirli(new File(manifestYolu),90L*1024L*1024L));
       if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
         JSONObject manifest=new JSONObject(m.getString("manifest"));JSONArray packed=m.getJSONArray("chunks");
+        if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version")!=1||
+            packed.length()>4096)return "";
+        JSONArray refs=manifest.getJSONArray("chunks");
+        int chunkSize=manifest.optInt("chunkSize",0);
+        if(refs.length()!=packed.length()||chunkSize<16384||chunkSize>262144)return "";
+        // Ilk gecis: butun paket parcalarini dogrula; hicbir yerel parcayi yazma.
+        long toplamPaketBayt=0;
+        for(int i=0;i<packed.length();i++){
+          JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
+          if(!hash.matches("[A-F0-9]{64}")||!hash.equals(refs.getString(i)))return "";
+          byte[] part=android.util.Base64.decode(item.getString("data"),2);
+          try{
+            if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
+            toplamPaketBayt+=part.length;
+            if(toplamPaketBayt>64L*1024L*1024L)return "";
+          }finally{Arrays.fill(part,(byte)0);}
+        }
+        if(toplamPaketBayt!=manifest.optLong("totalBytes",-1))return "";
+        // Ikinci gecis: ancak tum parcalar dogrulandiktan sonra yerel sifreli parcala.
         File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())return "";
-        for(int i=0;i<packed.length();i++){JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
-          if(!hash.matches("[A-F0-9]{64}"))return "";byte[] part=android.util.Base64.decode(item.getString("data"),2);
-          if(!sha256Hex(part).equals(hash))return "";String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
-          File cf=new File(root,hash+".chunk");
-          dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
-          Arrays.fill(part,(byte)0);
+        for(int i=0;i<packed.length();i++){
+          JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
+          byte[] part=android.util.Base64.decode(item.getString("data"),2);
+          try{
+            if(!sha256Hex(part).equals(hash))throw new IOException("Tasınabilir HCA parca dogrulamasi degisti");
+            String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
+            File cf=new File(root,hash+".chunk");
+            dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
+          }finally{Arrays.fill(part,(byte)0);}
         }
         File dir=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())return "";
         File mf=File.createTempFile("haydutlar_portable_",".hca",dir);
         try{
           FileOutputStream mo=new FileOutputStream(mf);
-          try{mo.write(manifest.toString().getBytes("UTF-8"));mo.getFD().sync();}finally{mo.close();}
+          try{mo.write(manifest.toString().getBytes("UTF-8"));mo.flush();mo.getFD().sync();}finally{mo.close();}
           return OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
         }finally{mf.delete();}
       }
