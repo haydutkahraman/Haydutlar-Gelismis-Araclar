@@ -453,59 +453,86 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     @Override public android.os.IBinder onBind(Intent intent) { return null; }
   }
 
-  @SimpleFunction(description = "Baslangic zamanina sure ekleyerek bitis zamanini Unix milisaniye olarak hesaplar. Uygulama kapali olsa da sonuc degismez.")
-  public long SureBitisZamaniHesapla(long baslangicUnixMs, long sureMilisaniye) {
-    if (baslangicUnixMs <= 0 || sureMilisaniye < 0) return 0;
-    if (Long.MAX_VALUE - baslangicUnixMs < sureMilisaniye) return Long.MAX_VALUE;
-    return baslangicUnixMs + sureMilisaniye;
+  // BIRLESIK DURUM-ZAMAN MOTORU.
+  // Girisler cihaz saat diliminde HH:mm veya HH:mm:ss bicimindedir.
+  private Date durumSaatiniTariheCevir(String saat, Calendar gun) throws Exception {
+    if (saat == null || !saat.trim().matches("(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?")) {
+      throw new IllegalArgumentException("Saat HH:mm veya HH:mm:ss biciminde olmali.");
+    }
+    String[] parcalar = saat.trim().split(":");
+    int saatDegeri = Integer.parseInt(parcalar[0]);
+    int dakika = Integer.parseInt(parcalar[1]);
+    int saniye = parcalar.length == 3 ? Integer.parseInt(parcalar[2]) : 0;
+    Calendar sonuc = (Calendar) gun.clone();
+    sonuc.set(Calendar.HOUR_OF_DAY, saatDegeri);
+    sonuc.set(Calendar.MINUTE, dakika);
+    sonuc.set(Calendar.SECOND, saniye);
+    sonuc.set(Calendar.MILLISECOND, 0);
+    return sonuc.getTime();
   }
 
-  @SimpleFunction(description = "Kaydedilmis bitis zamanina gore sure doldu mu kontrol eder. Uygulama tekrar acildiginda da dogru sonucu verir.")
-  public boolean SureDolduMu(long bitisUnixMs) {
-    return bitisUnixMs > 0 && System.currentTimeMillis() >= bitisUnixMs;
-  }
-
-  @SimpleFunction(description = "Kaydedilmis bitis zamanina gore kalan sureyi milisaniye olarak verir. Sure dolduysa sifir verir.")
-  public long KalanSureMilisaniye(long bitisUnixMs) {
-    if (bitisUnixMs <= 0) return 0;
-    return Math.max(0L, bitisUnixMs - System.currentTimeMillis());
-  }
-
-  @SimpleFunction(description = "Kaydedilmis bitis zamanina gore kalan sureyi gun saat dakika saniye olarak yazar.")
-  public String KalanSureyiYaz(long bitisUnixMs) {
-    long saniye = KalanSureMilisaniye(bitisUnixMs) / 1000L;
+  private String durumSureMetni(long sureMs) {
+    long saniye = Math.max(0L, sureMs / 1000L);
     long gun = saniye / 86400L; saniye %= 86400L;
     long saat = saniye / 3600L; saniye %= 3600L;
     long dakika = saniye / 60L; saniye %= 60L;
     return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
   }
 
-  @SimpleFunction(description = "Durumun paylasildigi andan simdiye kadar gecen sureyi milisaniye olarak verir")
-  public long DurumdanGecenSure(long paylasimZamaniUnixMs) {
-    return paylasimZamaniUnixMs <= 0 ? 0 : Math.max(0, System.currentTimeMillis() - paylasimZamaniUnixMs);
-  }
-  @SimpleFunction(description = "Durumun paylasildigi zamandan beri gecen sureyi gun saat dakika saniye olarak verir")
-  public String DurumSuresiniYaz(long paylasimZamaniUnixMs) {
-    long saniye = DurumdanGecenSure(paylasimZamaniUnixMs) / 1000L;
-    long gun = saniye / 86400L; saniye %= 86400L;
-    long saat = saniye / 3600L; saniye %= 3600L;
-    long dakika = saniye / 60L; saniye %= 60L;
-    return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
-  }
-
-  @SimpleFunction(description = "Iki mesajin Unix milisaniye zaman damgasi arasindaki farki milisaniye olarak verir")
-  public long IkiMesajArasiSure(long oncekiMesajZamaniUnixMs, long sonrakiMesajZamaniUnixMs) {
-    if (oncekiMesajZamaniUnixMs <= 0 || sonrakiMesajZamaniUnixMs <= 0) return 0;
-    return Math.abs(sonrakiMesajZamaniUnixMs - oncekiMesajZamaniUnixMs);
-  }
-
-  @SimpleFunction(description = "Iki mesaj arasindaki sureyi gun saat dakika saniye olarak verir")
-  public String IkiMesajArasiSureyiYaz(long oncekiMesajZamaniUnixMs, long sonrakiMesajZamaniUnixMs) {
-    long saniye = IkiMesajArasiSure(oncekiMesajZamaniUnixMs, sonrakiMesajZamaniUnixMs) / 1000L;
-    long gun = saniye / 86400L; saniye %= 86400L;
-    long saat = saniye / 3600L; saniye %= 3600L;
-    long dakika = saniye / 60L; saniye %= 60L;
-    return gun + " gun " + saat + " saat " + dakika + " dakika " + saniye + " saniye";
+  @SimpleFunction(description = "Durum ve mesaj zamanlarini tek sistemde hesaplar. Islem: durum, kalan veya mesaj. Saatleri HH:mm ya da HH:mm:ss olarak verin; tarih, saat dilimi ve Unix milisaniyesi otomatik hesaplanir. Sonuc JSON'dur.")
+  public String DurumZamaniniHesapla(String islem, String ilkSaat, String ikinciSaat) {
+    try {
+      if (islem == null) return "{}";
+      String mod = islem.trim().toLowerCase(Locale.ROOT);
+      Calendar simdi = Calendar.getInstance();
+      long simdiMs = System.currentTimeMillis();
+      Date ilk = durumSaatiniTariheCevir(ilkSaat, simdi);
+      Date ikinci = null;
+      long ilkMs = ilk.getTime();
+      long ikinciMs = 0L;
+      long sureMs = 0L;
+      if ("durum".equals(mod)) {
+        if (ilkMs > simdiMs) {
+          Calendar oncekiGun = (Calendar) simdi.clone();
+          oncekiGun.add(Calendar.DAY_OF_MONTH, -1);
+          ilkMs = durumSaatiniTariheCevir(ilkSaat, oncekiGun).getTime();
+        }
+        sureMs = Math.max(0L, simdiMs - ilkMs);
+      } else if ("kalan".equals(mod)) {
+        if (ilkMs <= simdiMs) {
+          Calendar sonrakiGun = (Calendar) simdi.clone();
+          sonrakiGun.add(Calendar.DAY_OF_MONTH, 1);
+          ilkMs = durumSaatiniTariheCevir(ilkSaat, sonrakiGun).getTime();
+        }
+        sureMs = Math.max(0L, ilkMs - simdiMs);
+      } else if ("mesaj".equals(mod)) {
+        ikinci = durumSaatiniTariheCevir(ikinciSaat, simdi);
+        ikinciMs = ikinci.getTime();
+        if (ikinciMs < ilkMs) {
+          Calendar sonrakiGun = (Calendar) simdi.clone();
+          sonrakiGun.add(Calendar.DAY_OF_MONTH, 1);
+          ikinciMs = durumSaatiniTariheCevir(ikinciSaat, sonrakiGun).getTime();
+        }
+        sureMs = Math.max(0L, ikinciMs - ilkMs);
+      } else {
+        return "{}";
+      }
+      JSONObject sonuc = new JSONObject();
+      sonuc.put("islem", mod);
+      sonuc.put("saatDilimi", TimeZone.getDefault().getID());
+      sonuc.put("hesaplamaZamaniUnixMs", simdiMs);
+      sonuc.put("ilkZamanUnixMs", ilkMs);
+      sonuc.put("ikinciZamanUnixMs", ikinciMs);
+      sonuc.put("sureMs", sureMs);
+      sonuc.put("sureMetni", durumSureMetni(sureMs));
+      sonuc.put("gecenSureMs", "durum".equals(mod) ? sureMs : 0L);
+      sonuc.put("kalanSureMs", "kalan".equals(mod) ? sureMs : 0L);
+      sonuc.put("durumSuresiMs", "durum".equals(mod) ? sureMs : 0L);
+      sonuc.put("mesajArasiSureMs", "mesaj".equals(mod) ? sureMs : 0L);
+      return sonuc.toString();
+    } catch (Exception e) {
+      return "{}";
+    }
   }
 
   @SimpleFunction(description = "Bayt sayisini B, KB, MB, GB, TB, PB veya EB olarak yazar. Girise ag/veri sayaci bloklarindan birinin bayt cinsinden sayisal cikisini baglayin: AylikMobilGonderilenVeri, AylikMobilAlinanVeri, GunlukMobilGonderilenVeri, GunlukMobilAlinanVeri veya Wi-Fi sayaclari. SonAgOlcumZamani zaman damgasidir; bunu bu bloga baglamayin.")
