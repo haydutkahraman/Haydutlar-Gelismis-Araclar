@@ -3151,12 +3151,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally {g.close();} return b.toByteArray();
   }
   private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String veri,String takvim){
-    int dakika;
-    if("gunluk".equalsIgnoreCase(takvim)) dakika=1440;
-    else if("haftalik".equalsIgnoreCase(takvim)) dakika=10080;
-    else if("aylik".equalsIgnoreCase(takvim)) dakika=43200;
-    else return false;
-    return OtomatikYedeklemeZamanlaSonuc(veri,dakika);
+    if(takvim==null)return false;
+    String secim=takvim.trim().toLowerCase(Locale.ROOT);
+    if("gunluk".equals(secim)||"günlük".equals(secim))
+      return OtomatikYedeklemeSisteminiBaslatSonuc(veri,"gunluk",0);
+    if("haftalik".equals(secim)||"haftalık".equals(secim))
+      return OtomatikYedeklemeSisteminiBaslatSonuc(veri,"haftalik",0);
+    if("aylik".equals(secim)||"aylık".equals(secim))
+      return OtomatikYedeklemeSisteminiBaslatSonuc(veri,"aylik",0);
+    return false;
   }
 
   @SimpleFunction(description="şifreli TXT otomatik yedekleme sistemini günlük, haftalık veya aylık takvimle planlar; parola ve seçilen klasör izni gerekir.")
