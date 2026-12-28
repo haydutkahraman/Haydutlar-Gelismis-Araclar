@@ -40,7 +40,7 @@ jobs:
           icon = pathlib.Path("images/extension.png")
           if not icon.is_file() or not icon.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):
               raise SystemExit("Kaynak Designer simgesi eksik veya geçersiz PNG")
-          target = "assets/com.haydutlar.chat/images/extension.png"
+          target = "com.haydutlar.chat/images/extension.png"
           aix = files[0]
           temp = aix.with_suffix(".patched.aix")
           with zipfile.ZipFile(aix, "r") as src, zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED) as dst:
@@ -73,7 +73,7 @@ jobs:
               print("AIX declared assets:", sorted(assets))
               if "images/extension.png" not in assets:
                   raise SystemExit("AIX component metadata does not declare images/extension.png")
-              icon_entry = "assets/com.haydutlar.chat/images/extension.png"
+              icon_entry = "com.haydutlar.chat/images/extension.png"
               if icon_entry not in z.namelist():
                   raise SystemExit("Kodular Designer simgesi AIX içinde yok: " + icon_entry)
               if not z.read(icon_entry).startswith(bytes.fromhex("89504e470d0a1a0a")):
