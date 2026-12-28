@@ -14,6 +14,7 @@ MIRROR_PATH = ROOT / "HaydutlarChat.java"
 HELPER_PATH = ROOT / "HaydutlarGelismisAraclar.java"
 WORKFLOW_PATH = ROOT / ".github/workflows/aix.yml"
 BUILD_WORKFLOW_PATH = ROOT / ".github/workflows/build-aix.yml"
+PATCH_AIX_MANIFEST_PATH = ROOT / "scripts/patch_aix_manifest.py"
 MANIFEST_PATH = ROOT / "src/AndroidManifest.xml"
 ICON_PATH = ROOT / "images/extension.png"
 ICON_ASSET_PATH = ROOT / "assets/images/extension.png"
@@ -30,6 +31,7 @@ mirror = MIRROR_PATH.read_text(encoding="utf-8")
 helper = HELPER_PATH.read_text(encoding="utf-8")
 workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
 build_workflow = BUILD_WORKFLOW_PATH.read_text(encoding="utf-8")
+patcher = PATCH_AIX_MANIFEST_PATH.read_text(encoding="utf-8")
 combined = source + "\n" + helper
 
 # The AIX source and the repository's root mirror must never drift.
@@ -155,6 +157,18 @@ try:
             "Manifest must explicitly disable legacy full backup.")
     require(app is not None and app.get(ns + "dataExtractionRules") == "@xml/com_haydutlar_chat_data_extraction_rules",
             "Manifest must reference the restrictive data extraction rules resource.")
+
+    permission_fragment = (ROOT / "AndroidManifest-permissions.xml").read_text(encoding="utf-8")
+    require('android.permission.WRITE_EXTERNAL_STORAGE' in permission_fragment and
+            'android:maxSdkVersion="28"' in permission_fragment,
+            "Rush permission fragment must limit WRITE_EXTERNAL_STORAGE to API 28.")
+
+    require(PATCH_AIX_MANIFEST_PATH.is_file(), "Packaged AAR manifest patcher is missing.")
+    for marker in ("android.permission.WRITE_EXTERNAL_STORAGE", "maxSdkVersion",
+                   "@xml/com_haydutlar_chat_data_extraction_rules",
+                   "allowBackup", "usesCleartextTraffic", "fullBackupContent", "--verify"):
+        require(marker in patcher, "Packaged AAR manifest patcher is missing required guard: " + marker)
+
 
     services = app.findall("service") if app is not None else []
     names = {x.get(ns + "name", "") for x in services}
