@@ -72,6 +72,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private volatile boolean indirmeDevamEdiyor = false;
   private boolean resimSecimiDevamEdiyor = false;
   private boolean resimIzniIsteniyor = false;
+  private final java.util.concurrent.Semaphore gelenMedyaSemaforu = new java.util.concurrent.Semaphore(3);
   private File bekleyenIndirme;
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
@@ -755,6 +756,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       });
       return;
     }
+    if(!gelenMedyaSemaforu.tryAcquire()){
+      GelenMedyaKaydedildi(false,"Ayni anda en fazla 3 gelen medya kaydi yapilabilir.","");return;
+    }
+    try{
     new Thread(new Runnable(){public void run(){
       InputStream in=null;HttpURLConnection conn=null;Uri hedefUri=null;File hedefFile=null;
       try{
@@ -787,8 +792,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String sonPath=path;
         GelenMedyaKaydedildi(true,"Gelen medya Alinan klasorune kaydedildi.",sonPath);
       }catch(final Exception e){GelenMedyaKaydedildi(false,"Gelen medya kaydedilemedi: "+e.getMessage(),"");}
-      finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(conn!=null)conn.disconnect();}
+      finally{
+        if(in!=null)try{in.close();}catch(Exception ignored){}
+        if(conn!=null)conn.disconnect();
+        gelenMedyaSemaforu.release();
+      }
     }}).start();
+    }catch(Exception baslatmaHatasi){
+      gelenMedyaSemaforu.release();
+      GelenMedyaKaydedildi(false,"Gelen medya islemi baslatilamadi: "+baslatmaHatasi.getMessage(),"");
+    }
   }
   private String gelenAkisiOrtakDepolamayaYaz(InputStream in,String ad,String mime,String tur)throws Exception{
     Uri uri=null;File file=null;OutputStream out=null;
