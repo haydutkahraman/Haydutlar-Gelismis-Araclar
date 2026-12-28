@@ -651,8 +651,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void OrtakDepolamaSonucu(boolean basarili,String mesaj){EventDispatcher.dispatchEvent(this,"OrtakDepolamaSonucu",basarili,mesaj);}
   private void ortakDepolamaSonucuBildir(final boolean ok,final String mesaj){form.runOnUiThread(new Runnable(){public void run(){OrtakDepolamaSonucu(ok,mesaj);}});}
 
-  @SimpleFunction(description = "Metin mesajini tur bilgisiyle hazirlar; uzantidan tur tahmini yapmaz.")
-  public String MetinMesajiHazirla(String mesaj){return mesaj==null?"":mesaj;}
   @SimpleFunction(description = "Gelen medya URI veya HTTPS adresini Alinan altindaki belirtilen medya klasorune kaydeder. Mesaj alma akisi bu blogu cagirmalidir.")
   public void GelenMedyayiKaydet(final String kaynakUriVeyaUrl,final String dosyaAdi,final String medyaTuru){
     if(kaynakUriVeyaUrl==null||kaynakUriVeyaUrl.trim().length()==0){GelenMedyaKaydedildi(false,"Kaynak URI veya HTTPS adresi gerekli.","");return;}
@@ -1654,22 +1652,47 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     nm.notify(numara, b.build());
   }
 
-  // GELEN MESAJ BILDIRIMLERI: tur, gondericinin mesaj kaydindaki acik medyaTur alanindan gelir; URL uzantisi tahmin edilmez.
-  private int gelenBildirimKimligi(String mesajKimligi,String tur,String gonderen,String icerik){
-    String anahtar=mesajKimligi==null||mesajKimligi.trim().length()==0?tur+"|"+gonderen+"|"+icerik:mesajKimligi.trim();
-    int id=anahtar.hashCode()&0x7fffffff;return id==0?1:id;
+  // MESAJ BILDIRIMLERI: gonderen ve alan cihaz icin ayri akislardir.
+  // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
+  private int mesajBildirimNumarasi(){
+    int id=(int)(System.currentTimeMillis() & 0x7fffffffL);
+    return id==0?1:id;
   }
-  private void gelenMesajBildiriminiGoster(String tur,String gonderen,String icerik,String mesajKimligi){
-    String ad=gonderen==null||gonderen.trim().length()==0?"Yeni mesaj":gonderen.trim();
-    String detay=icerik==null?"":icerik.trim();
-    String kanalId="haydutlar_gelen_"+tur;
-    String kanalAdi;
-    if("metin".equals(tur))kanalAdi="Metin mesajlari";
-    else if("resim".equals(tur))kanalAdi="Resim bildirimleri";
-    else if("dosya".equals(tur))kanalAdi="Dosya bildirimleri";
-    else if("ses".equals(tur))kanalAdi="Ses bildirimleri";
-    else if("muzik".equals(tur))kanalAdi="Muzik bildirimleri";
-    else kanalAdi="Video bildirimleri";
+
+  private String mesajBildirimSatiri(String tur,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
+    String metin=mesajMetni==null?"":mesajMetni.trim();
+    String ad=dosyaAdi==null?"":dosyaAdi.trim();
+    String not=aciklama==null?"":aciklama.trim();
+    String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
+    if("metin".equals(t)||"text".equals(t)||"message".equals(t))
+      return metin.length()>0?metin:(not.length()>0?not:"Yeni mesaj");
+    if("resim".equals(t)||"resimler".equals(t)||"image".equals(t)||"photo".equals(t))
+      return not.length()>0?not:(ad.length()>0?"📷 "+ad:"📷 Fotoğraf gönderdi");
+    if("dosya".equals(t)||"dosyalar".equals(t)||"file".equals(t)||"document".equals(t))
+      return not.length()>0?not:(ad.length()>0?"📎 "+ad:"📎 Dosya gönderdi");
+    if("ses".equals(t)||"sesler".equals(t)||"audio".equals(t)||"voice".equals(t))
+      return not.length()>0?not:(metin.length()>0?metin:"🎤 Ses mesajı gönderdi");
+    if("müzik".equals(t)||"müzikler".equals(t)||"muzik".equals(t)||"music".equals(t))
+      return not.length()>0?not:(ad.length()>0?"🎵 "+ad:(metin.length()>0?metin:"🎵 Müzik gönderdi"));
+    if("video".equals(t)||"videolar".equals(t))
+      return not.length()>0?not:(ad.length()>0?"🎬 "+ad:"🎬 Video gönderdi");
+    return not.length()>0?not:(metin.length()>0?metin:"Yeni mesaj");
+  }
+
+  private void mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
+    String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):kisi.trim();
+    String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
+    if(t.equals("text")||t.equals("message"))t="metin";
+    else if(t.equals("resimler")||t.equals("image")||t.equals("photo"))t="resim";
+    else if(t.equals("dosyalar")||t.equals("file")||t.equals("document"))t="dosya";
+    else if(t.equals("sesler")||t.equals("audio")||t.equals("voice"))t="ses";
+    else if(t.equals("müzik")||t.equals("müzikler")||t.equals("music"))t="muzik";
+    else if(t.equals("videolar"))t="video";
+    if(!("metin".equals(t)||"resim".equals(t)||"dosya".equals(t)||"ses".equals(t)||"muzik".equals(t)||"video".equals(t))){
+      android.util.Log.w("HaydutlarChat","Bilinmeyen mesaj bildirim turu: "+tur);return;
+    }
+    String kanalId="haydutlar_"+(giden?"gonderilen_":"gelen_")+t;
+    String kanalAdi=(giden?"Gönderilen ":"Gelen ")+t+" mesajları";
     NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
     if(nm==null||!bildirimIzniVarMi())return;
     if(Build.VERSION.SDK_INT>=26&&nm.getNotificationChannel(kanalId)==null){
@@ -1678,40 +1701,37 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       ch.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build());
       nm.createNotificationChannel(ch);
     }
-    String satir;
-    if("metin".equals(tur))satir=detay.length()==0?"Yeni mesaj":detay;
-    else if("resim".equals(tur))satir="📷 Fotoğraf gönderdi";
-    else if("dosya".equals(tur))satir="📎 "+(detay.length()==0?"Dosya gönderdi":detay);
-    else if("ses".equals(tur))satir="🎤 Ses mesajı gönderdi";
-    else if("muzik".equals(tur))satir="🎵 "+(detay.length()==0?"Müzik gönderdi":detay);
-    else satir="🎬 Video gönderdi";
-    GelismisBildirimGoster(gelenBildirimKimligi(mesajKimligi,tur,ad,detay),kanalId,ad,satir,true);
+    String satir=mesajBildirimSatiri(t,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
+    String baslik=giden?"Gönderildi · "+ad:ad;
+    GelismisBildirimGoster(mesajBildirimNumarasi(),kanalId,baslik,satir,true);
   }
 
-  @SimpleFunction(description="Gelen metin mesaji icin gonderen ve mesaj icerigiyle bildirim gosterir.")
-  public void MetinMesajiBildir(String gonderen,String mesajMetni,String mesajKimligi){gelenMesajBildiriminiGoster("metin",gonderen,mesajMetni,mesajKimligi);}
-  @SimpleFunction(description="Gelen resim mesaji icin otomatik fotoğraf bildirimi gosterir; resim secimi yapmaz.")
-  public void ResimMesajiBildir(String gonderen,String dosyaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("resim",gonderen,dosyaAdi,mesajKimligi);}
-  @SimpleFunction(description="Gelen dosya mesaji icin otomatik dosya bildirimi gosterir; dosya secimi yapmaz.")
-  public void DosyaMesajiBildir(String gonderen,String dosyaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("dosya",gonderen,dosyaAdi,mesajKimligi);}
-  @SimpleFunction(description="Gelen ses mesaji icin otomatik ses bildirimi gosterir; ses secimi yapmaz.")
-  public void SesMesajiBildir(String gonderen,String mesajKimligi){gelenMesajBildiriminiGoster("ses",gonderen,"",mesajKimligi);}
-  @SimpleFunction(description="Gelen muzik mesaji icin otomatik muzik bildirimi gosterir; muzik secimi yapmaz.")
-  public void MuzikMesajiBildir(String gonderen,String parcaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("muzik",gonderen,parcaAdi,mesajKimligi);}
-  @SimpleFunction(description="Gelen video mesaji icin otomatik video bildirimi gosterir; video secimi yapmaz.")
-  public void VideoMesajiBildir(String gonderen,String dosyaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("video",gonderen,dosyaAdi,mesajKimligi);}
-  @SimpleFunction(description="Gelen mesaj kaydindaki mesaj turune gore ilgili bildirim blogunu otomatik secip calistirir. Tur alani URL uzantisindan tahmin edilmez.")
-  public void GelenMesajBildiriminiOtomatikGoster(String mesajTuru,String gonderen,String mesajIcerigi,String mesajKimligi){
-    String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(new java.util.Locale("tr","TR"));
-    if("metin".equals(tur)||"text".equals(tur)||"message".equals(tur))MetinMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
-    else if("resim".equals(tur)||"resimler".equals(tur)||"image".equals(tur)||"photo".equals(tur))ResimMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
-    else if("dosya".equals(tur)||"dosyalar".equals(tur)||"file".equals(tur)||"document".equals(tur))DosyaMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
-    else if("ses".equals(tur)||"sesler".equals(tur)||"audio".equals(tur)||"voice".equals(tur))SesMesajiBildir(gonderen,mesajKimligi);
-    else if("müzik".equals(tur)||"müzikler".equals(tur)||"muzik".equals(tur)||"music".equals(tur))MuzikMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
-    else if("video".equals(tur)||"videolar".equals(tur))VideoMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
-    else android.util.Log.w("HaydutlarChat","Bilinmeyen gelen mesaj turu; bildirim gosterilmedi: "+mesajTuru);
+  // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
+  @SimpleFunction(description="Gelen metin mesajı için göndereni ve mesajın tam metnini bildirimde gösterir.")
+  public void MetinMesajiBildir(String gonderen,String mesajMetni){mesajBildiriminiGoster(false,"metin",gonderen,mesajMetni,"","","");}
+  @SimpleFunction(description="Gelen resim mesajı için isteğe bağlı dosya adı, medya adresi ve bildirim açıklaması alır. URL zorunlu değildir.")
+  public void ResimMesajiBildir(String gonderen,String dosyaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"resim",gonderen,"",medyaAdresi,dosyaAdi,bildirimAciklamasi);}
+  @SimpleFunction(description="Gelen dosya mesajı için isteğe bağlı dosya adı, medya adresi ve bildirim açıklaması alır. URL zorunlu değildir.")
+  public void DosyaMesajiBildir(String gonderen,String dosyaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"dosya",gonderen,"",medyaAdresi,dosyaAdi,bildirimAciklamasi);}
+  @SimpleFunction(description="Gelen ses mesajı için sesin metin içeriğini/açıklamasını ve isteğe bağlı medya adresini alır. URL zorunlu değildir.")
+  public void SesMesajiBildir(String gonderen,String sesIcerigi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"ses",gonderen,sesIcerigi,medyaAdresi,"",bildirimAciklamasi);}
+  @SimpleFunction(description="Gelen müzik mesajı için parça adı, isteğe bağlı medya adresi ve bildirim açıklaması alır.")
+  public void MuzikMesajiBildir(String gonderen,String parcaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"muzik",gonderen,"",medyaAdresi,parcaAdi,bildirimAciklamasi);}
+  @SimpleFunction(description="Gelen video mesajı için dosya adı, isteğe bağlı medya adresi ve bildirim açıklaması alır.")
+  public void VideoMesajiBildir(String gonderen,String dosyaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"video",gonderen,"",medyaAdresi,dosyaAdi,bildirimAciklamasi);}
+
+  @SimpleFunction(description="Gelen mesajı türüne göre alıcı cihazda otomatik bildirir. Parametreler: tür, gönderen, mesaj metni, medya adresi, dosya adı ve bildirim açıklaması. URL ve diğer medya alanları zorunlu değildir.")
+  public void GelenMesajBildiriminiOtomatikGoster(String mesajTuru,String gonderen,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
+    mesajBildiriminiGoster(false,mesajTuru,gonderen,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi);
   }
-  @SimpleFunction(description="Android 13 ve uzeri cihazlarda bildirim izni ister. Bu blogu uygulama acilisinda bir kez cagir.")
+
+  // GONDEREN: Yalnizca mesaj sunucuya basariyla gonderildikten sonra cagirilir; aliciya ait gelen bildirimden bagimsizdir.
+  @SimpleFunction(description="Gönderen cihazda gönderim durumunu ayrı bir yerel bildirim olarak gösterir. Mesaj gönderimi başarılı olduktan sonra çağır; otomatik gönderim yapmaz.")
+  public void GonderilenMesajDurumBildiriminiGoster(String mesajTuru,String alici,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
+    mesajBildiriminiGoster(true,mesajTuru,alici,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi);
+  }
+
+  @SimpleFunction(description="Android 13 ve üzeri cihazlarda bildirim izni ister. Bu bloğu uygulama açılışında bir kez çağır.")
   public void GelenBildirimIzniIste(){
     if(Build.VERSION.SDK_INT<33){GelenBildirimIzniSonucu(true);return;}
     if(bildirimIzniVarMi()){GelenBildirimIzniSonucu(true);return;}
@@ -1719,7 +1739,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       public void HandlePermissionResponse(String izin,boolean verildi){GelenBildirimIzniSonucu(verildi);}
     });
   }
-  @SimpleEvent(description="Bildirim izni isteginin sonucunu bildirir.")
+  @SimpleEvent(description="Bildirim izni isteğinin sonucunu bildirir.")
   public void GelenBildirimIzniSonucu(boolean verildi){EventDispatcher.dispatchEvent(this,"GelenBildirimIzniSonucu",verildi);}
 
   private void turBildirimGoster(int numara, String tur, String baslik, String icerik, boolean kapat) {
