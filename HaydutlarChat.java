@@ -5120,6 +5120,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // Trigger final validator alignment build.
   // Rebuild after HCB recovery path validation.
   // Trigger final A-Z verification after UUID/path checks.
+  // Trigger final source validator alignment.
 
 }
 
