@@ -819,15 +819,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         out=new FileOutputStream(file);
       }
       if(out==null)throw new IOException("Gelen medya hedefi yazmaya acilamadi");
-      kopyalaSinirli(in,out,100L*1024L*1024L);out.flush();
+      long kopyalanan=kopyalaSinirli(in,out,100L*1024L*1024L);
+      if(kopyalanan<=0)throw new IOException("Bos gelen medya dosyasi kaydedilemez");
+      out.flush();
       if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
       out.close();out=null;
       if(uri!=null){
         ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
         int guncellenen=context.getContentResolver().update(uri,done,null,null);
         if(guncellenen!=1)throw new IOException("Medya ortak depolamada yayımlanamadı");
+        Cursor verify=null;
+        try{
+          verify=context.getContentResolver().query(uri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
+          if(verify!=null&&verify.moveToFirst()){
+            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
+            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=kopyalanan)
+              throw new IOException("Gelen medya kopyasi boyut dogrulamasindan gecemedi");
+          }
+        }finally{if(verify!=null)verify.close();}
       }
-      if(file!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{file.getAbsolutePath()},new String[]{mime},null);
+      if(file!=null){
+        if(file.length()!=kopyalanan)throw new IOException("Gelen medya kopyasi boyut dogrulamasindan gecemedi");
+        android.media.MediaScannerConnection.scanFile(context,new String[]{file.getAbsolutePath()},new String[]{mime},null);
+      }
       return uri!=null?uri.toString():file.getAbsolutePath();
     }catch(Exception e){if(uri!=null)try{context.getContentResolver().delete(uri,null,null);}catch(Exception ignored){}if(file!=null&&file.exists())file.delete();throw e;}
     finally{if(out!=null)try{out.close();}catch(Exception ignored){}}
@@ -896,8 +910,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.flush();
       if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
       out.close();out=null;in.close();in=null;
-      if(hedefUri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);int yayinlanan=context.getContentResolver().update(hedefUri,done,null,null);if(yayinlanan!=1)throw new IOException("Medya ortak depolamada yayımlanamadı");}
-      if(hedefFile!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
+      if(hedefUri!=null){
+        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
+        int yayinlanan=context.getContentResolver().update(hedefUri,done,null,null);
+        if(yayinlanan!=1)throw new IOException("Medya ortak depolamada yayımlanamadı");
+        Cursor verify=null;
+        try{
+          verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
+          if(verify!=null&&verify.moveToFirst()){
+            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
+            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)
+              throw new IOException("Secilen medya kopyasi boyut dogrulamasindan gecemedi");
+          }
+        }finally{if(verify!=null)verify.close();}
+      }
+      if(hedefFile!=null){
+        if(hedefFile.length()!=boyut)throw new IOException("Secilen medya kopyasi boyut dogrulamasindan gecemedi");
+        android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
+      }
       final String path=hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath();
       return new OrtakMedyaKopyasi(path,ad,boyut);
     }catch(Exception e){if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;}
@@ -1837,12 +1867,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         in=new BufferedInputStream(new FileInputStream(kaynak));
         out=context.getContentResolver().openOutputStream(uri,"w");
         if(out==null)throw new IOException("Ortak indirme dosyasi yazmaya acilamadi");
-        kopyalaSinirli(in,out,64L*1024L*1024L);out.flush();
+        long kopyalanan=kopyalaSinirli(in,out,64L*1024L*1024L);
+        if(kopyalanan<=0||kopyalanan!=kaynak.length())throw new IOException("Indirilen dosya eksik veya bos");
+        out.flush();
         if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
         out.close();out=null;in.close();in=null;
         ContentValues ready=new ContentValues();ready.put(MediaStore.MediaColumns.IS_PENDING,0);
         if(context.getContentResolver().update(uri,ready,null,null)!=1)
           throw new IOException("Indirilen dosya ortak depolamada yayinlanamadi");
+        Cursor verify=null;
+        try{
+          verify=context.getContentResolver().query(uri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
+          if(verify!=null&&verify.moveToFirst()){
+            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
+            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=kopyalanan)
+              throw new IOException("Indirilen dosya boyut dogrulamasindan gecemedi");
+          }
+        }finally{if(verify!=null)verify.close();}
         return uri.toString();
       }catch(Exception e){
         if(uri!=null)try{context.getContentResolver().delete(uri,null,null);}catch(Exception ignored){}
@@ -1858,8 +1899,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       InputStream in=new BufferedInputStream(new FileInputStream(kaynak));
       FileOutputStream out=new FileOutputStream(temp);
-      try{kopyalaSinirli(in,out,64L*1024L*1024L);out.flush();out.getFD().sync();}
+      long kopyalanan;
+      try{kopyalanan=kopyalaSinirli(in,out,64L*1024L*1024L);out.flush();out.getFD().sync();}
       finally{try{in.close();}finally{out.close();}}
+      if(kopyalanan<=0||kopyalanan!=kaynak.length()||temp.length()!=kaynak.length())
+        throw new IOException("Indirilen dosya eksik veya bos");
       if(!temp.renameTo(hedef))throw new IOException("Indirilen dosya ortak klasore atomik tasinamadi");
       android.media.MediaScannerConnection.scanFile(context,new String[]{hedef.getAbsolutePath()},new String[]{mime},null);
       return hedef.getAbsolutePath();
@@ -1968,17 +2012,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private void manuelYedegiOrtakKlasoreKaydet(final String mesajlar,final String parola){
     new Thread(new Runnable(){public void run(){
-      File paket=null;InputStream in=null;OutputStream out=null;
+      File paket=null;InputStream in=null;OutputStream out=null;Uri hedef=null;
       try{
         paket=hcbPaketDosyasiniOlustur(mesajlar,parola);
         String ad="Haydutlar Chat_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date())+".hcb";
-        Uri hedef=haydutlarYedekDosyasiOlustur(context,"Manuel Yedekler",ad,"application/octet-stream");
+        hedef=haydutlarYedekDosyasiOlustur(context,"Manuel Yedekler",ad,"application/octet-stream");
         in=new BufferedInputStream(new FileInputStream(paket));
         out=context.getContentResolver().openOutputStream(hedef,"wt");
         if(out==null)throw new IOException("Manuel yedek hedefi yazmaya acilamadi");
         kopyalaSinirli(in,out,MAKS_YEDEK_GIRIS_BAYT+35L);out.flush();
         yedekIslem=0;durumBildir(true,"Klasor yapisi ve dosyalar tek sifreli HCB arsivinde yedeklendi",null);
-      }catch(Exception e){yedekIslem=0;durumBildir(false,"Manuel yedek olusturulamadi: "+e.getMessage(),null);}
+      }catch(Exception e){
+        if(hedef!=null)try{context.getContentResolver().delete(hedef,null,null);}catch(Exception ignored){}
+        yedekIslem=0;durumBildir(false,"Manuel yedek olusturulamadi: "+e.getMessage(),null);
+      }
       finally{
         try{if(in!=null)in.close();}catch(Exception ignored){}
         try{if(out!=null)out.close();}catch(Exception ignored){}
