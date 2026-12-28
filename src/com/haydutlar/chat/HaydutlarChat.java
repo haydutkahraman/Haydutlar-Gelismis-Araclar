@@ -1201,17 +1201,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  private byte[] yedekZipOlustur(String mesajlar) throws Exception {
-    byte[] txt=firebaseMetniniNormalizeEt(mesajlar==null?"":mesajlar).getBytes("UTF-8");
-    if(txt.length>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
-    ByteArrayOutputStream tampon=new ByteArrayOutputStream();
-    ZipOutputStream zip=new ZipOutputStream(tampon);
+  private long utf8BaytUzunlugu(String metin){
+    long toplam=0;
+    for(int i=0;i<metin.length();i++){
+      char c=metin.charAt(i);
+      if(c<=0x7f)toplam++;
+      else if(c<=0x7ff)toplam+=2;
+      else if(Character.isHighSurrogate(c)&&i+1<metin.length()&&Character.isLowSurrogate(metin.charAt(i+1))){toplam+=4;i++;}
+      else toplam+=3;
+      if(toplam>MAKS_YEDEK_KAYIT_BAYT)return toplam;
+    }
+    return toplam;
+  }
+
+  // ZIP akis halinde gecici dosyaya yazilir; tum arsiv byte[] olarak RAM'e alinmaz.
+  private File yedekZipDosyasiniOlustur(String mesajlar) throws Exception {
+    String txt=firebaseMetniniNormalizeEt(mesajlar==null?"":mesajlar);
+    long txtBayt=utf8BaytUzunlugu(txt);
+    if(txtBayt>MAKS_YEDEK_KAYIT_BAYT)throw new IOException("Mesaj yedegi 64 MB sinirini asiyor");
+    File arsiv=File.createTempFile("haydutlar_hcb_",".zip",context.getCacheDir());
+    ZipOutputStream zip=null;
     try{
+      zip=new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(arsiv)));
       zip.putNextEntry(new ZipEntry("Haydutlar Chat/"));zip.closeEntry();
       zip.putNextEntry(new ZipEntry("Haydutlar Chat - Mesajlar.txt"));
-      zip.write(txt);zip.closeEntry();
+      java.io.Writer writer=new java.io.BufferedWriter(new java.io.OutputStreamWriter(zip,"UTF-8"));
+      writer.write(txt);writer.flush();zip.closeEntry();
       Uri tree=haydutlarKokUri(context);
-      long[] toplam={txt.length,0};
+      long[] toplam={txtBayt,0};
       if(tree!=null){
         Uri root=haydutlarAltKlasoru(context);
         zipOrtakKlasor(context,tree,root,"Haydutlar Chat/",zip,toplam,0);
@@ -1229,11 +1246,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           }
         }
       }
-    }finally{zip.close();}
-    if(tampon.size()>MAKS_YEDEK_GIRIS_BAYT-35L)throw new IOException("Tam arsiv 128 MB yedek sinirini asiyor");
-    return tampon.toByteArray();
+      zip.close();zip=null;
+      if(toplam[0]>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT||arsiv.length()>MAKS_YEDEK_GIRIS_BAYT)
+        throw new IOException("Tam arsiv izin verilen 128 MB sinirini asiyor");
+      return arsiv;
+    }catch(Exception e){if(zip!=null)try{zip.close();}catch(Exception ignored){}if(arsiv.exists())arsiv.delete();throw e;}
   }
-
 
   private void zipArsivYolunuDogrula(String ad)throws Exception{
     if(ad==null||!ad.startsWith("Haydutlar Chat/"))return;
