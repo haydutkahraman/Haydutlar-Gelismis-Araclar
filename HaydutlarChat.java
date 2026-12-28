@@ -5030,6 +5030,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void HavaEfektiDegisti(String kosul){EventDispatcher.dispatchEvent(this,"HavaEfektiDegisti",kosul);}
 
 
+  // API21 AES fallback, persistent HCB recovery and stable message-ID dedupe finalized.
 
 }
 
