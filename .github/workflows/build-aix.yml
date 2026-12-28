@@ -22,6 +22,21 @@ jobs:
         run: python3 scripts/security_audit.py
       - name: AIX derle
         run: rush build
+      - name: AIX paket bütünlüğünü doğrula
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          files = list(pathlib.Path("out").glob("*.aix"))
+          if len(files) != 1:
+              raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
+          with zipfile.ZipFile(files[0]) as z:
+              if z.testzip():
+                  raise SystemExit("Bozuk AIX girdisi")
+              if "com.haydutlar.chat/components.json" not in z.namelist():
+                  raise SystemExit("AIX bileşen metadata dosyası eksik")
+              if not any(name.endswith("extension.png") for name in z.namelist()):
+                  raise SystemExit("AIX uzantı simgesi eksik")
+          PY
       - name: AIX dosyasini yukle
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
