@@ -49,8 +49,8 @@ for forbidden, label in [
 
 # Network boundary: TLS-only, fixed IP metadata providers, bounded media downloads.
 require("ipapi.co/json/" in source and "ipwho.is/" in source, "IP provider fallback is missing.")
-require('"https".equalsIgnoreCase(uri.getScheme())' in source or '"https".equalsIgnoreCase(url.getProtocol())' in source,
-        "IP/URL scheme validation marker is missing.")
+require('"https".equalsIgnoreCase(hedef.getProtocol())' in source,
+        "HTTPS URL scheme validation marker is missing.")
 require("ipapi.co" in source and "ipwho.is" in source and "hedef.openConnection(java.net.Proxy.NO_PROXY)" in source,
         "IP lookup does not use the fixed provider allowlist and standard TLS path.")
 require("setInstanceFollowRedirects(false)" in source, "Main network requests must disable automatic redirects.")
