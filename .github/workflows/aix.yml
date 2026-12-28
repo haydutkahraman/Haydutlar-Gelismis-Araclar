@@ -35,12 +35,14 @@ jobs:
                   raise SystemExit("Bozuk AIX girdisi: " + bad)
               if "com.haydutlar.chat/components.json" not in z.namelist():
                   raise SystemExit("AIX bileşen metadata dosyası eksik")
-              components = json.loads(z.read("com.haydutlar.chat/components.json"))
-              component = components[0] if components else None
-              if component is None or component.get("iconName") != "images/extension.png":
-                  raise SystemExit("AIX component icon path is incorrect")
+              infos = json.loads(z.read("com.haydutlar.chat/files/component_build_infos.json"))
+              info = infos[0] if infos else {}
+              assets = set(info.get("assets", []))
+              print("AIX declared assets:", sorted(assets))
+              if "images/extension.png" not in assets:
+                  raise SystemExit("AIX component metadata does not declare images/extension.png")
               png_entries = [n for n in z.namelist() if n.lower().endswith(".png")]
-              print("AIX PNG asset entries:", png_entries)
+              print("AIX PNG entries:", png_entries)
               if not png_entries:
                   raise SystemExit("Extension icon is not packaged in the AIX archive")
           print("AIX ZIP yapısı ve simge girdisi doğrulandı.")
