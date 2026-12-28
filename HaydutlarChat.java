@@ -1733,8 +1733,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       j.put("localTarget",item.yerelHedef==null?"":item.yerelHedef.getAbsolutePath());
       j.put("sharedTarget",item.ortakHedef==null?"":item.ortakHedef.toString());
       j.put("created",System.currentTimeMillis());j.put("error",hata==null?"":hata.getClass().getSimpleName());
+      File sidecar=new File(item.snapshot.getAbsolutePath()+".json");
+      File sideTmp=File.createTempFile("hcb_record_"," .tmp".trim(),sidecar.getParentFile());
+      try{
+        FileOutputStream sideOut=new FileOutputStream(sideTmp);
+        try{sideOut.write(j.toString().getBytes("UTF-8"));sideOut.flush();sideOut.getFD().sync();}finally{sideOut.close();}
+        if(!sideTmp.renameTo(sidecar)&&!sidecar.isFile())throw new IOException("HCB yan kurtarma kaydi atomik kaydedilemedi");
+      }finally{if(sideTmp.exists())sideTmp.delete();}
       a.put(j);
-      if(!p.edit().putString("pending",a.toString()).commit())throw new IOException("HCB kurtarma kaydi kalici saklanamadi");
+      if(!p.edit().putString("pending",a.toString()).commit())
+        android.util.Log.e("HaydutlarChat","HCB SharedPreferences kaydi yazilamadi; yan kurtarma kaydi korunuyor");
       item.kurtarmaGerekli=true;
     }catch(Exception kayitHatasi){
       item.kurtarmaGerekli=true;
@@ -1744,14 +1752,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
   public String HcbKurtarmaKayitlariniGetir(){
-    return context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE).getString("pending","[]");
+    try{
+      JSONArray merged=new JSONArray(context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE).getString("pending","[]"));
+      java.util.HashSet<String> ids=new java.util.HashSet<String>();
+      for(int i=0;i<merged.length();i++){JSONObject x=merged.optJSONObject(i);if(x!=null)ids.add(x.optString("id",""));}
+      File dir=new File(context.getFilesDir(),"hcb_recovery");File[] sidecars=dir.listFiles();
+      if(sidecars!=null)for(File side:sidecars){
+        if(!side.isFile()||!side.getName().endsWith(".json"))continue;
+        try{byte[] data=dosyayiOkuSinirli(side,64*1024);JSONObject item=new JSONObject(new String(data,"UTF-8"));
+          String id=item.optString("id","");if(id.length()>0&&ids.add(id))merged.put(item);
+        }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB yan kurtarma kaydi okunamadi: "+side.getName(),e);}
+      }
+      return merged.toString();
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB kurtarma kayitlari okunamadi",e);return "[]";}
   }
   @SimpleFunction(description="Daha önce SAF sağlayıcısı erişilemediği için tamamlanamayan HCB geri alma işlemlerini yeniden dener. Sağlayıcı ve klasör izni erişilebilir olmalıdır; başarılı kayıtlar temizlenir.")
   public int HcbKurtarmaKopyalariniYenidenUygula(){
     synchronized(hcaIslemKilidi){
       SharedPreferences p=context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE);
       JSONArray old;
-      try{old=new JSONArray(p.getString("pending","[]"));}catch(Exception e){return 0;}
+      try{old=new JSONArray(HcbKurtarmaKayitlariniGetir());}catch(Exception e){return 0;}
       JSONArray keep=new JSONArray();int restored=0;
       for(int i=0;i<old.length();i++){
         JSONObject j=old.optJSONObject(i);if(j==null)continue;
@@ -1771,6 +1791,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else if(context.getContentResolver().delete(target,null,null)<=0)throw new IOException("Yeni ortak hedef silinemedi");
           }
           if(!snap.delete())android.util.Log.w("HaydutlarChat","HCB kurtarma snapshot'i silinemedi: "+snap.getAbsolutePath());
+          File sidecar=new File(snap.getAbsolutePath()+".json");
+          if(sidecar.exists()&&!sidecar.delete())android.util.Log.w("HaydutlarChat","HCB yan kurtarma kaydi silinemedi: "+sidecar.getAbsolutePath());
           restored++;
         }catch(Exception e){keep.put(j);android.util.Log.e("HaydutlarChat","HCB kurtarma yeniden denemesi basarisiz: "+j.optString("archivePath"),e);}
       }
