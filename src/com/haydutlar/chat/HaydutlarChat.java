@@ -714,9 +714,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     private Socket tls(Socket socket,int port,boolean autoClose)throws IOException{
       javax.net.ssl.SSLSocket ssl=(javax.net.ssl.SSLSocket)delegate.createSocket(socket,hostname,port,autoClose);
-      javax.net.ssl.SSLParameters parameters=ssl.getSSLParameters();
-      parameters.setEndpointIdentificationAlgorithm("HTTPS");
-      ssl.setSSLParameters(parameters);
+      // setEndpointIdentificationAlgorithm API 24+; on API 21-23 HttpsURLConnection
+      // applies its default HostnameVerifier after the TLS handshake.
+      if(Build.VERSION.SDK_INT>=24){
+        javax.net.ssl.SSLParameters parameters=ssl.getSSLParameters();
+        parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        ssl.setSSLParameters(parameters);
+      }
       return ssl;
     }
     @Override public Socket createSocket()throws IOException{throw new IOException("DNS sabitleme disi soket acilmasi engellendi");}
@@ -1632,7 +1636,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(mime!=null&&(mime.startsWith("text/")||mime.contains("pdf")||mime.contains("officedocument")||mime.contains("msword")))return "Belgeler";
     return "Diğer Dosyalar";
   }
-  @SimpleFunction(description="Dahili depolama kökündeki ortak Haydutlar Chat klasörünün yolunu verir; Download altına kaydetmez.")
+  @SimpleFunction(description="Haydutlar Chat ortak klasörünün görünen kök yolunu verir. Android 10+ cihazlarda bu metin doğrudan dosya erişim izni değildir; içerik URI kullanın.")
   public String HaydutlarKlasorKonumunuGetir(){return new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat").getAbsolutePath();}
 
   private String indirilenDosyayiOrtakDepolamayaKaydet(File kaynak,String ad,String mime,String kategori)throws Exception{
@@ -1645,7 +1649,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
       values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/İndirilen Dosyalar/"+kategori+"/");
       values.put(MediaStore.MediaColumns.IS_PENDING,1);
-      Uri uri=context.getContentResolver().insert(MediaStore.Downloads.getContentUri("external"),values);
+      Uri uri=context.getContentResolver().insert(MediaStore.Files.getContentUri("external"),values);
       if(uri==null)throw new IOException("Ortak indirme klasorunde dosya olusturulamadi");
       InputStream in=null;OutputStream out=null;
       try{
