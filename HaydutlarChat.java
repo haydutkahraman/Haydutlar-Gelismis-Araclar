@@ -464,7 +464,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
 
     @Override public void onTimeout(int startId, int fgsType) {
-      // Android 15+ dataSync hizmet suresi dolunca hizmeti kontrollu kapat.
+      // Sistem hizmete bir zaman asimi bildirirse guvenli sekilde durdur.
       durdur();
     }
 
@@ -2467,14 +2467,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // MESAJ BILDIRIMLERI: gonderen ve alan cihaz icin ayri akislardir.
   // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
-  private synchronized int mesajBildirimNumarasi(String parmakIzi){
-    try{
-      byte[] hash=MessageDigest.getInstance("SHA-256").digest((parmakIzi+":"+(System.currentTimeMillis()/5000L)).getBytes("UTF-8"));
-      int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
-      return 100000+(raw%1900000000);
-    }catch(Exception e){return 100000+((parmakIzi.hashCode()&0x7fffffff)%1900000000);}
-  }
-
   private String bildirimMetniniTemizle(String deger,int sinir){
     if(deger==null)return "";
     String temiz=deger.replaceAll("[\\p{Cc}&&[^\\n\\t]]","");
@@ -2513,16 +2505,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private String mesajBildirimEtiketi(String mesajKimligi){
     try{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));}
-    catch(Exception e){return "hca_"+Integer.toHexString(mesajKimligi.hashCode());}
+    catch(Exception e){android.util.Log.e("HaydutlarChat","SHA-256 bildirim etiketi olusturulamadi",e);return "";}
   }
   private int mesajBildirimSabitNumarasi(String mesajKimligi){
     try{
       byte[] hash=MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8"));
       int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
       return 100000+(raw%1900000000);
-    }catch(Exception e){return 100000+((mesajKimligi.hashCode()&0x7fffffff)%1900000000);}
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","SHA-256 bildirim numarasi olusturulamadi",e);return 0;}
   }
   private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama,String sabitMesajKimligi){
+    if(sabitMesajKimligi==null||sabitMesajKimligi.trim().length()==0){
+      MesajBildiriminiKimlikleGoster(giden,UUID.randomUUID().toString(),tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
+      return true;
+    }
     String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):bildirimMetniniTemizle(kisi,120);
     String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
     if(t.equals("text")||t.equals("message"))t="metin";
@@ -2550,7 +2546,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
     // Kararlı mesaj kimliği API'de bulunmadığından içerik özetiyle dedupe yapılmaz.
     // Her çağrı ayrı bildirim alır; böylece aynı içeriğe sahip iki gerçek mesaj kaybolmaz.
-    return sabitMesajKimligi==null?GelismisBildirimGoster(mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()),kanalId,baslik,satir,true):GelismisBildirimGoster(mesajBildirimEtiketi(sabitMesajKimligi),1,kanalId,baslik,satir,true);
+    String kimlik=sabitMesajKimligi==null?UUID.randomUUID().toString():sabitMesajKimligi.trim();
+    String etiket=mesajBildirimEtiketi(kimlik);
+    int numara=mesajBildirimSabitNumarasi(kimlik);
+    if(etiket.length()==0||numara==0)return false;
+    return GelismisBildirimGoster(etiket,numara,kanalId,baslik,satir,true);
   }
 
   // Sunucudan gelen kalici mesaj kimligi ile idempotent bildirim. Metin/icerik hash'i kullanilmaz.
@@ -4619,8 +4619,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       java.util.HashSet<String> kullanilan=new java.util.HashSet<String>();
       File[] manifests=backups.listFiles();
       if(manifests==null)return false;
+      long simdi=System.currentTimeMillis();
       for(File mf:manifests){
         if(!mf.isFile()||!mf.getName().toLowerCase(Locale.ROOT).endsWith(".hca"))continue;
+        String manifestAdi=mf.getName();
+        if(manifestAdi.startsWith("hca2_import_")||manifestAdi.startsWith("haydutlar_portable_")){
+          if(simdi-mf.lastModified()>24L*60L*60L*1000L&&!mf.delete())
+            android.util.Log.w("HaydutlarChat","Eski yarim kalmis HCA gecici manifesti silinemedi: "+manifestAdi);
+          continue;
+        }
         JSONObject top=new JSONObject(dosyaOkuSinirli(mf,4L*1024L*1024L));
         String fmt=top.optString("format","");
         JSONObject manifest=top;
@@ -4648,7 +4655,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       File[] chunks=root.listFiles();
       if(chunks==null)return false;
-      long simdi=System.currentTimeMillis();
       for(File file:chunks){
         String name=file.getName();
         if(name.matches("[A-F0-9]{64}\\.chunk")){
@@ -5284,37 +5290,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Otomatik yerel gündüz/gece temasını açar veya kapatır.") public void DinamikTemayiEtkinlestir(boolean etkin){kayit.edit().putBoolean("yerel_hava_dinamik_tema",etkin).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
   @SimpleFunction(description="Tema modunu otomatik, gündüz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String mod){if(mod==null)return;String m=mod.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece")){kayit.edit().putString("yerel_hava_tema",m).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}}
 
-  @SimpleFunction(description="Çevrimdışı animasyon HTML içeriğini verir. İçeriği Kodular WebViewer bileşeninin LoadHtml bloğuna aktararak ekranda gösterin.")
-  public String HavaEfektiHTMLGetir(){
-    boolean snow=havaEtkin("kar"),rain=havaEtkin("yagmur"),fog=havaEtkin("sis"),cloud=havaEtkin("bulut"),sun=havaEtkin("gunes"),storm=havaEtkin("firtina");
-    String theme=kayit.getString("yerel_hava_tema","otomatik");
-    boolean dinamik=kayit.getBoolean("yerel_hava_dinamik_tema",true);
-    int yerelSaat=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-    boolean night="gece".equals(theme)||(dinamik&&"otomatik".equals(theme)&&(yerelSaat>=19||yerelSaat<6));
-    int density=kayit.getInt("yerel_hava_yogunluk",45);
-    String bg=night?"#081326":"#78b8e0";
-    StringBuilder h=new StringBuilder(12000);
-    h.append("<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'><meta charset='utf-8'><style>");
-    h.append("html,body{margin:0;width:100%;height:100%;overflow:hidden;background:").append(bg).append(";}");
-    h.append(".scene{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(").append(night?"#071225,#263b58":"#77b9e5,#d5eaf7").append(");}");
-    h.append(".snow{position:absolute;top:-12%;color:#fff;font-size:").append(8+density/12).append("px;animation:fall linear infinite;opacity:.9}@keyframes fall{to{transform:translate3d(35px,120vh,0) rotate(360deg)}}");
-    h.append(".drop{position:absolute;top:-20%;height:").append(10+density/4).append("px;width:2px;background:#c5e5ff;opacity:.75;animation:rain linear infinite}@keyframes rain{to{transform:translate3d(-30px,125vh,0)}}");
-    h.append(".fog{position:absolute;left:-30%;width:160%;height:9%;border-radius:50%;background:rgba(245,250,255,.28);filter:blur(12px);animation:drift 18s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(18%)}}");
-    h.append(".cloud{position:absolute;width:28vw;height:9vw;min-height:35px;border-radius:60px;background:").append(night?"#8795a8":"#f2f6f9").append(";box-shadow:0 8px 18px #0002;animation:cloud 42s linear infinite}@keyframes cloud{from{transform:translateX(-45vw)}to{transform:translateX(130vw)}}");
-    h.append(".sun{position:absolute;right:12%;top:12%;width:18vw;height:18vw;border-radius:50%;background:#ffdf75;box-shadow:0 0 45px 18px #ffe89a88}");
-    h.append(".flash{position:absolute;inset:0;background:#fff;opacity:0;animation:flash 7s infinite}@keyframes flash{0%,91%,94%,100%{opacity:0}92%,93%{opacity:.65}}");
-    h.append(".bolt{position:absolute;left:60%;top:34%;width:0;height:0;border-left:18px solid transparent;border-right:8px solid transparent;border-top:65px solid #fff4a8;filter:drop-shadow(0 0 8px #fff);}");
-    h.append("</style></head><body><div class='scene'>");
-    int count=Math.max(3,Math.min(70,density*7/10));
-    if(snow)for(int i=0;i<count;i++)h.append("<span class='snow' style='left:").append((i*37)%100).append("%;animation-duration:").append(5+(i%7)).append("s;animation-delay:-").append(i%9).append("s'>❄</span>");
-    if(rain)for(int i=0;i<count;i++)h.append("<i class='drop' style='left:").append((i*29)%100).append("%;animation-duration:").append(1+(i%5)*.25).append("s;animation-delay:-").append(i%4).append("s'></i>");
-    if(fog)for(int i=0;i<4;i++)h.append("<i class='fog' style='top:").append(42+i*13).append("%;animation-delay:-").append(i*3).append("s'></i>");
-    if(cloud)for(int i=0;i<3;i++)h.append("<i class='cloud' style='top:").append(12+i*17).append("%;animation-delay:-").append(i*13).append("s'></i>");
-    if(sun&&!night)h.append("<i class='sun'></i>");
-    if(storm)h.append("<i class='flash'></i><i class='bolt'></i>");
-    h.append("</div></body></html>");
-    return h.toString();
-  }
   @SimpleEvent(description="Yerel hava efekti seçimi değiştiğinde tetiklenir.")
   public void HavaEfektiDegisti(String kosul){EventDispatcher.dispatchEvent(this,"HavaEfektiDegisti",kosul);}
 
