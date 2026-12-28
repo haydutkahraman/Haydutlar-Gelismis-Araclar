@@ -819,7 +819,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void MuzikSec(){medyaSeciciAc("Müzikler","audio/*",false);}
   @SimpleFunction(description = "Sistem video seçicisini açar ve seçilen dosyayı gönderilen/Videolar klasörüne kaydeder.")
   public void VideoSec(){medyaSeciciAc("Videolar","video/*",false);}
-  private void medyaSeciciAc(String tur,String mime,boolean coklu){
+  private void medyaSeciciAc(final String tur,final String mime,final boolean coklu){
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String izin,boolean verildi){
+          if(verildi)medyaSeciciAc(tur,mime,coklu);
+          else IslemSonucu("MedyaSec",false,"Ortak depolama izni verilmedi.");
+        }
+      });
+      return;
+    }
     try{int kod=form.registerForActivityResult(this);synchronized(medyaIstekleri){medyaIstekleri.put(kod,tur);}
       Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,coklu);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
