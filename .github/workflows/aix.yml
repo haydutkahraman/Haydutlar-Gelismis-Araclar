@@ -20,6 +20,12 @@ jobs:
           version: 2.1.1
       - name: Kaynak kod statik guvenlik kontrolleri
         run: python3 scripts/security_audit.py
+      - name: Uzanti simgesini paket tanimlayicisinda beklenen kaynak yoluna hazirla
+        run: |
+          mkdir -p src/com/haydutlar/chat/images
+          test -s images/extension.png
+          cp images/extension.png src/com/haydutlar/chat/images/extension.png
+          cmp images/extension.png src/com/haydutlar/chat/images/extension.png
       - name: AIX derle
         run: rush build
       - name: AAR manifest guvenlik niteliklerini AIX'e aktar ve dogrula
@@ -43,10 +49,16 @@ jobs:
               print("AIX declared assets:", sorted(assets))
               if "images/extension.png" not in assets:
                   raise SystemExit("AIX component metadata does not declare images/extension.png")
-              png_entries = [n for n in z.namelist() if n.lower().endswith(".png")]
-              print("AIX PNG entries:", png_entries)
-              if not png_entries:
-                  raise SystemExit("Extension icon is not packaged in the AIX archive")
+              icon_entry = "com.haydutlar.chat/images/extension.png"
+              asset_entry = "com.haydutlar.chat/assets/images/extension.png"
+              for required in (icon_entry, asset_entry):
+                  if required not in z.namelist():
+                      raise SystemExit("AIX paketinde zorunlu görsel yok: " + required)
+                  if not z.read(required).startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                      raise SystemExit("AIX görseli geçerli PNG değil: " + required)
+              if z.read(icon_entry) != z.read(asset_entry):
+                  raise SystemExit("Simge ve asset görselleri birbirinden farklı")
+              print("AIX icon and runtime asset paths: verified")
           print("AIX ZIP yapısı ve simge girdisi doğrulandı.")
           PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
