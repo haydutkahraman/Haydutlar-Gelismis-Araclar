@@ -5301,6 +5301,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void HavaEfektiDegisti(String kosul){EventDispatcher.dispatchEvent(this,"HavaEfektiDegisti",kosul);}
 
 
+  @SimpleFunction(description = "Uzantinin calisma zamaninda yuklendigini dogrular. Basariliysa OK, surum, Android API seviyesi ve etkin ekran baglamini metin olarak verir. Ag veya dosya islemi yapmaz.")
+  public String UzantiCalismaTesti() {
+    if (context == null) return "HATA: Android ekran baglami olusturulamadi.";
+    if (kayit == null) return "HATA: Yerel bilesen depolamasi baslatilamadi.";
+    String ekran = context.getClass().getSimpleName();
+    return "OK | Haydutlar Chat 6.0.0 | Android API " + Build.VERSION.SDK_INT + " | Baglam: " + ekran;
+  }
+
 @SimpleFunction(description = "UzantiCalismaTestiSonucu olayini tetikleyerek komut ve olay bloklarinin calistigini test eder. Ag veya dosya islemi yapmaz.")
   public void UzantiOlayTestiniBaslat() {
     boolean basarili = context != null && kayit != null;
