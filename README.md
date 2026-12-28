@@ -8,7 +8,8 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 - Blok sayısı: 123 fonksiyon ve 20 olay
 - Android minimum sürümü: 5.0 (API 21)
 - Bileşen: `com.haydutlar.chat.HaydutlarChat`
-- Ana kaynak: `HaydutlarChat.java`
+- Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
+- Kök `HaydutlarChat.java`: derleme kaynağının eşlenmiş kopyası
 - Derleme: `.github/workflows/aix.yml`
 
 **Önemli:** Kodular'a yüklenen AIX'in blok paleti, kullanılabilir blokların kesin kaynağıdır. Bu README eski geliştirme notlarını ve artık pakette bulunmayan NFC/RSA/başka aktarım bloklarını güncel özellik olarak listelemez. Geçmiş sürüm notları güncel blok varlığı veya davranışı için kanıt değildir.
@@ -24,7 +25,7 @@ Yeni HCB dosyaları `HCHAT02` biçiminde oluşturulur:
 
 Eski `HCHAT01` dosyaları geriye dönük uyumluluk için açılmaya devam eder; bu eski biçimin PBKDF2-HMAC-SHA1 türetmesi yalnızca eski yedekleri çözmek için tutulur. Yeni dosyalar eski SHA-1 biçiminde üretilmez. Eski HCB dosyasını yeni biçime geçirmek için uygulamada eski dosyayı açıp yeniden yedeklemek gerekir.
 
-HCB geri yükleme, dosyaları hedefe yazmadan önce geçici alana çıkarır ve mevcut hedeflerin geri alma kopyalarını hazırlar. Geri alma başarısız olursa kurtarma kayıtları ve kopyaları uygulamanın özel alanında korunur. SAF sağlayıcısı erişilemez durumdaysa uzantı sağlayıcı yerine yazamaz; sağlayıcı tekrar erişilebilir olduğunda kurtarma yeniden denenmelidir. Kurtarma hedefi, seçilmiş SAF ağacının belge kimliğiyle yol öneki üzerinden doğrulanır; hedef URI yanlışlıkla ağaç URI sanılarak reddedilmez. Geri alma sırasında silme yanıtı belirsizse hedefin gerçekten kaybolduğu sorgulanarak doğrulanır.
+HCB geri yükleme, dosyaları hedefe yazmadan önce geçici alana çıkarır ve mevcut hedeflerin geri alma kopyalarını hazırlar. Geri alma başarısız olursa kurtarma kayıtları ve kopyaları yeni sürümde Android Auto Backup kapsamı dışında kalan `getNoBackupFilesDir()` alanında korunur; eski `filesDir/hcb_recovery` kayıtları da geriye dönük okunur. SAF sağlayıcısı erişilemez durumdaysa uzantı sağlayıcı yerine yazamaz; sağlayıcı tekrar erişilebilir olduğunda kurtarma yeniden denenmelidir. Kurtarma hedefi, seçilmiş SAF ağacının belge kimliğiyle yol öneki üzerinden doğrulanır; hedef URI yanlışlıkla ağaç URI sanılarak reddedilmez. Geri alma sırasında silme yanıtı belirsizse hedefin gerçekten kaybolduğu sorgulanarak doğrulanır.
 
 ### Android 5.0–5.1 anahtar saklama
 
@@ -40,11 +41,13 @@ Android 5.0–5.1 (API 21–22) üzerinde AES anahtarı artık düz metin olarak
 
 ### Taşınabilir HCA yedekleri
 
-Taşınabilir HCA2 paketi GZIP ve AES-GCM akışları kullanır; PBKDF2-HMAC-SHA256 ile parola koruması uygular. Paket içeriği ve parçalar SHA-256 ile doğrulanır. Android Keystore anahtarları cihaz-özeldir ve başka cihaza kopyalanmaz.
+Yeni taşınabilir HCA3 paketi GZIP ve AES-256-GCM akışları kullanır; PBKDF2-HMAC-SHA256 ile 600.000 iterasyonda parola koruması uygular. Yeni JSON kilitli paket biçimi HCA-LOCK-2'dir ve aynı KDF/şifreleme seviyesini kullanır. Eski HCA2 ve HCA-LOCK-1 dosyaları 210.000 iterasyonlu eski KDF ile açılmaya devam eder; eski biçimler yalnızca uyumluluk içindir. Paket içeriği ve parçalar SHA-256 ile doğrulanır. Android Keystore anahtarları cihaz-özeldir ve başka cihaza kopyalanmaz.
 
 ## Derleme ve doğrulama
 
-GitHub Actions derlemesi Java kaynaklarının derlenmesini ve AIX paketinin üretilmesini doğrular. Bu, gerçek Android cihaz davranışının doğrulandığı anlamına gelmez.
+GitHub Actions derlemesi Java kaynaklarının derlenmesini, AIX paketinin üretilmesini ve kaynak düzeyindeki güvenlik regresyon kontrollerini doğrular. Bu, gerçek Android cihaz davranışının doğrulandığı anlamına gelmez.
+
+Ayrıntılı düzeltme listesi, kalan riskler, ana uygulama manifesti gereksinimleri ve cihaz test planı: [Güvenlik denetimi — 28 Aralık 2026](docs/SECURITY_AUDIT_2026-12-28.md).
 
 Gerçek cihazlarda ayrıca test edilmesi gereken başlıca alanlar:
 - Android 5, 6, 9, 10, 13, 15 ve 16 izin/depolama/Keystore davranışları.
