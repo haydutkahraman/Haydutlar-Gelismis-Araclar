@@ -53,6 +53,7 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 6, description = "Haydutlar Sohbet icin ag, Keystore, yerel yedekleme, dosya ve sistem araclari. Android 5.0+; Keystore tabanli AES ve otomatik sifreli yedekleme ozellikleri Android 6.0+ gerektirir.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
+@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
