@@ -81,12 +81,6 @@ jobs:
               print("Kodular Designer icon path verified:", icon_entry)
           print("AIX ZIP yapısı ve simge girdisi doğrulandı.")
           PY
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: HaydutlarChat-Debug-AIX
-          path: out/*.aix
-          if-no-files-found: error
-          retention-days: 2
       - name: AIX, bloklar, izinler, servisler ve NFC kaynaklarini dogrula
         run: |
           python3 - <<'PY'
@@ -273,6 +267,8 @@ jobs:
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
               print("Dogrulandi: kaynak/AIX 122 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
+      - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
+        run: python3 scripts/verify_aix_api.py out/*.aix
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: HaydutlarChat-v6-Rush2
