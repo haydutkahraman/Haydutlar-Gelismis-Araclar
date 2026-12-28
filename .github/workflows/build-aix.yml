@@ -71,6 +71,8 @@ jobs:
               if not z.read(icon_entry).startswith(bytes.fromhex("89504e470d0a1a0a")):
                   raise SystemExit("Kodular Designer icon is not a valid PNG")
           PY
+      - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
+        run: python3 scripts/verify_aix_api.py out/*.aix
       - name: AIX dosyasini yukle
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
