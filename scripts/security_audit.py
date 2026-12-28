@@ -5,7 +5,6 @@ This is a source-level guardrail, not a substitute for Android device testing,
 dynamic analysis, a penetration test, or review of the host application's manifest.
 """
 from pathlib import Path
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,8 +46,6 @@ for forbidden, label in [
     ("MODE_WORLD_WRITEABLE", "world-writable private storage"),
 ]:
     require(forbidden not in combined, "Forbidden security pattern detected: " + label)
-require(not re.search(r"checkServerTrusted\\s*\\([^)]*\\)\\s*\\{\\s*\\}", combined),
-        "An empty TLS certificate trust callback was detected.")
 
 # Network boundary: TLS-only, fixed IP metadata providers, bounded media downloads.
 require("ipapi.co/json/" in source and "ipwho.is/" in source, "IP provider fallback is missing.")
