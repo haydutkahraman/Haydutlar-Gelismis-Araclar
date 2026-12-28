@@ -49,7 +49,7 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@Extension(description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları uygulamanın özel alanında saklanır ve donanım destekli Keystore koruması sağlamaz.")
+@Extension(description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları Android Keystore RSA-2048 anahtarıyla sarılır; donanım destekli koruma cihaz tarafından garanti edilmez.")
 @DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları uygulamanın özel alanında saklanır ve donanım destekli Keystore koruması sağlamaz.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
@@ -2984,8 +2984,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private KeyStore androidKeyStore() throws Exception {
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks;
   }
-  // API 21-22 icin uygulama-ozel alanda yazilim anahtari. Root/cihaz ele gecirilmesine
-  // karsi Android Keystore donanim korumasi saglamaz; Android 6+ Keystore kullanir.
+  // API 21-22 AES anahtari RSA ile AndroidKeyStore ozel anahtarina sarilir. Donanim
+  // destegi cihaza baglidir; eski duz AES dosyalari ilk kullanimda migrate edilir.
   private static File yazilimAesAnahtarDosyasi(Context c,String alias)throws IOException{
     if(alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
     File dir=new File(c.getFilesDir(),"haydutlar_aes_keys");
@@ -3562,7 +3562,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek kurulumu basarisiz",e);return false;}
   }
-  @SimpleFunction(description="Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore ile korunur; Android 5.0-5.1 cihazlarda uygulama özel alanındaki yazılım anahtarıyla korunur ve donanım destekli koruma sağlamaz. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir.")
+  @SimpleFunction(description="Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore AES anahtarıyla korunur; Android 5.0-5.1 cihazlarda AES anahtarı Android Keystore RSA-2048 özel anahtarıyla sarılır. RSA anahtarının donanım destekli olması cihaz tarafından garanti edilmez. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir.")
   public void OtomatikYedeklemeParolasiniAyarla(String parola){
     boolean sonuc=txtYedekParolasiniSakla(parola);
     IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
