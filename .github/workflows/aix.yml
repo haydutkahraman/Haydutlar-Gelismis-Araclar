@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 # v4
         with:
           persist-credentials: false
       - name: Rush 2 kurulumu
@@ -46,7 +46,7 @@ jobs:
           os.replace(tmp,aix)
           print("Eski servis/alici tanimlari ve kullanilmayan izinler temizlendi.")
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: HaydutlarChat-Debug-AIX
           path: out/*.aix
@@ -237,7 +237,7 @@ jobs:
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
               print("Dogrulandi: kaynak/AIX 123 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: HaydutlarChat-v6-Rush2
           path: out/*.aix
