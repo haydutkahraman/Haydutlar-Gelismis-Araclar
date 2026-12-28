@@ -128,7 +128,13 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
             builder.setSmallIcon(android.R.drawable.ic_dialog_info)
                    .setContentTitle(baslik == null ? "" : baslik)
                    .setContentText(icerik == null ? "" : icerik)
-                   .setAutoCancel(true);
+                   .setAutoCancel(true)
+                   .setVisibility(Notification.VISIBILITY_PRIVATE);
+            Notification.Builder publicBuilder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, CHANNEL_ID) : new Notification.Builder(context);
+            Notification publicVersion = publicBuilder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("Haydutlar Sohbet").setContentText("Yeni bildirim").build();
+            builder.setPublicVersion(publicVersion);
             manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
             BildirimSonucu(true, "Bildirim gösterildi.");
         } catch (Exception e) {
@@ -252,7 +258,8 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
                 Network network = cm.getActiveNetwork();
                 if (network == null) return false;
                 NetworkCapabilities caps = cm.getNetworkCapabilities(network);
-                return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
             }
             return cm.getActiveNetworkInfo() != null && cm.getActiveNetworkInfo().isConnected();
         } catch (Exception e) {
@@ -322,6 +329,35 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
             || (h.endsWith(".firebasedatabase.app") && h.length() > ".firebasedatabase.app".length());
     }
 
+    private String firebaseProjectIdFromToken(String token) throws Exception {
+        String[] parts = token.split("\\.");
+        if (parts.length != 3) throw new SecurityException("Firebase ID token biçimi geçersiz");
+        byte[] payload = android.util.Base64.decode(parts[1],
+            android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+        try {
+            JSONObject claims = new JSONObject(new String(payload, StandardCharsets.UTF_8));
+            String projectId = claims.optString("aud", "");
+            String issuer = claims.optString("iss", "");
+            if (!projectId.matches("[a-z0-9][a-z0-9-]{4,28}[a-z0-9]")
+                || !issuer.equals("https://securetoken.google.com/" + projectId))
+                throw new SecurityException("Token Firebase projesi doğrulanamadı");
+            return projectId;
+        } finally { Arrays.fill(payload, (byte) 0); }
+    }
+
+    private boolean firebaseHostBelongsToProject(String host, String projectId) {
+        String h = host.toLowerCase(Locale.ROOT);
+        String databaseName;
+        if (h.endsWith(".firebaseio.com")) {
+            databaseName = h.substring(0, h.length() - ".firebaseio.com".length());
+        } else if (h.endsWith(".firebasedatabase.app")) {
+            String prefix = h.substring(0, h.length() - ".firebasedatabase.app".length());
+            int regionSeparator = prefix.indexOf('.');
+            databaseName = regionSeparator < 0 ? prefix : prefix.substring(0, regionSeparator);
+        } else return false;
+        return databaseName.equals(projectId) || databaseName.startsWith(projectId + "-");
+    }
+
     private void firebaseIstek(String method, String address, String body, String token) {
         new Thread(() -> {
             HttpURLConnection connection = null;
@@ -341,6 +377,11 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
                     throw new SecurityException("Yalnızca doğrulanmış Firebase Realtime Database HTTPS .json adresleri kullanılabilir");
                 if (token != null && token.length() > 8192)
                     throw new IllegalArgumentException("Firebase kimlik belirteci uzunluk sınırını aşıyor");
+                String bearer = token == null ? "" : token.trim();
+                if (Uri.parse(address).getQueryParameter("auth") != null)
+                    throw new SecurityException("Kimlik belirteci URL sorgusuna yazılamaz; token parametresini kullan");
+                if (bearer.length() > 0 && !firebaseHostBelongsToProject(endpoint.getHost(), firebaseProjectIdFromToken(bearer)))
+                    throw new SecurityException("Firebase tokenı ile veritabanı projesi eşleşmiyor");
                 connection = (HttpURLConnection) endpoint.openConnection();
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(15000);
@@ -348,8 +389,8 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
                 connection.setUseCaches(false);
                 connection.setRequestMethod(method);
                 connection.setRequestProperty("Accept", "application/json");
-                if (token != null && !token.trim().isEmpty())
-                    connection.setRequestProperty("Authorization", "Bearer " + token.trim());
+                if (bearer.length() > 0)
+                    connection.setRequestProperty("Authorization", "Bearer " + bearer);
                 if ("PUT".equals(method)) {
                     if (body == null) throw new IllegalArgumentException("Firebase JSON gövdesi boş");
                     requestBytes = body.getBytes(StandardCharsets.UTF_8);
@@ -363,8 +404,9 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
                 }
                 int code = connection.getResponseCode();
                 InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
-                String response = readAll(stream, MAX_JSON_BYTES);
-                if (stream != null) stream.close();
+                String response;
+                try { response = readAll(stream, MAX_JSON_BYTES); }
+                finally { if (stream != null) stream.close(); }
                 final boolean ok = code >= 200 && code < 300;
                 final String result = response;
                 form.runOnUiThread(() -> FirebaseYedeklemeSonucu(ok, code, result));
@@ -390,11 +432,11 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
                 if (total > maxBytes) throw new java.io.IOException("Yanıt boyut sınırını aşıyor");
                 output.write(buffer, 0, count);
             }
-            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+            byte[] bytes = output.toByteArray();
+            try { return new String(bytes, StandardCharsets.UTF_8); }
+            finally { Arrays.fill(bytes, (byte) 0); }
         } finally {
             Arrays.fill(buffer, (byte) 0);
-            byte[] bytes = output.toByteArray();
-            Arrays.fill(bytes, (byte) 0);
             output.reset();
         }
     }
@@ -433,30 +475,41 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
         }
         Uri uri = data.getData();
         if (save) {
-            String payload = pendingJson;
+            final String payload = pendingJson;
             pendingJson = "";
             jsonSaveRequestCode = 0;
             try {
-                OutputStream out = context.getContentResolver().openOutputStream(uri, "wt");
-                if (out == null) throw new java.io.IOException("JSON hedef dosyası açılamadı");
-                try { out.write(payload.getBytes(StandardCharsets.UTF_8)); out.flush(); } finally { out.close(); }
-                JSONYedegiKaydedildi(uri.toString());
-            } catch (Exception e) {
-                Hata("JSON dosyası kaydedilemedi: " + e.getMessage());
-            }
+                new Thread(() -> {
+                    try {
+                        byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+                        try {
+                            OutputStream out = context.getContentResolver().openOutputStream(uri, "wt");
+                            if (out == null) throw new java.io.IOException("JSON hedef dosyası açılamadı");
+                            try { out.write(bytes); out.flush(); } finally { out.close(); }
+                        } finally { Arrays.fill(bytes, (byte) 0); }
+                        form.runOnUiThread(() -> JSONYedegiKaydedildi(uri.toString()));
+                    } catch (Exception e) {
+                        final String message = e.getMessage() == null ? "Bilinmeyen hata" : e.getMessage();
+                        form.runOnUiThread(() -> Hata("JSON dosyası kaydedilemedi: " + message));
+                    }
+                }, "Haydutlar-JSON-Kaydet").start();
+            } catch (Exception e) { Hata("JSON kaydetme görevi başlatılamadı: " + e.getMessage()); }
         } else {
             jsonOpenRequestCode = 0;
-            InputStream in = null;
             try {
-                in = context.getContentResolver().openInputStream(uri);
-                String json = readAll(in, MAX_JSON_BYTES);
-                new JSONObject(json);
-                JSONYedegiOkundu(json);
-            } catch (Exception e) {
-                Hata("JSON dosyası okunamadı veya geçersiz: " + e.getMessage());
-            } finally {
-                if (in != null) try { in.close(); } catch (Exception ignored) {}
-            }
+                new Thread(() -> {
+                    InputStream in = null;
+                    try {
+                        in = context.getContentResolver().openInputStream(uri);
+                        String json = readAll(in, MAX_JSON_BYTES);
+                        new JSONObject(json);
+                        form.runOnUiThread(() -> JSONYedegiOkundu(json));
+                    } catch (Exception e) {
+                        final String message = e.getMessage() == null ? "Bilinmeyen hata" : e.getMessage();
+                        form.runOnUiThread(() -> Hata("JSON dosyası okunamadı veya geçersiz: " + message));
+                    } finally { if (in != null) try { in.close(); } catch (Exception ignored) {} }
+                }, "Haydutlar-JSON-Oku").start();
+            } catch (Exception e) { Hata("JSON okuma görevi başlatılamadı: " + e.getMessage()); }
         }
     }
 
