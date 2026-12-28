@@ -4023,12 +4023,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONObject manifest=top;
         if("HAYDUTLAR-HCA-PORTABLE-1".equals(fmt)){
           manifest=new JSONObject(top.getString("manifest"));
+          if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format",""))||
+              !top.has("chunks")||top.getJSONArray("chunks").length()!=manifest.getJSONArray("chunks").length())
+            return false;
         }else if("HAYDUTLAR-HCA-LOCK-1".equals(fmt)){
           return false;
         }else if(!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-AUTO-1".equals(fmt)){
           return false;
         }
-        if("HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format",""))){
+        String innerFormat=manifest.optString("format","");
+        if(!"HAYDUTLAR-HCA-DELTA-1".equals(innerFormat)&&!"HAYDUTLAR-AUTO-1".equals(innerFormat))return false;
+        if("HAYDUTLAR-HCA-DELTA-1".equals(innerFormat)){
           JSONArray refs=manifest.getJSONArray("chunks");
           if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",refs.length()))return false;
           for(int i=0;i<refs.length();i++){
@@ -4066,7 +4071,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             packed.length()>4096)return "";
         JSONArray refs=manifest.getJSONArray("chunks");
         int chunkSize=manifest.optInt("chunkSize",0);
-        if(refs.length()!=packed.length()||chunkSize<16384||chunkSize>262144)return "";
+        if(refs.length()!=packed.length()||refs.length()!=manifest.optInt("chunkCount",-1)||
+            chunkSize<16384||chunkSize>262144)return "";
         // Ilk gecis: butun paket parcalarini dogrula; hicbir yerel parcayi yazma.
         long toplamPaketBayt=0;
         for(int i=0;i<packed.length();i++){
@@ -4119,13 +4125,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     File temp=null;try{
       JSONObject manifest=new JSONObject(dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L));
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format")))return false;
+      if(manifest.optInt("version",-1)!=1)return false;
       JSONArray refs=manifest.getJSONArray("chunks"),packed=new JSONArray();File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
-      if(refs.length()>4096)return false;long total=0;
-      for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return false;
+      int chunkSize=manifest.optInt("chunkSize",0);
+      if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return false;
+      long total=0;
+      for(int i=0;i<refs.length();i++){
+        String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return false;
         String encrypted=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
         byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,encrypted),2);
-        if(!sha256Hex(part).equals(hash))return false;total+=part.length;if(total>48L*1024L*1024L)return false;
-        JSONObject item=new JSONObject();item.put("hash",hash);item.put("data",android.util.Base64.encodeToString(part,2));packed.put(item);Arrays.fill(part,(byte)0);
+        try{
+          if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return false;
+          total+=part.length;if(total>48L*1024L*1024L)return false;
+          JSONObject item=new JSONObject();item.put("hash",hash);item.put("data",android.util.Base64.encodeToString(part,2));packed.put(item);
+        }finally{Arrays.fill(part,(byte)0);}
       }
       if(total!=manifest.optLong("totalBytes",-1))return false;
       JSONObject portable=new JSONObject();portable.put("format","HAYDUTLAR-HCA-PORTABLE-1");portable.put("version",1);
