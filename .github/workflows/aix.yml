@@ -88,6 +88,8 @@ jobs:
                   raise SystemExit("Cihaz ve IP konumu tek birlesik olayda sunulmali")
               if "ipapi.co/json/" not in source or "ipwho.is/" in source:
                   raise SystemExit("IP konumu yalnizca kullanicinin onayladigi tek HTTPS saglayicisina gitmeli; ikinci servis sorgusu bulunmamali")
+              for marker in ["android.security.KeyPairGeneratorSpec.Builder(c)","RSA/ECB/PKCS1Padding","yazilimAesSarmaliDosyasi","byteDizisiniAtomikYaz","nm.notify(etiket,numara,b.build())","mesajBildirimEtiketi","setOnlyAlertOnce(true)","DocumentsContract.isTreeUri(target)","DocumentsContract.getTreeDocumentId(target)"]:
+                  if marker not in source: raise SystemExit("Android 5 anahtar sarma, idempotent bildirim veya SAF kurtarma kontrolu eksik: "+marker)
               network_blocks=["GonderilenVeri","AlinanVeri","ToplamVeri","BaglantiTuruGetir","WifiGonderilenVeri","WifiAlinanVeri","MobilGonderilenVeri","MobilAlinanVeri","GunlukGonderilenVeri","GunlukAlinanVeri","GunlukWifiGonderilenVeri","GunlukWifiAlinanVeri","GunlukMobilGonderilenVeri","GunlukMobilAlinanVeri","AylikGonderilenVeri","AylikAlinanVeri","AylikWifiGonderilenVeri","AylikWifiAlinanVeri","AylikMobilGonderilenVeri","AylikMobilAlinanVeri","SonAgOlcumZamani"]
               leftovers_network=[x for x in network_blocks if x in all_methods]
               if leftovers_network: raise SystemExit("Tek ag istatistik bloguna tasinmasi gereken eski metotlar kaldı: "+", ".join(leftovers_network))
