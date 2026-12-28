@@ -656,27 +656,79 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void OrtakDepolamaSonucu(boolean basarili,String mesaj){EventDispatcher.dispatchEvent(this,"OrtakDepolamaSonucu",basarili,mesaj);}
   private void ortakDepolamaSonucuBildir(final boolean ok,final String mesaj){form.runOnUiThread(new Runnable(){public void run(){OrtakDepolamaSonucu(ok,mesaj);}});}
 
-  private boolean gelenMedyaHedefiGuvenli(URL hedef) throws Exception {
-    if(hedef==null || !"https".equalsIgnoreCase(hedef.getProtocol()))return false;
-    if(hedef.getPort()!=-1 && hedef.getPort()!=443)return false;
+  private InetAddress gelenMedyaHedefiAdresi(URL hedef) throws Exception {
+    if(hedef==null||!"https".equalsIgnoreCase(hedef.getProtocol())||
+        (hedef.getPort()!=-1&&hedef.getPort()!=443)||hedef.getUserInfo()!=null)
+      throw new IOException("Yalnizca kimlik bilgisi icermeyen HTTPS/443 hedeflerine izin verilir");
     String host=hedef.getHost();
-    if(host==null || host.length()==0)return false;
+    if(host==null||host.length()==0)throw new IOException("HTTPS hedef ana bilgisayari eksik");
     host=host.toLowerCase(Locale.ROOT);
-    if("localhost".equals(host) || host.endsWith(".localhost") || host.endsWith(".local"))return false;
-    InetAddress[] adresler=InetAddress.getAllByName(host);
-    if(adresler==null || adresler.length==0)return false;
-    for(InetAddress adres:adresler){
-      if(adres.isAnyLocalAddress() || adres.isLoopbackAddress() || adres.isLinkLocalAddress() ||
-         adres.isSiteLocalAddress() || adres.isMulticastAddress())return false;
-      byte[] ham=adres.getAddress();
-      if(ham.length==4){
-        int a=ham[0]&255,b=ham[1]&255;
-        if(a==0 || a==10 || a==127 || (a==100&&b>=64&&b<=127) ||
-           (a==169&&b==254) || (a==172&&b>=16&&b<=31) ||
-           (a==192&&b==168) || (a==198&&(b==18||b==19)))return false;
+    if("localhost".equals(host)||host.endsWith(".localhost")||host.endsWith(".local"))
+      throw new IOException("Yerel ag hedefleri engellendi");
+    InetAddress[] addresses=InetAddress.getAllByName(host);
+    if(addresses==null||addresses.length==0)throw new IOException("HTTPS hedefi DNS ile cozumlenemedi");
+    for(InetAddress address:addresses){
+      if(address.isAnyLocalAddress()||address.isLoopbackAddress()||address.isLinkLocalAddress()||
+          address.isSiteLocalAddress()||address.isMulticastAddress())
+        throw new IOException("Ozel veya yerel ag adresi engellendi");
+      byte[] raw=address.getAddress();
+      if(raw.length==4){
+        int x=raw[0]&255,y=raw[1]&255;
+        if(x==0||x==10||x==127||(x==100&&y>=64&&y<=127)||(x==169&&y==254)||
+            (x==172&&y>=16&&y<=31)||(x==192&&y==168)||(x==198&&(y==18||y==19))||x>=224)
+          throw new IOException("Genel olmayan IPv4 hedefi engellendi");
+      }else if(raw.length==16){
+        int x=raw[0]&255,y=raw[1]&255;
+        boolean ula=(x&0xfe)==0xfc;
+        boolean siteLocal=x==0xfe&&(y&0xc0)==0xc0;
+        boolean mapped=true;for(int i=0;i<10;i++)if(raw[i]!=0)mapped=false;
+        mapped=mapped&&(raw[10]&255)==255&&(raw[11]&255)==255;
+        if(ula||siteLocal||mapped)throw new IOException("Genel olmayan IPv6 hedefi engellendi");
       }
     }
-    return true;
+    return addresses[0];
+  }
+
+  private HttpURLConnection guvenliHttpsBaglantisi(URL hedef,InetAddress sabitAdres)throws Exception{
+    java.net.URLConnection raw=hedef.openConnection(java.net.Proxy.NO_PROXY);
+    if(!(raw instanceof javax.net.ssl.HttpsURLConnection))throw new IOException("HTTPS baglantisi kurulamadı");
+    javax.net.ssl.HttpsURLConnection https=(javax.net.ssl.HttpsURLConnection)raw;
+    https.setSSLSocketFactory(new SabitliHttpsSocketFactory(
+      (javax.net.ssl.SSLSocketFactory)javax.net.ssl.SSLSocketFactory.getDefault(),hedef.getHost(),sabitAdres));
+    return https;
+  }
+
+  private static final class SabitliHttpsSocketFactory extends javax.net.ssl.SSLSocketFactory{
+    private final javax.net.ssl.SSLSocketFactory delegate;
+    private final String hostname;
+    private final InetAddress address;
+    SabitliHttpsSocketFactory(javax.net.ssl.SSLSocketFactory delegate,String hostname,InetAddress address){
+      this.delegate=delegate;this.hostname=hostname;this.address=address;
+    }
+    public String[] getDefaultCipherSuites(){return delegate.getDefaultCipherSuites();}
+    public String[] getSupportedCipherSuites(){return delegate.getSupportedCipherSuites();}
+    private Socket pinned(int port,InetAddress local,int localPort)throws IOException{
+      Socket socket=new Socket();
+      if(local!=null)socket.bind(new InetSocketAddress(local,localPort));
+      socket.connect(new InetSocketAddress(address,port),15000);socket.setSoTimeout(30000);return socket;
+    }
+    private Socket tls(Socket socket,int port,boolean autoClose)throws IOException{
+      javax.net.ssl.SSLSocket ssl=(javax.net.ssl.SSLSocket)delegate.createSocket(socket,hostname,port,autoClose);
+      javax.net.ssl.SSLParameters parameters=ssl.getSSLParameters();
+      parameters.setEndpointIdentificationAlgorithm("HTTPS");
+      ssl.setSSLParameters(parameters);
+      return ssl;
+    }
+    @Override public Socket createSocket()throws IOException{throw new IOException("DNS sabitleme disi soket acilmasi engellendi");}
+    @Override public Socket createSocket(String host,int port)throws IOException{return tls(pinned(port,null,0),port,true);}
+    @Override public Socket createSocket(String host,int port,InetAddress local,int localPort)throws IOException{return tls(pinned(port,local,localPort),port,true);}
+    @Override public Socket createSocket(InetAddress host,int port)throws IOException{return tls(pinned(port,null,0),port,true);}
+    @Override public Socket createSocket(InetAddress host,int port,InetAddress local,int localPort)throws IOException{return tls(pinned(port,local,localPort),port,true);}
+    @Override public Socket createSocket(Socket socket,String host,int port,boolean autoClose)throws IOException{return tls(socket,port,autoClose);}
+  }
+
+  private boolean gelenMedyaHedefiGuvenli(URL hedef){
+    try{gelenMedyaHedefiAdresi(hedef);return true;}catch(Exception e){return false;}
   }
 
   @SimpleFunction(description = "Gelen medya URI veya HTTPS adresini alınan altındaki belirtilen medya klasörüne kaydeder. Mesaj alma akışı bu bloğu çağırmalıdır.")
@@ -693,8 +745,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(kaynak.startsWith("https://")){
           URL hedef=new URL(kaynak);int kod=-1;
           for(int yon=0;yon<=5;yon++){
-            if(!gelenMedyaHedefiGuvenli(hedef))throw new IOException("Güvenli olmayan HTTPS hedefi veya özel ağ adresi engellendi");
-            conn=(HttpURLConnection)hedef.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(30000);
+            InetAddress sabitAdres=gelenMedyaHedefiAdresi(hedef);
+            conn=guvenliHttpsBaglantisi(hedef,sabitAdres);conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(30000);
             kod=conn.getResponseCode();
             if(kod>=300&&kod<400){String location=conn.getHeaderField("Location");conn.disconnect();conn=null;if(location==null)throw new IOException("Yonlendirme adresi eksik");hedef=new URL(hedef,location);continue;}
             if(kod<200||kod>=300)throw new IOException("Indirme HTTP kodu: "+kod);
@@ -1587,9 +1639,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         URL hedef = new URL(adres);
         int code = -1;
         for (int yonlendirme = 0; yonlendirme <= 5; yonlendirme++) {
-          if (!gelenMedyaHedefiGuvenli(hedef))
-            throw new IOException("Güvenli olmayan HTTPS hedefi veya özel ağ adresi engellendi");
-          c = (HttpURLConnection)hedef.openConnection();
+          InetAddress sabitAdres=gelenMedyaHedefiAdresi(hedef);
+          c = guvenliHttpsBaglantisi(hedef,sabitAdres);
           c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(false);
           c.setRequestProperty("User-Agent", "HaydutlarChat-Android");
           code = c.getResponseCode();
