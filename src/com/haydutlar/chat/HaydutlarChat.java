@@ -614,7 +614,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     b.setSmallIcon(ikon).setContentTitle(baslik == null ? "" : baslik)
         .setContentText(icerik == null ? "" : icerik)
         .setStyle(new Notification.BigTextStyle().bigText(icerik == null ? "" : icerik))
-        .setAutoCancel(true);
+        .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE);
+    Notification.Builder publicBuilder=Build.VERSION.SDK_INT>=26
+        ?new Notification.Builder(context,"haydutlar_mesaj"):new Notification.Builder(context);
+    b.setPublicVersion(publicBuilder.setSmallIcon(ikon).setContentTitle("Haydutlar Sohbet")
+        .setContentText("Yeni mesaj").build());
     if (ac != null) b.setContentIntent(PendingIntent.getActivity(context, numara, ac, bayrak));
     yonetici.notify(numara, b.build());
   }
@@ -1797,7 +1801,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         (item.snapshot==null?"silme islemi":item.snapshot.getAbsolutePath()),kayitHatasi);
     }
   }
-  @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
+  @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Yeni snapshot ve yan kayıtlar Android bulut yedeğine alınmayan uygulama özel alanında tutulur; eski kayıtlar da okunur.")
   public String HcbKurtarmaKayitlariniGetir(){
     JSONArray merged=new JSONArray();
     try{
@@ -2444,7 +2448,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String icerikGuvenli = icerik == null ? "" : icerik;
     b.setSmallIcon(ikon).setContentTitle(baslikGuvenli)
       .setContentText(icerikGuvenli).setStyle(new Notification.BigTextStyle().bigText(icerikGuvenli))
-      .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true).setOnlyAlertOnce(true);
+      .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true).setOnlyAlertOnce(true)
+      .setVisibility(Notification.VISIBILITY_PRIVATE);
+    Notification.Builder publicBuilder=Build.VERSION.SDK_INT>=26
+      ?new Notification.Builder(context,etkinKanal):new Notification.Builder(context);
+    b.setPublicVersion(publicBuilder.setSmallIcon(ikon).setContentTitle("Haydutlar Sohbet")
+      .setContentText("Yeni bildirim").build());
     if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
     try { if(etiket==null)nm.notify(numara,b.build());else nm.notify(etiket,numara,b.build()); return true; }
     catch (Exception e) { android.util.Log.e("HaydutlarChat","Bildirim gosterilemedi",e); return false; }
@@ -4953,7 +4962,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return hca2TasinabilirPaketOlustur(manifestYolu,hedefYolu,parola);
   }
 
-  @SimpleFunction(description="Artımlı HCA manifestini ve bütün parçalarını parola korumalı tek taşınabilir dosyaya paketler. Manifest dosya yolu veya içerik URI, hedef ise dosya yolu ya da önceden seçilmiş içerik URI olabilir.")
+  @SimpleFunction(description="Artımlı HCA manifestini HCA3 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile parola korumalı tek dosyaya paketler. Eski HCA2 paketleri açılmaya devam eder.")
   public void OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(String manifestYolu,String hedefYolu,String parola) {
     boolean sonuc = OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(manifestYolu, hedefYolu, parola);
     IslemSonucu("OtomatikYedeklemeTasinabilirArtimliPaketiOlustur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
@@ -4995,7 +5004,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(salt!=null)Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);}
   }
 
-  @SimpleFunction(description="HCA yedeğini AES-GCM ile parola korumalı kilitli dosyaya dönüştürür. Kaynak dosya yolu/içerik URI, hedef dosya yolu/önceden seçilmiş içerik URI olabilir; parola en az 12 karakter olmalıdır.")
+  @SimpleFunction(description="HCA yedeğini HAYDUTLAR-HCA-LOCK-2 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile kilitler. Eski LOCK-1 yedekleri de açılabilir; parola en az 12 karakter olmalıdır.")
   public void OtomatikYedeklemeParolaylaKilitle(String kaynakYolu,String hedefYolu,String parola) {
     boolean sonuc = OtomatikYedeklemeParolaylaKilitleSonuc(kaynakYolu, hedefYolu, parola);
     IslemSonucu("OtomatikYedeklemeParolaylaKilitle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
@@ -5035,7 +5044,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(compressed!=null)Arrays.fill(compressed,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
 
-  @SimpleFunction(description="Parola kilitli HCA paketini dosya yolu veya içerik URI üzerinden açar, türünü doğrular ve dosya yolu ya da önceden seçilmiş içerik URI hedefine yazar.")
+  @SimpleFunction(description="HCA3/LOCK-2 ve geriye dönük HCA2/LOCK-1 parola korumalı paketlerini doğrulayarak açar.")
   public void OtomatikYedeklemeKilidiniAc(String kilitliYol,String parola,String hedefYol) {
     boolean sonuc = OtomatikYedeklemeKilidiniAcSonuc(kilitliYol, parola, hedefYol);
     IslemSonucu("OtomatikYedeklemeKilidiniAc", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
