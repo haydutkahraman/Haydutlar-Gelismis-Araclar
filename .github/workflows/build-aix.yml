@@ -34,8 +34,10 @@ jobs:
                   raise SystemExit("Bozuk AIX girdisi")
               if "com.haydutlar.chat/components.json" not in z.namelist():
                   raise SystemExit("AIX bileşen metadata dosyası eksik")
-              if not any(name.endswith("extension.png") for name in z.namelist()):
-                  raise SystemExit("AIX uzantı simgesi eksik")
+              import json
+              info = json.loads(z.read("com.haydutlar.chat/files/component_build_infos.json"))
+              if "images/extension.png" not in info.get("assets", []):
+                  raise SystemExit("AIX component_build_infos.json içinde images/extension.png asset kaydı yok")
           PY
       - name: AIX dosyasini yukle
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
