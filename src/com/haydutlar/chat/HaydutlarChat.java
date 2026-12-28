@@ -4383,6 +4383,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
   private String OtomatikYedeklemeArtimliYedegiGeriKurDahili(String manifestYolu){
+    if(hca2DosyaMagicMi(manifestYolu,HCA2_PLAIN_MAGIC))return hca2AcikArtimliYedegiGeriKur(manifestYolu);
     ByteArrayOutputStream all=new ByteArrayOutputStream();try{
       JSONObject m=new JSONObject(dosyaYolundanMetinOku(context,manifestYolu,90L*1024L*1024L));
       if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
@@ -4454,35 +4455,205 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
   }
 
-  private boolean OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(String manifestYolu,String hedefYolu,String parola){
-    File temp=null;try{
-      JSONObject manifest=new JSONObject(dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L));
-      if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format")))return false;
-      if(manifest.optInt("version",-1)!=1)return false;
-      JSONArray refs=manifest.getJSONArray("chunks"),packed=new JSONArray();File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+
+  // HCA2: buyuk tasinabilir yedekler icin JSON/Base64 byte[] paketi yerine
+  // GZIP + AES-GCM akisli ikili zarf. Eski PORTABLE-1/LOCK-1 bicimleri okunmaya devam eder.
+  private static final String HCA2_LOCK_MAGIC="HCA2LOCK";
+  private static final String HCA2_PLAIN_MAGIC="HCAP2RAW";
+  private static final String HCA2_AAD="HAYDUTLAR-HCA-PORTABLE-2";
+  private boolean hca2DosyaMagicMi(String yol,String magic){
+    InputStream in=null;
+    try{
+      in=dosyaYolundanAkisAc(context,yol);
+      byte[] b=new byte[8];int pos=0,n;
+      while(pos<b.length&&(n=in.read(b,pos,b.length-pos))!=-1)pos+=n;
+      return pos==8&&magic.equals(new String(b,"US-ASCII"));
+    }catch(Exception e){return false;}finally{if(in!=null)try{in.close();}catch(Exception ignored){}}
+  }
+  private boolean hca2TasinabilirPaketOlustur(String manifestYolu,String hedefYolu,String parola){
+    File temp=null;byte[] salt=new byte[16],iv=new byte[12],key=null,manifestBytes=null;
+    DataOutputStream data=null;DataOutputStream header=null;
+    try{
+      if(parola==null||parola.length()<12||parola.length()>256)return false;
+      String manifestText=dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L);
+      JSONObject manifest=new JSONObject(manifestText);
+      if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return false;
+      JSONArray refs=manifest.getJSONArray("chunks");
       int chunkSize=manifest.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return false;
-      long total=0;MessageDigest paketOzeti=MessageDigest.getInstance("SHA-256");
+      manifestBytes=manifest.toString().getBytes("UTF-8");
+      if(manifestBytes.length>4*1024*1024)return false;
+      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      rastgele.nextBytes(salt);rastgele.nextBytes(iv);key=parolaKdfSha256(parola,salt,210000,256);
+      Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+      cipher.updateAAD(HCA2_AAD.getBytes("UTF-8"));
+      temp=File.createTempFile("hca2_portable_"," .hca".trim(),context.getCacheDir());
+      header=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(temp)));
+      header.write(HCA2_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
+      CipherOutputStream encrypted=new CipherOutputStream(header,cipher);
+      GZIPOutputStream gzip=new GZIPOutputStream(encrypted);
+      data=new DataOutputStream(gzip);
+      data.write(HCA2_PLAIN_MAGIC.getBytes("US-ASCII"));
+      data.writeInt(manifestBytes.length);data.write(manifestBytes);data.writeInt(refs.length());
+      MessageDigest digest=MessageDigest.getInstance("SHA-256");long total=0L;
       for(int i=0;i<refs.length();i++){
-        String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return false;
-        String encrypted=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
-        byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,encrypted),2);
+        String hash=refs.getString(i);
+        if(!hash.matches("[A-F0-9]{64}"))throw new IOException("HCA manifest parca ozeti gecersiz");
+        String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        String encoded=aesCoz(AUTO_BACKUP_ALIAS,enc);
+        byte[] part=android.util.Base64.decode(encoded,2);
         try{
-          if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return false;
-          paketOzeti.update(part);
-          total+=part.length;if(total>48L*1024L*1024L)return false;
-          JSONObject item=new JSONObject();item.put("hash",hash);item.put("data",android.util.Base64.encodeToString(part,2));packed.put(item);
-        }finally{Arrays.fill(part,(byte)0);}
+          if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))
+            throw new IOException("HCA parcasi butunluk kontrolunden gecemedi: "+hash);
+          total+=part.length;if(total>48L*1024L*1024L)throw new IOException("Tasinabilir HCA ham veri siniri 48 MB");
+          digest.update(part);
+          data.write(hash.getBytes("US-ASCII"));data.writeInt(part.length);data.write(part);
+        }finally{Arrays.fill(part,(byte)0);encoded=null;enc=null;}
       }
-      if(total!=manifest.optLong("totalBytes",-1))return false;
-      String beklenenOzeti=manifest.optString("contentHash","");
-      if(beklenenOzeti.length()>0&&!beklenenOzeti.equals(hexDizisi(paketOzeti.digest())))return false;
-      JSONObject portable=new JSONObject();portable.put("format","HAYDUTLAR-HCA-PORTABLE-1");portable.put("version",1);
-      portable.put("manifest",manifest.toString());portable.put("chunks",packed);
-      temp=new File(context.getCacheDir(),"portable_"+System.currentTimeMillis()+".hca");
-      FileOutputStream out=new FileOutputStream(temp);try{out.write(portable.toString().getBytes("UTF-8"));out.getFD().sync();}finally{out.close();}
-      return OtomatikYedeklemeParolaylaKilitleSonuc(temp.getAbsolutePath(),hedefYolu,parola);
-    }catch(Exception e){return false;}finally{if(temp!=null)temp.delete();}
+      if(total!=manifest.optLong("totalBytes",-1))throw new IOException("HCA toplam veri boyutu manifest ile uyusmuyor");
+      String expected=manifest.optString("contentHash","");
+      if(expected.length()>0&&!expected.equals(hexDizisi(digest.digest())))
+        throw new IOException("HCA toplam SHA-256 dogrulamasi basarisiz");
+      data.close();data=null;header=null;
+      dosyaYolundanYolaKopyala(context,temp.getAbsolutePath(),hedefYolu,64L*1024L*1024L);
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Akisli HCA2 paketleme basarisiz",e);return false;}
+    finally{
+      if(data!=null)try{data.close();}catch(Exception ignored){}
+      else if(header!=null)try{header.close();}catch(Exception ignored){}
+      Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
+      if(key!=null)Arrays.fill(key,(byte)0);
+      if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);
+      if(temp!=null&&temp.exists())temp.delete();
+    }
+  }
+  private boolean hca2KilitliPaketiAc(String kilitliYol,String hedefYol,String parola){
+    File temp=null;InputStream raw=null;DataInputStream data=null;DataOutputStream out=null;
+    byte[] salt=new byte[16],iv=new byte[12],key=null,manifestBytes=null;
+    try{
+      if(parola==null||parola.length()<12||parola.length()>256)return false;
+      raw=dosyaYolundanAkisAc(context,kilitliYol);
+      DataInputStream header=new DataInputStream(new BufferedInputStream(raw));
+      byte[] magic=new byte[8];header.readFully(magic);
+      if(!HCA2_LOCK_MAGIC.equals(new String(magic,"US-ASCII")))return false;
+      header.readFully(salt);header.readFully(iv);
+      key=parolaKdfSha256(parola,salt,210000,256);
+      Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+      cipher.updateAAD(HCA2_AAD.getBytes("UTF-8"));
+      CipherInputStream decrypted=new CipherInputStream(header,cipher);
+      GZIPInputStream gzip=new GZIPInputStream(decrypted);
+      data=new DataInputStream(gzip);
+      byte[] plainMagic=new byte[8];data.readFully(plainMagic);
+      if(!HCA2_PLAIN_MAGIC.equals(new String(plainMagic,"US-ASCII")))throw new IOException("HCA2 icerik basligi gecersiz");
+      int manifestLen=data.readInt();
+      if(manifestLen<2||manifestLen>4*1024*1024)throw new IOException("HCA2 manifest boyutu gecersiz");
+      manifestBytes=new byte[manifestLen];data.readFully(manifestBytes);
+      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));
+      if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)
+        throw new IOException("HCA2 manifest bicimi desteklenmiyor");
+      JSONArray refs=manifest.getJSONArray("chunks");int chunkSize=manifest.optInt("chunkSize",0);
+      int count=data.readInt();
+      if(count>4096||count<0||count!=refs.length()||count!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)
+        throw new IOException("HCA2 parca sayisi veya boyutu gecersiz");
+      temp=File.createTempFile("hca2_unlocked_"," .hca".trim(),context.getCacheDir());
+      out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(temp)));
+      out.write(HCA2_PLAIN_MAGIC.getBytes("US-ASCII"));out.writeInt(manifestLen);out.write(manifestBytes);out.writeInt(count);
+      MessageDigest digest=MessageDigest.getInstance("SHA-256");long total=0L;
+      for(int i=0;i<count;i++){
+        byte[] hashBytes=new byte[64];data.readFully(hashBytes);
+        String hash=new String(hashBytes,"US-ASCII");
+        if(!hash.matches("[A-F0-9]{64}")||!hash.equals(refs.getString(i)))
+          throw new IOException("HCA2 parca sirasi veya ozeti manifest ile uyusmuyor");
+        int len=data.readInt();
+        if(len<=0||len>chunkSize)throw new IOException("HCA2 parca boyutu gecersiz");
+        byte[] part=new byte[len];
+        try{
+          data.readFully(part);
+          if(!sha256Hex(part).equals(hash))throw new IOException("HCA2 parca SHA-256 dogrulamasi basarisiz");
+          total+=len;if(total>48L*1024L*1024L)throw new IOException("HCA2 toplam veri siniri asildi");
+          digest.update(part);out.write(hashBytes);out.writeInt(len);out.write(part);
+        }finally{Arrays.fill(part,(byte)0);Arrays.fill(hashBytes,(byte)0);}
+      }
+      if(data.read()!=-1)throw new IOException("HCA2 paketinde beklenmeyen ek veri var");
+      data.close();data=null;
+      if(total!=manifest.optLong("totalBytes",-1))throw new IOException("HCA2 toplam veri boyutu dogrulanamadi");
+      String expected=manifest.optString("contentHash","");
+      if(expected.length()>0&&!expected.equals(hexDizisi(digest.digest())))throw new IOException("HCA2 toplam SHA-256 dogrulamasi basarisiz");
+      out.flush();out.close();out=null;
+      dosyaYolundanYolaKopyala(context,temp.getAbsolutePath(),hedefYol,64L*1024L*1024L);
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 paket kilidi acilamadi",e);return false;}
+    finally{
+      if(data!=null)try{data.close();}catch(Exception ignored){}
+      else if(raw!=null)try{raw.close();}catch(Exception ignored){}
+      if(out!=null)try{out.close();}catch(Exception ignored){}
+      Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
+      if(key!=null)Arrays.fill(key,(byte)0);
+      if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);
+      if(temp!=null&&temp.exists())temp.delete();
+    }
+  }
+  private String hca2AcikArtimliYedegiGeriKur(String yol){
+    File stageRoot=null;DataInputStream in=null;byte[] manifestBytes=null;
+    try{
+      in=new DataInputStream(new BufferedInputStream(dosyaYolundanAkisAc(context,yol)));
+      byte[] magic=new byte[8];in.readFully(magic);
+      if(!HCA2_PLAIN_MAGIC.equals(new String(magic,"US-ASCII")))return "";
+      int manifestLen=in.readInt();
+      if(manifestLen<2||manifestLen>4*1024*1024)return "";
+      manifestBytes=new byte[manifestLen];in.readFully(manifestBytes);
+      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));
+      if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return "";
+      JSONArray refs=manifest.getJSONArray("chunks");int chunkSize=manifest.optInt("chunkSize",0);
+      int count=in.readInt();
+      if(count<0||count>4096||count!=refs.length()||count!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return "";
+      stageRoot=File.createTempFile("hca2_stage_","",context.getCacheDir());
+      if(!stageRoot.delete()||!stageRoot.mkdirs())throw new IOException("HCA2 gecici klasoru olusturulamadi");
+      MessageDigest digest=MessageDigest.getInstance("SHA-256");long total=0L;
+      java.util.HashSet<String> seen=new java.util.HashSet<String>();
+      for(int i=0;i<count;i++){
+        byte[] hashBytes=new byte[64];in.readFully(hashBytes);
+        String hash=new String(hashBytes,"US-ASCII");
+        if(!hash.matches("[A-F0-9]{64}")||!hash.equals(refs.getString(i)))throw new IOException("HCA2 parca sirasi bozuk");
+        int len=in.readInt();if(len<=0||len>chunkSize)throw new IOException("HCA2 parca boyutu gecersiz");
+        byte[] part=new byte[len];
+        try{
+          in.readFully(part);
+          if(!sha256Hex(part).equals(hash))throw new IOException("HCA2 parca ozeti dogrulanamadi");
+          total+=len;if(total>48L*1024L*1024L)throw new IOException("HCA2 toplam veri siniri asildi");
+          digest.update(part);
+          if(seen.add(hash)){
+            String encrypted=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
+            dosyayiAtomikYaz(new File(stageRoot,hash+".chunk"),encrypted.getBytes("UTF-8"));
+          }
+        }finally{Arrays.fill(part,(byte)0);Arrays.fill(hashBytes,(byte)0);}
+      }
+      if(in.read()!=-1)throw new IOException("HCA2 acik pakette beklenmeyen ek veri var");
+      in.close();in=null;
+      if(total!=manifest.optLong("totalBytes",-1))throw new IOException("HCA2 toplam boyut manifest ile uyusmuyor");
+      String expected=manifest.optString("contentHash","");
+      if(expected.length()>0&&!expected.equals(hexDizisi(digest.digest())))throw new IOException("HCA2 toplam SHA-256 dogrulamasi basarisiz");
+      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
+      File[] staged=stageRoot.listFiles();if(staged==null||staged.length!=seen.size())throw new IOException("HCA2 gecici parcalar eksik");
+      for(File file:staged)dosyayiAtomikKopyala(file,new File(root,file.getName()),1024L*1024L);
+      File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");
+      if(!backups.exists()&&!backups.mkdirs())throw new IOException("HCA manifest klasoru olusturulamadi");
+      File mf=File.createTempFile("hca2_import_"," .hca".trim(),backups);
+      dosyayiAtomikYaz(mf,manifestBytes);
+      return OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 artimli geri yukleme basarisiz",e);return "";}
+    finally{
+      if(in!=null)try{in.close();}catch(Exception ignored){}
+      if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);
+      if(stageRoot!=null&&stageRoot.exists()){File[] files=stageRoot.listFiles();if(files!=null)for(File file:files)file.delete();stageRoot.delete();}
+    }
+  }
+
+  private boolean OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(String manifestYolu,String hedefYolu,String parola){
+    return hca2TasinabilirPaketOlustur(manifestYolu,hedefYolu,parola);
   }
 
   @SimpleFunction(description="Artımlı HCA manifestini ve bütün parçalarını parola korumalı tek taşınabilir dosyaya paketler. Manifest dosya yolu veya içerik URI, hedef ise dosya yolu ya da önceden seçilmiş içerik URI olabilir.")
@@ -4525,6 +4696,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeParolaylaKilitle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
   private boolean OtomatikYedeklemeKilidiniAcSonuc(String kilitliYol,String parola,String hedefYol){
+    if(hca2DosyaMagicMi(kilitliYol,HCA2_LOCK_MAGIC))return hca2KilitliPaketiAc(kilitliYol,hedefYol,parola);
     byte[] plain=null,key=null,compressed=null,encrypted=null;
     try{
       if(parola==null||parola.length()<12||parola.length()>256)return false;
