@@ -2248,7 +2248,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try {
       URL ilkAdres = new URL(adres);
-      if (!"https".equalsIgnoreCase(ilkAdres.getProtocol()) || ilkAdres.getHost().length() == 0) {
+      if (!"https".equalsIgnoreCase(ilkAdres.getProtocol()) || ilkAdres.getHost().length() == 0 || ilkAdres.getUserInfo()!=null) {
         IndirmeDurumu(false, "Yalnizca gecerli HTTPS adresleri kabul edilir; HTTP baglantilari engellendi", ""); return;
       }
     } catch (Exception gecersizAdres) {
@@ -2264,6 +2264,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return;
     }
     if(!indirmeDevamEdiyor.compareAndSet(false,true)){IndirmeDurumu(false,"Baska bir indirme islemi devam ediyor","");return;}
+    try {
     new Thread(new Runnable(){ public void run(){
       HttpURLConnection c = null;
       File tmp = null;
@@ -2299,6 +2300,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             .replace('*', '_').replace('?', '_').replace('"', '_')
             .replace('<', '_').replace('>', '_').replace('|', '_').trim();
         if (ad.length() == 0 || ".".equals(ad) || "..".equals(ad)) ad = "indirilen_dosya";
+        if(ad.length()>180)ad=ad.substring(0,180);
         tmp = File.createTempFile("haydut_indir_", ".tmp", context.getCacheDir());
         InputStream in = c.getInputStream();
         OutputStream out = new FileOutputStream(tmp);
@@ -2333,6 +2335,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (c != null) c.disconnect();
       }
     }}).start();
+    } catch(Exception baslatma) {
+      indirmeDevamEdiyor.set(false);
+      IndirmeDurumu(false,"Indirme gorevi baslatilamadi: "+baslatma.getMessage(),"");
+    }
   }
   @SimpleEvent(description = "Dosya indirme ve otomatik klasöre kaydetme sonucunu bildirir.")
   public void IndirmeDurumu(boolean basarili,String mesaj,String dosyaAdi){EventDispatcher.dispatchEvent(this,"IndirmeDurumu",basarili,mesaj,dosyaAdi);}
