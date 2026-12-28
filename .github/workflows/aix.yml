@@ -22,29 +22,22 @@ jobs:
         run: python3 scripts/security_audit.py
       - name: AIX derle
         run: rush build
-      - name: Eski manifest kalintilarini temizle
+      - name: AIX paket bütünlüğünü doğrula
         run: |
           python3 - <<'PY'
-          import json, pathlib, tempfile, zipfile, os
-          files=list(pathlib.Path("out").glob("*.aix"))
-          if len(files)!=1: raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
-          aix=files[0]
-          with zipfile.ZipFile(aix,"r") as zin:
-              entries={name:zin.read(name) for name in zin.namelist()}
-          key="com.haydutlar.chat/files/component_build_infos.json"
-          if key not in entries: raise SystemExit("AIX build bilgisi bulunamadi")
-          infos=json.loads(entries[key].decode("utf-8"))
-          for info in infos:
-              info["activities"]=[x for x in info.get("activities",[]) if "HaydutlarChat$ArkaPlanGorevServisi" not in x and "HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi" not in x]
-              info["permissions"]=[x for x in info.get("permissions",[]) if x not in {"android.permission.WAKE_LOCK","android.permission.FOREGROUND_SERVICE_DATA_SYNC"}]
-              if "android.permission.WRITE_EXTERNAL_STORAGE" not in info["permissions"]:
-                  info["permissions"].append("android.permission.WRITE_EXTERNAL_STORAGE")
-          entries[key]=json.dumps(infos,ensure_ascii=False,separators=(",",":")).encode("utf-8")
-          tmp=aix.with_suffix(".clean.aix")
-          with zipfile.ZipFile(tmp,"w",compression=zipfile.ZIP_DEFLATED) as zout:
-              for name,data in entries.items(): zout.writestr(name,data)
-          os.replace(tmp,aix)
-          print("Eski servis/alici tanimlari ve kullanilmayan izinler temizlendi.")
+          import pathlib, zipfile
+          files = list(pathlib.Path("out").glob("*.aix"))
+          if len(files) != 1:
+              raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
+          with zipfile.ZipFile(files[0]) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit("Bozuk AIX girdisi: " + bad)
+              if "com.haydutlar.chat/components.json" not in z.namelist():
+                  raise SystemExit("AIX bileşen metadata dosyası eksik")
+              if not any(name.endswith("extension.png") for name in z.namelist()):
+                  raise SystemExit("AIX paketinde uzantı simgesi bulunamadı")
+          print("AIX ZIP yapısı ve simge girdisi doğrulandı.")
           PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
@@ -73,7 +66,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=123: raise SystemExit(f"Kaynakta 123 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 123 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -132,12 +125,13 @@ jobs:
               if "MesajTurunuDosyaUzantisindanBelirle" in source:
                   raise SystemExit("Eski mesaj uzantisi siniflandirici kaldirilmadi")
               if "public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi)" not in source: raise SystemExit("ResimBilgisi saat metni cikisina donusturulmedi")
-              required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla","HavaEfektiHTMLGetir"]
+              required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
               for marker in ["private class HavaKaplamaView extends View","@Override protected void onDraw(Canvas c)","boolean gece="]:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
+              if "HavaEfektiHTMLGetir" in all_methods: raise SystemExit("HTML/WebViewer hava blogu AIX'te kaldi")
               required_folder_blocks=["HaydutlarKlasorKonumunuGetir","YedeklemeKlasorunuSec"]
               missing_folder=set(required_folder_blocks)-all_methods
               if missing_folder: raise SystemExit("Haydutlar Chat ortak klasor sistemi eksik: "+", ".join(sorted(missing_folder)))
