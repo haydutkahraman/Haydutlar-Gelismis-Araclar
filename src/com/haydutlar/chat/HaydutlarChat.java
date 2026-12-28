@@ -1683,6 +1683,157 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     haydutlarIcerikDosyaYaz(context,hedef,veri,MAKS_YEDEK_KAYIT_BAYT);
   }
 
+
+  // HCB coklu dosya geri yukleme islemi: once tum girdiler hazirlanir ve mevcut hedefler
+  // snapshot olarak korunur; herhangi bir commit basarisiz olursa onceki hedefler ters sirada geri alinir.
+  private static final class HcbGeriYuklemeDosyasi {
+    String arsivYolu;
+    File staged;
+    File yerelHedef;
+    Uri ortakKlasor;
+    Uri ortakHedef;
+    String dosyaAdi;
+    String mime;
+    File snapshot;
+    boolean hedefVardi;
+    boolean denendi;
+    boolean yeniOrtakDosya;
+  }
+  private Uri hcbOrtakDosyaBul(Uri tree,Uri parent,String ad)throws Exception{
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getDocumentId(parent));
+    Cursor cur=null;
+    try{
+      cur=context.getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
+      if(cur==null)throw new IOException("Ortak yedek hedef klasoru listelenemedi");
+      while(cur.moveToNext()){
+        if(ad.equals(cur.getString(1))&&!DocumentsContract.Document.MIME_TYPE_DIR.equals(cur.getString(2)))
+          return DocumentsContract.buildDocumentUriUsingTree(tree,cur.getString(0));
+      }
+      return null;
+    }finally{if(cur!=null)cur.close();}
+  }
+  private HcbGeriYuklemeDosyasi hcbGeriYuklemeHedefiniHazirla(String ad,File staged)throws Exception{
+    zipArsivYolunuDogrula(ad);
+    if(ad==null||!ad.startsWith("Haydutlar Chat/"))return null;
+    String relative=ad.substring("Haydutlar Chat/".length());
+    if(relative.length()==0||relative.endsWith("/"))return null;
+    String[] parts=relative.split("/");
+    HcbGeriYuklemeDosyasi item=new HcbGeriYuklemeDosyasi();
+    item.arsivYolu=ad;item.staged=staged;
+    if(relative.startsWith("Uygulama Dosyalari/")){
+      String local=relative.substring("Uygulama Dosyalari/".length());
+      if(local.length()==0)return null;
+      File base=context.getExternalFilesDir(null);if(base==null)base=context.getFilesDir();
+      File root=new File(base,"Haydutlar Chat");
+      File target=new File(root,local);
+      String rootPath=root.getCanonicalPath(),targetPath=target.getCanonicalPath();
+      if(!targetPath.startsWith(rootPath+File.separator))throw new SecurityException("HCB yerel hedefi kok klasor disina cikiyor");
+      item.yerelHedef=target;
+      item.hedefVardi=target.exists();
+      if(item.hedefVardi&&!target.isFile())throw new IOException("Geri yukleme hedefi normal dosya degil: "+ad);
+      return item;
+    }
+    Uri tree=haydutlarKokUri(context);
+    if(tree==null)throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
+    String[] dirs=Arrays.copyOf(parts,parts.length-1);
+    item.ortakKlasor=haydutlarAltKlasoru(context,dirs);
+    item.dosyaAdi=parts[parts.length-1];
+    String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(item.dosyaAdi);
+    String mime=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
+    item.mime=mime==null?"application/octet-stream":mime;
+    item.ortakHedef=hcbOrtakDosyaBul(tree,item.ortakKlasor,item.dosyaAdi);
+    item.hedefVardi=item.ortakHedef!=null;
+    return item;
+  }
+  private long hcbSnapshotHedefiniAl(HcbGeriYuklemeDosyasi item,long kalan)throws Exception{
+    if(!item.hedefVardi)return 0L;
+    item.snapshot=File.createTempFile("hcb_rollback_"," .tmp".trim(),context.getCacheDir());
+    InputStream in=null;FileOutputStream out=null;long n=0;
+    try{
+      if(item.yerelHedef!=null){
+        if(item.yerelHedef.length()>kalan)throw new IOException("HCB geri alma kopyalari toplam 128 MB sinirini asiyor");
+        in=new FileInputStream(item.yerelHedef);
+      }else{
+        Cursor meta=null;
+        try{
+          meta=context.getContentResolver().query(item.ortakHedef,null,null,null,null);
+          if(meta==null||!meta.moveToFirst())throw new IOException("Mevcut ortak hedef bilgisi okunamadi; HCB geri yukleme iptal edildi");
+          int ix=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+          if(ix<0)ix=meta.getColumnIndex(OpenableColumns.SIZE);
+          long size=(ix<0||meta.isNull(ix))?-1L:meta.getLong(ix);
+          if(size>kalan)throw new IOException("HCB geri alma kopyalari toplam 128 MB sinirini asiyor");
+        }finally{if(meta!=null)meta.close();}
+        in=context.getContentResolver().openInputStream(item.ortakHedef);
+        if(in==null)throw new IOException("Mevcut ortak dosya geri alma icin okunamadi");
+      }
+      out=new FileOutputStream(item.snapshot);
+      n=kopyalaSinirli(in,out,kalan);
+      out.flush();out.getFD().sync();
+      return n;
+    }finally{if(in!=null)in.close();if(out!=null)out.close();}
+  }
+  private void hcbGeriYuklemeCommit(HcbGeriYuklemeDosyasi item)throws Exception{
+    item.denendi=true;
+    if(item.yerelHedef!=null){
+      dosyayiAtomikKopyala(item.staged,item.yerelHedef,MAKS_YEDEK_KAYIT_BAYT);
+      return;
+    }
+    if(item.ortakHedef==null){
+      item.ortakHedef=DocumentsContract.createDocument(context.getContentResolver(),item.ortakKlasor,item.mime,item.dosyaAdi);
+      if(item.ortakHedef==null)throw new IOException("Ortak geri yukleme dosyasi olusturulamadi: "+item.dosyaAdi);
+      item.yeniOrtakDosya=true;
+    }
+    haydutlarIcerikDosyaYaz(context,item.ortakHedef,item.staged,MAKS_YEDEK_KAYIT_BAYT);
+  }
+  private void hcbGeriYuklemeGeriAl(HcbGeriYuklemeDosyasi item)throws Exception{
+    if(!item.denendi)return;
+    if(item.yerelHedef!=null){
+      if(item.hedefVardi){
+        if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("Yerel geri alma kopyasi bulunamadi: "+item.arsivYolu);
+        dosyayiAtomikKopyala(item.snapshot,item.yerelHedef,MAKS_YEDEK_GIRIS_BAYT);
+      }else if(item.yerelHedef.exists()&&!item.yerelHedef.delete()){
+        throw new IOException("Yeni yerel dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
+      }
+      return;
+    }
+    if(item.ortakHedef==null)return;
+    if(item.hedefVardi){
+      if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("Ortak geri alma kopyasi bulunamadi: "+item.arsivYolu);
+      haydutlarIcerikDosyaYaz(context,item.ortakHedef,item.snapshot,MAKS_YEDEK_GIRIS_BAYT);
+    }else{
+      if(context.getContentResolver().delete(item.ortakHedef,null,null)<=0)
+        throw new IOException("Yeni ortak dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
+    }
+  }
+  private void hcbArsivDosyalariniUygula(ArrayList<HcbGeriYuklemeDosyasi> items)throws Exception{
+    long snapshotToplam=0L;
+    try{
+      for(HcbGeriYuklemeDosyasi item:items){
+        long n=hcbSnapshotHedefiniAl(item,MAKS_YEDEK_TOPLAM_ACILMIS_BAYT-snapshotToplam);
+        snapshotToplam+=n;
+        if(snapshotToplam>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
+          throw new IOException("HCB geri alma kopyalari toplam 128 MB sinirini asiyor");
+      }
+      try{
+        for(HcbGeriYuklemeDosyasi item:items)hcbGeriYuklemeCommit(item);
+      }catch(Exception commitHatasi){
+        for(int i=items.size()-1;i>=0;i--){
+          HcbGeriYuklemeDosyasi item=items.get(i);
+          if(!item.denendi)continue;
+          try{hcbGeriYuklemeGeriAl(item);}
+          catch(Exception geriAlmaHatasi){commitHatasi.addSuppressed(geriAlmaHatasi);}
+        }
+        throw commitHatasi;
+      }
+    }finally{
+      for(HcbGeriYuklemeDosyasi item:items){
+        if(item.snapshot!=null&&item.snapshot.exists())item.snapshot.delete();
+        if(item.staged!=null&&item.staged.exists())item.staged.delete();
+      }
+    }
+  }
+
   private String yedekZipOku(File arsiv)throws Exception{
     java.util.zip.ZipFile z=new java.util.zip.ZipFile(arsiv);
     String txt=null,json=null;boolean ortakKlasorGerekli=false;
@@ -1717,24 +1868,32 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(txt==null&&json==null)throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
       if(ortakKlasorGerekli&&haydutlarKokUri(context)==null)
         throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
-      // Ikinci gecis: ilk geciste tum CRC, yol ve boyut kontrolleri tamamlandi.
-      entries=z.entries();
-      while(entries.hasMoreElements()){
-        ZipEntry entry=entries.nextElement();
-        if(entry.isDirectory()){
-          zipArsivYolunuGeriYukle(entry.getName(),(File)null);
-          continue;
-        }
-        File staged=File.createTempFile("hcb_entry_"," .tmp".trim(),context.getCacheDir());
-        try{
-          InputStream in=z.getInputStream(entry);FileOutputStream out=new FileOutputStream(staged);
+      // Ikinci gecis: once tum dosyalar cache'e stage edilir; sonra tum mevcut hedeflerin
+      // geri alma kopyalari alinip commit edilir. Bir hedef yazilamazsa onceki dosyalar geri yuklenir.
+      ArrayList<HcbGeriYuklemeDosyasi> stagedItems=new ArrayList<HcbGeriYuklemeDosyasi>();
+      try{
+        entries=z.entries();
+        while(entries.hasMoreElements()){
+          ZipEntry entry=entries.nextElement();
+          if(entry.isDirectory())continue;
+          File staged=File.createTempFile("hcb_entry_"," .tmp".trim(),context.getCacheDir());
+          boolean keep=false;
           try{
-            long written=kopyalaSinirli(in,out,MAKS_YEDEK_KAYIT_BAYT);
-            if(written<0)throw new IOException("ZIP girdisi okunamadi");
-            out.flush();out.getFD().sync();
-          }finally{try{in.close();}finally{out.close();}}
-          zipArsivYolunuGeriYukle(entry.getName(),staged);
-        }finally{if(staged.exists())staged.delete();}
+            InputStream in=z.getInputStream(entry);FileOutputStream out=new FileOutputStream(staged);
+            long written;
+            try{written=kopyalaSinirli(in,out,MAKS_YEDEK_KAYIT_BAYT);out.flush();out.getFD().sync();}
+            finally{try{in.close();}finally{out.close();}}
+            if(written<0||(entry.getSize()>=0&&written!=entry.getSize()))
+              throw new IOException("ZIP girdisi eksik veya degismis: "+entry.getName());
+            HcbGeriYuklemeDosyasi item=hcbGeriYuklemeHedefiniHazirla(entry.getName(),staged);
+            if(item!=null){stagedItems.add(item);keep=true;}
+          }finally{if(!keep&&staged.exists())staged.delete();}
+        }
+        hcbArsivDosyalariniUygula(stagedItems);
+      }catch(Exception restoreHatasi){
+        for(HcbGeriYuklemeDosyasi item:stagedItems)
+          if(item.staged!=null&&item.staged.exists())item.staged.delete();
+        throw restoreHatasi;
       }
       return firebaseMetniniNormalizeEt(txt!=null?txt:json);
     }finally{z.close();}
@@ -2289,9 +2448,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     String satir=mesajBildirimSatiri(t,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
     String baslik=giden?"Gönderildi · "+ad:ad;
+    // Mesaj kimligi API tarafindan verilmedigi icin icerik hash'iyle tekrar engelleme yapilmaz.
+    // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
     String parmakIzi=mesajBildirimiParmakIzi(giden,t,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
-    if(!mesajBildirimiYeniMi(parmakIzi))return;
-    GelismisBildirimGoster(mesajBildirimNumarasi(parmakIzi),kanalId,baslik,satir,true);
+    GelismisBildirimGoster(mesajBildirimNumarasi(parmakIzi+":"+System.nanoTime()),kanalId,baslik,satir,true);
   }
 
   // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
