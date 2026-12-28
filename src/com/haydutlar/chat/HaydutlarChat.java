@@ -1640,6 +1640,42 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   // HCB arsivini byte[] olarak RAM'e almadan iki geciste dogrular ve geri yukler.
+  private void zipArsivYolunuGeriYukle(String ad,File veri)throws Exception{
+    zipArsivYolunuDogrula(ad);
+    if(ad==null||!ad.startsWith("Haydutlar Chat/"))return;
+    String relative=ad.substring("Haydutlar Chat/".length());
+    if(relative.length()==0)return;
+    boolean klasor=relative.endsWith("/");
+    String temiz=klasor?relative.substring(0,relative.length()-1):relative;
+    if(temiz.length()==0)return;
+    String[] parcalar=temiz.split("/");
+    if(relative.startsWith("Uygulama Dosyalari/")){
+      String local=relative.substring("Uygulama Dosyalari/".length());
+      if(local.length()==0)return;
+      File base=context.getExternalFilesDir(null);if(base==null)base=context.getFilesDir();
+      File localRoot=new File(base,"Haydutlar Chat"),target=new File(localRoot,local);
+      String rootPath=localRoot.getCanonicalPath(),targetPath=target.getCanonicalPath();
+      if(!targetPath.equals(rootPath)&&!targetPath.startsWith(rootPath+File.separator))
+        throw new SecurityException("Geri yukleme yolu uygulama klasoru disina cikiyor");
+      if(klasor){if(!target.exists()&&!target.mkdirs())throw new IOException("Yerel yedek klasoru olusturulamadi");return;}
+      if(veri==null||!veri.isFile()||veri.length()>MAKS_YEDEK_KAYIT_BAYT)
+        throw new IOException("Geri yuklenecek yerel dosya gecersiz");
+      dosyayiAtomikKopyala(veri,target,MAKS_YEDEK_KAYIT_BAYT);
+      return;
+    }
+    if(haydutlarKokUri(context)==null)throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
+    String[] dizinler=klasor?parcalar:Arrays.copyOf(parcalar,parcalar.length-1);
+    Uri parent=haydutlarAltKlasoru(context,dizinler);
+    if(klasor)return;
+    if(veri==null||!veri.isFile()||veri.length()>MAKS_YEDEK_KAYIT_BAYT)
+      throw new IOException("Geri yuklenecek ortak dosya gecersiz");
+    String adDosya=parcalar[parcalar.length-1];
+    String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(adDosya);
+    String mime=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
+    Uri hedef=dosyaBulVeyaOlustur(context,haydutlarKokUri(context),parent,adDosya,mime==null?"application/octet-stream":mime);
+    haydutlarIcerikDosyaYaz(context,hedef,veri,MAKS_YEDEK_KAYIT_BAYT);
+  }
+
   private String yedekZipOku(File arsiv)throws Exception{
     java.util.zip.ZipFile z=new java.util.zip.ZipFile(arsiv);
     String txt=null,json=null;boolean ortakKlasorGerekli=false;
@@ -1678,9 +1714,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       entries=z.entries();
       while(entries.hasMoreElements()){
         ZipEntry entry=entries.nextElement();
-        InputStream in=z.getInputStream(entry);ByteArrayOutputStream data=new ByteArrayOutputStream();
-        try{kopyalaSinirli(in,data,MAKS_YEDEK_KAYIT_BAYT);}finally{in.close();}
-        zipArsivYolunuGeriYukle(entry.getName(),data.toByteArray());
+        if(entry.isDirectory()){
+          zipArsivYolunuGeriYukle(entry.getName(),(File)null);
+          continue;
+        }
+        File staged=File.createTempFile("hcb_entry_"," .tmp".trim(),context.getCacheDir());
+        try{
+          InputStream in=z.getInputStream(entry);FileOutputStream out=new FileOutputStream(staged);
+          try{
+            long written=kopyalaSinirli(in,out,MAKS_YEDEK_KAYIT_BAYT);
+            if(written<0)throw new IOException("ZIP girdisi okunamadi");
+            out.flush();out.getFD().sync();
+          }finally{try{in.close();}finally{out.close();}}
+          zipArsivYolunuGeriYukle(entry.getName(),staged);
+        }finally{if(staged.exists())staged.delete();}
       }
       return firebaseMetniniNormalizeEt(txt!=null?txt:json);
     }finally{z.close();}
