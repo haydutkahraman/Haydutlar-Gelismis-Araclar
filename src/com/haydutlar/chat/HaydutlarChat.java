@@ -2400,6 +2400,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // GELISMIS BILDIRIM YONETIMI
 
   private boolean GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
+    return GelismisBildirimGoster(null,numara,kanalId,baslik,icerik,otomatikKapat);
+  }
+  private boolean GelismisBildirimGoster(String etiket,int numara,String kanalId,String baslik,String icerik,boolean otomatikKapat) {
     if (!bildirimIzniVarMi()) return false;
     NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm == null) return false;
@@ -2420,7 +2423,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .setContentText(icerikGuvenli).setStyle(new Notification.BigTextStyle().bigText(icerikGuvenli))
       .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true).setOnlyAlertOnce(true);
     if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
-    try { nm.notify(numara, b.build()); return true; }
+    try { if(etiket==null)nm.notify(numara,b.build());else nm.notify(etiket,numara,b.build()); return true; }
     catch (Exception e) { android.util.Log.e("HaydutlarChat","Bildirim gosterilemedi",e); return false; }
   }
 
@@ -2470,6 +2473,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
     return mesajBildiriminiGoster(giden,tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama,null);
   }
+  private String mesajBildirimEtiketi(String mesajKimligi){
+    try{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));}
+    catch(Exception e){return "hca_"+Integer.toHexString(mesajKimligi.hashCode());}
+  }
   private int mesajBildirimSabitNumarasi(String mesajKimligi){
     try{
       byte[] hash=MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8"));
@@ -2505,7 +2512,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
     // Kararlı mesaj kimliği API'de bulunmadığından içerik özetiyle dedupe yapılmaz.
     // Her çağrı ayrı bildirim alır; böylece aynı içeriğe sahip iki gerçek mesaj kaybolmaz.
-    return GelismisBildirimGoster(sabitMesajKimligi==null?mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()):mesajBildirimSabitNumarasi(sabitMesajKimligi),kanalId,baslik,satir,true);
+    return sabitMesajKimligi==null?GelismisBildirimGoster(mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()),kanalId,baslik,satir,true):GelismisBildirimGoster(mesajBildirimEtiketi(sabitMesajKimligi),1,kanalId,baslik,satir,true);
   }
 
   // Sunucudan gelen kalici mesaj kimligi ile idempotent bildirim. Metin/icerik hash'i kullanilmaz.
@@ -3026,6 +3033,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static synchronized SecretKey yazilimAesAnahtari(Context c,String alias,boolean olustur)throws Exception{
     File legacy=yazilimAesAnahtarDosyasi(c,alias),wrapped=yazilimAesSarmaliDosyasi(c,alias);
     if(!wrapped.isFile()&&!legacy.isFile()&&!olustur)throw new SecurityException("Bu cihazda gerekli uygulama AES anahtari yok");
+    if(wrapped.isFile()&&!rsaSarmaKeyStore().containsAlias(rsaSarmaAlias(alias)))
+      throw new SecurityException("RSA AndroidKeyStore anahtari kayip; sarilmis AES anahtari guvenli bicimde acilamiyor");
     rsaSarmaAnahtariHazirla(c,alias);
     byte[] raw=null;
     if(wrapped.isFile()){
