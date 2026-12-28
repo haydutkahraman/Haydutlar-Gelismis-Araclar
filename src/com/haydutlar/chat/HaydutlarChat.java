@@ -1806,16 +1806,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         File snap=new File(j.optString("snapshot",""));
         try{
           boolean hadTarget=j.optBoolean("hadTarget",false);
-          if(hadTarget&&!snap.isFile())throw new IOException("HCB kurtarma snapshot dosyasi bulunamadi");
+          if(hadTarget){
+            File recoveryRoot=new File(context.getFilesDir(),"hcb_recovery").getCanonicalFile();
+            snap=snap.getCanonicalFile();
+            if(!snap.getCanonicalPath().startsWith(recoveryRoot.getCanonicalPath()+File.separator)||!snap.isFile())
+              throw new SecurityException("HCB snapshot dosyasi guvenli kurtarma klasoru disinda veya eksik");
+          }
           String local=j.optString("localTarget","");
           if(local.length()>0){
-            File target=new File(local);
+            File base=context.getExternalFilesDir(null);if(base==null)base=context.getFilesDir();
+            File localRoot=new File(base,"Haydutlar Chat").getCanonicalFile();
+            File target=new File(local).getCanonicalFile();
+            if(!target.getCanonicalPath().startsWith(localRoot.getCanonicalPath()+File.separator)||target.isDirectory())
+              throw new SecurityException("HCB yerel kurtarma hedefi izin verilen klasor disinda");
             if(hadTarget)dosyayiAtomikKopyala(snap,target,MAKS_YEDEK_GIRIS_BAYT);
             else if(target.exists()&&!target.delete())throw new IOException("Yeni yerel hedef silinemedi");
           }else{
             String uriText=j.optString("sharedTarget","");
             if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
-            Uri target=Uri.parse(uriText);
+            Uri target=Uri.parse(uriText),tree=haydutlarKokUri(context);
+            if(tree==null||!DocumentsContract.isDocumentUri(context,target)||!DocumentsContract.isTreeUri(target)||
+               !DocumentsContract.getTreeDocumentId(tree).equals(DocumentsContract.getTreeDocumentId(target)))
+              throw new SecurityException("HCB ortak kurtarma URI secili SAF klasorunun disinda");
             if(hadTarget)haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
             else if(!hcbOrtakHedefSil(target))throw new IOException("Yeni ortak hedef silinemedi");
           }
