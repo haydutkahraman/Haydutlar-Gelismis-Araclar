@@ -680,12 +680,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       in=context.getContentResolver().openInputStream(kaynak);if(in==null)throw new IOException("Secilen medya okunamadi");
       if(Build.VERSION.SDK_INT>=29){
         ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);v.put(MediaStore.MediaColumns.MIME_TYPE,mime);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Gonderilen/"+tur+"/");v.put(MediaStore.MediaColumns.IS_PENDING,1);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Gönderilen/"+tur+"/");v.put(MediaStore.MediaColumns.IS_PENDING,1);
         hedefUri=context.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
         if(hedefUri==null)throw new IOException("Ortak depolamada hedef dosya olusturulamadi");
         out=context.getContentResolver().openOutputStream(hedefUri,"w");
       }else{
-        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Gonderilen/"+tur);
+        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Gönderilen/"+tur);
         if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak klasor olusturulamadi: "+dir);
         hedefFile=new File(dir,ad);int n=1;while(hedefFile.exists())hedefFile=new File(dir,(n++)+"_"+ad);
         out=new FileOutputStream(hedefFile);
@@ -697,14 +697,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(hedefUri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);context.getContentResolver().update(hedefUri,done,null,null);}
       if(hedefFile!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
       final String path=hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath(),uri=kaynak.toString(),sonAd=ad;
-      form.runOnUiThread(new Runnable(){public void run(){MedyaSecildi(tur,sonAd,path,uri);}});
+      form.runOnUiThread(new Runnable(){public void run(){
+        MedyaSecildi(tur,sonAd,path,uri);
+        if("Resimler".equals(tur)){ResimSecildi(path,uri);ResimlerSecildi(path,uri,1);}
+      }});
     }catch(Exception e){if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;}
     finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
   }
   @SimpleEvent(description = "Secilen medyanin turunu, adini, kayit konumunu ve kaynak URI bilgisini bildirir")
   public void MedyaSecildi(String medyaTuru,String dosyaAdi,String kayitKonumu,String kaynakUri){EventDispatcher.dispatchEvent(this,"MedyaSecildi",medyaTuru,dosyaAdi,kayitKonumu,kaynakUri);}
   private void haydutlarOrtakKlasorleriHazirla(Context c)throws Exception{
-    String[] yollar={"Gonderilen","Gonderilen/Resimler","Gonderilen/Videolar","Gonderilen/Sesler","Gonderilen/Muzikler","Gonderilen/Dosyalar","Alinan","Alinan/Resimler","Alinan/Videolar","Alinan/Sesler","Alinan/Muzikler","Alinan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
+    String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Muzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Muzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
     for(String yol:yollar){ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,".nomedia");v.put(MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
       v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/"+yol+"/");
       Uri u=c.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
@@ -713,7 +716,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static void haydutlarEskiOrtakKlasorleriHazirla(Context c)throws IOException{
     File root=new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat");
-    String[] yollar={"Gonderilen","Gonderilen/Resimler","Gonderilen/Videolar","Gonderilen/Sesler","Gonderilen/Muzikler","Gonderilen/Dosyalar","Alinan","Alinan/Resimler","Alinan/Videolar","Alinan/Sesler","Alinan/Muzikler","Alinan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
+    String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Muzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Muzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
     for(String yol:yollar){File d=new File(root,yol);if(!d.exists()&&!d.mkdirs())throw new IOException("Klasor olusturulamadi: "+d);if(!d.isDirectory())throw new IOException("Klasor yolu gecersiz: "+d);}
   }
 
