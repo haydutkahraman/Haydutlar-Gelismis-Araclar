@@ -2982,24 +2982,75 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return new File(dir,hexDizisi(MessageDigest.getInstance("SHA-256").digest(alias.getBytes("UTF-8")))+".key");}
     catch(Exception e){throw new IOException("AES anahtar adi turetilemedi",e);}
   }
+  // API 21-22: AES anahtari dogrudan dosyada tutulmaz; AndroidKeyStore'daki RSA anahtariyla sarilir.
+  // Cihaz donanimi RSA anahtarini TEE/StrongBox benzeri donanimda tutabilir; bu garanti edilmez.
+  private static String rsaSarmaAlias(String alias)throws Exception{
+    return "haydutlar_wrap_"+hexDizisi(MessageDigest.getInstance("SHA-256").digest(alias.getBytes("UTF-8"))).substring(0,40);
+  }
+  private static KeyStore rsaSarmaKeyStore()throws Exception{
+    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);return ks;
+  }
+  private static void rsaSarmaAnahtariHazirla(Context c,String alias)throws Exception{
+    KeyStore ks=rsaSarmaKeyStore();String rsaAlias=rsaSarmaAlias(alias);
+    if(ks.containsAlias(rsaAlias))return;
+    java.util.Calendar bas=java.util.Calendar.getInstance(),son=(java.util.Calendar)bas.clone();son.add(java.util.Calendar.YEAR,30);
+    java.security.KeyPairGenerator g=java.security.KeyPairGenerator.getInstance("RSA","AndroidKeyStore");
+    android.security.KeyPairGeneratorSpec spec=new android.security.KeyPairGeneratorSpec.Builder(c)
+      .setAlias(rsaAlias).setSubject(new javax.security.auth.x500.X500Principal("CN=Haydutlar-"+rsaAlias))
+      .setSerialNumber(java.math.BigInteger.ONE).setStartDate(bas.getTime()).setEndDate(son.getTime())
+      .setKeySize(2048).build();
+    g.initialize(spec);g.generateKeyPair();
+  }
+  private static File yazilimAesSarmaliDosyasi(Context c,String alias)throws IOException{
+    File raw=yazilimAesAnahtarDosyasi(c,alias);
+    return new File(raw.getParentFile(),raw.getName().replace(".key",".wrapped"));
+  }
+  private static void byteDizisiniAtomikYaz(File hedef,byte[] veri)throws IOException{
+    File tmp=File.createTempFile("keywrap_","tmp",hedef.getParentFile());
+    try{
+      FileOutputStream out=new FileOutputStream(tmp);
+      try{out.write(veri);out.flush();out.getFD().sync();}finally{out.close();}
+      tmp.setReadable(false,false);tmp.setReadable(true,true);tmp.setWritable(false,false);tmp.setWritable(true,true);
+      if(!tmp.renameTo(hedef)){
+        if(hedef.exists())throw new IOException("Anahtar sarmali hedef dosyasi zaten var");
+        throw new IOException("Anahtar sarmali atomik kaydedilemedi");
+      }
+    }finally{if(tmp.exists())tmp.delete();}
+  }
   private static synchronized SecretKey yazilimAesAnahtari(Context c,String alias,boolean olustur)throws Exception{
-    File f=yazilimAesAnahtarDosyasi(c,alias);
-    if(!f.isFile()){
-      if(!olustur)throw new SecurityException("Bu cihazda gerekli uygulama AES anahtari yok");
-      byte[] raw=new byte[32];new SecureRandom().nextBytes(raw);
-      File tmp=File.createTempFile("aes_key_"," .tmp".trim(),f.getParentFile());
+    File legacy=yazilimAesAnahtarDosyasi(c,alias),wrapped=yazilimAesSarmaliDosyasi(c,alias);
+    if(!wrapped.isFile()&&!legacy.isFile()&&!olustur)throw new SecurityException("Bu cihazda gerekli uygulama AES anahtari yok");
+    rsaSarmaAnahtariHazirla(c,alias);
+    byte[] raw=null;
+    if(wrapped.isFile()){
+      byte[] zarf=new byte[wrapped.length()>0?(int)wrapped.length():0];
+      if(zarf.length!=256)throw new IOException("RSA ile sarilmis AES anahtar dosyasi boyutu gecersiz");
+      FileInputStream in=new FileInputStream(wrapped);
+      try{int off=0,n;while(off<zarf.length&&(n=in.read(zarf,off,zarf.length-off))!=-1)off+=n;
+        if(off!=zarf.length||in.read()!=-1)throw new IOException("AES anahtar sarmali eksik veya bozuk");}
+      finally{in.close();}
       try{
-        FileOutputStream out=new FileOutputStream(tmp);
-        try{out.write(raw);out.flush();out.getFD().sync();}finally{out.close();}
-        tmp.setReadable(false,false);tmp.setReadable(true,true);tmp.setWritable(false,false);tmp.setWritable(true,true);
-        if(!tmp.renameTo(f)&&!f.isFile())throw new IOException("AES anahtari atomik kaydedilemedi");
-      }finally{Arrays.fill(raw,(byte)0);if(tmp.exists())tmp.delete();}
+        java.security.Key privateKey=rsaSarmaKeyStore().getKey(rsaSarmaAlias(alias),null);
+        Cipher cp=Cipher.getInstance("RSA/ECB/PKCS1Padding");cp.init(Cipher.DECRYPT_MODE,privateKey);raw=cp.doFinal(zarf);
+      }finally{Arrays.fill(zarf,(byte)0);}
+    }else{
+      if(legacy.isFile()){
+        raw=new byte[32];FileInputStream in=new FileInputStream(legacy);
+        try{int off=0,n;while(off<raw.length&&(n=in.read(raw,off,raw.length-off))!=-1)off+=n;
+          if(off!=32||in.read()!=-1)throw new IOException("Eski AES anahtar dosyasi bozuk");}
+        finally{in.close();}
+      }else{raw=new byte[32];new SecureRandom().nextBytes(raw);}
+      if(raw.length!=32)throw new IOException("AES anahtar uzunlugu gecersiz");
+      Cipher cp=Cipher.getInstance("RSA/ECB/PKCS1Padding");
+      cp.init(Cipher.ENCRYPT_MODE,rsaSarmaKeyStore().getCertificate(rsaSarmaAlias(alias)).getPublicKey());
+      byte[] zarf=cp.doFinal(raw);
+      try{byteDizisiniAtomikYaz(wrapped,zarf);}finally{Arrays.fill(zarf,(byte)0);}
+      if(legacy.exists()&&!legacy.delete())android.util.Log.w("HaydutlarChat","Eski acik AES anahtar dosyasi silinemedi; sarilmis kopya olusturuldu");
     }
-    byte[] raw=new byte[32];FileInputStream in=new FileInputStream(f);
-    try{int off=0,n;while(off<raw.length&&(n=in.read(raw,off,raw.length-off))!=-1)off+=n;
-      if(off!=32||in.read()!=-1)throw new IOException("Uygulama AES anahtar dosyasi bozuk");}
-    finally{in.close();}
-    try{return new SecretKeySpec(raw,"AES");}finally{Arrays.fill(raw,(byte)0);}
+    try{
+      if(raw.length!=32)throw new IOException("Cozulen AES anahtari 256 bit degil");
+      return new SecretKeySpec(raw,"AES");
+    }finally{Arrays.fill(raw,(byte)0);}
   }
   private SecretKey aesAnahtariniAl(String alias,boolean olustur)throws Exception{
     if(alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
@@ -3016,10 +3067,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void aesAnahtariOlustur(String alias)throws Exception{aesAnahtariniAl(alias,true);}
   private boolean aesAnahtariVarMi(String alias)throws Exception{
-    return Build.VERSION.SDK_INT<23?yazilimAesAnahtarDosyasi(context,alias).isFile():androidKeyStore().containsAlias(alias);
+    return Build.VERSION.SDK_INT<23?(yazilimAesSarmaliDosyasi(context,alias).isFile()||yazilimAesAnahtarDosyasi(context,alias).isFile()):androidKeyStore().containsAlias(alias);
   }
   private boolean aesAnahtariniSil(String alias)throws Exception{
-    if(Build.VERSION.SDK_INT<23){File f=yazilimAesAnahtarDosyasi(context,alias);return !f.exists()||f.delete();}
+    if(Build.VERSION.SDK_INT<23){
+      boolean ok=true;File f=yazilimAesAnahtarDosyasi(context,alias),w=yazilimAesSarmaliDosyasi(context,alias);
+      if(f.exists()&&!f.delete())ok=false;if(w.exists()&&!w.delete())ok=false;
+      try{KeyStore ks=rsaSarmaKeyStore();String ra=rsaSarmaAlias(alias);if(ks.containsAlias(ra))ks.deleteEntry(ra);}catch(Exception e){ok=false;}
+      return ok;
+    }
     KeyStore ks=androidKeyStore();if(ks.containsAlias(alias))ks.deleteEntry(alias);return !ks.containsAlias(alias);
   }
 
