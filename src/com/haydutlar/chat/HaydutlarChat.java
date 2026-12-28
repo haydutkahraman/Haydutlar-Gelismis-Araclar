@@ -339,7 +339,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if (js == null) return;
       android.content.ComponentName cn = new android.content.ComponentName(context, AgTakipZamanlanmisIs.class);
       android.app.job.JobInfo info = new android.app.job.JobInfo.Builder(74022, cn)
-          .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY)
           .setPersisted(true)
           .setPeriodic(15L * 60L * 1000L)
           .build();
@@ -579,8 +578,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   private boolean bildirimIzniVarMi() {
-    return Build.VERSION.SDK_INT < 33 ||
-        context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if (Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+    if (Build.VERSION.SDK_INT >= 24) {
+      NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+      return nm!=null && nm.areNotificationsEnabled();
+    }
+    return true;
   }
 
   private void BildirimGoster(int numara, String baslik, String icerik) {
@@ -651,6 +655,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void OrtakDepolamaSonucu(boolean basarili,String mesaj){EventDispatcher.dispatchEvent(this,"OrtakDepolamaSonucu",basarili,mesaj);}
   private void ortakDepolamaSonucuBildir(final boolean ok,final String mesaj){form.runOnUiThread(new Runnable(){public void run(){OrtakDepolamaSonucu(ok,mesaj);}});}
 
+  private boolean gelenMedyaHedefiGuvenli(URL hedef) throws Exception {
+    if(hedef==null || !"https".equalsIgnoreCase(hedef.getProtocol()))return false;
+    if(hedef.getPort()!=-1 && hedef.getPort()!=443)return false;
+    String host=hedef.getHost();
+    if(host==null || host.length()==0)return false;
+    host=host.toLowerCase(Locale.ROOT);
+    if("localhost".equals(host) || host.endsWith(".localhost") || host.endsWith(".local"))return false;
+    InetAddress[] adresler=InetAddress.getAllByName(host);
+    if(adresler==null || adresler.length==0)return false;
+    for(InetAddress adres:adresler){
+      if(adres.isAnyLocalAddress() || adres.isLoopbackAddress() || adres.isLinkLocalAddress() ||
+         adres.isSiteLocalAddress() || adres.isMulticastAddress())return false;
+      byte[] ham=adres.getAddress();
+      if(ham.length==4){
+        int a=ham[0]&255,b=ham[1]&255;
+        if(a==0 || a==10 || a==127 || (a==100&&b>=64&&b<=127) ||
+           (a==169&&b==254) || (a==172&&b>=16&&b<=31) ||
+           (a==192&&b==168) || (a==198&&(b==18||b==19)))return false;
+      }
+    }
+    return true;
+  }
+
   @SimpleFunction(description = "Gelen medya URI veya HTTPS adresini Alinan altindaki belirtilen medya klasorune kaydeder. Mesaj alma akisi bu blogu cagirmalidir.")
   public void GelenMedyayiKaydet(final String kaynakUriVeyaUrl,final String dosyaAdi,final String medyaTuru){
     if(kaynakUriVeyaUrl==null||kaynakUriVeyaUrl.trim().length()==0){GelenMedyaKaydedildi(false,"Kaynak URI veya HTTPS adresi gerekli.","");return;}
@@ -665,7 +692,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(kaynak.startsWith("https://")){
           URL hedef=new URL(kaynak);int kod=-1;
           for(int yon=0;yon<=5;yon++){
-            if(!"https".equalsIgnoreCase(hedef.getProtocol()))throw new IOException("HTTPS disina yonlendirme engellendi");
+            if(!gelenMedyaHedefiGuvenli(hedef))throw new IOException("Güvenli olmayan HTTPS hedefi veya özel ağ adresi engellendi");
             conn=(HttpURLConnection)hedef.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(30000);
             kod=conn.getResponseCode();
             if(kod>=300&&kod<400){String location=conn.getHeaderField("Location");conn.disconnect();conn=null;if(location==null)throw new IOException("Yonlendirme adresi eksik");hedef=new URL(hedef,location);continue;}
@@ -705,14 +732,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       kopyalaSinirli(in,out,100L*1024L*1024L);out.flush();
       if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
       out.close();out=null;
-      if(uri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);context.getContentResolver().update(uri,done,null,null);}
+      if(uri!=null){
+        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
+        int guncellenen=context.getContentResolver().update(uri,done,null,null);
+        if(guncellenen!=1)throw new IOException("Medya ortak depolamada yayımlanamadı");
+      }
       if(file!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{file.getAbsolutePath()},new String[]{mime},null);
       return uri!=null?uri.toString():file.getAbsolutePath();
     }catch(Exception e){if(uri!=null)try{context.getContentResolver().delete(uri,null,null);}catch(Exception ignored){}if(file!=null&&file.exists())file.delete();throw e;}
     finally{if(out!=null)try{out.close();}catch(Exception ignored){}}
   }
-  @SimpleEvent(description = "Gelen medya kaydetme isleminin sonucunu ve kayit konumunu bildirir.")
-  public void GelenMedyaKaydedildi(boolean basarili,String mesaj,String kayitKonumu){EventDispatcher.dispatchEvent(this,"GelenMedyaKaydedildi",basarili,mesaj,kayitKonumu);}
+  @SimpleEvent(description = "Gelen medya kaydetme işleminin sonucunu ve kayıt konumunu bildirir.")
+  public void GelenMedyaKaydedildi(final boolean basarili,final String mesaj,final String kayitKonumu){
+    form.runOnUiThread(new Runnable(){public void run(){
+      EventDispatcher.dispatchEvent(HaydutlarChat.this,"GelenMedyaKaydedildi",basarili,mesaj,kayitKonumu);
+    }});
+  }
   @SimpleFunction(description = "Sistem dosya secicisini acar ve secilen dosyayi Gonderilen/Dosyalar klasorune kaydeder.")
   public void DosyaSec(){medyaSeciciAc("Dosyalar","*/*",false);}
   @SimpleFunction(description = "Sistem ses secicisini acar ve secilen dosyayi Gonderilen/Sesler klasorune kaydeder.")
@@ -1654,15 +1689,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // MESAJ BILDIRIMLERI: gonderen ve alan cihaz icin ayri akislardir.
   // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
-  private int mesajBildirimNumarasi(){
-    int id=(int)(System.nanoTime() & 0x7fffffffL);
-    return id==0?1:id;
+  private synchronized int mesajBildirimNumarasi(){
+    SharedPreferences p=context.getSharedPreferences("haydutlar_notification_ids",Context.MODE_PRIVATE);
+    int id=p.getInt("next_message_id",100000);
+    if(id<100000 || id>=2000000000) id=100000;
+    int next=id+1;
+    if(!p.edit().putInt("next_message_id",next).commit()) android.util.Log.w("HaydutlarChat","Bildirim numarasi kalici kaydedilemedi");
+    return id;
+  }
+
+  private String bildirimMetniniTemizle(String deger,int sinir){
+    if(deger==null)return "";
+    String temiz=deger.replaceAll("[\\p{Cc}&&[^\\n\\t]]","");
+    temiz=temiz.trim();
+    if(temiz.length()>sinir) temiz=temiz.substring(0,sinir)+"…";
+    return temiz;
   }
 
   private String mesajBildirimSatiri(String tur,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
-    String metin=mesajMetni==null?"":mesajMetni.trim();
-    String ad=dosyaAdi==null?"":dosyaAdi.trim();
-    String not=aciklama==null?"":aciklama.trim();
+    String metin=bildirimMetniniTemizle(mesajMetni,350);
+    String ad=bildirimMetniniTemizle(dosyaAdi,120);
+    String not=bildirimMetniniTemizle(aciklama,350);
     String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
     if("metin".equals(t)||"text".equals(t)||"message".equals(t))
       return metin.length()>0?metin:(not.length()>0?not:"Yeni mesaj");
@@ -1675,7 +1722,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return not.length()>0?not:(!adres&&metin.length()>0?metin:"🎤 Ses mesajı gönderdi");
     }
     if("müzik".equals(t)||"müzikler".equals(t)||"muzik".equals(t)||"music".equals(t))
-      return not.length()>0?not:(ad.length()>0?"🎵 "+ad:(metin.length()>0?metin:"🎵 Müzik gönderdi"));
+      return not.length()>0?not:(ad.length()>0?"🎵 "+ad:"🎵 Müzik gönderdi");
     if("video".equals(t)||"videolar".equals(t))
       return not.length()>0?not:(ad.length()>0?"🎬 "+ad:"🎬 Video gönderdi");
     return not.length()>0?not:(metin.length()>0?metin:"Yeni mesaj");
@@ -2853,15 +2900,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       String root=guvenliEtiket(anahtarKokAdi);
       SharedPreferences p=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE);
-      int v=p.getInt(root,1)+1; String alias=root+"_v"+v;
-      aesAnahtariOlustur(alias); p.edit().putInt(root,v).apply();
+      int mevcut=p.getInt(root,0);
+      if(mevcut<0 || mevcut>=Integer.MAX_VALUE-1)return "";
+      int v=mevcut+1; String alias=root+"_v"+v;
+      aesAnahtariOlustur(alias);
+      if(!p.edit().putInt(root,v).commit()){androidKeyStore().deleteEntry(alias);return "";}
       return alias;
     } catch(Exception e) { return ""; }
   }
   @SimpleFunction(description="Anahtar kok adinin su anki surumlu Keystore alias adini verir")
   public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
-    try { String root=guvenliEtiket(anahtarKokAdi); int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,1);
-      return root+"_v"+v; } catch(Exception e) { return ""; }
+    try {
+      String root=guvenliEtiket(anahtarKokAdi);
+      int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,0);
+      if(v<1)return "";
+      String alias=root+"_v"+v;
+      return androidKeyStore().containsAlias(alias)?alias:"";
+    } catch(Exception e) { return ""; }
   }
 
   @SimpleFunction(description="Parola korumali tasinabilir AES-256 anahtari olusturur, Android Keystore'a yukler ve ayni anahtarin metin tabanli sifreli yedek paketini verir; Android 6+ gerekir")
@@ -3005,7 +3060,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean GuvenliDosyaVeAnahtarSilSonuc(String goreliYol,String anahtarAdi){
     boolean fileOk=true,keyOk=true;
     try {File f=guvenliDosya(goreliYol); if(f.exists()){RandomAccessFile r=new RandomAccessFile(f,"rw");try{byte[] z=new byte[8192];long left=f.length();while(left>0){int n=(int)Math.min(z.length,left);r.write(z,0,n);left-=n;}r.getFD().sync();}finally{r.close();} fileOk=f.delete();}}catch(Exception e){fileOk=false;}
-    try {if(anahtarAdi!=null && anahtarAdi.length()>0){KeyStore ks=androidKeyStore();if(ks.containsAlias(anahtarAdi))ks.deleteEntry(anahtarAdi);}}catch(Exception e){keyOk=false;}
+    try {
+      if(anahtarAdi!=null && anahtarAdi.length()>0){
+        if("haydutlar_auto_backup_key".equals(anahtarAdi) ||
+           "haydutlar_user_data_key_v1".equals(anahtarAdi) ||
+           "haydutlar_txt_backup_local_v1".equals(anahtarAdi) ||
+           "haydut_nfc_wrap_key".equals(anahtarAdi)) {
+          keyOk=false;
+        } else {
+          KeyStore ks=androidKeyStore();if(ks.containsAlias(anahtarAdi))ks.deleteEntry(anahtarAdi);
+        }
+      }
+    }catch(Exception e){keyOk=false;}
     return fileOk&&keyOk;
   }
 
@@ -3714,7 +3780,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(rain)for(int i=0;i<count;i++)h.append("<i class='drop' style='left:").append((i*29)%100).append("%;animation-duration:").append(1+(i%5)*.25).append("s;animation-delay:-").append(i%4).append("s'></i>");
     if(fog)for(int i=0;i<4;i++)h.append("<i class='fog' style='top:").append(42+i*13).append("%;animation-delay:-").append(i*3).append("s'></i>");
     if(cloud)for(int i=0;i<3;i++)h.append("<i class='cloud' style='top:").append(12+i*17).append("%;animation-delay:-").append(i*13).append("s'></i>");
-    if(sun)h.append("<i class='sun'></i>");
+    if(sun&&!night)h.append("<i class='sun'></i>");
     if(storm)h.append("<i class='flash'></i><i class='bolt'></i>");
     h.append("</div></body></html>");
     return h.toString();
