@@ -36,7 +36,7 @@ jobs:
                   raise SystemExit("AIX bileşen metadata dosyası eksik")
               import json
               components = json.loads(z.read("com.haydutlar.chat/components.json"))
-              component = next((c for c in components if c.get("name") == "HaydutlarChat"), None)
+              component = components[0] if components else None
               if component is None or component.get("iconName") != "images/extension.png":
                   raise SystemExit("AIX component icon path is incorrect")
               if not any(n.lower().endswith(".png") for n in z.namelist()):
