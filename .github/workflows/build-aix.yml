@@ -1,53 +1,26 @@
-name: AIX derleme
+name: HaydutlarChat Manuel Rush 2 AIX Derleme
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - ".github/workflows/build-aix.yml"
 
 permissions:
   contents: read
 
 jobs:
-  build-aix:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Kaynak kodunu al
-        uses: actions/checkout@v4
-
-      - name: Java 11 kur
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - name: Rush 2 kurulumu
+        uses: shreyashsaitwal/rush-cli@v2
         with:
-          distribution: temurin
-          java-version: "11"
-
-      - name: Ant kur
-        run: sudo apt-get update && sudo apt-get install -y ant
-
-      - name: MIT App Inventor kaynaklarını indir
-        run: git clone --depth 1 --recurse-submodules https://github.com/mit-cml/appinventor-sources.git appinventor-sources
-
-      - name: Uzantı Java dosyasını derleme ağacına kopyala
-        run: |
-          mkdir -p appinventor-sources/appinventor/components/src/com/haydutlar/araclar
-          cp src/com/haydutlar/araclar/HaydutlarGelismisAraclar.java appinventor-sources/appinventor/components/src/com/haydutlar/araclar/
-
+          version: 2.1.1
       - name: AIX derle
-        working-directory: appinventor-sources/appinventor/components
-        run: ant extensions
-
-      - name: AIX çıktısını doğrula
-        run: |
-          test -f appinventor-sources/appinventor/components/build/extensions/com.haydutlar.araclar.aix
-          ls -lh appinventor-sources/appinventor/components/build/extensions/com.haydutlar.araclar.aix
-
-      - name: AIX dosyasını ve derleme günlüklerini yükle
+        run: rush build
+      - name: AIX dosyasini yukle
         uses: actions/upload-artifact@v4
         with:
-          name: HaydutlarGelismisAraclar-AIX
-          path: appinventor-sources/appinventor/components/build/extensions/*.aix
+          name: HaydutlarChat-Manual-AIX
+          path: out/*.aix
           if-no-files-found: error
           retention-days: 30
