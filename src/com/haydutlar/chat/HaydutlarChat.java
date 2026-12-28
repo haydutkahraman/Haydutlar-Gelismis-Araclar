@@ -1560,92 +1560,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  private void zipArsivYolunuGeriYukle(String ad,byte[] veri)throws Exception{
-    zipArsivYolunuDogrula(ad);
-    if(ad==null||!ad.startsWith("Haydutlar Chat/"))return;
-    String relative=ad.substring("Haydutlar Chat/".length());
-    if(relative.length()==0)return;
-    boolean klasor=relative.endsWith("/");
-    String temiz=klasor?relative.substring(0,relative.length()-1):relative;
-    String[] parcalar=temiz.split("/");
-    if(temiz.length()==0)return;
-    if(relative.startsWith("Uygulama Dosyalari/")){
-      String local=relative.substring("Uygulama Dosyalari/".length());
-      if(local.length()==0)return;
-      File base=context.getExternalFilesDir(null);if(base==null)base=context.getFilesDir();
-      File localRoot=new File(base,"Haydutlar Chat"),target=new File(localRoot,local);
-      String rootPath=localRoot.getCanonicalPath(),targetPath=target.getCanonicalPath();
-      if(!targetPath.equals(rootPath)&&!targetPath.startsWith(rootPath+File.separator))
-        throw new SecurityException("Geri yukleme yolu uygulama klasoru disina cikiyor");
-      if(klasor){if(!target.exists()&&!target.mkdirs())throw new IOException("Yerel yedek klasoru olusturulamadi");return;}
-      File parent=target.getParentFile();
-      if(parent==null||(!parent.exists()&&!parent.mkdirs()))throw new IOException("Yerel yedek hedef klasoru olusturulamadi");
-      File temp=File.createTempFile(".restore_",".tmp",parent),backup=null;
-      try{
-        FileOutputStream out=new FileOutputStream(temp);try{out.write(veri);out.flush();out.getFD().sync();}finally{out.close();}
-        if(target.exists()){backup=new File(parent,target.getName()+".old_"+System.currentTimeMillis());if(!target.renameTo(backup))throw new IOException("Mevcut yerel dosya korunamadi");}
-        if(!temp.renameTo(target)){if(backup!=null)backup.renameTo(target);throw new IOException("Yerel dosya geri yuklenemedi");}
-        if(backup!=null)backup.delete();
-      }finally{if(temp.exists())temp.delete();}
-      return;
-    }
-    if(haydutlarKokUri(context)==null)throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
-    String[] dizinler=klasor?parcalar:Arrays.copyOf(parcalar,parcalar.length-1);
-    Uri parent=haydutlarAltKlasoru(context,dizinler);
-    if(klasor)return;
-    String adDosya=parcalar[parcalar.length-1];
-    String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(adDosya);
-    String mime=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
-    Uri hedef=dosyaBulVeyaOlustur(context,haydutlarKokUri(context),parent,adDosya,mime==null?"application/octet-stream":mime);
-    haydutlarIcerikYaz(context,hedef,veri);
-  }
-
-  private String yedekZipOku(byte[] arsiv) throws Exception {
-    // ILK GECIS: butun ZIP girdilerini sinirlar dahilinde oku; CRC/format hatasi
-    // varsa hicbir hedef dosyaya dokunma. Geri yukleme ancak dogrulama bitince baslar.
-    ZipInputStream kontrol = new ZipInputStream(new ByteArrayInputStream(arsiv));
-    String txt = null, json = null;
-    boolean ortakKlasorGerekli = false;
-    long toplamAcilan = 0; int entryCount = 0;
-    java.util.HashSet<String> seenEntries = new java.util.HashSet<String>();
-    try {
-      ZipEntry entry;
-      while ((entry = kontrol.getNextEntry()) != null) {
-        if (++entryCount > 10000) throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
-        ByteArrayOutputStream veri = new ByteArrayOutputStream();
-        toplamAcilan += kopyalaSinirli(kontrol, veri, MAKS_YEDEK_KAYIT_BAYT);
-        if (toplamAcilan > MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
-          throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
-        String ad = entry.getName();
-        zipArsivYolunuDogrula(ad);
-        if(ad!=null&&!seenEntries.add(ad))throw new IOException("Yedekte ayni ZIP yolu birden fazla kez kullanilmis");
-        if (ad != null && ad.startsWith("Haydutlar Chat/") && !ad.startsWith("Haydutlar Chat/Uygulama Dosyalari/"))
-          ortakKlasorGerekli = true;
-        byte[] entryBytes = veri.toByteArray();
-        if ("Haydutlar Chat.txt".equals(ad) || "Haydutlar Chat - Mesajlar.txt".equals(ad) || ad.endsWith("/Mesajlar/Haydutlar Chat.txt")) txt = new String(entryBytes, "UTF-8");
-        else if ("Haydutlar Chat.json".equals(ad)) json = new String(entryBytes, "UTF-8");
-        kontrol.closeEntry();
-      }
-    } finally { kontrol.close(); }
-    if (txt == null && json == null) throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
-    if (ortakKlasorGerekli && haydutlarKokUri(context) == null)
-      throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
-
-    // IKINCI GECIS: arşiv butunluk ve boyut kontrolunu gectikten sonra dosyalari yaz.
-    ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(arsiv));
-    try {
-      ZipEntry entry;
-      while ((entry = zip.getNextEntry()) != null) {
-        ByteArrayOutputStream veri = new ByteArrayOutputStream();
-        kopyalaSinirli(zip, veri, MAKS_YEDEK_KAYIT_BAYT);
-        zipArsivYolunuGeriYukle(entry.getName(), veri.toByteArray());
-        zip.closeEntry();
-      }
-    } finally { zip.close(); }
-    return firebaseMetniniNormalizeEt(txt != null ? txt : json);
-  }
-
-
   // HCB arsivini byte[] olarak RAM'e almadan iki geciste dogrular ve geri yukler.
   private void zipArsivYolunuGeriYukle(String ad,File veri)throws Exception{
     zipArsivYolunuDogrula(ad);
@@ -1839,13 +1753,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String txt=null,json=null;boolean ortakKlasorGerekli=false;
     long toplam=0;int adet=0;
     java.util.HashSet<String> yollar=new java.util.HashSet<String>();
+    java.util.HashSet<String> normalizeYollar=new java.util.HashSet<String>();
     try{
       java.util.Enumeration<? extends ZipEntry> entries=z.entries();
       while(entries.hasMoreElements()){
         ZipEntry entry=entries.nextElement();
         if(++adet>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
         String ad=entry.getName();zipArsivYolunuDogrula(ad);
-        if(ad!=null&&!yollar.add(ad))throw new IOException("Yedekte ayni ZIP yolu birden fazla kez kullanilmis");
+        if(ad!=null){
+          if(!yollar.add(ad))throw new IOException("Yedekte ayni ZIP yolu birden fazla kez kullanilmis");
+          String collision=ad.endsWith("/")?ad.substring(0,ad.length()-1):ad;
+          collision=java.text.Normalizer.normalize(collision,java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+          if(!normalizeYollar.add(collision))throw new IOException("Yedekte buyuk/kucuk harf veya Unicode normalizasyonu cakisan ZIP yolları var");
+        }
         if(ad!=null&&ad.startsWith("Haydutlar Chat/")&&!ad.startsWith("Haydutlar Chat/Uygulama Dosyalari/"))ortakKlasorGerekli=true;
         InputStream in=z.getInputStream(entry);
         try{
