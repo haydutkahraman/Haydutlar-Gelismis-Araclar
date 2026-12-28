@@ -1615,7 +1615,53 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Dahili depolama kökündeki ortak Haydutlar Chat klasörünün yolunu verir; Download altına kaydetmez.")
   public String HaydutlarKlasorKonumunuGetir(){return new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat").getAbsolutePath();}
 
-  @SimpleFunction(description = "HTTPS üzerinden dosya indirir ve uzantısını koruyarak uygulamaya özel dış depolamadaki Haydutlar Chat/İndirilen Dosyalar klasörüne kaydeder. Güvenli olmayan HTTP yönlendirmelerini reddeder.")
+  private String indirilenDosyayiOrtakDepolamayaKaydet(File kaynak,String ad,String mime,String kategori)throws Exception{
+    if(kaynak==null||!kaynak.isFile()||kaynak.length()>64L*1024L*1024L)
+      throw new IOException("Indirilen dosya yok veya 64 MB sinirini asiyor");
+    if(mime==null||mime.length()==0)mime="application/octet-stream";
+    if(Build.VERSION.SDK_INT>=29){
+      ContentValues values=new ContentValues();
+      values.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);
+      values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
+      values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/İndirilen Dosyalar/"+kategori+"/");
+      values.put(MediaStore.MediaColumns.IS_PENDING,1);
+      Uri uri=context.getContentResolver().insert(MediaStore.Downloads.getContentUri("external"),values);
+      if(uri==null)throw new IOException("Ortak indirme klasorunde dosya olusturulamadi");
+      InputStream in=null;OutputStream out=null;
+      try{
+        in=new BufferedInputStream(new FileInputStream(kaynak));
+        out=context.getContentResolver().openOutputStream(uri,"w");
+        if(out==null)throw new IOException("Ortak indirme dosyasi yazmaya acilamadi");
+        kopyalaSinirli(in,out,64L*1024L*1024L);out.flush();
+        if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
+        out.close();out=null;in.close();in=null;
+        ContentValues ready=new ContentValues();ready.put(MediaStore.MediaColumns.IS_PENDING,0);
+        if(context.getContentResolver().update(uri,ready,null,null)!=1)
+          throw new IOException("Indirilen dosya ortak depolamada yayinlanamadi");
+        return uri.toString();
+      }catch(Exception e){
+        if(uri!=null)try{context.getContentResolver().delete(uri,null,null);}catch(Exception ignored){}
+        throw e;
+      }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
+    }
+    if(Build.VERSION.SDK_INT>=23&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+      throw new SecurityException("Android 5-9 ortak depolama izni gerekli");
+    File root=new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat");
+    File dir=new File(root,"İndirilen Dosyalar"+File.separator+kategori);
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak indirme klasoru olusturulamadi");
+    File hedef=haydutlarBenzersizDosya(dir,ad),temp=File.createTempFile(".haydut_indir_",".tmp",dir);
+    try{
+      InputStream in=new BufferedInputStream(new FileInputStream(kaynak));
+      FileOutputStream out=new FileOutputStream(temp);
+      try{kopyalaSinirli(in,out,64L*1024L*1024L);out.flush();out.getFD().sync();}
+      finally{try{in.close();}finally{out.close();}}
+      if(!temp.renameTo(hedef))throw new IOException("Indirilen dosya ortak klasore atomik tasinamadi");
+      android.media.MediaScannerConnection.scanFile(context,new String[]{hedef.getAbsolutePath()},new String[]{mime},null);
+      return hedef.getAbsolutePath();
+    }finally{if(temp.exists())temp.delete();}
+  }
+
+  @SimpleFunction(description = "HTTPS üzerinden dosya indirir ve uzantısını koruyarak ortak depolamadaki Haydutlar Chat/İndirilen Dosyalar klasörüne kaydeder. Güvenli olmayan HTTP yönlendirmelerini reddeder.")
   public void DosyaIndir(final String adres) {
     if (indirmeDevamEdiyor) {
       IndirmeDurumu(false, "Baska bir indirme islemi devam ediyor", ""); return;
@@ -1630,6 +1676,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
     } catch (Exception gecersizAdres) {
       IndirmeDurumu(false, "Gecerli HTTPS URL girilmeli", ""); return;
+    }
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String izin,boolean verildi){
+          if(verildi)DosyaIndir(adres);else IndirmeDurumu(false,"Ortak depolama izni verilmedi.","");
+        }
+      });
+      return;
     }
     indirmeDevamEdiyor = true;
     new Thread(new Runnable(){ public void run(){
@@ -1676,26 +1731,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String dosyaAdi = ad;
         form.runOnUiThread(new Runnable(){ public void run(){
             new Thread(new Runnable(){ public void run(){
-              InputStream in=null; FileOutputStream out=null; File geciciHedef=null;
               try {
                 String mime2=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                     android.webkit.MimeTypeMap.getFileExtensionFromUrl(dosyaAdi));
                 String kategori=indirmeKategorisi(dosyaAdi,mime2);
-                File klasor=haydutlarYerelKlasoru(context,"İndirilen Dosyalar",kategori);
-                File hedefDosya=haydutlarBenzersizDosya(klasor,dosyaAdi);
-                geciciHedef=File.createTempFile(".haydut_indir_",".tmp",klasor);
-                in=new FileInputStream(indirilen); out=new FileOutputStream(geciciHedef);
-                kopyala(in,out); out.flush(); out.getFD().sync(); out.close(); out=null;
-                if(hedefDosya.exists()) throw new IOException("Ayni adla baska bir dosya olusturuldu; yeniden deneyin");
-                if(!geciciHedef.renameTo(hedefDosya)) throw new IOException("Gecici dosya hedef konuma guvenli sekilde tasinamadi");
-                geciciHedef=null;
-                indirmeDurumuBildir(true,"Dosya otomatik olarak Haydutlar Chat klasorune kaydedildi: "+hedefDosya.getAbsolutePath(),hedefDosya.getName());
+                String kayitKonumu=indirilenDosyayiOrtakDepolamayaKaydet(indirilen,dosyaAdi,mime2,kategori);
+                indirmeDurumuBildir(true,"Dosya ortak Haydutlar Chat klasorune kaydedildi: "+kayitKonumu,dosyaAdi);
               } catch(Exception e) {
                 indirmeDurumuBildir(false,"Otomatik kaydetme hatasi: "+e.getMessage(),dosyaAdi);
               } finally {
-                try{if(in!=null)in.close();}catch(Exception ignored){}
-                try{if(out!=null)out.close();}catch(Exception ignored){}
-                if(geciciHedef!=null&&geciciHedef.exists())geciciHedef.delete();
                 if(indirilen!=null)indirilen.delete();
                 indirmeDevamEdiyor=false;
               }
