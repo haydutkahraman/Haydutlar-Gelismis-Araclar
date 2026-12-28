@@ -1655,7 +1655,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // MESAJ BILDIRIMLERI: gonderen ve alan cihaz icin ayri akislardir.
   // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
   private int mesajBildirimNumarasi(){
-    int id=(int)(System.currentTimeMillis() & 0x7fffffffL);
+    int id=(int)(System.nanoTime() & 0x7fffffffL);
     return id==0?1:id;
   }
 
@@ -1670,8 +1670,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return not.length()>0?not:(ad.length()>0?"📷 "+ad:"📷 Fotoğraf gönderdi");
     if("dosya".equals(t)||"dosyalar".equals(t)||"file".equals(t)||"document".equals(t))
       return not.length()>0?not:(ad.length()>0?"📎 "+ad:"📎 Dosya gönderdi");
-    if("ses".equals(t)||"sesler".equals(t)||"audio".equals(t)||"voice".equals(t))
-      return not.length()>0?not:(metin.length()>0?metin:"🎤 Ses mesajı gönderdi");
+    if("ses".equals(t)||"sesler".equals(t)||"audio".equals(t)||"voice".equals(t)){
+      boolean adres=metin.startsWith("https://")||metin.startsWith("http://")||metin.startsWith("content://")||metin.startsWith("file://")||metin.startsWith("/");
+      return not.length()>0?not:(!adres&&metin.length()>0?metin:"🎤 Ses mesajı gönderdi");
+    }
     if("müzik".equals(t)||"müzikler".equals(t)||"muzik".equals(t)||"music".equals(t))
       return not.length()>0?not:(ad.length()>0?"🎵 "+ad:(metin.length()>0?metin:"🎵 Müzik gönderdi"));
     if("video".equals(t)||"videolar".equals(t))
