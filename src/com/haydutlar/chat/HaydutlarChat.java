@@ -936,21 +936,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               durumBildir(true,"Haydutlar Chat yedegi TXT verisi ve klasor yapisiyla olusturuldu",null);
             }finally{if(paket!=null&&paket.exists())paket.delete();}
           } else if (islem == 2) {
-            byte[] d=null,acik=null;
+            byte[] acik=null,tuz=new byte[16],iv=new byte[12];File arsivGecici=null;InputStream giris=null;
             try{
-              InputStream giris=context.getContentResolver().openInputStream(hedefUri);
+              giris=context.getContentResolver().openInputStream(hedefUri);
               if(giris==null)throw new IOException("Yedek dosyasi okunamadi");
-              ByteArrayOutputStream tampon=new ByteArrayOutputStream();
-              try{kopyalaSinirli(giris,tampon,MAKS_YEDEK_GIRIS_BAYT);}finally{giris.close();}
-              d=tampon.toByteArray();
-              byte[] imza="HCHAT01".getBytes("UTF-8");
-              if(d.length<35||!Arrays.equals(imza,Arrays.copyOfRange(d,0,7)))
-                throw new IOException("Bu dosya Haydutlar Chat yedegi degil veya bozuk");
-              acik=sifreci(Cipher.DECRYPT_MODE,parola,Arrays.copyOfRange(d,7,23),Arrays.copyOfRange(d,23,35))
-                .doFinal(d,35,d.length-35);
+              java.io.DataInputStream header=new java.io.DataInputStream(giris);
+              byte[] imza=new byte[7];header.readFully(imza);
+              if(!Arrays.equals(imza,"HCHAT01".getBytes("UTF-8")))throw new IOException("Bu dosya Haydutlar Chat yedegi degil veya bozuk");
+              header.readFully(tuz);header.readFully(iv);
+              arsivGecici=File.createTempFile("haydutlar_hcb_restore_",".zip",context.getCacheDir());
+              javax.crypto.CipherInputStream decrypted=new javax.crypto.CipherInputStream(header,sifreci(Cipher.DECRYPT_MODE,parola,tuz,iv));
+              OutputStream tempOut=new BufferedOutputStream(new FileOutputStream(arsivGecici));
+              try{kopyalaSinirli(decrypted,tempOut,MAKS_YEDEK_GIRIS_BAYT);tempOut.flush();}
+              finally{try{decrypted.close();}finally{tempOut.close();}}
+              if(arsivGecici.length()>Integer.MAX_VALUE)throw new IOException("Acik arsiv boyutu desteklenen siniri asiyor");
+              acik=new byte[(int)arsivGecici.length()];
+              InputStream plainIn=new BufferedInputStream(new FileInputStream(arsivGecici));
+              try{
+                int offset=0,n;
+                while(offset<acik.length&&(n=plainIn.read(acik,offset,acik.length-offset))!=-1)offset+=n;
+                if(offset!=acik.length||plainIn.read()!=-1)throw new IOException("Geri yukleme arsivi eksik veya degismis");
+              }finally{plainIn.close();}
               String metin=yedekZipOku(acik);
               durumBildir(true,"Yedek dosyasi acildi",metin);
-            }finally{if(d!=null)Arrays.fill(d,(byte)0);if(acik!=null)Arrays.fill(acik,(byte)0);}
+            }finally{
+              if(giris!=null)try{giris.close();}catch(Exception ignored){}
+              if(arsivGecici!=null&&arsivGecici.exists())arsivGecici.delete();
+              if(acik!=null)Arrays.fill(acik,(byte)0);Arrays.fill(tuz,(byte)0);Arrays.fill(iv,(byte)0);
+            }
           }
         } catch (Exception e) {
           String hata = e instanceof javax.crypto.AEADBadTagException
