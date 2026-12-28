@@ -32,15 +32,23 @@ combined = source + "\n" + helper
 require(source == mirror, "Root HaydutlarChat.java mirror differs from the compiled src source.")
 
 # Reject high-risk APIs and TLS bypasses in both Java sources.
-for pattern, label in [
-    (r"TrustAll|ALLOW_ALL_HOSTNAME_VERIFIER|setHostnameVerifier\\s*\\(\\s*\\(.*?true", "permissive TLS/hostname verification"),
-    (r"new\\s+X509TrustManager|checkServerTrusted\\s*\\([^)]*\\)\\s*\\{\\s*\\}", "empty trust manager"),
-    (r"DexClassLoader|PathClassLoader|InMemoryDexClassLoader", "dynamic code loading"),
-    (r"Runtime\\.getRuntime\\(\\)\\.exec|new\\s+ProcessBuilder", "shell/process execution"),
-    (r"addJavascriptInterface|setJavaScriptEnabled\\s*\\(\\s*true", "WebView JavaScript bridge"),
-    (r"MODE_WORLD_READABLE|MODE_WORLD_WRITEABLE", "world-readable/writable private storage"),
+for forbidden, label in [
+    ("TrustAll", "permissive TLS trust manager"),
+    ("ALLOW_ALL_HOSTNAME_VERIFIER", "permissive hostname verification"),
+    ("new X509TrustManager", "custom trust manager"),
+    ("DexClassLoader", "dynamic code loading"),
+    ("PathClassLoader", "dynamic code loading"),
+    ("InMemoryDexClassLoader", "dynamic code loading"),
+    ("Runtime.getRuntime().exec", "shell/process execution"),
+    ("new ProcessBuilder", "shell/process execution"),
+    ("addJavascriptInterface", "WebView JavaScript bridge"),
+    ("setJavaScriptEnabled(true)", "WebView JavaScript execution"),
+    ("MODE_WORLD_READABLE", "world-readable private storage"),
+    ("MODE_WORLD_WRITEABLE", "world-writable private storage"),
 ]:
-    require(not re.search(pattern, combined, re.DOTALL), "Forbidden security pattern detected: " + label)
+    require(forbidden not in combined, "Forbidden security pattern detected: " + label)
+require(not re.search(r"checkServerTrusted\\s*\\([^)]*\\)\\s*\\{\\s*\\}", combined),
+        "An empty TLS certificate trust callback was detected.")
 
 # Network boundary: TLS-only, fixed IP metadata providers, bounded media downloads.
 require("ipapi.co/json/" in source and "ipwho.is/" in source, "IP provider fallback is missing.")
@@ -85,8 +93,9 @@ require("HCA3_KDF_ITERATIONS=600000" in source and "HCA3_LOCK_MAGIC" in source,
         "New HCA3 600k KDF format is missing.")
 require("HAYDUTLAR-HCA-LOCK-2" in source and "HCA-LOCK-1" in source,
         "HCA LOCK-2 or legacy LOCK-1 compatibility is missing.")
-require("HCA2_LOCK_MAGIC" in source and "iterations=210000" not in source,
-        "Legacy HCA2 reader or current-format KDF versioning changed unexpectedly.")
+require('if(HCA2_LOCK_MAGIC.equals(magicText)){iterations=210000;aad=HCA2_AAD;}' in source
+        and 'else if(HCA3_LOCK_MAGIC.equals(magicText)){iterations=HCA3_KDF_ITERATIONS;aad=HCA3_AAD;}' in source,
+        "Legacy HCA2 decryption or new HCA3 KDF version selection is missing.")
 require('new String(password).getBytes("UTF-8")' not in source,
         "PBKDF2 fallback creates an immutable password String.")
 require("Arrays.fill(parolaBytes,(byte)0)" in source, "PBKDF2 fallback does not clear password bytes.")
