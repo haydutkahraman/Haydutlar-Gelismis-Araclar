@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Verify that AIX Designer metadata matches source annotations and packaged bytecode."""
+from __future__ import annotations
+
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+EXPECTED_FUNCTIONS = 122
+EXPECTED_EVENTS = 20
+NS = "{http://schemas.android.com/apk/res/android}"
+SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
+TYPE_MAP = {
+    "text": {"java.lang.String"},
+    "number": {"byte", "short", "int", "long", "float", "double"},
+    "boolean": {"boolean"},
+    "list": {"com.google.appinventor.components.runtime.util.YailList"},
+}
+
+
+def fail(message: str) -> None:
+    raise SystemExit("AIX API VERIFICATION FAILED: " + message)
+
+
+def parse_public_methods(javap_text: str):
+    methods = {}
+    for line in javap_text.splitlines():
+        match = re.match(r"\\s+public\\s+(.+?)\\s+(\\w+)\\((.*)\\);$", line)
+        if not match:
+            continue
+        return_type, name, raw_args = match.groups()
+        return_type = re.sub(r"^(?:synchronized|final|native|strictfp)\\s+", "", return_type)
+        args = [] if not raw_args.strip() else [part.strip() for part in raw_args.split(",")]
+        methods.setdefault(name, []).append((return_type, args))
+    return methods
+
+
+if len(sys.argv) != 2:
+    fail("usage: verify_aix_api.py path/to/extension.aix")
+aix_path = Path(sys.argv[1])
+if not aix_path.is_file():
+    fail("AIX file not found: " + str(aix_path))
+
+# The source audit checks that these annotations and the source mirror are consistent.
+if not SOURCE.is_file():
+    fail("compiled Java source is missing")
+source = SOURCE.read_text(encoding="utf-8")
+source_functions = re.findall(
+    r"@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\].]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+    source,
+)
+source_events = re.findall(
+    r"@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\].]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+    source,
+)
+if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != EXPECTED_FUNCTIONS:
+    fail(f"source function count/uniqueness mismatch: {len(source_functions)}")
+if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
+    fail(f"source event count/uniqueness mismatch: {len(source_events)}")
+
+with zipfile.ZipFile(aix_path) as aix:
+    if aix.testzip():
+        fail("AIX ZIP integrity check failed")
+    required = {
+        "com.haydutlar.chat/components.json",
+        "com.haydutlar.chat/files/component_build_infos.json",
+        "com.haydutlar.chat/classes.jar",
+        "com.haydutlar.chat/files/AndroidRuntime.jar",
+        "com.haydutlar.chat/aars/com.haydutlar.chat.aar",
+        "assets/com.haydutlar.chat/images/extension.png",
+    }
+    missing = required.difference(aix.namelist())
+    if missing:
+        fail("missing package entries: " + ", ".join(sorted(missing)))
+
+    try:
+        component = json.loads(aix.read("com.haydutlar.chat/components.json"))[0]
+        build_info = json.loads(aix.read("com.haydutlar.chat/files/component_build_infos.json"))[0]
+    except Exception as exc:
+        fail("invalid component metadata: " + str(exc))
+
+    methods = component.get("methods", [])
+    events = component.get("events", [])
+    method_names = [item.get("name") for item in methods]
+    event_names = [item.get("name") for item in events]
+    if len(methods) != EXPECTED_FUNCTIONS or len(set(method_names)) != EXPECTED_FUNCTIONS:
+        fail(f"Designer function count/uniqueness mismatch: {len(methods)}")
+    if len(events) != EXPECTED_EVENTS or len(set(event_names)) != EXPECTED_EVENTS:
+        fail(f"Designer event count/uniqueness mismatch: {len(events)}")
+    if set(method_names) != set(source_functions):
+        fail("Designer function names differ from annotated Java source")
+    if set(event_names) != set(source_events):
+        fail("Designer event names differ from annotated Java source")
+    if "HavaEfektiHTMLGetir" in method_names:
+        fail("obsolete HTML/WebViewer weather block is still exposed")
+    if any("Firebase" in (name or "") for name in method_names + event_names):
+        fail("cloud/Firebase API unexpectedly exposed in local-only AIX")
+
+    required_permissions = {
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_CONTACTS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+    }
+    if not required_permissions.issubset(set(build_info.get("permissions", []))):
+        fail("component_build_infos.json is missing one or more declared permissions")
+
+    activities = "\\n".join(build_info.get("activities", []))
+    for service in (
+        "HaydutlarChat$AgTakipServisi",
+        "HaydutlarChat$AgTakipZamanlanmisIs",
+        "HaydutlarChat$OtomatikYedekServisi",
+        "HaydutlarChat$AgTakipBaslatmaAlicisi",
+    ):
+        if service not in activities:
+            fail("component build metadata is missing service/receiver: " + service)
+
+    runtime_bytes = aix.read("com.haydutlar.chat/files/AndroidRuntime.jar")
+    dex_bytes = aix.read("com.haydutlar.chat/classes.jar")
+    with zipfile.ZipFile(io.BytesIO(runtime_bytes)) as runtime:
+        runtime_names = set(runtime.namelist())
+        if "com/haydutlar/chat/HaydutlarChat.class" not in runtime_names:
+            fail("compiled AndroidRuntime.jar does not contain the extension class")
+        for inner in (
+            "$AgTakipServisi.class",
+            "$AgTakipZamanlanmisIs.class",
+            "$AgTakipBaslatmaAlicisi.class",
+            "$OtomatikYedekServisi.class",
+        ):
+            if "com/haydutlar/chat/HaydutlarChat" + inner not in runtime_names:
+                fail("compiled AndroidRuntime.jar is missing service class " + inner)
+    with zipfile.ZipFile(io.BytesIO(dex_bytes)) as dex_jar:
+        if "classes.dex" not in dex_jar.namelist() or not dex_jar.read("classes.dex").startswith(b"dex\\n"):
+            fail("classes.jar does not contain a valid DEX payload")
+
+    # javap reads the class files packaged in AndroidRuntime.jar and verifies
+    # the method signatures that Kodular will invoke against compiled code.
+    with tempfile.TemporaryDirectory() as temp_dir:
+        runtime_path = Path(temp_dir) / "AndroidRuntime.jar"
+        runtime_path.write_bytes(runtime_bytes)
+        try:
+            output = subprocess.run(
+                ["javap", "-classpath", str(runtime_path), "-p", "com.haydutlar.chat.HaydutlarChat"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+        except (OSError, subprocess.CalledProcessError) as exc:
+            fail("javap could not inspect compiled extension class: " + str(exc))
+    compiled = parse_public_methods(output)
+
+    for group_name, items in (("function", methods), ("event", events)):
+        for item in items:
+            name = item["name"]
+            params = item.get("params", [])
+            candidates = compiled.get(name, [])
+            signature = next((candidate for candidate in candidates if len(candidate[1]) == len(params)), None)
+            if signature is None:
+                fail(f"compiled class is missing {group_name} or has a parameter-count mismatch: {name}")
+            for index, (param, java_type) in enumerate(zip(params, signature[1]), start=1):
+                accepted = TYPE_MAP.get(param.get("type"), {param.get("type")})
+                if java_type not in accepted:
+                    fail(f"{name} parameter {index} type mismatch: Designer={param.get('type')} Java={java_type}")
+            if group_name == "function":
+                expected_return = item.get("returnType")
+                actual_return = signature[0]
+                if expected_return:
+                    accepted = TYPE_MAP.get(expected_return, {expected_return})
+                    if actual_return not in accepted:
+                        fail(f"{name} return type mismatch: Designer={expected_return} Java={actual_return}")
+                elif actual_return != "void":
+                    fail(f"{name} should return void in Designer metadata but compiled as {actual_return}")
+
+    with zipfile.ZipFile(io.BytesIO(aix.read("com.haydutlar.chat/aars/com.haydutlar.chat.aar"))) as aar:
+        manifest = ET.fromstring(aar.read("AndroidManifest.xml"))
+        app = manifest.find("application")
+        if (
+            app is None
+            or app.get(NS + "allowBackup") != "false"
+            or app.get(NS + "fullBackupContent") != "false"
+            or app.get(NS + "usesCleartextTraffic") != "false"
+        ):
+            fail("AAR application security defaults are missing")
+        if app.get(NS + "dataExtractionRules") != "@xml/com_haydutlar_chat_data_extraction_rules":
+            fail("AAR data extraction rules reference is missing")
+        write_permission = next(
+            (
+                permission
+                for permission in manifest.findall("uses-permission")
+                if permission.get(NS + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"
+            ),
+            None,
+        )
+        if write_permission is None or write_permission.get(NS + "maxSdkVersion") != "28":
+            fail("AAR WRITE_EXTERNAL_STORAGE permission is not capped at API 28")
+        if "res/xml/com_haydutlar_chat_data_extraction_rules.xml" not in aar.namelist():
+            fail("AAR data extraction rules resource is missing")
+        rules = ET.fromstring(aar.read("res/xml/com_haydutlar_chat_data_extraction_rules.xml"))
+        for section_name in ("cloud-backup", "device-transfer"):
+            section = rules.find(section_name)
+            excluded = {item.get("domain") for item in (section.findall("exclude") if section is not None else [])}
+            if not {"root", "file", "database", "sharedpref", "external"}.issubset(excluded):
+                fail("AAR data extraction rules do not exclude sensitive storage from " + section_name)
+
+    icon = aix.read("assets/com.haydutlar.chat/images/extension.png")
+    if not icon.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        fail("Designer icon is not a valid PNG")
+
+print(
+    f"AIX API VERIFIED: {EXPECTED_FUNCTIONS} functions and {EXPECTED_EVENTS} events; "
+    "source annotations, Designer metadata, compiled Java signatures, DEX, services, "
+    "permissions, AAR security manifest, backup rules and icon agree."
+)
