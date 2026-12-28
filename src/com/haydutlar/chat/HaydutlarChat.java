@@ -2981,7 +2981,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
       if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
   }
-  @SimpleFunction(description="parola korumali taşınabilir AES anahtarını açar, Android Keystore'a aynı alias ile yükler ve anahtar malzemesi yerine alias adini verir; Android 6+ gerekir.")
+  @SimpleFunction(description="parola korumali taşınabilir AES anahtarını açar, Android Keystore'a aynı alias ile yükler ve anahtar malzemesi yerine alias adını verir; Android 6+ gerekir.")
   public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
     byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
