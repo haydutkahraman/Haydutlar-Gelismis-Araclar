@@ -38,7 +38,7 @@ Sayaçlar Android UID seviyesinde uygulamanın toplam ağ trafiğini ölçer; te
 - `SesliMesajBildirimiGoster`, `ResimBildirimiGoster`
 - `NormalMesajBildirimiGoster`, `SistemMesajiBildirimiGoster`
 
-Bunlar cihazda yerel bildirim üretir. Uzak sunucudan push bildirimi almak için FCM alıcı/mesajlaşma sistemi bu AIX'in kapsamında değildir. Android 13+ cihazlarda bildirim göstermek için kullanıcı izni gerekir. İzin verilmeden gösterme blokları sessizce işlem yapmaz.
+Bunlar cihazda yerel bildirim üretir. Her blok çağrısı ayrı bir Android bildirimi oluşturur. Blok arayüzünde kararlı mesaj kimliği bulunmadığından aynı içerik üzerinden 5 saniyelik dedupe uygulanmaz; aksi hâlde aynı metne sahip iki gerçek mesajdan biri kaybolabilirdi. Uygulama aynı mesaj için yeniden deneme yaparsa ikinci bildirim oluşabilir. Uzak sunucudan push bildirimi almak için FCM alıcı/mesajlaşma sistemi bu AIX'in kapsamında değildir. Android 13+ cihazlarda bildirim göstermek için kullanıcı izni gerekir. İzin verilmeden gösterme blokları sessizce işlem yapmaz.
 
 ### 3. Rehber
 - `RehberIzniIste` → `RehberIzniSonucu`
@@ -62,7 +62,7 @@ HTTP/HTTPS adresinden dosyayı indirir ve Android'in sistem kaydetme penceresini
 - `MesajlariYedekle` → `YedekDurumu`
 - `YedegiGeriYukle` → `YedekGeriYuklendi` ve `YedekDurumu`
 
-Tek `.hcb` dosyası içinde `Haydutlar Chat.txt` ve `Haydutlar Chat.json` içerikleri ZIP olarak saklanır ve AES/GCM ile şifrelenir. TXT ve JSON içeriklerinin her biri için 64 MB, açılmış toplam arşiv için 128 MB sınırı uygulanır; aşırı büyük veya sıkıştırılmış kötü amaçlı arşivlerin belleği tüketmesi engellenir. Yanlış parola ile bozuk dosya için ayrı açıklama döndürülür. Geri yükleme açılan mesaj metnini olaya verir; uygulamanın kendi mesaj deposuna otomatik yazmaz. Uygulama, gelen veriyi kendi JSON şemasına göre doğrulayıp kontrollü biçimde kaydetmelidir. Bu özellik Signal Protocol tabanlı uçtan uca sohbet şifrelemesi değildir.
+Tek `.hcb` dosyası içinde `Haydutlar Chat.txt` ve `Haydutlar Chat.json` içerikleri ZIP olarak saklanır ve AES/GCM ile şifrelenir. TXT ve JSON içeriklerinin her biri için 64 MB, açılmış toplam arşiv için 128 MB sınırı uygulanır. Geri yüklemede arşiv girdileri önce geçici alana alınır; mevcut hedef dosyaların geri alma kopyaları hazırlandıktan sonra yazım başlar. Herhangi bir dosya yazılamazsa önceki dosyalar ters sırada geri yüklenir, yeni oluşturulan dosyalar silinir. Geri alma kopyalarının toplamı 128 MB ile sınırlıdır. SAF sağlayıcısı geri yükleme sırasında erişilemez hâle gelirse geri alma da başarısız olabilir; bu durumda hata günlüklenir. Yanlış parola ile bozuk dosya için ayrı açıklama döndürülür. Geri yükleme açılan mesaj metnini olaya verir; uygulamanın kendi mesaj deposuna otomatik yazmaz. Uygulama, gelen veriyi kendi JSON şemasına göre doğrulayıp kontrollü biçimde kaydetmelidir. Bu özellik Signal Protocol tabanlı uçtan uca sohbet şifrelemesi değildir.
 
 ### 7. Profil avatarı ve renkleri
 - `ProfilBasHarfiGetir`
@@ -223,7 +223,9 @@ Bu surumde eski parola korumali `.hcb` yedekleme akisi ve eski tarih/sure blokla
 ### Tasinabilir artimli yedek
 - \`OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(manifestYolu, hedefYolu, parola)\` manifest ve gereken tum veri parcalarini tek pakette birlestirir; en az 12 karakterli parola ile PBKDF2-HMAC-SHA256 + AES-GCM korumasi uygular.
 - Tasinabilir paket, baska cihazda \`OtomatikYedeklemeKilidiniAc\` ile acildiktan sonra \`OtomatikYedeklemeArtimliYedegiGeriKur\` tarafindan hedef cihazin Keystore anahtariyla yeniden sifreli parcalara yerlestirilir.
-- Tasinabilir paket uretimi icin ham veri toplam boyutu 48 MB ile sinirlidir; Base64/JSON paketleme ek yuk getirir. Yerel artimli motorun 64 MB siniri ayridir.
+- Yeni taşınabilir paket biçimi `HCA2LOCK` ikili zarfıdır: manifest + SHA-256 doğrulamalı parçalar GZIP ve AES-GCM akışlarıyla yazılır; paketleme sırasında tüm yedek JSON/Base64 olarak belleğe yüklenmez. Ham veri sınırı 48 MB, çıktı dosyası sınırı 64 MB'tır.
+- `HCA2LOCK` dosyası `OtomatikYedeklemeKilidiniAc` ile parola doğrulanarak açılır ve `HCAP2RAW` geçici/çıktı dosyası üretilir. Ardından `OtomatikYedeklemeArtimliYedegiGeriKur` yeni biçimi tanır, her parçayı doğrular, cihaz Keystore anahtarıyla yeniden şifreleyerek yerel parça deposuna alır. Eski `HAYDUTLAR-HCA-PORTABLE-1` ve `HAYDUTLAR-HCA-LOCK-1` dosyaları geriye dönük desteklenir.
+- Geri yükleme bloğunun uygulama veri kaynağına döndürdüğü nihai metin yine bellekte String olarak oluşur; bu API sözleşmesinden kaynaklanan sınırdır. Yerel artımlı motorun 64 MB sınırı ayrıdır.
 
 ### Firebase Realtime Database'e geri yukleme
 - \`OtomatikYedeklemeVeritabaninaGeriYukle(yedekYolu, veritabaniURL, dugumYolu, kimlikTokeni)\` dogrulanmis JSON yedegini HTTPS Firebase Realtime Database REST API'sine PUT eder.
