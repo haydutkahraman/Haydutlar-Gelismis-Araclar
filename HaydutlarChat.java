@@ -2436,6 +2436,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Mesajın sunucu/veri tabanı tarafından üretilmiş sabit ve benzersiz kimliğiyle bildirim gösterir. Aynı kimlik 24 saat içinde yeniden gelirse ikinci bildirimi engeller; aynı metne sahip farklı kimlikli mesajları engellemez. Eski kimliksiz bloklardan farklı olarak mesajKimligi zorunludur.")
   public void MesajBildiriminiKimlikleGoster(boolean giden,String mesajKimligi,String mesajTuru,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
+    String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(Locale.ROOT);
+    if(!bildirimIzniVarMi()||!("metin".equals(tur)||"text".equals(tur)||"message".equals(tur)||
+       "resim".equals(tur)||"resimler".equals(tur)||"image".equals(tur)||"photo".equals(tur)||
+       "dosya".equals(tur)||"dosyalar".equals(tur)||"file".equals(tur)||"document".equals(tur)||
+       "ses".equals(tur)||"sesler".equals(tur)||"audio".equals(tur)||"voice".equals(tur)||
+       "muzik".equals(tur)||"müzik".equals(tur)||"music".equals(tur)||
+       "video".equals(tur)||"videolar".equals(tur)))return;
     if(!mesajBildirimKimligiYeniMi(giden,mesajKimligi,mesajTuru,kisi)){
       android.util.Log.d("HaydutlarChat","Tekrarlanan veya kimligi kaydedilemeyen mesaj bildirimi atlandi");
       return;
@@ -3814,14 +3821,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return alias;
     } catch(Exception e) { return ""; }
   }
-  @SimpleFunction(description="Anahtar kök adına ait mevcut sürümlü Keystore takma adını verir.")
+  @SimpleFunction(description="Anahtar kök adına ait mevcut sürümlü cihaz AES anahtar takma adını verir; Android 5.0-5.1'de uygulama özel alanındaki yazılım anahtarı da desteklenir.")
   public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
     try {
       String root=guvenliEtiket(anahtarKokAdi);
       int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,0);
       if(v<1)return "";
       String alias=root+"_v"+v;
-      return androidKeyStore().containsAlias(alias)?alias:"";
+      return aesAnahtariVarMi(alias)?alias:"";
     } catch(Exception e) { return ""; }
   }
 
@@ -3974,6 +3981,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Tek kullanımlık Keystore AES anahtarı oluşturur ve takma adını verir.")
   public String TekKullanimlikAnahtarOlustur(){
+    if(Build.VERSION.SDK_INT<23)return "";
     String alias="haydut_one_"+UUID.randomUUID().toString().replace("-","");
     try{
       KeyStore ks=androidKeyStore();if(ks.containsAlias(alias))return "";
