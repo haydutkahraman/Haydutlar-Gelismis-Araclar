@@ -925,19 +925,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable() { public void run() {
         try {
           if (islem == 1) {
-            byte[] arsiv=null,tuz=new byte[16],iv=new byte[12],sifreli=null,paketVerisi=null;
+            File arsiv=null,paket=null;byte[] tuz=new byte[16],iv=new byte[12];
             try{
-              arsiv=yedekZipOlustur(mesaj);
+              arsiv=yedekZipDosyasiniOlustur(mesaj);
               rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
-              sifreli=sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv).doFinal(arsiv);
-              ByteArrayOutputStream paket=new ByteArrayOutputStream();
-              paket.write("HCHAT01".getBytes("UTF-8"));paket.write(tuz);paket.write(iv);paket.write(sifreli);
-              paketVerisi=paket.toByteArray();
-              haydutlarIcerikYaz(context,hedefUri,paketVerisi);
+              paket=File.createTempFile("haydutlar_hcb_crypted_",".hcb",context.getCacheDir());
+              FileOutputStream raw=new FileOutputStream(paket);
+              try{
+                raw.write("HCHAT01".getBytes("UTF-8"));raw.write(tuz);raw.write(iv);raw.flush();
+                javax.crypto.CipherOutputStream encrypted=new javax.crypto.CipherOutputStream(raw,sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv));
+                InputStream zipIn=new BufferedInputStream(new FileInputStream(arsiv));
+                try{kopyalaSinirli(zipIn,encrypted,MAKS_YEDEK_GIRIS_BAYT);}finally{zipIn.close();}
+                encrypted.close();
+              }catch(Exception e){try{raw.close();}catch(Exception ignored){}throw e;}
+              InputStream paketIn=new BufferedInputStream(new FileInputStream(paket));
+              OutputStream hedefOut=context.getContentResolver().openOutputStream(hedefUri,"wt");
+              if(hedefOut==null){paketIn.close();throw new IOException("Yedek hedefi yazmaya acilamadi");}
+              try{kopyalaSinirli(paketIn,hedefOut,MAKS_YEDEK_GIRIS_BAYT+35L);hedefOut.flush();}
+              finally{try{paketIn.close();}finally{hedefOut.close();}}
               durumBildir(true,"Haydutlar Chat yedegi TXT verisi ve klasor yapisiyla olusturuldu",null);
             }finally{
-              if(arsiv!=null)Arrays.fill(arsiv,(byte)0);Arrays.fill(tuz,(byte)0);Arrays.fill(iv,(byte)0);
-              if(sifreli!=null)Arrays.fill(sifreli,(byte)0);if(paketVerisi!=null)Arrays.fill(paketVerisi,(byte)0);
+              Arrays.fill(tuz,(byte)0);Arrays.fill(iv,(byte)0);
+              if(arsiv!=null&&arsiv.exists())arsiv.delete();
+              if(paket!=null&&paket.exists())paket.delete();
             }
           } else if (islem == 2) {
             byte[] d=null,acik=null;
