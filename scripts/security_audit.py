@@ -174,7 +174,7 @@ except Exception as exc:
 
 require(ICON_PATH.is_file(), "images/extension.png is missing.")
 if ICON_PATH.is_file():
-    require(ICON_PATH.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"), "Extension icon is not PNG.")
+    require(ICON_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Extension icon is not PNG.")
 
 # Native Canvas weather only: no HTML/WebView rendering path.
 require("private class HavaKaplamaView extends View" in source and "@Override protected void onDraw(Canvas c)" in source,
