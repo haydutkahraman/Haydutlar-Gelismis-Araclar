@@ -37,6 +37,15 @@ combined = source + "\n" + helper
 # The AIX source and the repository's root mirror must never drift.
 require(source == mirror, "Root HaydutlarChat.java mirror differs from the compiled src source.")
 
+# Keep the public component API count explicit and reject duplicate annotations.
+import re
+method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
+event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
+require(len(method_names) == 122 and len(set(method_names)) == 122,
+        "Public API must contain exactly 122 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 20 and len(set(event_names)) == 20,
+        "Public API must contain exactly 20 unique SimpleEvent events; found " + str(len(event_names)))
+
 # Reject high-risk APIs and TLS bypasses in both Java sources.
 for forbidden, label in [
     ("TrustAll", "permissive TLS trust manager"),
