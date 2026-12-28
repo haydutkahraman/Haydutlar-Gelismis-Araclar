@@ -5079,6 +5079,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // API21 AES fallback, persistent HCB recovery and stable message-ID dedupe finalized.
   // Final CI descriptor alignment.
   // Trigger final HCB sidecar and message-ID validation build.
+  // Trigger notification success-path validation.
 
 }
 
