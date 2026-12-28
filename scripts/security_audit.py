@@ -67,6 +67,13 @@ require("64L*1024L*1024L" in source and "100L*1024L*1024L" in source,
 require("ipJsonOku" in source and "ipKonumunuIste" in source,
         "IP lookup opt-in and bounded JSON reader are missing.")
 
+# Local-only backup boundary: Firebase REST helpers must not enter the compiled AIX class.
+for cloud_symbol in ("firebaseIstek(", "FirebaseJSONYedekle(", "FirebaseJSONYukle(",
+                     "FirebaseVerisiniMetinOlarakGetir", "FirebaseVerisiniMetinOlarakGonder"):
+    require(cloud_symbol not in source,
+            "Cloud/Firebase transport leaked into the compiled local-only AIX source: " + cloud_symbol)
+
+
 # Async operation state must be atomic; lock stays held until the worker finishes.
 require("AtomicInteger yedekIslem" in source and "compareAndSet(0,1)" in source and "compareAndSet(0,2)" in source,
         "Backup/restore operations are not atomically serialized.")
@@ -144,6 +151,11 @@ try:
             "Manifest must reject cleartext traffic by default.")
     require(app is not None and app.get(ns + "allowBackup") == "false",
             "Manifest must disable Android Auto Backup.")
+    require(app is not None and app.get(ns + "fullBackupContent") == "false",
+            "Manifest must explicitly disable legacy full backup.")
+    require(app is not None and app.get(ns + "dataExtractionRules") == "@xml/com_haydutlar_chat_data_extraction_rules",
+            "Manifest must reference the restrictive data extraction rules resource.")
+
     services = app.findall("service") if app is not None else []
     names = {x.get(ns + "name", "") for x in services}
     required = {"com.haydutlar.chat.HaydutlarChat$AgTakipServisi",
