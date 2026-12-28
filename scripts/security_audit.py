@@ -16,6 +16,7 @@ WORKFLOW_PATH = ROOT / ".github/workflows/aix.yml"
 BUILD_WORKFLOW_PATH = ROOT / ".github/workflows/build-aix.yml"
 MANIFEST_PATH = ROOT / "src/AndroidManifest.xml"
 ICON_PATH = ROOT / "images/extension.png"
+ICON_ASSET_PATH = ROOT / "assets/images/extension.png"
 DATA_RULES_PATH = ROOT / "res/xml/com_haydutlar_chat_data_extraction_rules.xml"
 
 errors = []
@@ -173,8 +174,11 @@ except Exception as exc:
     require(False, "Data extraction rules validation failed: " + str(exc))
 
 require(ICON_PATH.is_file(), "images/extension.png is missing.")
+require(ICON_ASSET_PATH.is_file(), "assets/images/extension.png is missing.")
 if ICON_PATH.is_file():
     require(ICON_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Extension icon is not PNG.")
+if ICON_ASSET_PATH.is_file():
+    require(ICON_ASSET_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Packaged extension icon asset is not PNG.")
 
 # Native Canvas weather only: no HTML/WebView rendering path.
 require("private class HavaKaplamaView extends View" in source and "@Override protected void onDraw(Canvas c)" in source,
