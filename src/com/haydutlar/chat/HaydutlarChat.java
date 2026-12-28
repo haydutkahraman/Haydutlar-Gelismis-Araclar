@@ -1474,7 +1474,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Dahili depolama kökündeki ortak Haydutlar Chat klasörünün yolunu verir; Download altına kaydetmez.")
   public String HaydutlarKlasorKonumunuGetir(){return new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat").getAbsolutePath();}
 
-  @SimpleFunction(description = "HTTPS üzerinden dosya indirir, uzantısını koruyarak Haydutlar Chat içindeki uygun klasöre otomatik kaydeder; güvenli olmayan HTTP yönlendirmelerini reddeder.")
+  @SimpleFunction(description = "HTTPS üzerinden dosya indirir ve uzantısını koruyarak uygulamaya özel dış depolamadaki Haydutlar Chat/İndirilen Dosyalar klasörüne kaydeder. Güvenli olmayan HTTP yönlendirmelerini reddeder.")
   public void DosyaIndir(final String adres) {
     if (indirmeDevamEdiyor) {
       IndirmeDurumu(false, "Baska bir indirme islemi devam ediyor", ""); return;
