@@ -160,7 +160,7 @@ jobs:
               leftovers_notification=[x for x in removed_notification_blocks if x in all_methods or x in all_events]
               if leftovers_notification: raise SystemExit("Eski bildirim bloklari kaldi: "+", ".join(leftovers_notification))
               if "BildirimIzniSonucu" in all_events: raise SystemExit("Eski bildirim izni olayi kaldi")
-              for marker in ["private void BildirimGoster(","private void GelismisBildirimGoster(","private Notification takipBildirimi()","startForeground(BILDIRIM_ID, takipBildirimi()"]:
+              for marker in ["private void BildirimGoster(","private boolean GelismisBildirimGoster(","private Notification takipBildirimi()","startForeground(BILDIRIM_ID, takipBildirimi()"]:
                   if marker not in source: raise SystemExit("Korunmasi gereken dahili bildirim altyapisi eksik: "+marker)
               for marker in ["OtomatikYedeklemeSonucu","HavaEfektiDegisti"]:
                   if marker not in all_events: raise SystemExit("Bildirimden bagimsiz ozellik olayi eksik: "+marker)
