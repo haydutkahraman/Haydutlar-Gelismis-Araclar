@@ -1771,7 +1771,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String[] alanlar={giden?"giden":"gelen",tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama};
       for(String alan:alanlar){String v=alan==null?"":alan;b.append(v.length()).append(':').append(v).append('|');}
       return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b.toString().getBytes("UTF-8")));
-    }catch(Exception e){return String.valueOf((giden?"g":"a")+String.valueOf(tur)+String.valueOf(kisi)+String.valueOf(mesajMetni)+String.valueOf(medyaAdresi)+String.valueOf(dosyaAdi)+String.valueOf(aciklama)).hashCode();}
+    }catch(Exception e){return String.valueOf(((giden?"g":"a")+String.valueOf(tur)+String.valueOf(kisi)+String.valueOf(mesajMetni)+String.valueOf(medyaAdresi)+String.valueOf(dosyaAdi)+String.valueOf(aciklama)).hashCode());}
   }
 
   private String bildirimMetniniTemizle(String deger,int sinir){
