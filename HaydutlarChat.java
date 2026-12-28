@@ -2465,6 +2465,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
+    return mesajBildiriminiGoster(giden,tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama,null);
+  }
+  private int mesajBildirimSabitNumarasi(String mesajKimligi){
+    try{
+      byte[] hash=MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8"));
+      int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
+      return 100000+(raw%1900000000);
+    }catch(Exception e){return 100000+((mesajKimligi.hashCode()&0x7fffffff)%1900000000);}
+  }
+  private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama,String sabitMesajKimligi){
     String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):bildirimMetniniTemizle(kisi,120);
     String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
     if(t.equals("text")||t.equals("message"))t="metin";
@@ -2492,7 +2502,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
     // Kararlı mesaj kimliği API'de bulunmadığından içerik özetiyle dedupe yapılmaz.
     // Her çağrı ayrı bildirim alır; böylece aynı içeriğe sahip iki gerçek mesaj kaybolmaz.
-    return GelismisBildirimGoster(mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()),kanalId,baslik,satir,true);
+    return GelismisBildirimGoster(sabitMesajKimligi==null?mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()):mesajBildirimSabitNumarasi(sabitMesajKimligi),kanalId,baslik,satir,true);
   }
 
   // Sunucudan gelen kalici mesaj kimligi ile idempotent bildirim. Metin/icerik hash'i kullanilmaz.
@@ -2527,7 +2537,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Mesaj bildirim kimligi kaydedilemedi",e);return false;}
   }
 
-  @SimpleFunction(description="Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Kimlik, bildirimden önce kalıcı olarak ayrılır; böylece çökme sonrası aynı kimliğin ikinci bildirimi engellenir. Çok dar bir çökme aralığında bildirim ayrıldıktan sonra gösterilemeyebilir; bu, yinelenen bildirim yerine at-most-once davranışıdır. Aynı metinli farklı kimlikler engellenmez.")
+  @SimpleFunction(description="Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Sabit Android bildirim kimliği kullanılır; kayıt öncesi çökmede aynı bildirim güncellenir ve setOnlyAlertOnce yeniden uyarıyı önler. Bildirimden sonra kalıcı kayıt yapılır; süreç çökmesi tekrar çağrıda yeni bildirim yığını oluşturmaz. Aynı metinli farklı kimlikler engellenmez.")
   public synchronized void MesajBildiriminiKimlikleGoster(boolean giden,String mesajKimligi,String mesajTuru,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
     String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(Locale.ROOT);
     if(!bildirimIzniVarMi()||!("metin".equals(tur)||"text".equals(tur)||"message".equals(tur)||
@@ -2539,11 +2549,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256||mesajBildirimKimligiKayitliMi(mesajKimligi)){
       android.util.Log.d("HaydutlarChat","Tekrarlanan veya gecersiz mesaj kimligi; bildirim atlandi");return;
     }
-    if(!mesajBildirimKimliginiKaydet(mesajKimligi)){
-      android.util.Log.e("HaydutlarChat","Mesaj kimligi kalici olarak ayrilamadi; bildirim guvenli bicimde atlandi");return;
+    // Android bildirimi ve SharedPreferences tek atomik işlem değildir.
+    // Sabit notification ID + setOnlyAlertOnce sayesinde kayıt öncesi çökmede tekrar çağrı
+    // aynı bildirimi günceller; yeni bir bildirim yığını oluşturmaz ve yeniden ses çıkarmaz.
+    if(mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi,mesajKimligi)){
+      if(!mesajBildirimKimliginiKaydet(mesajKimligi))
+        android.util.Log.e("HaydutlarChat","Bildirim gösterildi ancak tekrar kimliği kaydedilemedi; sabit Android bildirim kimliği tekrar yığılmayı önler");
     }
-    if(!mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi))
-      mesajBildirimKimligiKaydiniSil(mesajKimligi);
   }
 
   private synchronized void mesajBildirimKimligiKaydiniSil(String mesajKimligi){
