@@ -6,6 +6,7 @@ dynamic analysis, a penetration test, or review of the host application's manife
 """
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC_PATH = ROOT / "src/com/haydutlar/chat/HaydutlarChat.java"
@@ -13,6 +14,9 @@ MIRROR_PATH = ROOT / "HaydutlarChat.java"
 HELPER_PATH = ROOT / "HaydutlarGelismisAraclar.java"
 WORKFLOW_PATH = ROOT / ".github/workflows/aix.yml"
 BUILD_WORKFLOW_PATH = ROOT / ".github/workflows/build-aix.yml"
+MANIFEST_PATH = ROOT / "src/AndroidManifest.xml"
+ICON_PATH = ROOT / "images/extension.png"
+DATA_RULES_PATH = ROOT / "res/xml/data_extraction_rules.xml"
 
 errors = []
 
@@ -118,6 +122,85 @@ require("SecureRandom" in helper and "isIpAddress(result)" in helper,
         "Helper random/IP validation hardening is missing.")
 require("NET_CAPABILITY_VALIDATED" in helper, "Helper connectivity check does not distinguish captive portals.")
 require("pendingJson = \"\"" in helper, "Helper does not clear pending JSON state.")
+
+
+# Manifest permissions, service registrations and secure application defaults.
+try:
+    root = ET.parse(MANIFEST_PATH).getroot()
+    ns = "{http://schemas.android.com/apk/res/android}"
+    perms = {x.get(ns + "name"): x for x in root.findall("uses-permission")}
+    app = root.find("application")
+    require(app is not None, "Manifest application section missing.")
+    for p in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.WRITE_EXTERNAL_STORAGE"):
+        require(p in perms, "Manifest permission missing: " + p)
+    require(perms.get("android.permission.WRITE_EXTERNAL_STORAGE") is not None and
+            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "28",
+            "WRITE_EXTERNAL_STORAGE must be limited to API 28.")
+    require(app is not None and app.get(ns + "usesCleartextTraffic") == "false",
+            "Manifest must reject cleartext traffic by default.")
+    require(app is not None and app.get(ns + "allowBackup") == "false",
+            "Manifest must disable Android Auto Backup.")
+    services = app.findall("service") if app is not None else []
+    names = {x.get(ns + "name", "") for x in services}
+    required = {"com.haydutlar.chat.HaydutlarChat$AgTakipServisi",
+                "com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs",
+                "com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi"}
+    require(required.issubset(names), "Required Android services missing from manifest.")
+    receivers = app.findall("receiver") if app is not None else []
+    require(any(x.get(ns + "name") == "com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi"
+                for x in receivers), "Boot receiver missing from manifest.")
+    service = next((x for x in services if x.get(ns + "name", "").endswith("$AgTakipServisi")), None)
+    require(service is not None and service.get(ns + "foregroundServiceType") == "specialUse",
+            "Android 14+ specialUse service type missing.")
+    require(service is not None and any(x.get(ns + "name") == "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                                        for x in service.findall("property")),
+            "Android 14+ specialUse subtype missing.")
+except Exception as exc:
+    require(False, "Manifest XML validation failed: " + str(exc))
+
+try:
+    rules = ET.parse(DATA_RULES_PATH).getroot()
+    require(rules.tag == "data-extraction-rules", "Data extraction rules root invalid.")
+    for section in ("cloud-backup", "device-transfer"):
+        node = rules.find(section)
+        domains = {x.get("domain") for x in (node.findall("exclude") if node is not None else [])}
+        require({"root", "file", "database", "sharedpref", "external"}.issubset(domains),
+                "Sensitive app storage not excluded from " + section)
+except Exception as exc:
+    require(False, "Data extraction rules validation failed: " + str(exc))
+
+require(ICON_PATH.is_file(), "images/extension.png is missing.")
+if ICON_PATH.is_file():
+    require(ICON_PATH.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"), "Extension icon is not PNG.")
+
+# Native Canvas weather only: no HTML/WebView rendering path.
+require("private class HavaKaplamaView extends View" in source and "@Override protected void onDraw(Canvas c)" in source,
+        "Canvas weather renderer missing.")
+for marker in ("HavaEfektiHTMLGetir", "android.webkit.WebView", "addJavascriptInterface",
+               "setJavaScriptEnabled(true)", "loadDataWithBaseURL"):
+    require(marker not in source, "HTML/WebView path must not exist: " + marker)
+
+# SHA-1 is only legacy HCHAT01 read support; new HCB and notification IDs use SHA-256.
+require("HCHAT02" in source and "sifreciHcbV2" in source and "PBKDF2-HMAC-SHA256" in source,
+        "New HCB SHA-256 format missing.")
+require("HCHAT01" in source and "PBKDF2WithHmacSHA1" in source,
+        "Legacy HCHAT01 read compatibility missing.")
+require('MessageDigest.getInstance("SHA-256")' in source, "SHA-256 notification digest missing.")
+require("mesajBildirimEtiketi" in source and "mesajBildirimSabitNumarasi" in source,
+        "Unified SHA-256 notification ID pipeline missing.")
+require("mesajBildirimNumarasi" not in source and "mesajKimligi.hashCode()" not in source
+        and "parmakIzi.hashCode()" not in source, "Legacy notification hash fallback remains.")
+require("MesajBildiriminiKimlikleGoster(giden,UUID.randomUUID().toString()" in source,
+        "Legacy message blocks do not route through unified notification flow.")
+
+# Temporary HCA import manifests must not pin orphan chunks after a process crash.
+require('manifestAdi.startsWith("hca2_import_")' in source and
+        'manifestAdi.startsWith("haydutlar_portable_")' in source and
+        "simdi-mf.lastModified()>24L*60L*60L*1000L" in source,
+        "Stale HCA temporary-manifest cleanup missing.")
 
 # CI supply-chain and path coverage.
 for sha in [
