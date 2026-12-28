@@ -3064,12 +3064,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return id;
     } catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Bu cihazda saklanan yerel oturum kayıtlarını listeler; sunucu oturumlarini gostermez.")
-  public synchronized String GuvenliOturumlariGetir(){return jsonMetniniDuzYaziyaCevir(context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE).getString("sessions","[]"));}
+    @SimpleFunction(description="Bu cihazda saklanan yerel oturum kayıtlarını listeler; sunucu oturumlarını göstermez. 30 günden eski kayıtları listeden çıkarır.")
+  public synchronized String GuvenliOturumlariGetir(){
+    try{
+      SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE);
+      JSONArray a=new JSONArray(p.getString("sessions","[]")),b=new JSONArray();
+      long cutoff=System.currentTimeMillis()-30L*24L*60L*60L*1000L;
+      for(int i=0;i<a.length();i++){JSONObject j=a.optJSONObject(i);if(j!=null&&j.optLong("created",0)>=cutoff)b.put(j);}
+      while(b.length()>50)b.remove(0);
+      p.edit().putString("sessions",b.toString()).apply();
+      return jsonMetniniDuzYaziyaCevir(b.toString());
+    }catch(Exception e){return "[]";}
+  }
   private boolean GuvenliOturumuSonlandirSonuc(String oturumKimligi){
     try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); JSONArray b=new JSONArray(); boolean found=false;
       for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i); if(j.optString("id").equals(oturumKimligi)){j.put("active",false);j.put("ended",System.currentTimeMillis());found=true;} b.put(j);}
-      p.edit().putString("sessions",b.toString()).apply(); return found;
+      p.edit().putString("sessions",b.toString()).commit(); return found;
     }catch(Exception e){return false;}
   }
 
@@ -3082,7 +3092,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public int TumGuvenliOturumlariSonlandir(){
     try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); int n=0;
       for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i);if(j.optBoolean("active",false)){j.put("active",false);j.put("ended",System.currentTimeMillis());n++;}}
-      p.edit().putString("sessions",a.toString()).apply(); return n;
+      p.edit().putString("sessions",a.toString()).commit(); return n;
     }catch(Exception e){return 0;}
   }
   @SimpleFunction(description="Verinin SHA-256 özetini hesaplar ve beklenen ozetle karşılaştırır.")
