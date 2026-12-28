@@ -3454,7 +3454,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek kurulumu basarisiz",e);return false;}
   }
-  @SimpleFunction(description="Android 6.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Parola cihazda Android Keystore ile korunur; oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir.")
+  @SimpleFunction(description="Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore ile korunur; Android 5.0-5.1 cihazlarda uygulama özel alanındaki yazılım anahtarıyla korunur ve donanım destekli koruma sağlamaz. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir.")
   public void OtomatikYedeklemeParolasiniAyarla(String parola){
     boolean sonuc=txtYedekParolasiniSakla(parola);
     IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
