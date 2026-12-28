@@ -12,7 +12,7 @@ Bu denetim mevcut AIX kaynak kodunu, Android servis/izin tanımlarını, ağ uç
 
 Bu belge bir kaynak kodu güvenlik incelemesidir. Android cihazda çalışma zamanı testi, gerçek saldırı simülasyonu veya bağımsız penetrasyon testi yerine geçmez.
 
-## Uygulanan düzeltmeler
+## Uygulanan düzeltmeler\n\n11. **Hava efektleri ve XSS yüzeyi:** HTML döndüren `HavaEfektiHTMLGetir` bloğu kaldırıldı. Hava efektleri yerel `View`/`Canvas.onDraw` çiziminde kalır; WebView/HTML/JavaScript köprüsü eklenmez.\n12. **Bildirim kimliği:** Mesaj bildirimleri tek SHA-256 etiket/numara yoluna yönlendirildi; SHA-1 tabanlı bildirim fallback'i kaldırıldı.\n13. **HCA yarım kalmış içe aktarma:** `hca2_import_*.hca` ve `haydutlar_portable_*.hca` geçici manifestleri kalıcı yedek olarak sayılmaz; 24 saatten eski olanlar temizlenir.\n14. **Manifest ve izinler:** `WRITE_EXTERNAL_STORAGE` API 28 ile sınırlandırıldı; Android 13 bildirim, Android 14 `specialUse` servis ve JobService/boot receiver kayıtları manifestte tutulur. Uygulama yedeklemesi kapatılır ve cleartext trafiği reddedilir.
 
 1. **HCB kurtarma dosyaları:** Yeni geri alma snapshot'ları ve yan kayıtlar `getNoBackupFilesDir()` altında tutulur. Eski `filesDir/hcb_recovery` kayıtları okunmaya devam eder. Snapshot yolu, dosya varlığına bakılmaksızın izin verilen iki kurtarma köküne göre kanonik olarak doğrulanır. Böylece hatalı/kötü niyetli kurtarma kaydının uygulama dışındaki bir dosyayı silmesine izin verilmez.
 2. **HCA içe aktarma:** Taşınabilir JSON ve HCA2/HCA3 ikili içe aktarmasında yeni oluşturulan parçalar takip edilir. Manifest/parça doğrulaması başarısız olursa bu işlem sırasında oluşturulan yeni parçalar temizlenir. Önceden var olan aynı hash'li parçalar silinmez.
@@ -37,7 +37,7 @@ Eski biçimler yeni yedek oluşturmak için kullanılmaz; yalnızca eski dosyala
 
 ## AIX'in tek başına uygulayamayacağı ana uygulama manifesti ayarları
 
-Bir AIX uzantısı ana uygulamanın `<application>` özniteliklerini güvenilir biçimde yönetemez. Bu nedenle aşağıdaki ayarlar Kodular ana uygulamasının son birleştirilmiş manifestinde ayrıca yapılmalıdır:
+Uzantı deposundaki `src/AndroidManifest.xml`, uygulama manifestine güvenli varsayılanları katkı olarak sunar. Kodular'ın son birleştirilmiş APK manifesti burada bulunmadığından ana uygulamanın bu değerleri geçersiz kılmadığı henüz kanıtlanamaz; son APK manifesti ayrıca incelenmelidir:
 
 - `android:allowBackup="false"`
 - `android:fullBackupContent="false"`
@@ -56,9 +56,9 @@ Bir AIX uzantısı ana uygulamanın `<application>` özniteliklerini güvenilir 
 
 Android 12+ `data_extraction_rules.xml` dosyasında `cloud-backup` ve `device-transfer` bölümlerinin uygulamanın hassas `root`, `file`, `database` ve `sharedpref` alanlarını dışladığı doğrulanmalıdır. Ana uygulama manifesti bu ayarları yapmadıkça uzantı tek başına bulut yedeğini kapatamaz veya tüm uygulama trafiğine cleartext yasağı koyamaz.
 
-AIX metadata'sında Android 5–9 ortak depolama için `WRITE_EXTERNAL_STORAGE` izni bulunur. Kod bu izni yalnızca API 23–28 aralığında çalışma zamanında ister; Android 10+ akışında MediaStore kullanır. AIX izin listesi tek başına `maxSdkVersion=28` özniteliği taşıyamadığından son birleştirilmiş manifest ayrıca incelenmelidir.
+Manifestte `WRITE_EXTERNAL_STORAGE` `maxSdkVersion=28` ile sınırlandırılmıştır. Kod bu izni yalnızca API 23–28 aralığında çalışma zamanında ister; Android 10+ akışında MediaStore kullanır. Son birleştirilmiş APK manifestinde bu sınır ayrıca doğrulanmalıdır.
 
-## Depo güvenliği
+## Derleme iş akışı ve paket metadata'sı\n\nAIX üretiminden sonra `component_build_infos.json` üzerinde servis/izin silen mutasyon adımı kaldırıldı. Derleme artık paketi değiştirmeden bütünlük kontrolünden geçirir; servis/izin metadata'sı build sonrası sessizce filtrelenmez.\n\n## Depo güvenliği
 
 GitHub API'si denetim sırasında hem çalışma dalı hem de korunması istenen denetim dalı için `protected: false` döndürdü. Bu nedenle dal koruması depo ayarlarında gerçekten etkin değildir. Bu dalı korumak için GitHub Rulesets/Branch protection üzerinden:
 
