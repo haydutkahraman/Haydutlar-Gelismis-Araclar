@@ -1811,13 +1811,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler; URL sorgu parametrelerini dosya adina katmaz.
   // REHBER: yalnizca kullanici izni ile okunur
-  @SimpleFunction(description = "Rehber okuma izni ister.")
+  @SimpleFunction(description = "Kişi listesini okuyabilmek için rehber izni ister.")
   public void RehberIzniIste() {
     form.askPermission("android.permission.READ_CONTACTS", new PermissionResultHandler() {
       public void HandlePermissionResponse(String izin, boolean verildi) { RehberIzniSonucu(verildi); }
     });
   }
-  @SimpleEvent(description = "Rehber okuma izninin sonucunu bildirir.")
+  @SimpleEvent(description = "Rehber okuma izni isteğinin sonucunu bildirir.")
   public void RehberIzniSonucu(boolean verildi) {
     EventDispatcher.dispatchEvent(this, "RehberIzniSonucu", verildi);
   }
@@ -1929,7 +1929,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
   }
 
-  @SimpleFunction(description = "Bir harfin profil rengini #RRGGBB veya #AARRGGBB HEX koduyla belirler.")
+  @SimpleFunction(description = "Bir harfin profil rengini #RRGGBB veya #AARRGGBB onaltılık renk koduyla belirler.")
   public void HarfRenginiHexAyarla(String harf, String renkHex) {
     if (harf == null || harf.trim().length() == 0 || renkHex == null) return;
     try {
@@ -2013,7 +2013,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description = "Konum izni ister.")
+  @SimpleFunction(description = "Cihazın konumunu okuyabilmek için konum izni ister.")
   public void KonumIzniIste() {
     if (Build.VERSION.SDK_INT >= 23) {
       form.askPermission("android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
@@ -2021,7 +2021,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       });
     } else KonumIzniSonucu(true);
   }
-  @SimpleEvent(description = "Konum izninin sonucunu bildirir.")
+  @SimpleEvent(description = "Konum izni isteğinin sonucunu bildirir.")
   public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
 
   @SimpleFunction(description = "Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez.")
@@ -3085,7 +3085,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return false;}
   }
 
-  @SimpleFunction(description="Yalnızca bu cihazdaki belirtilen yerel oturum kaydini sonlandırır; sunucu oturumlarini etkilemez.")
+  @SimpleFunction(description="Yalnızca bu cihazdaki belirtilen yerel oturum kaydını sonlandırır; sunucu oturumlarını etkilemez.")
   public void GuvenliOturumuSonlandir(String oturumKimligi) {
     boolean sonuc = GuvenliOturumuSonlandirSonuc(oturumKimligi);
     IslemSonucu("GuvenliOturumuSonlandir", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
