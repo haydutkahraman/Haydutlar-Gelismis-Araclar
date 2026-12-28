@@ -1764,8 +1764,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
   public String HcbKurtarmaKayitlariniGetir(){
+    JSONArray merged=new JSONArray();
     try{
-      JSONArray merged=new JSONArray(context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE).getString("pending","[]"));
+      JSONArray stored=new JSONArray(context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE).getString("pending","[]"));
+      for(int i=0;i<stored.length();i++){JSONObject item=stored.optJSONObject(i);if(item!=null)merged.put(item);}
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB SharedPreferences kurtarma kaydi bozuk; yan kayitlar taranacak",e);}
+    try{
       java.util.HashSet<String> ids=new java.util.HashSet<String>();
       for(int i=0;i<merged.length();i++){JSONObject x=merged.optJSONObject(i);if(x!=null)ids.add(x.optString("id",""));}
       File dir=new File(context.getFilesDir(),"hcb_recovery");File[] sidecars=dir.listFiles();
@@ -1775,8 +1779,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           String id=item.optString("id","");if(id.length()>0&&ids.add(id))merged.put(item);
         }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB yan kurtarma kaydi okunamadi: "+side.getName(),e);}
       }
-      return merged.toString();
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB kurtarma kayitlari okunamadi",e);return "[]";}
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB yan kurtarma klasoru taranamadi",e);}
+    return merged.toString();
   }
   @SimpleFunction(description="Daha önce SAF sağlayıcısı erişilemediği için tamamlanamayan HCB geri alma işlemlerini yeniden dener. Sağlayıcı ve klasör izni erişilebilir olmalıdır; başarılı kayıtlar temizlenir.")
   public int HcbKurtarmaKopyalariniYenidenUygula(){
