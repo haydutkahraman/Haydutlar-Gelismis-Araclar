@@ -2,7 +2,7 @@ name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
     branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28]
-    paths: ['src/**', 'res/**', 'images/**', 'rush.yml', '.github/workflows/aix.yml', '.github/workflows/build-aix.yml', 'HaydutlarChat.java', 'HaydutlarGelismisAraclar.java', 'AndroidManifest-permissions.xml', 'README.md', 'docs/**', 'scripts/**']
+    paths: ['src/**', 'res/**', 'images/**', 'assets/**', 'rush.yml', '.github/workflows/aix.yml', '.github/workflows/build-aix.yml', 'HaydutlarChat.java', 'HaydutlarGelismisAraclar.java', 'AndroidManifest-permissions.xml', 'README.md', 'docs/**', 'scripts/**']
   workflow_dispatch:
 permissions:
   contents: read
