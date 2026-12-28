@@ -925,30 +925,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable() { public void run() {
         try {
           if (islem == 1) {
-            File arsiv=null,paket=null;byte[] tuz=new byte[16],iv=new byte[12];
+            File paket=null;
             try{
-              arsiv=yedekZipDosyasiniOlustur(mesaj);
-              rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
-              paket=File.createTempFile("haydutlar_hcb_crypted_",".hcb",context.getCacheDir());
-              FileOutputStream raw=new FileOutputStream(paket);
-              try{
-                raw.write("HCHAT01".getBytes("UTF-8"));raw.write(tuz);raw.write(iv);raw.flush();
-                javax.crypto.CipherOutputStream encrypted=new javax.crypto.CipherOutputStream(raw,sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv));
-                InputStream zipIn=new BufferedInputStream(new FileInputStream(arsiv));
-                try{kopyalaSinirli(zipIn,encrypted,MAKS_YEDEK_GIRIS_BAYT);}finally{zipIn.close();}
-                encrypted.close();
-              }catch(Exception e){try{raw.close();}catch(Exception ignored){}throw e;}
+              paket=hcbPaketDosyasiniOlustur(mesaj,parola);
               InputStream paketIn=new BufferedInputStream(new FileInputStream(paket));
               OutputStream hedefOut=context.getContentResolver().openOutputStream(hedefUri,"wt");
               if(hedefOut==null){paketIn.close();throw new IOException("Yedek hedefi yazmaya acilamadi");}
               try{kopyalaSinirli(paketIn,hedefOut,MAKS_YEDEK_GIRIS_BAYT+35L);hedefOut.flush();}
               finally{try{paketIn.close();}finally{hedefOut.close();}}
               durumBildir(true,"Haydutlar Chat yedegi TXT verisi ve klasor yapisiyla olusturuldu",null);
-            }finally{
-              Arrays.fill(tuz,(byte)0);Arrays.fill(iv,(byte)0);
-              if(arsiv!=null&&arsiv.exists())arsiv.delete();
-              if(paket!=null&&paket.exists())paket.delete();
-            }
+            }finally{if(paket!=null&&paket.exists())paket.delete();}
           } else if (islem == 2) {
             byte[] d=null,acik=null;
             try{
@@ -1261,6 +1247,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         throw new IOException("Tam arsiv izin verilen 128 MB sinirini asiyor");
       return arsiv;
     }catch(Exception e){if(zip!=null)try{zip.close();}catch(Exception ignored){}if(arsiv.exists())arsiv.delete();throw e;}
+  }
+
+  private File hcbPaketDosyasiniOlustur(String mesajlar,String parola)throws Exception{
+    File arsiv=null,paket=null;byte[] tuz=new byte[16],iv=new byte[12];
+    try{
+      arsiv=yedekZipDosyasiniOlustur(mesajlar);
+      rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
+      paket=File.createTempFile("haydutlar_hcb_crypted_",".hcb",context.getCacheDir());
+      FileOutputStream raw=new FileOutputStream(paket);
+      try{
+        raw.write("HCHAT01".getBytes("UTF-8"));raw.write(tuz);raw.write(iv);raw.flush();
+        javax.crypto.CipherOutputStream encrypted=new javax.crypto.CipherOutputStream(raw,sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv));
+        InputStream zipIn=new BufferedInputStream(new FileInputStream(arsiv));
+        try{kopyalaSinirli(zipIn,encrypted,MAKS_YEDEK_GIRIS_BAYT);}finally{zipIn.close();}
+        encrypted.close();
+      }catch(Exception e){try{raw.close();}catch(Exception ignored){}throw e;}
+      File result=paket;paket=null;return result;
+    }finally{
+      Arrays.fill(tuz,(byte)0);Arrays.fill(iv,(byte)0);
+      if(arsiv!=null&&arsiv.exists())arsiv.delete();
+      if(paket!=null&&paket.exists())paket.delete();
+    }
   }
 
   private void zipArsivYolunuDogrula(String ad)throws Exception{
@@ -1608,23 +1616,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private void manuelYedegiOrtakKlasoreKaydet(final String mesajlar,final String parola){
     new Thread(new Runnable(){public void run(){
-      byte[] arsiv=null,tuz=null,iv=null,sifreli=null,paketVerisi=null;
+      File paket=null;InputStream in=null;OutputStream out=null;
       try{
-        arsiv=yedekZipOlustur(mesajlar);tuz=new byte[16];iv=new byte[12];
-        rastgele.nextBytes(tuz);rastgele.nextBytes(iv);
-        sifreli=sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv).doFinal(arsiv);
-        ByteArrayOutputStream paket=new ByteArrayOutputStream();
-        paket.write("HCHAT01".getBytes("UTF-8"));paket.write(tuz);paket.write(iv);paket.write(sifreli);
-        paketVerisi=paket.toByteArray();
+        paket=hcbPaketDosyasiniOlustur(mesajlar,parola);
         String ad="Haydutlar Chat_"+new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date())+".hcb";
         Uri hedef=haydutlarYedekDosyasiOlustur(context,"Manuel Yedekler",ad,"application/octet-stream");
-        haydutlarIcerikYaz(context,hedef,paketVerisi);
+        in=new BufferedInputStream(new FileInputStream(paket));
+        out=context.getContentResolver().openOutputStream(hedef,"wt");
+        if(out==null)throw new IOException("Manuel yedek hedefi yazmaya acilamadi");
+        kopyalaSinirli(in,out,MAKS_YEDEK_GIRIS_BAYT+35L);out.flush();
         yedekIslem=0;durumBildir(true,"Klasor yapisi ve dosyalar tek sifreli HCB arsivinde yedeklendi",null);
       }catch(Exception e){yedekIslem=0;durumBildir(false,"Manuel yedek olusturulamadi: "+e.getMessage(),null);}
       finally{
-        if(arsiv!=null)Arrays.fill(arsiv,(byte)0);if(tuz!=null)Arrays.fill(tuz,(byte)0);
-        if(iv!=null)Arrays.fill(iv,(byte)0);if(sifreli!=null)Arrays.fill(sifreli,(byte)0);
-        if(paketVerisi!=null)Arrays.fill(paketVerisi,(byte)0);
+        try{if(in!=null)in.close();}catch(Exception ignored){}
+        try{if(out!=null)out.close();}catch(Exception ignored){}
+        if(paket!=null&&paket.exists())paket.delete();
       }
     }},"Haydutlar-Manuel-Yedek").start();
   }
