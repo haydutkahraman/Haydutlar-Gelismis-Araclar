@@ -1,334 +1,234 @@
-# Haydutlar Gelişmiş Araçlar — Kodular blok rehberi
+# Haydutlar Gelişmiş Araçlar — Güncel Kodular blok rehberi
 
-Bu rehber, AIX kaynak kodundaki mevcut blok isimlerinden otomatik çıkarılmıştır.
-**AIX'in çalışma koduna, blok isimlerine, parametrelerine veya olaylarına müdahale etmez.**
-Kodular tek bir AIX bileşeninin içindeki blokları özel alt klasörlere ayırmadığı için bu belge, blokları işlevlerine göre bulmak için hazırlanmıştır.
+Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur. Eski AIA veya başka geliştirme dallarından alınmış blok adlarını içermez.
 
-- Fonksiyon: **172**
-- Olay: **19**
-- Toplam: **191**
-- Kaynak dal: `feature/offline-weather-effects-notifications`
+- Designer sürümü: **7**
+- Fonksiyon: **122**
+- Olay: **20**
+- Toplam blok: **142**
+- Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
+- Yerel yedekleme: Firebase/bulut yedekleme API'si yoktur.
+- Hava efektleri: yalnızca Android `View`/`Canvas`; HTML/WebViewer hava bloğu yoktur.
+- NFC ve cihazlar arası aktarım blokları bu AIX sürümünde bulunmaz.
 
-## Sadeleştirme işaretleri
+## Kullanım ve güvenlik notları
 
-- **Çekirdek:** Özelliğin ana işlemi veya tamamlayıcı güvenlik/sonuç bloğu; rastgele kaldırma.
-- **Koşullu:** Yalnızca ilgili özelliği kullanıyorsan gerekir.
-- **Alternatif:** Aynı ihtiyacı karşılayan başka bir yöntem varsa ikisini birden kullanman şart değil.
-- **Eski/uyumsuz yöntem:** Yeni sistemde kullanılması gerekmeyen, uyumluluk için tutulmuş blok.
+- `...Iste` izin bloklarını ilgili özelliği kullanmadan önce çağır; sonuç olayını bekle.
+- Asenkron işlemlerin sonucunu ilgili `...Hazir`, `...Sonucu` veya `...Durumu` olayından al.
+- IP konumu sorgusu yalnızca `KonumVeIPKonumunuGetir(true)` çağrısında harici IP servisine gider. `KonumuGetir` yalnızca cihazın son bilinen konumunu kullanır.
+- Yedekleme parolalarını en az 12 karakter kullan. Yeni yedek biçimleri AES-GCM ve SHA-256 tabanlı KDF kullanır; eski biçimler yalnızca geriye dönük okuma içindir.
+- Dosya işlemlerinde uygulamaya özel dosya alanı ile kullanıcı tarafından seçilen ortak depolama klasörünü birbirinden ayır.
+- Bazı büyük yedekleme, hash ve şifreleme fonksiyonları senkrondur; büyük girdilerde arayüzü meşgul edebilir. Bu rehber bunları test ederken küçük veri kullan.
 
-> Bu işaretler AIA içindeki gerçek kullanım tespiti değildir. AIA ekran/blok bağlantıları incelenmeden “hiç kullanılmıyor” kararı verilemez.
+## Fonksiyonlar
 
-## Hızlı bulma dizini
+### Ağ istatistikleri (3)
 
-- Ağ kullanımı ve veri sayaçları: 24 fonksiyon
-- Zaman, süre ve zaman damgası: 14 fonksiyon
-- Bildirimler: 14 fonksiyon
-- Resim seçme ve dosya indirme: 3 fonksiyon
-- Mesaj yedeği (.hcb): 2 fonksiyon
-- Rehber: 2 fonksiyon
-- Profil ve avatar: 8 fonksiyon
-- Konum ve IP sorgulama: 3 fonksiyon
-- Dosya ve yerel depolama: 9 fonksiyon
-- Android tema ve sistem bilgileri: 5 fonksiyon
-- NFC eşleştirme: 10 fonksiyon
-- Keystore, şifreleme ve güvenli oturum: 23 fonksiyon
-- Otomatik yedekleme (.hca): 29 fonksiyon
-- Cihazlar arası aktarım: 10 fonksiyon
-- Yerel hava efektleri: 15 fonksiyon
-- Genel yardımcılar: 1 fonksiyon
-- Olaylar: 19
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `AgIstatistikleriniOku` | Yok | Olay/sonuç üzerinden | Ağ istatistiklerini tek seferde okur ve tüm bağlantı, toplam, Wi-Fi, mobil, günlük ve aylık değerleri AgIstatistikleriHazir olayında verir. |
+| `ArkaPlanAgTakibiniBaslat` | int aralikSaniye | Olay/sonuç üzerinden | Uygulama ekranı kapalıyken ağ trafiği sayacını ön plan hizmeti ve periyodik sistem işiyle izlemeye çalışır. Android pil ve arka plan kuralları ölçümleri erteleyebilir; kesin zaman garantisi yoktur. Ölçüm aralığı saniye cinsindendir. |
+| `ArkaPlanAgTakibiniDurdur` | Yok | Olay/sonuç üzerinden | Arka plan ağ trafiği hizmetini durdurur ve otomatik yeniden başlamayı kapatır. |
 
----
-## Ağ kullanımı ve veri sayaçları (24)
+### Zaman ve biçimlendirme (5)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `GonderilenVeri` | Parametre yok | Uygulamanin bu kurulumdan beri gonderdigi toplam bayt **[Koşullu]** |
-| `AlinanVeri` | Parametre yok | Uygulamanin bu kurulumdan beri aldigi toplam bayt **[Koşullu]** |
-| `ToplamVeri` | Parametre yok | Uygulamanin bu kurulumdan beri toplam ag trafigi bayt **[Koşullu]** |
-| `BaglantiTuruGetir` | Parametre yok | Aktif baglanti turunu Wi-Fi, Mobil, Diger veya Bilinmiyor olarak verir **[Koşullu]** |
-| `WifiGonderilenVeri` | Parametre yok | Bu kurulumdan beri Wi-Fi uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac **[Koşullu]** |
-| `WifiAlinanVeri` | Parametre yok | Bu kurulumdan beri Wi-Fi uzerinden alinan bayt; baglanti turu bazli tahmini sayac **[Koşullu]** |
-| `MobilGonderilenVeri` | Parametre yok | Bu kurulumdan beri mobil veri uzerinden gonderilen bayt; baglanti turu bazli tahmini sayac **[Koşullu]** |
-| `MobilAlinanVeri` | Parametre yok | Bu kurulumdan beri mobil veri uzerinden alinan bayt; baglanti turu bazli tahmini sayac **[Koşullu]** |
-| `GunlukGonderilenVeri` | Parametre yok | Bugun gonderilen veri bayt **[Koşullu]** |
-| `GunlukAlinanVeri` | Parametre yok | Bugun alinan veri bayt **[Koşullu]** |
-| `GunlukWifiGonderilenVeri` | Parametre yok | Bugun Wi-Fi gonderilen veri bayt **[Koşullu]** |
-| `GunlukWifiAlinanVeri` | Parametre yok | Bugun Wi-Fi alinan veri bayt **[Koşullu]** |
-| `GunlukMobilGonderilenVeri` | Parametre yok | Bugun mobil veri gonderilen bayt **[Koşullu]** |
-| `GunlukMobilAlinanVeri` | Parametre yok | Bugun mobil veri alinan bayt **[Koşullu]** |
-| `AylikGonderilenVeri` | Parametre yok | Bu ay gonderilen toplam bayt **[Koşullu]** |
-| `AylikAlinanVeri` | Parametre yok | Bu ay alinan toplam bayt **[Koşullu]** |
-| `AylikWifiGonderilenVeri` | Parametre yok | Bu ay Wi-Fi gonderilen bayt **[Koşullu]** |
-| `AylikWifiAlinanVeri` | Parametre yok | Bu ay Wi-Fi alinan bayt **[Koşullu]** |
-| `AylikMobilGonderilenVeri` | Parametre yok | Bu ay mobil veri gonderilen bayt **[Koşullu]** |
-| `AylikMobilAlinanVeri` | Parametre yok | Bu ay mobil veri alinan bayt **[Koşullu]** |
-| `SonAgOlcumZamani` | Parametre yok | Son ag sayaci olcum zamanini Unix milisaniye olarak verir **[Koşullu]** |
-| `AgIstatistikleriniJSON` | Parametre yok | Ag istatistiklerini Firebase veya baska veri tabanina kaydetmek icin JSON metni verir **[Koşullu]** |
-| `ArkaPlanAgTakibiniBaslat` | int aralikSaniye | Ag trafigini Android on plan hizmetiyle uygulama ekrani kapaliyken takip etmeye baslar. Aralik saniyedir. **[Koşullu]** |
-| `ArkaPlanAgTakibiniDurdur` | Parametre yok | Arka plan ag trafigi hizmetini durdurur ve otomatik yeniden baslamayi kapatir. **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `GecenSureyiHesapla` | String sonSaat | Metin | Verilen saatten şu ana kadar geçen süreyi normal metin olarak verir. Saat HH:mm veya HH:mm:ss biçiminde girilir. Gece yarısı geçişini otomatik hesaplar. |
+| `KalanSureyiHesapla` | String hedefSaat | Metin | Verilen saate kalan süreyi normal metin olarak verir. Saat HH:mm veya HH:mm:ss biçiminde girilir. Saat geçmişse sonraki günü hesaplar. |
+| `IkiMesajArasiSureyiHesapla` | String ilkSaat, String ikinciSaat | Metin | İki mesajın HH:mm veya HH:mm:ss saatleri arasındaki süreyi normal metin olarak verir. İkinci saat ilk saatten küçükse gece yarısı sonrası kabul edilir. |
+| `SaatBilgisiniGetir` | Yok | Metin | Cihazdaki güncel yerel saati HH:mm biçiminde normal metin olarak verir. |
+| `VeriBicimlendir` | long bayt | Metin | Bayt değerini B, KB, MB, GB, TB, PB veya EB birimlerinden biriyle okunabilir metne dönüştürür. AgIstatistikleriHazir olayındaki toplam, Wi-Fi, mobil, günlük veya aylık bayt çıkışlarından birini bağlayın. |
 
-## Zaman, süre ve zaman damgası (14)
+### Diğer (7)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `SureBitisZamaniHesapla` | long baslangicUnixMs, long sureMilisaniye | Baslangic zamanina sure ekleyerek bitis zamanini Unix milisaniye olarak hesaplar. Uygulama kapali olsa da sonuc degismez. **[Koşullu]** |
-| `SureDolduMu` | long bitisUnixMs | Kaydedilmis bitis zamanina gore sure doldu mu kontrol eder. Uygulama tekrar acildiginda da dogru sonucu verir. **[Koşullu]** |
-| `KalanSureMilisaniye` | long bitisUnixMs | Kaydedilmis bitis zamanina gore kalan sureyi milisaniye olarak verir. Sure dolduysa sifir verir. **[Koşullu]** |
-| `KalanSureyiYaz` | long bitisUnixMs | Kaydedilmis bitis zamanina gore kalan sureyi gun saat dakika saniye olarak yazar. **[Koşullu]** |
-| `DurumdanGecenSure` | long paylasimZamaniUnixMs | Durumun paylasildigi andan simdiye kadar gecen sureyi milisaniye olarak verir **[Koşullu]** |
-| `DurumSuresiniYaz` | long paylasimZamaniUnixMs | Durumun paylasildigi zamandan beri gecen sureyi gun saat dakika saniye olarak verir **[Koşullu]** |
-| `IkiMesajArasiSure` | long oncekiMesajZamaniUnixMs, long sonrakiMesajZamaniUnixMs | Iki mesajin Unix milisaniye zaman damgasi arasindaki farki milisaniye olarak verir **[Koşullu]** |
-| `IkiMesajArasiSureyiYaz` | long oncekiMesajZamaniUnixMs, long sonrakiMesajZamaniUnixMs | Iki mesaj arasindaki sureyi gun saat dakika saniye olarak verir **[Koşullu]** |
-| `VeriBicimlendir` | long bayt | Bayti uygun B, KB, MB, GB, TB, PB veya EB biriminde yazar; negatif degerde Bilinmiyor doner **[Koşullu]** |
-| `UnixZamanDamgasiniMilisaniyeYap` | String zamanDamgasi, boolean saniyeMi | Unix zaman damgasini milisaniye cinsinden verir; negatif veya gecersiz degerde -1 **[Koşullu]** |
-| `UnixZamanDamgasiniTarihSaatYap` | String zamanDamgasi, boolean saniyeMi, String saatDilimi, String desen | Unix zaman damgasini belirtilen saat diliminde tarih-saat metnine cevirir. Birim saniye veya milisaniye **[Koşullu]** |
-| `TarihSaattenUnixZamanDamgasiYap` | String tarihSaat, String desen, String saatDilimi, boolean saniyeMi | Tarih-saat metnini Unix zaman damgasina cevirir. SaniyeMi true ise saniye, false ise milisaniye dondurur **[Koşullu]** |
-| `VarsayilanSaatDiliminiGetir` | Parametre yok | Cihazda tanimli saat dilimi kimligini verir; ornek Europe/Istanbul **[Koşullu]** |
-| `SaatDilimiGecerliMi` | String saatDilimi | Verilen saat dilimi kimliginin desteklenip desteklenmedigini kontrol eder **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `YedeklemeKlasorunuSec` | Yok | Olay/sonuç üzerinden | Android ortak depolama klasörü seçicisini açar ve otomatik yedekleme için kalıcı okuma/yazma izni alır. |
+| `MesajBildiriminiKimlikleGoster` | boolean giden, String mesajKimligi, String mesajTuru, String kisi, String mesajMetni, String medyaAdresi, String dosyaAdi, String bildirimAciklamasi | synchronized void | Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Sabit Android bildirim kimliği kullanılır; kayıt öncesi çökmede aynı bildirim güncellenir ve setOnlyAlertOnce yeniden uyarıyı önler. Bildirimden sonra kalıcı kayıt yapılır; süreç çökmesi tekrar çağrıda yeni bildirim yığını oluşturmaz. Aynı metinli farklı kimlikler engellenmez. |
+| `GelenBildirimIzniIste` | Yok | Olay/sonuç üzerinden | Android 13 ve üzeri cihazlarda bildirim izni ister. Bu bloğu uygulama açılışında bir kez çağır. |
+| `GuncelAnahtarSurumunuGetir` | String anahtarKokAdi | Metin | Anahtar kök adına ait mevcut sürümlü cihaz AES anahtar takma adını verir; Android 5.0-5.1'de uygulama özel alanındaki yazılım anahtarı da desteklenir. |
+| `TumGuvenliOturumlariSonlandir` | Yok | Sayı | Bu cihazda saklanan tüm yerel oturum kayıtlarını sonlandırır; sunucu oturumlarını etkilemez. |
+| `OtomatikYedegiDisariAktar` | String kaynakYolu, String hedefYol | Olay/sonuç üzerinden | Uygulamaya özel şifreli TXT yedeğini dosya yoluna veya önceden seçilmiş içerik URI hedefine aktarır. İçerik URI için okuma/yazma izni gerekir. |
+| `TumHavaEfektleriniKapat` | Yok | Olay/sonuç üzerinden | Tüm yerel hava efektlerini kapatır. |
 
-## Bildirimler (14)
+### Dosya ve medya (18)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `BildirimIzniIste` | Parametre yok | Android 13+ icin bildirim izni ister **[Koşullu]** |
-| `BildirimGoster` | int numara, String baslik, String icerik | Bildirim gosterir; ayni numara eskisini gunceller. Android 13+ icin once bildirim izni verilmelidir. **[Alternatif/koşullu]** |
-| `BildirimSil` | int numara | Belirtilen bildirim numarasini siler **[Koşullu]** |
-| `BildirimKanaliOlustur` | String kanalId, String kanalAdi, String aciklama, int onem | Bildirim kanali olusturur: dusuk, varsayilan, yuksek **[Koşullu]** |
-| `GelismisBildirimGoster` | int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat | Sesli ve titreşimli gelismis bildirim gosterir **[Alternatif/koşullu]** |
-| `SesliMesajBildirimiGoster` | int id,String baslik,String icerik | Sesli mesaj turune ozel bildirim **[Koşullu]** |
-| `ResimBildirimiGoster` | int id,String baslik,String icerik | Resim mesaji turune ozel bildirim **[Koşullu]** |
-| `NormalMesajBildirimiGoster` | int id,String baslik,String icerik | Normal metin mesaji bildirimi **[Koşullu]** |
-| `SistemMesajiBildirimiGoster` | int id,String baslik,String icerik | Bu cihazda sistem duyurusu turunde yerel bildirim gosterir **[Koşullu]** |
-| `TumBildirimleriSil` | Parametre yok | Tum uygulama bildirimlerini temizler **[Koşullu]** |
-| `AkilliBildirimAyarlariniKaydet` | boolean dosya,boolean yedek,boolean hava | Akilli yerel bildirimleri ayarlar: dosya aktarimi, yedekleme ve kullanicinin sectigi hava efekti. **[Koşullu]** |
-| `DosyaAktarimiTamamlandiBildirimiGoster` | String ad | Dosya aktarimi tamamlandi bildirimi gosterir. **[Koşullu]** |
-| `YedeklemeTamamlandiBildirimiGoster` | String ad | Yedekleme tamamlandi bildirimi gosterir. **[Koşullu]** |
-| `YerelHavaEfektiBildirimiGoster` | String ad | Kullanicinin elle sectigi gorunum efekti icin yerel bildirim gosterir; meteorolojik uyari veya veri alimi yapmaz. **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `ResimSec` | Yok | Olay/sonuç üzerinden | Sistem resim seçicisini açar; seçilen resimleri ortak depolamada Haydutlar Chat/Resimler altına kaydeder. |
+| `OrtakDepolamaIzniIste` | Yok | Olay/sonuç üzerinden | Android 5-9 için ortak depolama izni ister; izin verildiğinde klasörleri otomatik oluşturur. |
+| `GelenMedyayiKaydet` | final String kaynakUriVeyaUrl, final String dosyaAdi, final String medyaTuru | Olay/sonuç üzerinden | Gelen medya URI veya HTTPS adresini alınan altındaki belirtilen medya klasörüne kaydeder. Mesaj alma akışı bu bloğu çağırmalıdır. |
+| `DosyaSec` | Yok | Olay/sonuç üzerinden | Sistem dosya seçicisini açar ve seçilen dosyayı gönderilen/dosyalar klasörüne kaydeder. |
+| `SesSec` | Yok | Olay/sonuç üzerinden | Sistem ses seçicisini açar ve seçilen dosyayı gönderilen/Sesler klasörüne kaydeder. |
+| `MuzikSec` | Yok | Olay/sonuç üzerinden | Sistem müzik seçicisini açar ve seçilen dosyayı gönderilen/Müzikler klasörüne kaydeder. |
+| `VideoSec` | Yok | Olay/sonuç üzerinden | Sistem video seçicisini açar ve seçilen dosyayı gönderilen/Videolar klasörüne kaydeder. |
+| `HaydutlarKlasorKonumunuGetir` | Yok | Metin | Haydutlar Chat ortak klasörünün görünen kök yolunu verir. Android 10+ cihazlarda bu metin doğrudan dosya erişim izni değildir; içerik URI kullanın. |
+| `DosyaIndir` | final String adres | Olay/sonuç üzerinden | HTTPS üzerinden dosya indirir ve uzantısını koruyarak ortak depolamadaki Haydutlar Chat/İndirilen Dosyalar klasörüne kaydeder. Güvenli olmayan HTTP yönlendirmelerini reddeder. |
+| `DosyaKlasoruOlustur` | String goreliKlasor | Olay/sonuç üzerinden | Uygulamaya özel dosya alanında klasör oluşturur. |
+| `DosyaYaz` | String goreliYol, String icerik | Olay/sonuç üzerinden | Uygulamaya özel dosya alanına UTF-8 metin yazar. |
+| `DosyaOku` | String goreliYol | Metin | Uygulamaya özel dosya alanındaki UTF-8 metin dosyasını okur; en fazla 16 MB. |
+| `DosyaVarMi` | String goreliYol | Mantıksal | Uygulamaya özel dosyanın varlığını kontrol eder. |
+| `DosyaBoyutunuGetir` | String goreliYol | Sayı | Uygulamaya özel dosyanın bayt cinsinden boyutunu verir. |
+| `DosyaSil` | String goreliYol | Olay/sonuç üzerinden | Uygulamaya özel dosyayı siler. |
+| `DosyaYenidenAdlandir` | String eskiYol, String yeniYol | Olay/sonuç üzerinden | Uygulamaya özel dosyayı yeni göreli yola taşır veya yeniden adlandırır. |
+| `DosyaListesiGetir` | String goreliKlasor | Metin | Uygulamaya özel klasör içeriğini ad, tür ve boyut bilgileriyle okunabilir metin olarak verir. |
+| `DosyaSHA256Getir` | String goreliYol | Metin | Uygulamaya özel dosyanın SHA-256 özetini hesaplar; en fazla 128 MB. |
 
-## Resim seçme ve dosya indirme (3)
+### Yerel yedekleme (34)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `ResimSec` | Parametre yok | Android sistem resim secicisini acarak tek resim secer **[Koşullu]** |
-| `CokluResimSec` | Parametre yok | Android sistem resim secicisinden birden fazla resim secer **[Koşullu]** |
-| `DosyaIndir` | final String adres | URL adresindeki resmi, videoyu veya dosyayi orijinal uzantisiyla cihaza kaydetmek icin indirir **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `HcbKurtarmaKayitlariniGetir` | Yok | Metin | Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Yeni snapshot ve yan kayıtlar Android bulut yedeğine alınmayan uygulama özel alanında tutulur; eski kayıtlar da okunur. |
+| `HcbKurtarmaKopyalariniYenidenUygula` | Yok | Sayı | Daha önce SAF sağlayıcısı erişilemediği için tamamlanamayan HCB geri alma işlemlerini yeniden dener. Sağlayıcı ve klasör izni erişilebilir olmalıdır; başarılı kayıtlar temizlenir. |
+| `MesajlariYedekle` | final String mesajlar, final String parola | Olay/sonuç üzerinden | Mesajları ve Haydutlar Chat klasöründeki dosyaları tek bir şifreli HCB arşivinde yedekler. Yeni HCHAT02 biçimi PBKDF2-HMAC-SHA256 (310.000 iterasyon) ve AES-256-GCM kullanır. Yeni parola 12-48 karakter uzunluğunda olmalıdır. |
+| `YedegiGeriYukle` | final String parola | Olay/sonuç üzerinden | HCHAT02 (PBKDF2-HMAC-SHA256) yedeklerini ve geriye dönük uyumluluk için eski HCHAT01 (PBKDF2-HMAC-SHA1) yedeklerini parola ile geri yükler. |
+| `OtomatikYedeklemeParolasiniAyarla` | String parola | Olay/sonuç üzerinden | Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore AES anahtarıyla korunur; Android 5.0-5.1 cihazlarda AES anahtarı Android Keystore RSA-2048 özel anahtarıyla sarılır. RSA anahtarının donanım destekli olması cihaz tarafından garanti edilmez. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir. |
+| `OtomatikYedeklemeZamanla` | String veri, int aralikDakika | Olay/sonuç üzerinden | Seçilen Haydutlar Chat klasörüne parola korumalı yerel TXT otomatik yedekleme görevini kurar. Veri anlık görüntüdür; aralık dakika cinsindendir. |
+| `OtomatikYedeklemeSisteminiBaslat` | String veri, String siklik, int ozelAralikDakika | Olay/sonuç üzerinden | Yerel TXT otomatik yedeklemeyi kullanıcının seçtiği 15 dakika, saatlik, günlük, haftalık, aylık veya özel aralıkla başlatır. Özel aralık 15 ile 525600 dakika arasındadır. |
+| `OtomatikYedeklemeyiDurdur` | Yok | Olay/sonuç üzerinden | TXT otomatik yedekleme görevini duraklatır; oluşturulmuş dosyalar ve geçmiş korunur. |
+| `OtomatikYedeklemeyeDevamEt` | Yok | Olay/sonuç üzerinden | Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir. |
+| `OtomatikYedeklemeDurumunuGetir` | Yok | Metin | Otomatik TXT yedekleme durumunu etkin, duraklatıldı veya tanımlanmadı olarak verir. |
+| `OtomatikYedeklemeGecmisiGetir` | Yok | Metin | TXT otomatik yedekleme geçmişini sekmeyle ayrılmış düz metin satırları olarak verir. |
+| `OtomatikYedeklemeSurumunuGetir` | String dosyaYolu | Sayı | TXT yedek dosyasının sürümünü verir; desteklenmeyen veya bozuk dosyada -1. |
+| `OtomatikYedeklemeDogrula` | String dosyaYolu | Mantıksal | Bu cihazda kayıtlı yedekleme parolasıyla TXT dosyasının GCM bütünlüğünü ve sıkıştırılmış içeriğini doğrular. |
+| `OtomatikYedeklemeTXTiceriginiGetir` | String dosyaYolu, String parola | Metin | Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir. |
+| `OtomatikYedeklemeTXTParolaylaDogrula` | String dosyaYolu, String parola | Mantıksal | Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür. |
+| `OtomatikYedeklemeVerisiniGuncelle` | String veri | Olay/sonuç üzerinden | Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller. |
+| `OtomatikYedeklemeIceriginiGetir` | String dosyaYolu | Metin | Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu. |
+| `OtomatikYedeklemeSonDosyaYolunuGetir` | Yok | Metin | Son başarılı otomatik yedeğin ortak depolamadaki içerik URI'si konumunu verir. |
+| `OtomatikYedeklemeSonZamaniniGetir` | Yok | Sayı | Son başarılı otomatik yedeklemenin Unix milisaniye zamanını verir. |
+| `OtomatikYedeklemeTakvimiAyarla` | String veri, String takvim | Olay/sonuç üzerinden | Şifreli TXT otomatik yedekleme sistemini günlük, haftalık veya aylık takvime göre planlar. Parola ve seçilen klasör için izin gerekir. |
+| `OtomatikYedeklemeDegisiklikVarsaGuncelle` | String veri | Olay/sonuç üzerinden | Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder. |
+| `OtomatikYedekVerisiniSikistir` | String veri | Metin | Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez. |
+| `OtomatikYedekVerisiniAc` | String base64 | Metin | GZIP sıkıştırmalı yedek verisini Base64 girdisinden açar; açılan veri en fazla 64 MB. |
+| `OtomatikYedekleriKarsilastir` | String ilkDosya, String ikinciDosya | Metin | İki şifreli TXT yedeğini yerel yedekleme parolasıyla açar ve içeriklerinin SHA-256 özetlerini karşılaştırır; yalnızca metin sonucu verir. |
+| `OtomatikYedeklemeGeriYuklemeOnizle` | String dosyaYolu | Metin | Şifreli TXT yedeğinin sürüm, oluşturulma zamanı ve boyut bilgilerini düz metin olarak verir; içeriği geri yüklemez. |
+| `OtomatikYedeklemeGeriYuklemeIceriginiGetir` | String dosyaYolu | Metin | Yerel parola ile doğrulanmış TXT yedeğinin açılmış veri metnini verir; veriyi otomatik olarak başka bir yere yazmaz. |
+| `OtomatikYedeklemeSonDegisiklikZamani` | Yok | Sayı | Yeni otomatik yedekleme sisteminin son değişiklik zamanını Unix milisaniye olarak verir. |
+| `OtomatikYedeklemeVeriOzetiniGetir` | Yok | Metin | Yeni otomatik yedekleme sisteminin son veri SHA-256 özetini verir. |
+| `OtomatikYedeklemeArtimliYedekOlustur` | String veri, int parcaBoyutu | Metin | Veriyi SHA-256 parçalarına ayirip yalnızca yeni parçaları şifreli saklar; manifest yolu döndürür. |
+| `OtomatikYedeklemeArtimliYedegiGeriKur` | String manifestYolu | Metin | Artımlı yedeği doğrulayarak özgün veriyi tür-korumalı metin belgesi olarak verir. |
+| `OtomatikYedeklemeTasinabilirArtimliPaketiOlustur` | String manifestYolu, String hedefYolu, String parola | Olay/sonuç üzerinden | Artımlı HCA manifestini HCA3 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile parola korumalı tek dosyaya paketler. Eski HCA2 paketleri açılmaya devam eder. |
+| `OtomatikYedeklemeParolaylaKilitle` | String kaynakYolu, String hedefYolu, String parola | Olay/sonuç üzerinden | HCA yedeğini HAYDUTLAR-HCA-LOCK-2 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile kilitler. Eski LOCK-1 yedekleri de açılabilir; parola en az 12 karakter olmalıdır. |
+| `OtomatikYedeklemeKilidiniAc` | String kilitliYol, String parola, String hedefYol | Olay/sonuç üzerinden | HCA3/LOCK-2 ve geriye dönük HCA2/LOCK-1 parola korumalı paketlerini doğrulayarak açar. |
+| `OtomatikYedeklemeSHA256Getir` | String dosyaYolu | Metin | HCA dosyasının veya içerik URI'sinin SHA-256 özetini verir; 100 MB üzeri girdiler reddedilir. |
 
-## Mesaj yedeği (.hcb) (2)
+### Bildirimler (8)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `MesajlariYedekle` | final String mesajlar, final String parola | Mesajlari tek Haydutlar Chat.hcb dosyasinda sifreli ZIP olarak yedekler; icinde TXT ve JSON bulunur **[Çekirdek veya özelliğe bağlı]** |
-| `YedegiGeriYukle` | final String parola | Secilen Haydutlar Chat yedegini parola ile geri yukler **[Çekirdek veya özelliğe bağlı]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `MetinMesajiBildir` | String gonderen, String mesajMetni | Olay/sonuç üzerinden | Gelen metin mesajı için göndereni ve mesajın tam metnini bildirimde gösterir. |
+| `ResimMesajiBildir` | String gonderen, String dosyaAdi, String medyaAdresi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gelen resim mesajı için isteğe bağlı dosya adı, medya adresi ve bildirim açıklaması alır. URL zorunlu değildir. |
+| `DosyaMesajiBildir` | String gonderen, String dosyaAdi, String medyaAdresi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gelen dosya mesajı için isteğe bağlı dosya adı, medya adresi ve bildirim açıklaması alır. URL zorunlu değildir. |
+| `SesMesajiBildir` | String gonderen, String sesIcerigi, String medyaAdresi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gelen ses mesajı için sesin metin içeriğini/açıklamasını ve isteğe bağlı medya adresini alır. URL zorunlu değildir. |
+| `MuzikMesajiBildir` | String gonderen, String parcaAdi, String medyaAdresi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gelen müzik mesajı için parça adı, isteğe bağlı medya adresi ve bildirim açıklaması alır. |
+| `VideoMesajiBildir` | String gonderen, String dosyaAdi, String medyaAdresi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gelen video mesajı için dosya adı, isteğe bağlı medya adresi ve bildirim açıklaması alır. |
+| `GelenMesajBildiriminiOtomatikGoster` | String mesajTuru, String gonderen, String mesajMetni, String medyaAdresi, String dosyaAdi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gelen mesajı türüne göre alıcı cihazda otomatik bildirir. Parametreler: tür, gönderen, mesaj metni, medya adresi, dosya adı ve bildirim açıklaması. URL ve diğer medya alanları zorunlu değildir. |
+| `GonderilenMesajDurumBildiriminiGoster` | String mesajTuru, String alici, String mesajMetni, String medyaAdresi, String dosyaAdi, String bildirimAciklamasi | Olay/sonuç üzerinden | Gönderen cihazda gönderim durumunu ayrı bir yerel bildirim olarak gösterir. Mesaj gönderimi başarılı olduktan sonra çağır; otomatik gönderim yapmaz. |
 
-## Rehber (2)
+### Rehber (2)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `RehberIzniIste` | Parametre yok | Rehber okuma izni ister **[Koşullu]** |
-| `RehberiOku` | Parametre yok | Rehberdeki kisileri ad ve telefon numarasi eslesik alt listeler halinde A-Z okur **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `RehberIzniIste` | Yok | Olay/sonuç üzerinden | Kişi listesini okuyabilmek için rehber izni ister. |
+| `RehberiOku` | Yok | Olay/sonuç üzerinden | Rehberdeki kişileri ad ve telefon numarası eşleşmiş alt listeler hâlinde A-Z sırasıyla okur. |
 
-## Profil ve avatar (8)
+### Profil ve avatar (8)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `ProfilBasHarfiGetir` | String isim | Ismin profil avatarinda gosterilecek bas harflerini verir **[Koşullu]** |
-| `ProfilRenginiGetir` | String isim | Ismin ilk harfine ait sabit profil rengini verir **[Koşullu]** |
-| `HarfRenginiAyarla` | String harf, int renk | Bir harfin profil rengini ARGB renk degeriyle belirler **[Alternatif/koşullu]** |
-| `HarfRenginiHexAyarla` | String harf, String renkHex | Bir harfin profil rengini #RRGGBB veya #AARRGGBB HEX koduyla belirler **[Alternatif/koşullu]** |
-| `HarfRenginiSifirla` | String harf | Bir harfin ozel profil rengini siler ve varsayilan renge doner **[Koşullu]** |
-| `ProfilAvatarDosyasiOlustur` | String isim, int boyut | WhatsApp ve Telegram tarzi dairesel profil resmi dosyasi olusturur. Resim yoksa bu dosyayi Image.Picture ozelligine verin **[Koşullu]** |
-| `ProfilRenkPaletiGetir` | Parametre yok | Profil renk paletini HEX renk dizisi olarak JSON verir **[Koşullu]** |
-| `ProfilRenkPaletiUygula` | String harf,int indeks | Profil harfine varsayilan paletten 0 tabanli renk atar **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `ProfilBasHarfiGetir` | String isim | Metin | İsmin profil avatarında gösterilecek baş harflerini verir. |
+| `ProfilRenginiGetir` | String isim | Sayı | İsmin ilk harfine ait sabit profil rengini verir. |
+| `HarfRenginiAyarla` | String harf, int renk | Olay/sonuç üzerinden | Bir harfin profil rengini ARGB renk değeriyle belirler. |
+| `HarfRenginiHexAyarla` | String harf, String renkHex | Olay/sonuç üzerinden | Bir harfin profil rengini #RRGGBB veya #AARRGGBB onaltılık renk koduyla belirler. |
+| `HarfRenginiSifirla` | String harf | Olay/sonuç üzerinden | Bir harfin özel profil rengini siler ve varsayılan renge döner. |
+| `ProfilAvatarDosyasiOlustur` | String isim, int boyut | Metin | WhatsApp ve Telegram tarzı dairesel profil resmi dosyası oluşturur. Profil resmi seçilmemişse bu dosyayı Image.Picture özelliğine verin. |
+| `ProfilRenkPaletiGetir` | Yok | Metin | Profil renk paletini satır satır HEX renk kodları olarak verir. |
+| `ProfilRenkPaletiUygula` | String harf, int indeks | Olay/sonuç üzerinden | Profil harfine varsayılan paletten 0 tabanlı renk atar. |
 
-## Konum ve IP sorgulama (3)
+### Konum ve IP (3)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `KonumIzniIste` | Parametre yok | Konum izni ister **[Koşullu]** |
-| `KonumuGetir` | Parametre yok | Son bilinen cihaz konumunu adres bilgileriyle getirir **[Koşullu]** |
-| `IPKonumunuSorgula` | Parametre yok | Genel IP icin ulke, sehir, bolge, posta, servis saglayici ve saat dilimini sorgular **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `KonumIzniIste` | Yok | Olay/sonuç üzerinden | Cihazın yaklaşık veya hassas konumunu okuyabilmek için konum izni ister. Android 12 ve üzerindeki sürümlerde yaklaşık konum izni de kabul edilir. |
+| `KonumuGetir` | Yok | Olay/sonuç üzerinden | Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez. |
+| `KonumVeIPKonumunuGetir` | boolean ipKonumunuIste | Olay/sonuç üzerinden | Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden önce ipapi.co servisine gönderilir; hata veya eksik alan varsa ipwho.is yedek sağlayıcı olarak kullanılır ve alanlar birleştirilir. Bu GPS konumu değildir. |
 
-## Dosya ve yerel depolama (9)
+### Şifreleme ve güvenli oturum (17)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `DosyaKlasoruOlustur` | String goreliKlasor | Uygulamaya ozel dosya alaninda klasor olusturur **[Koşullu]** |
-| `DosyaYaz` | String goreliYol,String icerik | Uygulamaya ozel dosya alanina UTF-8 metin yazar **[Koşullu]** |
-| `DosyaOku` | String goreliYol | Uygulamaya ozel dosya alanindaki UTF-8 metin dosyasini okur; en fazla 16 MB **[Koşullu]** |
-| `DosyaVarMi` | String goreliYol | Uygulamaya ozel dosyanin varligini kontrol eder **[Koşullu]** |
-| `DosyaBoyutunuGetir` | String goreliYol | Uygulamaya ozel dosyanin bayt cinsinden boyutunu verir **[Koşullu]** |
-| `DosyaSil` | String goreliYol | Uygulamaya ozel dosyayi siler **[Koşullu]** |
-| `DosyaYenidenAdlandir` | String eskiYol,String yeniYol | Uygulamaya ozel dosyayi yeni goreli yola tasir veya yeniden adlandirir **[Koşullu]** |
-| `DosyaListesiGetir` | String goreliKlasor | Uygulamaya ozel klasor icerigini ad, tur ve boyut alanlariyla JSON olarak verir **[Koşullu]** |
-| `DosyaSHA256Getir` | String goreliYol | Uygulamaya ozel dosyanin SHA-256 ozetini hesaplar; en fazla 128 MB **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `CihazSifrelemeAnahtariOlustur` | Yok | Olay/sonuç üzerinden | Android 5.0+ cihazlarda yerel AES-256-GCM anahtarını hazırlar. Android 6+ Keystore kullanır; Android 5.0-5.1 uygulama özel alanında yazılım anahtarı kullanır ve donanım koruması sağlamaz. |
+| `CihazAnahtariylaSifrele` | String metin | Metin | Android 5.0+ cihazlarda metni cihaz AES-GCM anahtarıyla sürümlü TXT paketine dönüştürür; Android 5.0-5.1 anahtarları uygulama özel alanında saklanır. |
+| `CihazAnahtariylaSifreCoz` | String sifreliMetin | Metin | TXT şifre paketini yalnızca aynı cihazdaki AES anahtarıyla açar; Android 5.0-5.1 anahtarı uygulama özel alanından okunur. |
+| `CihazAnahtariVarMi` | Yok | Mantıksal | Bu cihazda yerel şifreleme anahtarı bulunup bulunmadığını bildirir. |
+| `CihazAnahtariniSil` | Yok | Olay/sonuç üzerinden | Bu cihazın yerel şifreleme anahtarını siler; bu anahtarla şifrelenmiş eski veriler artık açılamaz. |
+| `CihazKimlikParmakIziniGetir` | String anahtarAdi | Metin | Yerel anahtar veya Android ID tabanlı sabit bir kimlik özeti verir. Donanım bütünlüğünü, cihaz sahipliğini veya donanım doğrulamasını (attestation) kanıtlamaz. |
+| `AnahtariRoteEt` | String anahtarKokAdi | Metin | Belirtilen kök ad için yeni bir cihaz AES anahtarı sürümü oluşturur. Android 6+ Keystore, Android 5.0-5.1 uygulama özel alanı kullanır. Eski anahtarı silmez ve mevcut şifreli verileri yeniden şifrelemez. |
+| `AnahtarYedeklemePaketiOlustur` | String anahtarAdi, String kurtarmaParolasi | Metin | Parola korumalı taşınabilir AES-256 anahtarı oluşturur, Android Keystore'a yükler ve aynı anahtarın metin tabanlı şifreli yedek paketini verir. Android 6+ gerekir. |
+| `AnahtarYedegindenGeriYukle` | String paket, String kurtarmaParolasi | Metin | Parola korumalı taşınabilir AES anahtarını açar, Android Keystore'a aynı takma adla yükler ve anahtar malzemesini değil takma adını verir. Android 6+ gerekir. |
+| `CihazGuvenlikPuaniniGetir` | Yok | Metin | Ekran kilidi, hata ayıklama ve güvenlik yamasının tarihsel güncelliği gibi yerel göstergeleri puanlar; donanım veya sistem bütünlüğü sertifikası değildir. |
+| `GuvenliOturumBaslat` | String kullaniciKimligi, String cihazEtiketi | synchronized String | Bu cihazda yerel oturum kaydı açar; sunucu kimlik doğrulaması veya başka cihazdan oturum kapatma yapmaz. En fazla 50 kayıt ve 30 günlük geçmiş tutulur. |
+| `GuvenliOturumlariGetir` | Yok | synchronized String | Bu cihazda saklanan yerel oturum kayıtlarını listeler; sunucu oturumlarını göstermez. 30 günden eski kayıtları listeden çıkarır. |
+| `GuvenliOturumuSonlandir` | String oturumKimligi | Olay/sonuç üzerinden | Yalnızca bu cihazdaki belirtilen yerel oturum kaydını sonlandırır; sunucu oturumlarını etkilemez. |
+| `VeriSHA256Dogrula` | String veri, String beklenenSHA256 | Mantıksal | Verinin SHA-256 özetini hesaplar ve beklenen özetle karşılaştırır. |
+| `TekKullanimlikAnahtarOlustur` | Yok | Metin | Tek kullanımlık Keystore AES anahtarı oluşturur ve takma adını verir. |
+| `TekKullanimlikSifreleVeSil` | String anahtarAdi, String veri | Metin | Tek kullanımlık anahtarla şifreler ve işlem sonunda anahtarı siler. Bu işlemden sonra şifreli veri çözülemez; geri alma bloğu bulunmaz. |
+| `GuvenliDosyaVeAnahtarSil` | String goreliYol, String anahtarAdi | Olay/sonuç üzerinden | Uygulamaya özel dosyayı ve yalnızca bu uzantının tek kullanımlık haydut_one_ anahtarını siler. Diğer Keystore anahtarları korunur; fiziksel flash bellek hücrelerinin silinmesi garanti edilmez. |
 
-## Android tema ve sistem bilgileri (5)
+### Sistem ve tema (5)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `SistemKoyuTemaMi` | Parametre yok | Android sistem koyu tema kullaniyorsa true dondurur **[Koşullu]** |
-| `SistemAnimasyonlariEtkinMi` | Parametre yok | Android sistem animasyon ayarlarindan pencere ve gecis animasyonlarinin acikligini bildirir **[Koşullu]** |
-| `SistemDiliniGetir` | Parametre yok | Android sistem dilini BCP-47 etiketinde verir; ornek tr-TR **[Koşullu]** |
-| `TemaTercihiniAyarla` | String tema | Uygulama tema tercihini sistem, acik veya koyu olarak kaydeder; Android 12+ cihazlarda uygulama gece modunu da ayarlar **[Koşullu]** |
-| `TemaTercihiniGetir` | Parametre yok | Uygulamanin kaydedilmis tema tercihini sistem, acik veya koyu olarak verir **[Koşullu]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `SistemKoyuTemaMi` | Yok | Mantıksal | Android sistem koyu tema kullanıyorsa true döndürür. |
+| `SistemAnimasyonlariEtkinMi` | Yok | Mantıksal | Android sistem ayarlarından pencere ve geçiş animasyonlarının etkin olup olmadığını bildirir. |
+| `SistemDiliniGetir` | Yok | Metin | Android sistem dilini BCP-47 etiketinde verir; örnek tr-TR. |
+| `TemaTercihiniAyarla` | String tema | Olay/sonuç üzerinden | Uygulama tema tercihini sistem, açık veya koyu olarak kaydeder; Android 12+ cihazlarda uygulama gece modunu da ayarlar. |
+| `TemaTercihiniGetir` | Yok | Metin | Uygulamanın kaydedilmiş tema tercihini sistem, açık veya koyu olarak verir. |
 
-## NFC eşleştirme (10)
+### Yerel hava efektleri (12)
 
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `NFCDestegiVarMi` | Parametre yok | Cihazda NFC donanimi bulunup bulunmadigini bildirir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCHCEDestegiVarMi` | Parametre yok | Cihazin NFC Host Card Emulation yani telefon-kart emulasyonu destegini bildirir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCEtkinMi` | Parametre yok | NFC donanim ve ayar durumunun acik olup olmadigini bildirir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCEslesmeHazirla` | Parametre yok | NFC eslesmesi icin gecici ECDH P-256 anahtar ciftini hazirlar; iki cihazda da dokunmadan once cagrilmalidir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCOkuyucuModunuBaslat` | Parametre yok | Bu cihazi NFC okuyucu yapar; karsi cihazda NFC acik ve NFCEslesmeHazirla cagrilmis olmalidir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCOkuyucuModunuDurdur` | Parametre yok | NFC okuyucu modunu kapatir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCGuvenlikOnayla` | String gorulenKod | Iki cihazda gorunen 6 haneli guvenlik kodunu karsilastirir; yalnizca ayni kod gorunuyorsa onaylayin **[Çekirdek veya özelliğe bağlı]** |
-| `NFCEslesmeParmakIziniGetir` | Parametre yok | Onaylanmis NFC eslesmesinin SHA-256 parmak izini verir **[Çekirdek veya özelliğe bağlı]** |
-| `NFCGuvenliVeriyiSifrele` | String veri | Onaylanmis NFC ECDH ortak anahtariyla AES-256-GCM sifreli paket olusturur **[Çekirdek veya özelliğe bağlı]** |
-| `NFCGuvenliVeriyiCoz` | String paketJSON | Onaylanmis NFC ECDH ortak anahtariyla gelen AES-256-GCM paketi acar **[Çekirdek veya özelliğe bağlı]** |
+| Blok | Parametreler | Çıkış | Açıklama |
+|---|---|---|---|
+| `HavaEfektleriniEkranaUygula` | Yok | Olay/sonuç üzerinden | Yerel hava efektlerini Android ekranında mevcut Canvas çizimiyle gösterir. |
+| `HavaEfektleriniEkrandanKaldir` | Yok | Olay/sonuç üzerinden | Ekrandaki yerel hava animasyon katmanını kaldırır; diğer AIX özelliklerini etkilemez. |
+| `HavaKosulunuSec` | String kosul | Olay/sonuç üzerinden | Yerel hava görünümünü seç: kar, yağmur, sis, bulut, güneş, fırtına veya temiz. Gerçek hava verisi almaz. Geçersiz değer verilirse mevcut efektler korunur. |
+| `KarEfektiniEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Kar animasyonunu bağımsız açar veya kapatır. |
+| `YagmurEfektiniEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Yağmur animasyonunu bağımsız açar veya kapatır. |
+| `SisEfektiniEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Sis efektini bağımsız açar veya kapatır. |
+| `BulutEfektiniEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Bulut efektini bağımsız açar veya kapatır. |
+| `GunesEfektiniEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Güneş efektini bağımsız açar veya kapatır. |
+| `FirtinaEfektiniEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Fırtına ve şimşek efektini bağımsız açar veya kapatır. |
+| `EfektYogunluguAyarla` | int yogunluk | Olay/sonuç üzerinden | Animasyon yoğunluğunu 1-100 aralığında ayarlar. |
+| `DinamikTemayiEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Otomatik yerel gündüz/gece temasını açar veya kapatır. |
+| `GunduzGeceModuAyarla` | String mod | Olay/sonuç üzerinden | Tema modunu otomatik, gündüz veya gece olarak ayarlar. |
 
-## Keystore, şifreleme ve güvenli oturum (23)
-
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `KeystoreAESAnahtariOlustur` | String anahtarAdi | Android Keystore icinde cihaza ozel AES-256-GCM anahtari olusturur veya mevcut anahtari korur **[Çekirdek veya özelliğe bağlı]** |
-| `KeystoreIleSifrele` | String anahtarAdi,String metin | Metni Android Keystore AES-GCM anahtariyla sifreleyip IV ve veri alanli JSON verir **[Çekirdek veya özelliğe bağlı]** |
-| `KeystoreIleSifreCoz` | String anahtarAdi,String sifreliJSON | Keystore ile sifrelenmis JSON verisini yalnizca ayni cihazdaki anahtarla acar **[Çekirdek veya özelliğe bağlı]** |
-| `KeystoreAnahtariVarMi` | String anahtarAdi | Belirtilen Keystore anahtarinin mevcut olup olmadigini kontrol eder **[Çekirdek veya özelliğe bağlı]** |
-| `KeystoreAnahtariniSil` | String anahtarAdi | Belirtilen Keystore anahtarini siler; bu anahtarla sifrelenen eski veriler artik acilamaz **[Çekirdek veya özelliğe bağlı]** |
-| `CihazRSAKimligiOlustur` | String anahtarAdi | Bu cihaz icin Android Keystore icinde RSA-2048 alici kimligi olusturur **[Koşullu]** |
-| `CihazAcikAnahtariniGetir` | String anahtarAdi | Cihaz RSA acik anahtarini Base64 olarak verir; ozel anahtar Keystore disina cikmaz **[Koşullu]** |
-| `CihazKimlikParmakIziniGetir` | String anahtarAdi | Cihaz RSA acik anahtarinin SHA-256 parmak izini verir **[Koşullu]** |
-| `VeriyiCihazAnahtariylaSifrele` | String aliciAcikAnahtarBase64,String veri | Veriyi alici cihazin RSA acik anahtariyla AES-GCM ve RSA-OAEP hibrit sifreleme kullanarak paketler **[Koşullu]** |
-| `CihazAnahtariylaVeriyiCoz` | String anahtarAdi,String paketJSON | Alici cihaza hazirlanan HCHAT-PEER-1 paketini bu cihazdaki RSA ozel anahtariyla acar **[Koşullu]** |
-| `AnahtariRoteEt` | String anahtarKokAdi | Belirtilen Keystore AES anahtarini rotasyonla yeni surume tasir; eski anahtari otomatik silmez **[Koşullu]** |
-| `GuncelAnahtarSurumunuGetir` | String anahtarKokAdi | Anahtar kok adinin su anki surumlu Keystore alias adini verir **[Koşullu]** |
-| `AnahtarYedeklemePaketiOlustur` | String anahtarAdi,String kurtarmaParolasi | Uygulama verileri icin parola korumali tasinabilir AES anahtari paketi olusturur; Android Keystore cihaz anahtarini disa aktarmaz **[Koşullu]** |
-| `AnahtarYedegindenGeriYukle` | String paket,String kurtarmaParolasi | Parola korumali tasinabilir AES anahtar paketini acar ve Base64 anahtar malzemesini verir; parola en az 12 karakter **[Koşullu]** |
-| `CihazGuvenlikPuaniniGetir` | Parametre yok | Cihazin guvenlik durumunu 0-100 arasi puan ve gerekcelerle JSON verir; kesin guvenlik sertifikasi degildir **[Koşullu]** |
-| `GuvenliOturumBaslat` | String kullaniciKimligi,String cihazEtiketi | Yeni bir uygulama oturumu kaydi acar ve oturum kimligini verir **[Koşullu]** |
-| `GuvenliOturumlariGetir` | Parametre yok | Kayitli guvenli oturumlari JSON olarak listeler **[Koşullu]** |
-| `GuvenliOturumuSonlandir` | String oturumKimligi | Verilen oturumu sonlandirir **[Koşullu]** |
-| `TumGuvenliOturumlariSonlandir` | Parametre yok | Tum guvenli oturumlari sonlandirir **[Koşullu]** |
-| `VeriSHA256Dogrula` | String veri,String beklenenSHA256 | Bir verinin SHA-256 ozetini hesaplar **[Koşullu]** |
-| `TekKullanimlikAnahtarOlustur` | Parametre yok | Tek kullanimlik Keystore AES anahtari olusturur ve alias adini verir **[Koşullu]** |
-| `TekKullanimlikSifreleVeSil` | String anahtarAdi,String veri | Tek kullanimlik anahtarla sifreler ve islem sonunda anahtari siler **[Koşullu]** |
-| `GuvenliDosyaVeAnahtarSil` | String goreliYol,String anahtarAdi | Uygulama ozel dosyasini ve belirtilen Keystore anahtarini siler; fiziksel flash hucre silinmesini garanti etmez **[Koşullu]** |
-
-## Otomatik yedekleme (.hca) (29)
-
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `OtomatikYedeklemeZamanla` | String veri,int aralikDakika | Eski .hcb sisteminden bagimsiz otomatik yedek gorevi kurar; veri bu cihazin Keystore anahtariyla sifrelenir. Aralik dakika, en az 15 **[Koşullu]** |
-| `OtomatikYedeklemeyiDurdur` | Parametre yok | Bagimsiz otomatik yedek gorevini duraklatir; dosya ve gecmis korunur **[Koşullu]** |
-| `OtomatikYedeklemeyeDevamEt` | Parametre yok | Kaydedilmis bagimsiz otomatik yedek gorevini devam ettirir **[Koşullu]** |
-| `OtomatikYedeklemeDurumunuGetir` | Parametre yok | Otomatik yedekleme gorev durumunu Etkin, Duraklatildi veya Tanimlanmadi olarak verir **[Koşullu]** |
-| `OtomatikYedeklemeGecmisiGetir` | Parametre yok | Otomatik yedekleme gecmisini tarih, saat, dosya, sonuc ve boyut alanlariyla JSON olarak verir **[Koşullu]** |
-| `OtomatikYedeklemeSurumunuGetir` | String dosyaYolu | Otomatik .hca dosyasinin surumunu verir; desteklenmeyen veya bozuk dosyada -1 **[Koşullu]** |
-| `OtomatikYedeklemeDogrula` | String dosyaYolu | Otomatik .hca yedegini Keystore ile acarak surum ve sifreli icerik dogrulamasi yapar **[Koşullu]** |
-| `OtomatikYedeklemeVerisiniGuncelle` | String veri | Otomatik yedek gorevinde saklanacak en son mesaj/veri goruntusunu gunceller; mevcut gorev araligi ve gecmis korunur **[Koşullu]** |
-| `OtomatikYedeklemeIceriginiGetir` | String dosyaYolu | Otomatik .hca yedek dosyasindaki sifreli icerigi bu cihazin Keystore anahtariyla acar **[Koşullu]** |
-| `OtomatikYedeklemeSonDosyaYolunuGetir` | Parametre yok | Son basarili otomatik yedek dosyasinin uygulama ici tam yolunu verir **[Koşullu]** |
-| `OtomatikYedeklemeSonZamaniniGetir` | Parametre yok | Son basarili otomatik yedeklemenin Unix milisaniye zamanini verir **[Koşullu]** |
-| `OtomatikYedeklemeTakvimiAyarla` | String veri,String takvim | Yeni .hca otomatik yedekleme sistemini gunluk, haftalik veya aylik takvimle planlar; .hcb sisteminden bagimsizdir **[Koşullu]** |
-| `OtomatikYedeklemeDegisiklikVarsaGuncelle` | String veri | Yeni otomatik yedekleme sistemine veri verisini yalnizca SHA-256 ozeti degistiyse kaydeder **[Koşullu]** |
-| `OtomatikYedekVerisiniSikistir` | String veri | Yeni .hca yedek verisini GZIP ile sikistirir ve Base64 olarak verir; .hcb formatini degistirmez **[Koşullu]** |
-| `OtomatikYedekVerisiniAc` | String base64 | GZIP sikistirmali yedek verisini Base64 girdisinden acar; acilan veri en fazla 64 MB **[Koşullu]** |
-| `OtomatikYedekleriKarsilastir` | String ilkDosya,String ikinciDosya | Iki .hca yedegini SHA-256 ve icerik uzunluguna gore karsilastirip JSON sonuc verir **[Koşullu]** |
-| `OtomatikYedeklemeGeriYuklemeOnizle` | String dosyaYolu | Geri yukleme onizlemesi icin .hca dosyasinin surum, zaman, boyut ve icerik turu bilgilerini verir; veriyi geri yuklemez **[Koşullu]** |
-| `OtomatikYedeklemeGeriYuklemeIceriginiGetir` | String dosyaYolu | Dogrulanmis .hca yedek icerigini geri yukleme onizlemesinden sonra metin olarak verir; uygulama veritabanina otomatik yazmaz **[Koşullu]** |
-| `OtomatikYedeklemeSonDegisiklikZamani` | Parametre yok | Yeni otomatik yedekleme sisteminin son degisiklik zamanini Unix milisaniye olarak verir **[Koşullu]** |
-| `OtomatikYedeklemeVeriOzetiniGetir` | Parametre yok | Yeni otomatik yedekleme sisteminin son veri SHA-256 ozetini verir **[Koşullu]** |
-| `OtomatikYedeklemeArtimliYedekOlustur` | String veri,int parcaBoyutu | Veriyi SHA-256 parcalarina ayirip yalnizca yeni parcalari sifreli saklar; manifest yolu dondurur **[Çekirdek veya özelliğe bağlı]** |
-| `OtomatikYedeklemeArtimliYedegiGeriKur` | String manifestYolu | Artimli veya parola ile tasinmis HCA paketini parca hashlerini dogrulayarak UTF-8 veriye geri kurar; tasinabilir paket parcalarini bu cihazin Keystore anahtariyla yeniden korur **[Çekirdek veya özelliğe bağlı]** |
-| `OtomatikYedeklemeTasinabilirArtimliPaketiOlustur` | String manifestYolu,String hedefYolu,String parola | Artimli HCA manifestini ve butun parcalarini parola korumali tek tasinabilir dosyaya paketler **[Koşullu]** |
-| `OtomatikYedeklemeParolaylaKilitle` | String kaynakYolu,String hedefYolu,String parola | HCA yedegini kullanici parolasi ile AES-GCM ikinci katmanda kilitleyip hedefe yazar; parola en az 12 karakter **[Koşullu]** |
-| `OtomatikYedeklemeKilidiniAc` | String kilitliYol,String parola,String hedefYol | Parola kilitli HCA paketini acar, HCA icerik turunu dogrular ve hedef dosyaya yazar **[Koşullu]** |
-| `OtomatikYedeklemeSHA256Getir` | String dosyaYolu | HCA dosyasinin SHA-256 ozetini verir **[Koşullu]** |
-| `OtomatikYedeklemeVeritabaninaGeriYukle` | String yedekYolu,String veritabaniURL,String dugumYolu,String kimlikTokeni | Dogrulanmis .hca tam veya artimli yedegini Firebase Realtime Database REST adresine JSON PUT ile geri yukler **[Koşullu]** |
-| `OtomatikYedeklemeVeritabaninaGeriYuklemeyiBaslat` | final String yedekYolu,final String veritabaniURL,final String dugumYolu,final String kimlikTokeni | Firebase Realtime Database geri yuklemesini arka planda baslatir; sonuc OtomatikYedeklemeVeritabaniSonucu olayiyla bildirilir **[Koşullu]** |
-| `OtomatikYedegiDisariAktar` | String kaynakYolu,String hedefYol | Uygulama ozelindeki .hca yedegini kullanicinin belirttigi hedef dosyaya aktarir; hedefe yazma izni gerekir **[Koşullu]** |
-
-
-## Cihazlar arası aktarım (10)
-
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `CihazlarArasiBaglantiDurumuGetir` | Parametre yok | Wi-Fi, mobil ag veya Bluetooth baglanti durumunu JSON olarak bildirir; NFC eslesmesini tek basina aktarim kanali saymaz **[Çekirdek veya özelliğe bağlı]** |
-| `OrtakSifreliOturumBaslat` | String oturumEtiketi | Onayli NFC eslesmesi ve ag erisimi varsa ortak oturum kaydi acar; veri tasima soketi kurmaz **[Koşullu]** |
-| `OrtakSifreliOturumDurumunuGetir` | Parametre yok | Ortak sifreli oturumun aktiflik ve eslesme bilgilerini JSON olarak verir **[Koşullu]** |
-| `OrtakSifreliOturumuKapat` | Parametre yok | Ortak sifreli oturumu kapatir ve aktarim durumunu sifirlar **[Koşullu]** |
-| `CihazlarArasiAktarimYuzdesiAyarla` | int yuzde | Aktarim yuzdesini 0-100 araliginda kaydeder; aktarimi gerceklestirmez, arayuz ilerleme durumunu tutar **[Çekirdek veya özelliğe bağlı]** |
-| `CihazlarArasiAktarimYuzdesiniGetir` | Parametre yok | Ortak oturumun kaydedilmis aktarim yuzdesini verir **[Çekirdek veya özelliğe bağlı]** |
-| `CihazlarArasiAktarimTamamlandiDogrula` | String alinanVeri,String beklenenSHA256 | Alinan aktarim verisinin SHA-256 ozetini beklenen ozetle karsilastirir; basariliysa oturum aktarimini tamamlandi isaretler **[Çekirdek veya özelliğe bağlı]** |
-| `CihazlarArasiSunucuyuBaslat` | final int port,final String hedefGoreliYol | NFC ile onaylanmis cihazla ayni Wi-Fi/LAN uzerinden guvenli TCP dosya alicisini baslatir. Port 1024-65535; hedef yol uygulama dosya alanina gorelidir **[Çekirdek veya özelliğe bağlı]** |
-| `CihazlarArasiDosyaGonder` | final String hedefIP,final int port,final String kaynakGoreliYol | NFC ile onaylanmis diger cihaza ayni Wi-Fi/LAN uzerinden dosyayi AES-256-GCM sifreleyerek gonderir; hedef IP ve port alici cihazdan alinmalidir **[Çekirdek veya özelliğe bağlı]** |
-| `CihazlarArasiSunucuyuDurdur` | Parametre yok | Calisan cihazlar arasi TCP aktarim sunucusunu durdurur **[Çekirdek veya özelliğe bağlı]** |
-
-## Yerel hava efektleri (15)
-
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `HavaEfektleriniEkranaUygula` | Parametre yok | Yerel hava animasyonlarini WebViewer kullanmadan Android ekraninin uzerinde gosterir. AIX kendi Canvas cizimini kullanir. **[Koşullu]** |
-| `HavaEfektleriniEkrandanKaldir` | Parametre yok | Ekrandaki yerel hava animasyon katmanini kaldirir; diger AIX ozelliklerini etkilemez. **[Koşullu]** |
-| `HavaKosulunuSec` | String kosul | Yerel hava gorunumunu sec: kar, yagmur, sis, bulut, gunes, firtina veya temiz. Gercek hava verisi almaz. **[Alternatif/koşullu]** |
-| `KarEfektiniEtkinlestir` | boolean b | Kar animasyonunu bagimsiz acar veya kapatir. **[Alternatif/koşullu]** |
-| `YagmurEfektiniEtkinlestir` | boolean b | Yagmur animasyonunu bagimsiz acar veya kapatir. **[Alternatif/koşullu]** |
-| `SisEfektiniEtkinlestir` | boolean b | Sis efektini bagimsiz acar veya kapatir. **[Alternatif/koşullu]** |
-| `BulutEfektiniEtkinlestir` | boolean b | Bulut efektini bagimsiz acar veya kapatir. **[Alternatif/koşullu]** |
-| `GunesEfektiniEtkinlestir` | boolean b | Gunes efektini bagimsiz acar veya kapatir. **[Alternatif/koşullu]** |
-| `FirtinaEfektiniEtkinlestir` | boolean b | Firtina ve simsek efektini bagimsiz acar veya kapatir. **[Alternatif/koşullu]** |
-| `TumHavaEfektleriniKapat` | Parametre yok | Tum yerel hava efektlerini kapatir. **[Koşullu]** |
-| `EfektYogunluguAyarla` | int n | Animasyon yogunlugunu 1-100 araliginda ayarlar. **[Koşullu]** |
-| `DinamikTemayiEtkinlestir` | boolean b | Otomatik yerel gunduz/gece temasini acar veya kapatir. **[Koşullu]** |
-| `GunduzGeceModuAyarla` | String m | Tema modunu otomatik, gunduz veya gece olarak ayarlar. **[Koşullu]** |
-| `EtkinEfektleriJSON` | Parametre yok | Etkin yerel efektleri JSON olarak verir; sicaklik veya meteorolojik veri icermez. **[Koşullu]** |
-| `HavaEfektiHTMLGetir` | Parametre yok | Cevrimdisi animasyon HTML icerigini verir. Kodular WebViewer bileseninin LoadHtml bloguna aktararak ekranda goster. **[Eski/uyumsuz yöntem]** |
-
-## Genel yardımcılar (1)
-
-| Blok | Parametreler | Açıklama |
-|---|---|---|
-| `RastgeleSayi` | int enAz, int enCok | En az ve en cok dahil rastgele tam sayi **[Koşullu]** |
-
-## Olaylar (19)
-
-Olay blokları ayrı bir başlıkta listelenmiştir. Bunlar fonksiyon değildir; ilgili işlem tamamlandığında veya sonuç oluştuğunda tetiklenir.
+## Olaylar (20)
 
 | Olay | Parametreler | Açıklama |
 |---|---|---|
-| `BildirimIzniSonucu` | boolean verildi | Android bildirim izninin verilip verilmedigini bildirir |
-| `ResimlerSecildi` | String dosyaYollari, String uriListesi, int adet | Secilen resim dosya yollarini ve URI degerlerini JSON dizileri olarak verir |
-| `ResimSecildi` | String dosyaYolu, String uri | Tek bir secilen resmin kopya dosya yolunu ve kaynak URI degerini verir |
-| `ResimBilgisi` | String dosyaYolu, long boyutBayt, String boyutMetni, long tarihUnixMs, String tarihKaynagi | Secilen resmin dosya boyutu ve mevcut belge tarih bilgisini verir; cekim tarihi garanti edilmez |
-| `IndirmeDurumu` | boolean basarili,String mesaj,String dosyaAdi | Dosya indirme ve kullanicinin sectigi konuma kaydetme sonucunu bildirir |
-| `YedekDurumu` | boolean basarili, String mesaj | Yedekleme veya geri yukleme isleminin sonucunu bildirir |
-| `YedekGeriYuklendi` | String mesajlar | Sifre acildiktan sonra yedek icindeki mesaj verisini verir |
-| `RehberIzniSonucu` | boolean verildi | Rehber okuma izninin sonucunu bildirir |
-| `RehberListesiHazir` | com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi | Rehber kayitlarini [isim, telefon] alt listeleri halinde verir; her telefon numarasi ayri satirdir ve kisiSayisi satir sayisidir |
-| `KonumIzniSonucu` | boolean verildi | Konum izninin sonucunu bildirir |
-| `KonumSonucu` | double enlem, double boylam, String adres, String sehir, String ulke, String postaKodu | Son bilinen konumun koordinat ve adres bilgilerini verir |
-| `IPKonumSonucu` | boolean basarili, String ip, String ulke, String ulkeKodu, String sehir, String bolge, String posta, String servisSaglayici, String saatDilimi, String hata | Genel IP adresi ve IP konum servislerinden gelen alanlari verir; bos alanlar servis tarafinda bulunamamis olabilir |
-| `NFCEslesmeSonucu` | boolean basarili,String mesaj,String guvenlikKodu | NFC anahtar anlasmasi sonucunu ve iki cihazda karsilastirilacak guvenlik kodunu verir |
-| `NFCGuvenlikOnaySonucu` | boolean basarili,String mesaj | NFC guvenlik kodu kullanici onayinin sonucunu bildirir |
-| `OtomatikYedeklemeSonucu` | boolean basarili,String mesaj,String dosyaYolu,long zaman | Bagimsiz otomatik yedek gorevinin sonucunu, dosya yolunu ve zamanini bildirir |
-| `TemaTercihiDegisti` | String tema,boolean basarili,String mesaj | Uygulama tema tercihi degistirildiginde sonucunu bildirir |
-| `OtomatikYedeklemeVeritabaniSonucu` | boolean basarili,String sonucJSON | Arka planda calisan Firebase Realtime Database geri yuklemesinin JSON sonucunu bildirir |
-| `CihazlarArasiAktarimSonucu` | boolean basarili,String mesaj,String yol,long bayt | Gercek cihazlar arasi sifreli dosya aktariminin sonucunu bildirir |
-| `HavaEfektiDegisti` | String kosul | Yerel hava efekti secimi degistiginde tetiklenir. |
+| `AgIstatistikleriHazir` | String baglantiTuru, long toplamDonemGonderilenBayt, long toplamDonemAlinanBayt, long toplamDonemTrafikBayt, long wifiGonderilenBayt, long wifiAlinanBayt, long mobilGonderilenBayt, long mobilAlinanBayt, long gunlukGonderilenBayt, long gunlukAlinanBayt, long gunlukToplamTrafikBayt, long gunlukWifiGonderilenBayt, long gunlukWifiAlinanBayt, long gunlukMobilGonderilenBayt, long gunlukMobilAlinanBayt, long aylikGonderilenBayt, long aylikAlinanBayt, long aylikToplamTrafikBayt, long aylikWifiGonderilenBayt, long aylikWifiAlinanBayt, long aylikMobilGonderilenBayt, long aylikMobilAlinanBayt, String sonOlcumBilgisi | Bu uygulamanın UID ağ trafiğini verir; cihazdaki diğer uygulamalar dahil değildir. Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır. |
+| `IslemSonucu` | String islem, boolean basarili, String mesaj | Komut bloğu olarak çalıştırılan işlemin adını, başarısını ve sonuç mesajını bildirir. |
+| `YedeklemeKlasoruSecildi` | boolean basarili, String mesaj | Otomatik yedekleme klasörü seçimi ve kalıcı izin sonucu. |
+| `OrtakDepolamaSonucu` | boolean basarili, String mesaj | Ortak depolama izni ve klasör hazırlık sonucunu bildirir. |
+| `GelenMedyaKaydedildi` | final boolean basarili, final String mesaj, final String kayitKonumu | Gelen medya kaydetme işleminin sonucunu ve kayıt konumunu bildirir. |
+| `MedyaSecildi` | String medyaTuru, String dosyaAdi, String kayitKonumu, String kaynakUri | Seçilen medyanın türünü, adını, kayıt konumunu ve kaynak URI bilgisini bildirir. |
+| `ResimlerSecildi` | String dosyaYollari, String uriListesi, int adet | Ortak depolamaya kaydedilen resim konumlarını (dosya yolu veya content URI) ve kaynak URI değerlerini satır satır verir. |
+| `ResimSecildi` | String dosyaYolu, String uri | Tek bir seçilen resmin ortak depolama konumunu (dosya yolu veya content URI) ve kaynak URI değerini verir. |
+| `ResimBilgisi` | String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi | Seçilen resmin dosya boyutunu ve belge/kopyalama tarihinden elde edilen yerel saat bilgisini HH:mm metniyle verir; çekim saati garanti edilmez. |
+| `IndirmeDurumu` | boolean basarili, String mesaj, String dosyaAdi | Dosya indirme ve otomatik klasöre kaydetme sonucunu bildirir. |
+| `YedekDurumu` | boolean basarili, String mesaj | Yedekleme veya geri yükleme işleminin sonucunu bildirir. |
+| `YedekGeriYuklendi` | String mesajlar | Şifre açıldıktan sonra yedek içindeki mesaj verisini verir. |
+| `GelenBildirimIzniSonucu` | boolean verildi | Bildirim izni isteğinin sonucunu bildirir. |
+| `RehberIzniSonucu` | boolean verildi | Rehber okuma izni isteğinin sonucunu bildirir. |
+| `RehberListesiHazir` | com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi | Rehber kayıtlarını [isim, telefon] alt listeleri halinde verir; her telefon numarası ayrı satırdır ve kişiSayısı satır sayısıdır. |
+| `KonumIzniSonucu` | boolean verildi | Konum izni isteğinin sonucunu bildirir. |
+| `KonumVeIPKonumSonucu` | boolean cihazKonumuBasarili, double enlem, double boylam, String adres, String cihazSehri, String cihazUlkesi, String cihazPostaKodu, boolean ipKonumuBasarili, String ip, String ipUlkesi, String ipUlkeKodu, String ipSehri, String ipBolgesi, String ipPostaKodu, String ipServisSaglayici, String ipSaatDilimi, String cihazKonumHatasi, String ipKonumHatasi | KonumuGetir işleminin cihaz ve IP konumu sonuçlarını birlikte bildirir. IP konumu genel ağ çıkışına göre tahminidir. |
+| `OtomatikYedeklemeSonucu` | boolean basarili, String mesaj, String dosyaYolu, long zaman | Otomatik TXT yedek görevinin sonucunu, dosya yolunu ve zamanını bildirir. |
+| `TemaTercihiDegisti` | String tema, boolean basarili, String mesaj | Uygulama tema tercihi değiştirildiğinde sonucunu bildirir. |
+| `HavaEfektiDegisti` | String kosul | Yerel hava efekti seçimi değiştiğinde tetiklenir. |
 
-## Gerçek sadeleştirme için net notlar
+## Test kapsamı ve sınırlar
 
-1. `HavaEfektiHTMLGetir` WebViewer/HTML yoludur. Canvas tabanlı yerel efektleri kullanırken çağırma; eski proje uyumluluğu için kaynakta tutulmuştur.
-2. `HavaEfektleriniEkranaUygula` yeni hava blokları tarafından otomatik çağrılır; normal kullanımda Kodular'dan ayrıca çağrılması gerekmez.
-3. Hava koşulunu tek seçimle değiştireceksen `HavaKosulunuSec` kullan. Aynı anda birden fazla efekt kombinasyonu istiyorsan bağımsız efekt açma bloklarını kullan.
-4. Profil renginde ARGB ve HEX blokları alternatif giriş yöntemleridir. Birini seçebilirsin; palet blokları yalnızca hazır palet arayüzü istiyorsan gerekir.
-5. Basit bildirim ile gelişmiş/mesaj türüne özel bildirimler farklı kullanım seçenekleridir. İhtiyacın olmayan bildirim türlerini Kodular projenin bloklarından çağırma; AIX'ten silmek zorunda değilsin.
-6. Ağ sayaçlarının Wi-Fi, mobil, günlük ve aylık sürümleri farklı raporlama kırılımlarıdır. Kullanıcıya hangi raporu sunacaksan o blokları kullan.
-7. Yedekleme bloklarını tek tek “fazlalık” diye kaldırma. .hcb, otomatik .hca, artımlı paket, parola koruması ve veritabanına geri yükleme ayrı iş akışlarıdır.
-8. AIA dosyası olmadan hangi blokların senin uygulama ekranlarında gerçekten kullanılmadığı belirlenemez. Bu nedenle bu rehberde hiçbir bloğu silinmiş olarak işaretlemedim.
-
-## Koruma kararı
-
-Bu düzenleme yalnızca dokümantasyondur. Mevcut AIX'in 172 fonksiyonunu, 19 olayını, blok isimlerini, parametrelerini ve çalışma davranışını değiştirmez.
+AIX derleme denetimi, kaynak açıklamalarını Designer metaverisiyle ve paketlenmiş Java sınıf imzalarıyla karşılaştırır. Bu kontrol blok adlarının, parametre sayılarının/türlerinin ve dönüş türlerinin tutarlı olduğunu doğrular. Android cihazdaki izin pencereleri, dosya sağlayıcıları, bildirimler, pil politikaları ve gerçek ağ koşulları ayrıca cihazda denenmelidir.
