@@ -4269,14 +4269,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }finally{mf.delete();}
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
-      JSONArray refs=m.getJSONArray("chunks");if(refs.length()>4096)return "";File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      JSONArray refs=m.getJSONArray("chunks");int chunkSize=m.optInt("chunkSize",0);
+      if(refs.length()>4096||refs.length()!=m.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return "";
+      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
       MessageDigest geriKurOzeti=MessageDigest.getInstance("SHA-256");
-      for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
+      for(int i=0;i<refs.length();i++){
+        String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
         String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
         byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,enc),2);
-        if(!sha256Hex(part).equals(hash))return "";
-        if(all.size()+part.length>64L*1024L*1024L)return "";
-        geriKurOzeti.update(part);all.write(part);Arrays.fill(part,(byte)0);}
+        try{
+          if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
+          if(all.size()+part.length>64L*1024L*1024L)return "";
+          geriKurOzeti.update(part);all.write(part);
+        }finally{Arrays.fill(part,(byte)0);}
+      }
       if(all.size()!=m.optLong("totalBytes",-1))return "";
       String beklenenOzeti=m.optString("contentHash","");
       if(beklenenOzeti.length()>0&&!beklenenOzeti.equals(hexDizisi(geriKurOzeti.digest())))return "";
