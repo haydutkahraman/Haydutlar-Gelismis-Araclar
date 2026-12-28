@@ -32,6 +32,8 @@ jobs:
           for info in infos:
               info["activities"]=[x for x in info.get("activities",[]) if "HaydutlarChat$ArkaPlanGorevServisi" not in x and "HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi" not in x]
               info["permissions"]=[x for x in info.get("permissions",[]) if x not in {"android.permission.WAKE_LOCK","android.permission.FOREGROUND_SERVICE_DATA_SYNC"}]
+              if "android.permission.WRITE_EXTERNAL_STORAGE" not in info["permissions"]:
+                  info["permissions"].append("android.permission.WRITE_EXTERNAL_STORAGE")
           entries[key]=json.dumps(infos,ensure_ascii=False,separators=(",",":")).encode("utf-8")
           tmp=aix.with_suffix(".clean.aix")
           with zipfile.ZipFile(tmp,"w",compression=zipfile.ZIP_DEFLATED) as zout:
