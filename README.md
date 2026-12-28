@@ -36,7 +36,7 @@ Android 5.0–5.1 (API 21–22) üzerinde AES anahtarı artık düz metin olarak
 
 ### IP konumu ve gizlilik
 
-`KonumVeIPKonumunuGetir` içindeki IP konumu sorgusu yalnızca kullanıcı `ipKonumunuIste=true` verdiğinde çalışır. Genel IP adresi ve istek bilgileri HTTPS üzerinden yalnızca `ipapi.co` servisine gönderilir. Eksik alanları tamamlamak için ikinci bir IP konum servisine istek yapılmaz. Bu GPS/cihaz konumu değildir; VPN, proxy, servis politikaları veya eksik coğrafi veri sonucu etkileyebilir.
+`KonumVeIPKonumunuGetir` içindeki IP konumu sorgusu yalnızca kullanıcı `ipKonumunuIste=true` verdiğinde çalışır. Genel IP adresi HTTPS üzerinden önce `ipapi.co` servisine gönderilir. İstek hata verirse veya IP, ülke, şehir, bölge, posta kodu, servis sağlayıcı ya da saat dilimi alanlarından biri eksik kalırsa `ipwho.is` yedek sağlayıcı olarak sorgulanır; mevcut alanlar korunur ve yalnızca eksikler tamamlanır. Her iki servis de başarısız olursa hata açıkça sonuç olayında bildirilir. IP sorgusu GPS/cihaz konumu değildir; VPN, proxy, servis politikaları veya eksik coğrafi veri sonucu etkileyebilir.
 
 ### Taşınabilir HCA yedekleri
 
