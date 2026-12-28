@@ -35,10 +35,10 @@ jobs:
               if "com.haydutlar.chat/components.json" not in z.namelist():
                   raise SystemExit("AIX bileşen metadata dosyası eksik")
               import json
-              components = json.loads(z.read("com.haydutlar.chat/components.json"))
-              component = components[0] if components else None
-              if component is None or component.get("iconName") != "images/extension.png":
-                  raise SystemExit("AIX component icon path is incorrect")
+              infos = json.loads(z.read("com.haydutlar.chat/files/component_build_infos.json"))
+              info = infos[0] if infos else {}
+              if "images/extension.png" not in info.get("assets", []):
+                  raise SystemExit("AIX component metadata does not declare images/extension.png")
               if not any(n.lower().endswith(".png") for n in z.namelist()):
                   raise SystemExit("Extension icon is not packaged in the AIX archive")
           PY
