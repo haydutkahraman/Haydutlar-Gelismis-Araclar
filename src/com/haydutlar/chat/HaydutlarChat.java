@@ -634,7 +634,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"YedeklemeKlasoruSecildi",basarili,mesaj);
   }
 
-  @SimpleFunction(description = "Sistem resim seçicisini açar; seçilen resimleri ortak depolamada Haydutlar Chat/gönderilen/Resimler altına kaydeder.")
+  @SimpleFunction(description = "Sistem resim seçicisini açar; seçilen resimleri ortak depolamada Haydutlar Chat/Resimler altına kaydeder.")
   public void ResimSec() { resimSeciciAc(); }
 
   @SimpleFunction(description = "Android 5-9 için ortak depolama izni ister; izin verildiğinde klasörleri otomatik oluşturur.")
