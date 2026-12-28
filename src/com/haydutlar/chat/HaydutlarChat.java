@@ -2600,11 +2600,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.util.Log.e("HaydutlarChat","TXT yedek onbellegi korunamadi",e);return false;}
     finally{if(plain!=null)Arrays.fill(plain,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
+  // Android 6/7 (API 23-25) PBKDF2WithHmacSHA256 SecretKeyFactory saglamaz.
+  // Once standart provider kullanilir; algoritma bulunmazsa RFC 8018 PBKDF2-HMAC-SHA256
+  // ayni UTF-8 parola kodlamasiyla Mac API'si uzerinden hesaplanir.
+  private static byte[] pbkdf2HmacSha256(char[] password,byte[] salt,int iterations,int bits)throws Exception{
+    if(password==null||salt==null||iterations<1||bits<8||bits%8!=0)
+      throw new IllegalArgumentException("Gecersiz PBKDF2 parametreleri");
+    PBEKeySpec spec=new PBEKeySpec(password,salt,iterations,bits);
+    try{
+      try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
+      catch(java.security.NoSuchAlgorithmException destekYok){
+        byte[] parolaBytes=new String(password).getBytes("UTF-8");
+        byte[] sonuc=new byte[bits/8],girdi=new byte[salt.length+4],u=null,t=null;
+        try{
+          Mac mac=Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(parolaBytes,"HmacSHA256"));
+          System.arraycopy(salt,0,girdi,0,salt.length);
+          int h=mac.getMacLength(),blokSayisi=(sonuc.length+h-1)/h,offset=0;
+          for(int blok=1;blok<=blokSayisi;blok++){
+            girdi[salt.length]=(byte)(blok>>>24);girdi[salt.length+1]=(byte)(blok>>>16);
+            girdi[salt.length+2]=(byte)(blok>>>8);girdi[salt.length+3]=(byte)blok;
+            u=mac.doFinal(girdi);t=u.clone();
+            for(int tur=1;tur<iterations;tur++){
+              byte[] sonraki=mac.doFinal(u);Arrays.fill(u,(byte)0);u=sonraki;
+              for(int k=0;k<h;k++)t[k]^=u[k];
+            }
+            int kopya=Math.min(h,sonuc.length-offset);
+            System.arraycopy(t,0,sonuc,offset,kopya);offset+=kopya;
+            Arrays.fill(u,(byte)0);Arrays.fill(t,(byte)0);u=null;t=null;
+          }
+          return sonuc;
+        }catch(Exception e){Arrays.fill(sonuc,(byte)0);throw e;}
+        finally{
+          Arrays.fill(parolaBytes,(byte)0);Arrays.fill(girdi,(byte)0);
+          if(u!=null)Arrays.fill(u,(byte)0);if(t!=null)Arrays.fill(t,(byte)0);
+        }
+      }
+    }finally{spec.clearPassword();}
+  }
   private static byte[] txtPbkdf2(String parola,byte[] salt)throws Exception{
+    if(parola==null)throw new IllegalArgumentException("Parola bos");
     char[] chars=parola.toCharArray();
-    PBEKeySpec spec=new PBEKeySpec(chars,salt,TXT_YEDEK_ITERASYON,256);
-    try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
-    finally{spec.clearPassword();Arrays.fill(chars,'\0');}
+    try{return pbkdf2HmacSha256(chars,salt,TXT_YEDEK_ITERASYON,256);}
+    finally{Arrays.fill(chars,'\0');}
   }
   private static String txtYedekAad(long created,String saltB64,String ivB64){
     return "HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
@@ -3222,8 +3260,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String alias=guvenliEtiket(anahtarAdi);
       if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
       raw=new byte[32]; byte[] salt=new byte[16]; rastgele.nextBytes(raw); rastgele.nextBytes(salt);
-      parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,600000,256);
-      wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+      parola=kurtarmaParolasi.toCharArray();
+      wrapBytes=pbkdf2HmacSha256(parola,salt,600000,256);
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"));
       byte[] enc=c.doFinal(raw);
       KeyProtection protection=new KeyProtection.Builder(KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
@@ -3267,8 +3305,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       byte[] iv=android.util.Base64.decode(j.optString("iv",j.optString("IV","")),0);
       byte[] encrypted=android.util.Base64.decode(j.optString("key",j.optString("KEY","")),0);
       if(salt.length!=16 || iv.length!=12 || encrypted.length!=48) return "";
-      parola=kurtarmaParolasi.toCharArray(); spec=new PBEKeySpec(parola,salt,iterations,256);
-      wrapBytes=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+      parola=kurtarmaParolasi.toCharArray();
+      wrapBytes=pbkdf2HmacSha256(parola,salt,iterations,256);
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"),new GCMParameterSpec(128,iv));
       raw=c.doFinal(encrypted);
       if(raw.length!=32) return "";
@@ -3867,9 +3905,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private static byte[] parolaKdfSha256(String parola,byte[] salt,int iterations,int bits)throws Exception{
-    char[] chars=parola.toCharArray();PBEKeySpec spec=new PBEKeySpec(chars,salt,iterations,bits);
-    try{return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();}
-    finally{spec.clearPassword();Arrays.fill(chars,'\0');}
+    if(parola==null)throw new IllegalArgumentException("Parola bos");
+    char[] chars=parola.toCharArray();
+    try{return pbkdf2HmacSha256(chars,salt,iterations,bits);}
+    finally{Arrays.fill(chars,'\0');}
   }
 
   private boolean OtomatikYedeklemeParolaylaKilitleSonuc(String kaynakYolu,String hedefYolu,String parola){
