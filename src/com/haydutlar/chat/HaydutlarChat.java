@@ -2013,7 +2013,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description = "Cihazın konumunu okuyabilmek için konum izni ister.")
+  @SimpleFunction(description = "Cihazın yaklaşık veya hassas konumunu okuyabilmek için konum izni ister. Android 12 ve üzerindeki sürümlerde yaklaşık konum izni de kabul edilir.")
   public void KonumIzniIste() {
     if (Build.VERSION.SDK_INT >= 23) {
       form.askPermission("android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
@@ -2034,7 +2034,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     final boolean izinVar = Build.VERSION.SDK_INT < 23 ||
       context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED ||
       context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == android.content.pm.PackageManager.PERMISSION_GRANTED;
-    if (!izinVar) KonumIzniSonucu(false);
+    // Konum izni sonucu yalnızca izin isteği bloğundan bildirilir.
+    // Veri alma bloğu izin yoksa birleşik sonuç olayında açıklayıcı hata döndürür.
     new Thread(new Runnable(){ public void run(){
       boolean cihazOk=false; double lat=0.0, lon=0.0;
       String adres="", cihazSehir="", cihazUlke="", cihazPosta="", cihazHata="";
@@ -3131,10 +3132,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {File f=guvenliDosya(goreliYol); if(f.exists()){RandomAccessFile r=new RandomAccessFile(f,"rw");try{byte[] z=new byte[8192];long left=f.length();while(left>0){int n=(int)Math.min(z.length,left);r.write(z,0,n);left-=n;}r.getFD().sync();}finally{r.close();} fileOk=f.delete();}}catch(Exception e){fileOk=false;}
     try {
       if(anahtarAdi!=null && anahtarAdi.length()>0){
-        if("haydutlar_auto_backup_key".equals(anahtarAdi) ||
-           "haydutlar_user_data_key_v1".equals(anahtarAdi) ||
-           "haydutlar_txt_backup_local_v1".equals(anahtarAdi) ||
-           "haydut_nfc_wrap_key".equals(anahtarAdi)) {
+        // Bu blok yalnızca tek kullanımlık uzantı anahtarlarını silebilir.
+        // Sistem, uygulama kimliği, oturum, otomatik yedek ve kullanıcı veri anahtarları korunur.
+        if(!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}")) {
           keyOk=false;
         } else {
           KeyStore ks=androidKeyStore();if(ks.containsAlias(anahtarAdi))ks.deleteEntry(anahtarAdi);
@@ -3144,7 +3144,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return fileOk&&keyOk;
   }
 
-  @SimpleFunction(description="Uygulamaya özel dosyayı ve belirtilen Keystore anahtarını siler; fiziksel flash bellek hücrelerinin silinmesini garanti etmez.")
+  @SimpleFunction(description="Uygulamaya özel dosyayı ve yalnızca bu uzantının tek kullanımlık haydut_one_ anahtarını siler. Diğer Keystore anahtarları korunur; fiziksel flash bellek hücrelerinin silinmesi garanti edilmez.")
   public void GuvenliDosyaVeAnahtarSil(String goreliYol,String anahtarAdi) {
     boolean sonuc = GuvenliDosyaVeAnahtarSilSonuc(goreliYol, anahtarAdi);
     IslemSonucu("GuvenliDosyaVeAnahtarSil", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
