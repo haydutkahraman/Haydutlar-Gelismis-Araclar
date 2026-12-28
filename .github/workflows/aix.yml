@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28]
+    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28]
     paths: ['src/**', 'res/**', 'rush.yml', '.github/workflows/aix.yml']
   workflow_dispatch:
 permissions:
@@ -102,6 +102,10 @@ jobs:
                   if name not in all_methods: raise SystemExit("Yeni mesaj bildirim blogu eksik: "+name)
               if "mesajKimligi" in source[source.find("// MESAJ BILDIRIMLERI"):source.find("private void turBildirimGoster")]:
                   raise SystemExit("Mesaj bildirimi bloklarinda kaldirilmasi istenen mesajKimligi parametresi kaldi")
+              for marker in ["mesajBildirimiYeniMi","mesajBildirimiParmakIzi","setOnlyAlertOnce(true)"]:
+                  if marker not in source: raise SystemExit("Mesaj bildirim tekrar onleme altyapisi eksik: "+marker)
+              for marker in ["yedekZipDosyasiniOlustur","CipherOutputStream","hcaYetimParcalariTemizle","new BufferedInputStream(new FileInputStream(kaynak))"]:
+                  if marker not in source: raise SystemExit("Buyuk yedek/HCA parca yonetimi eksik: "+marker)
               if "public void GelenMesajBildiriminiOtomatikGoster(String mesajTuru,String gonderen,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi)" not in source:
                   raise SystemExit("Gelen bildirim parametreleri genisletilmedi")
               if "public void GonderilenMesajDurumBildiriminiGoster(String mesajTuru,String alici,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi)" not in source:
