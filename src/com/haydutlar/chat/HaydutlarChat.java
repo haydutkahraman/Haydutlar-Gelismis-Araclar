@@ -1654,6 +1654,74 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     nm.notify(numara, b.build());
   }
 
+  // GELEN MESAJ BILDIRIMLERI: tur, gondericinin mesaj kaydindaki acik medyaTur alanindan gelir; URL uzantisi tahmin edilmez.
+  private int gelenBildirimKimligi(String mesajKimligi,String tur,String gonderen,String icerik){
+    String anahtar=mesajKimligi==null||mesajKimligi.trim().length()==0?tur+"|"+gonderen+"|"+icerik:mesajKimligi.trim();
+    int id=anahtar.hashCode()&0x7fffffff;return id==0?1:id;
+  }
+  private void gelenMesajBildiriminiGoster(String tur,String gonderen,String icerik,String mesajKimligi){
+    String ad=gonderen==null||gonderen.trim().length()==0?"Yeni mesaj":gonderen.trim();
+    String detay=icerik==null?"":icerik.trim();
+    String kanalId="haydutlar_gelen_"+tur;
+    String kanalAdi;
+    if("metin".equals(tur))kanalAdi="Metin mesajlari";
+    else if("resim".equals(tur))kanalAdi="Resim bildirimleri";
+    else if("dosya".equals(tur))kanalAdi="Dosya bildirimleri";
+    else if("ses".equals(tur))kanalAdi="Ses bildirimleri";
+    else if("muzik".equals(tur))kanalAdi="Muzik bildirimleri";
+    else kanalAdi="Video bildirimleri";
+    NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+    if(nm==null||!bildirimIzniVarMi())return;
+    if(Build.VERSION.SDK_INT>=26&&nm.getNotificationChannel(kanalId)==null){
+      NotificationChannel ch=new NotificationChannel(kanalId,kanalAdi,NotificationManager.IMPORTANCE_HIGH);
+      ch.enableVibration(true);
+      ch.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build());
+      nm.createNotificationChannel(ch);
+    }
+    String satir;
+    if("metin".equals(tur))satir=detay.length()==0?"Yeni mesaj":detay;
+    else if("resim".equals(tur))satir="📷 Fotoğraf gönderdi";
+    else if("dosya".equals(tur))satir="📎 "+(detay.length()==0?"Dosya gönderdi":detay);
+    else if("ses".equals(tur))satir="🎤 Ses mesajı gönderdi";
+    else if("muzik".equals(tur))satir="🎵 "+(detay.length()==0?"Müzik gönderdi":detay);
+    else satir="🎬 Video gönderdi";
+    GelismisBildirimGoster(gelenBildirimKimligi(mesajKimligi,tur,ad,detay),kanalId,ad,satir,true);
+  }
+
+  @SimpleFunction(description="Gelen metin mesaji icin gonderen ve mesaj icerigiyle bildirim gosterir.")
+  public void MetinMesajiBildir(String gonderen,String mesajMetni,String mesajKimligi){gelenMesajBildiriminiGoster("metin",gonderen,mesajMetni,mesajKimligi);}
+  @SimpleFunction(description="Gelen resim mesaji icin otomatik fotoğraf bildirimi gosterir; resim secimi yapmaz.")
+  public void ResimMesajiBildir(String gonderen,String dosyaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("resim",gonderen,dosyaAdi,mesajKimligi);}
+  @SimpleFunction(description="Gelen dosya mesaji icin otomatik dosya bildirimi gosterir; dosya secimi yapmaz.")
+  public void DosyaMesajiBildir(String gonderen,String dosyaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("dosya",gonderen,dosyaAdi,mesajKimligi);}
+  @SimpleFunction(description="Gelen ses mesaji icin otomatik ses bildirimi gosterir; ses secimi yapmaz.")
+  public void SesMesajiBildir(String gonderen,String mesajKimligi){gelenMesajBildiriminiGoster("ses",gonderen,"",mesajKimligi);}
+  @SimpleFunction(description="Gelen muzik mesaji icin otomatik muzik bildirimi gosterir; muzik secimi yapmaz.")
+  public void MuzikMesajiBildir(String gonderen,String parcaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("muzik",gonderen,parcaAdi,mesajKimligi);}
+  @SimpleFunction(description="Gelen video mesaji icin otomatik video bildirimi gosterir; video secimi yapmaz.")
+  public void VideoMesajiBildir(String gonderen,String dosyaAdi,String mesajKimligi){gelenMesajBildiriminiGoster("video",gonderen,dosyaAdi,mesajKimligi);}
+  @SimpleFunction(description="Gelen mesaj kaydindaki mesaj turune gore ilgili bildirim blogunu otomatik secip calistirir. Tur alani URL uzantisindan tahmin edilmez.")
+  public void GelenMesajBildiriminiOtomatikGoster(String mesajTuru,String gonderen,String mesajIcerigi,String mesajKimligi){
+    String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(new java.util.Locale("tr","TR"));
+    if("metin".equals(tur)||"text".equals(tur)||"message".equals(tur))MetinMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
+    else if("resim".equals(tur)||"resimler".equals(tur)||"image".equals(tur)||"photo".equals(tur))ResimMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
+    else if("dosya".equals(tur)||"dosyalar".equals(tur)||"file".equals(tur)||"document".equals(tur))DosyaMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
+    else if("ses".equals(tur)||"sesler".equals(tur)||"audio".equals(tur)||"voice".equals(tur))SesMesajiBildir(gonderen,mesajKimligi);
+    else if("müzik".equals(tur)||"müzikler".equals(tur)||"muzik".equals(tur)||"music".equals(tur))MuzikMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
+    else if("video".equals(tur)||"videolar".equals(tur))VideoMesajiBildir(gonderen,mesajIcerigi,mesajKimligi);
+    else android.util.Log.w("HaydutlarChat","Bilinmeyen gelen mesaj turu; bildirim gosterilmedi: "+mesajTuru);
+  }
+  @SimpleFunction(description="Android 13 ve uzeri cihazlarda bildirim izni ister. Bu blogu uygulama acilisinda bir kez cagir.")
+  public void BildirimIzniIste(){
+    if(Build.VERSION.SDK_INT<33){BildirimIzniSonucu(true);return;}
+    if(bildirimIzniVarMi()){BildirimIzniSonucu(true);return;}
+    form.askPermission("android.permission.POST_NOTIFICATIONS",new PermissionResultHandler(){
+      public void HandlePermissionResponse(String izin,boolean verildi){BildirimIzniSonucu(verildi);}
+    });
+  }
+  @SimpleEvent(description="Bildirim izni isteginin sonucunu bildirir.")
+  public void BildirimIzniSonucu(boolean verildi){EventDispatcher.dispatchEvent(this,"BildirimIzniSonucu",verildi);}
+
   private void turBildirimGoster(int numara, String tur, String baslik, String icerik, boolean kapat) {
     String kanal = "haydutlar_" + tur;
     if(Build.VERSION.SDK_INT>=26) {
