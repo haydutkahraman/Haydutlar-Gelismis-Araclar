@@ -3808,7 +3808,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return p.edit().putString("aliases",b.toString()).commit();
     }catch(Exception e){return false;}
   }
-  @SimpleFunction(description="Belirtilen kök ad için yeni bir Keystore AES anahtarı sürümü oluşturur. Eski anahtarı silmez ve mevcut şifreli verileri yeniden şifrelemez.")
+  @SimpleFunction(description="Belirtilen kök ad için yeni bir cihaz AES anahtarı sürümü oluşturur. Android 6+ Keystore, Android 5.0-5.1 uygulama özel alanı kullanır. Eski anahtarı silmez ve mevcut şifreli verileri yeniden şifrelemez.")
   public String AnahtariRoteEt(String anahtarKokAdi) {
     try {
       String root=guvenliEtiket(anahtarKokAdi);
@@ -3817,7 +3817,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(mevcut<0 || mevcut>=Integer.MAX_VALUE-1)return "";
       int v=mevcut+1; String alias=root+"_v"+v;
       aesAnahtariOlustur(alias);
-      if(!p.edit().putInt(root,v).commit()){androidKeyStore().deleteEntry(alias);return "";}
+      if(!p.edit().putInt(root,v).commit()){aesAnahtariniSil(alias);return "";}
       return alias;
     } catch(Exception e) { return ""; }
   }
