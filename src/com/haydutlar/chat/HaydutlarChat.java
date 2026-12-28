@@ -50,7 +50,7 @@ import javax.crypto.*;
 import javax.crypto.spec.*;
 
 @Extension(description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları Android Keystore RSA-2048 anahtarıyla sarılır; donanım destekli koruma cihaz tarafından garanti edilmez.")
-@DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları uygulamanın özel alanında saklanır ve donanım destekli Keystore koruması sağlamaz.",
+@DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; IP konumunda önce ipapi.co, hata veya eksik alanlarda ipwho.is yedek sağlayıcı olarak kullanılır.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE")
