@@ -96,7 +96,7 @@ jobs:
               if "agOlcumBilgisi(context)" not in source: raise SystemExit("Ag olcum bilgisi sonuc olayinda korunmadi")
               for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","DosyaSec","SesSec","MuzikSec","VideoSec","MedyaSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster","BildirimIzniIste","BildirimIzniSonucu"]:
                   if block not in source: raise SystemExit("Medya/depolama blogu eksik: "+block)
-              if "MetinMesajiHazirla" in all_methods or re.search(r"public\\s+[^\\n]+\\s+MetinMesajiHazirla\\s*\\(", source):
+              if "MetinMesajiHazirla" in all_methods or re.search(r"public\s+[^\n]+\s+MetinMesajiHazirla\s*\(", source):
                   raise SystemExit("Kaldirilmasi istenen MetinMesajiHazirla blogu kaldi")
               for name in ["MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster"]:
                   if name not in all_methods: raise SystemExit("Yeni mesaj bildirim blogu eksik: "+name)
