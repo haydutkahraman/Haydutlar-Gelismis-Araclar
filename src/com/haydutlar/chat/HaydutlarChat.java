@@ -2515,9 +2515,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static boolean otomatikYedekAylikIsiPlanla(Context c,long oncekiZaman){
     try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      int anchor=Math.max(1,Math.min(31,p.getInt("monthAnchorDay",java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH))));
       java.util.Calendar hedef=java.util.Calendar.getInstance();
       hedef.setTimeInMillis(Math.max(System.currentTimeMillis(),oncekiZaman));
+      hedef.set(java.util.Calendar.DAY_OF_MONTH,1);
       hedef.add(java.util.Calendar.MONTH,1);
+      hedef.set(java.util.Calendar.DAY_OF_MONTH,Math.min(anchor,hedef.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)));
       long gecikme=Math.max(60L*1000L,hedef.getTimeInMillis()-System.currentTimeMillis());
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js==null)return false;
@@ -2577,9 +2581,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(ozelAralikDakika<15||ozelAralikDakika>525600)return false;
       dakika=ozelAralikDakika;
     }else return false;
-    if(!OtomatikYedeklemeZamanlaSonuc(veri,dakika))return false;
-    context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-      .putString("scheduleType",secim).putInt("interval",dakika).apply();
+    SharedPreferences pref=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    pref.edit().putString("scheduleType",secim).putInt("interval",dakika)
+      .putInt("monthAnchorDay",java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)).apply();
+    if(!OtomatikYedeklemeZamanlaSonuc(veri,dakika)){
+      pref.edit().remove("scheduleType").apply();return false;
+    }
     return true;
   }
   @SimpleFunction(description="Yerel TXT otomatik yedeklemeyi kullanicinin sectigi 15 dakika, saatlik, günlük, haftalık, aylık veya özel aralikla başlatır. özel aralık 15 ile 525600 dakika arasindadir.")
@@ -2653,7 +2660,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final boolean fOk=ok;final String fMsg=msg;final String fPath=path;final long fNow=now;
         final HaydutlarChat active=etkinBilesen;
         if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){active.OtomatikYedeklemeSonucu(fOk,fMsg,fPath,fNow);}});
-        if("aylik".equals(p.getString("scheduleType",""))||"aylık".equals(p.getString("scheduleType","")))
+        if(fOk&&("aylik".equals(p.getString("scheduleType",""))||"aylık".equals(p.getString("scheduleType",""))))
           otomatikYedekAylikIsiPlanla(c,now);
         jobFinished(params,!fOk);
       }},"Haydutlar-TXT-Yedek").start();return true;
@@ -3066,12 +3073,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return false;}
   }
 
-  @SimpleFunction(description="Verilen oturumu sonlandirir")
+  @SimpleFunction(description="Yalnizca bu cihazdaki belirtilen yerel oturum kaydini sonlandirir; sunucu oturumlarini etkilemez.")
   public void GuvenliOturumuSonlandir(String oturumKimligi) {
     boolean sonuc = GuvenliOturumuSonlandirSonuc(oturumKimligi);
     IslemSonucu("GuvenliOturumuSonlandir", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
-  @SimpleFunction(description="Tum güvenli oturumlari sonlandirir")
+  @SimpleFunction(description="Bu cihazda saklanan tum yerel oturum kayitlarini sonlandirir; sunucu oturumlarini etkilemez.")
   public int TumGuvenliOturumlariSonlandir(){
     try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); int n=0;
       for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i);if(j.optBoolean("active",false)){j.put("active",false);j.put("ended",System.currentTimeMillis());n++;}}
