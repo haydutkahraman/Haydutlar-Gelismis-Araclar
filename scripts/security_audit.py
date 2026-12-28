@@ -121,9 +121,9 @@ require("pendingJson = \"\"" in helper, "Helper does not clear pending JSON stat
 
 # CI supply-chain and path coverage.
 for sha in [
-    "11d5960a326750d5838078e36cf38b85af677262",
+    "d23441a48e516b6c34aea4fa41551a30e30af803",
     "8d9d79cc0573ac01bf56cb676ddf476323e10385",
-    "ea165f8d65b6e75b540449e92b4886f43607fa02",
+    "330a01c490aca151604b8cf639adc76d48f6c5d4",
 ]:
     require(sha in workflow and sha in build_workflow, "A workflow action is not pinned to its reviewed full commit SHA: " + sha[:8])
 require("persist-credentials: false" in workflow and "persist-credentials: false" in build_workflow,
