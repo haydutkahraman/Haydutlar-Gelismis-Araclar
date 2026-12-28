@@ -2408,6 +2408,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     GelismisBildirimGoster(mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()),kanalId,baslik,satir,true);
   }
 
+  // Sunucudan gelen kalici mesaj kimligi ile idempotent bildirim. Metin/icerik hash'i kullanilmaz.
+  private synchronized boolean mesajBildirimKimligiYeniMi(boolean giden,String mesajKimligi,String mesajTuru,String kisi){
+    if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256)return false;
+    try{
+      String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(Locale.ROOT);
+      String sahip=kisi==null?"":kisi.trim().toLowerCase(Locale.ROOT);
+      String raw=(giden?"out":"in")+"\n"+tur+"\n"+sahip+"\n"+mesajKimligi.trim();
+      String key=hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8")));
+      SharedPreferences p=context.getSharedPreferences("haydutlar_message_notification_ids",Context.MODE_PRIVATE);
+      JSONArray old=new JSONArray(p.getString("ids","[]")),next=new JSONArray();
+      long now=System.currentTimeMillis(),cut=now-7L*24L*60L*60L*1000L;boolean duplicate=false;
+      for(int i=0;i<old.length();i++){
+        JSONObject item=old.optJSONObject(i);if(item==null)continue;
+        String saved=item.optString("id","");long at=item.optLong("at",0L);
+        if(at<cut)continue;
+        if(key.equals(saved)&&now-at<24L*60L*60L*1000L)duplicate=true;
+        next.put(item);
+      }
+      if(duplicate)return false;
+      JSONObject fresh=new JSONObject();fresh.put("id",key);fresh.put("at",now);next.put(fresh);
+      while(next.length()>2000){JSONArray trimmed=new JSONArray();for(int i=next.length()-1999;i<next.length();i++)trimmed.put(next.get(i));next=trimmed;}
+      if(!p.edit().putString("ids",next.toString()).commit())return false;
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Mesaj bildirim kimligi kaydedilemedi; tekrar engelleme guvenli sekilde uygulanmadi",e);return false;}
+  }
+
+  @SimpleFunction(description="Mesajın sunucu/veri tabanı tarafından üretilmiş sabit ve benzersiz kimliğiyle bildirim gösterir. Aynı kimlik 24 saat içinde yeniden gelirse ikinci bildirimi engeller; aynı metne sahip farklı kimlikli mesajları engellemez. Eski kimliksiz bloklardan farklı olarak mesajKimligi zorunludur.")
+  public void MesajBildiriminiKimlikleGoster(boolean giden,String mesajKimligi,String mesajTuru,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
+    if(!mesajBildirimKimligiYeniMi(giden,mesajKimligi,mesajTuru,kisi)){
+      android.util.Log.d("HaydutlarChat","Tekrarlanan veya kimligi kaydedilemeyen mesaj bildirimi atlandi");
+      return;
+    }
+    mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi);
+  }
+
   // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
   @SimpleFunction(description="Gelen metin mesajı için göndereni ve mesajın tam metnini bildirimde gösterir.")
   public void MetinMesajiBildir(String gonderen,String mesajMetni){mesajBildiriminiGoster(false,"metin",gonderen,mesajMetni,"","","");}
