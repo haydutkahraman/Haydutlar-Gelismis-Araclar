@@ -1734,7 +1734,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("Ortak geri alma kopyasi bulunamadi: "+item.arsivYolu);
       haydutlarIcerikDosyaYaz(context,item.ortakHedef,item.snapshot,MAKS_YEDEK_GIRIS_BAYT);
     }else{
-      if(context.getContentResolver().delete(item.ortakHedef,null,null)<=0)
+      if(!hcbOrtakHedefSil(item.ortakHedef))
         throw new IOException("Yeni ortak dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
     }
   }
@@ -1842,9 +1842,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             String uriText=j.optString("sharedTarget","");
             if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
             Uri target=Uri.parse(uriText),tree=haydutlarKokUri(context);
-            if(tree==null||!DocumentsContract.isDocumentUri(context,target)||!DocumentsContract.isTreeUri(target)||
-               !DocumentsContract.getTreeDocumentId(tree).equals(DocumentsContract.getTreeDocumentId(target)))
-              throw new SecurityException("HCB ortak kurtarma URI secili SAF klasorunun disinda");
+            if(tree==null||!DocumentsContract.isDocumentUri(context,target))
+              throw new SecurityException("HCB ortak kurtarma URI belge veya secili SAF agaci degil");
+            String rootDocumentId=DocumentsContract.getTreeDocumentId(tree);
+            String targetDocumentId=DocumentsContract.getDocumentId(target);
+            if(targetDocumentId==null||!(targetDocumentId.equals(rootDocumentId)||targetDocumentId.startsWith(rootDocumentId+"/")))
+              throw new SecurityException("HCB ortak kurtarma hedefi secili SAF klasorunun disinda");
             if(hadTarget)haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
             else if(!hcbOrtakHedefSil(target))throw new IOException("Yeni ortak hedef silinemedi");
           }
@@ -2465,6 +2468,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
+    return mesajBildiriminiGoster(giden,tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama,null);
+  }
+  private int mesajBildirimSabitNumarasi(String mesajKimligi){
+    try{
+      byte[] hash=MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8"));
+      int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
+      return 100000+(raw%1900000000);
+    }catch(Exception e){return 100000+((mesajKimligi.hashCode()&0x7fffffff)%1900000000);}
+  }
+  private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama,String sabitMesajKimligi){
     String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):bildirimMetniniTemizle(kisi,120);
     String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
     if(t.equals("text")||t.equals("message"))t="metin";
@@ -2492,7 +2505,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
     // Kararlı mesaj kimliği API'de bulunmadığından içerik özetiyle dedupe yapılmaz.
     // Her çağrı ayrı bildirim alır; böylece aynı içeriğe sahip iki gerçek mesaj kaybolmaz.
-    return GelismisBildirimGoster(mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()),kanalId,baslik,satir,true);
+    return GelismisBildirimGoster(sabitMesajKimligi==null?mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()):mesajBildirimSabitNumarasi(sabitMesajKimligi),kanalId,baslik,satir,true);
   }
 
   // Sunucudan gelen kalici mesaj kimligi ile idempotent bildirim. Metin/icerik hash'i kullanilmaz.
@@ -2527,7 +2540,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Mesaj bildirim kimligi kaydedilemedi",e);return false;}
   }
 
-  @SimpleFunction(description="Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Kimlik, bildirimden önce kalıcı olarak ayrılır; böylece çökme sonrası aynı kimliğin ikinci bildirimi engellenir. Çok dar bir çökme aralığında bildirim ayrıldıktan sonra gösterilemeyebilir; bu, yinelenen bildirim yerine at-most-once davranışıdır. Aynı metinli farklı kimlikler engellenmez.")
+  @SimpleFunction(description="Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Sabit Android bildirim kimliği kullanılır; kayıt öncesi çökmede aynı bildirim güncellenir ve setOnlyAlertOnce yeniden uyarıyı önler. Bildirimden sonra kalıcı kayıt yapılır; süreç çökmesi tekrar çağrıda yeni bildirim yığını oluşturmaz. Aynı metinli farklı kimlikler engellenmez.")
   public synchronized void MesajBildiriminiKimlikleGoster(boolean giden,String mesajKimligi,String mesajTuru,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
     String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(Locale.ROOT);
     if(!bildirimIzniVarMi()||!("metin".equals(tur)||"text".equals(tur)||"message".equals(tur)||
@@ -2539,11 +2552,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256||mesajBildirimKimligiKayitliMi(mesajKimligi)){
       android.util.Log.d("HaydutlarChat","Tekrarlanan veya gecersiz mesaj kimligi; bildirim atlandi");return;
     }
-    if(!mesajBildirimKimliginiKaydet(mesajKimligi)){
-      android.util.Log.e("HaydutlarChat","Mesaj kimligi kalici olarak ayrilamadi; bildirim guvenli bicimde atlandi");return;
+    // Android bildirimi ve SharedPreferences tek atomik işlem değildir.
+    // Sabit notification ID + setOnlyAlertOnce sayesinde kayıt öncesi çökmede tekrar çağrı
+    // aynı bildirimi günceller; yeni bir bildirim yığını oluşturmaz ve yeniden ses çıkarmaz.
+    if(mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi,mesajKimligi)){
+      if(!mesajBildirimKimliginiKaydet(mesajKimligi))
+        android.util.Log.e("HaydutlarChat","Bildirim gösterildi ancak tekrar kimliği kaydedilemedi; sabit Android bildirim kimliği tekrar yığılmayı önler");
     }
-    if(!mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi))
-      mesajBildirimKimligiKaydiniSil(mesajKimligi);
   }
 
   private synchronized void mesajBildirimKimligiKaydiniSil(String mesajKimligi){
@@ -2830,7 +2845,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez.")
   public void KonumuGetir() { konumuGetir(false); }
 
-  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden ipapi.co servisine ve gerektiğinde ipwho.is servisine gönderilerek yaklaşık IP konumu sorgulanır; bu GPS konumu değildir.")
+  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden yalnızca ipapi.co servisine gönderilerek yaklaşık IP konumu sorgulanır. Eksik alanlar için ikinci sağlayıcıya istek yapılmaz; bu GPS konumu değildir.")
   public void KonumVeIPKonumunuGetir(boolean ipKonumunuIste) { konumuGetir(ipKonumunuIste); }
 
   private void konumuGetir(final boolean ipKonumunuIste) {
@@ -2864,7 +2879,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } catch(Exception e) { cihazHata=e.getMessage()==null?"Cihaz konumu alinamadi":e.getMessage(); android.util.Log.w("HaydutlarChat","Cihaz konumu alinamadi",e); }
       else cihazHata="Cihaz konum izni verilmedi";
 
-      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="", hata2="";
+      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="";
       if(ipKonumunuIste) {
       try {
         JSONObject j=ipJsonOku("https://ipapi.co/json/");
@@ -2872,19 +2887,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         ipSehir=ipDeger(j,"city"); ipBolge=ipDeger(j,"region"); ipPosta=ipDeger(j,"postal");
         ipOrg=ipDeger(j,"org"); ipSaat=ipDeger(j,"timezone");
       } catch(Exception e){hata1=String.valueOf(e.getMessage());}
-      if(ip.length()==0||ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0) try {
-        JSONObject j=ipJsonOku("https://ipwho.is/");
-        JSONObject baglanti=j.optJSONObject("connection"), zaman=j.optJSONObject("timezone");
-        if(ip.length()==0)ip=ipDeger(j,"ip"); if(ipUlke.length()==0)ipUlke=ipDeger(j,"country");
-        if(ipKod.length()==0)ipKod=ipDeger(j,"country_code"); if(ipSehir.length()==0)ipSehir=ipDeger(j,"city");
-        if(ipBolge.length()==0)ipBolge=ipDeger(j,"region"); if(ipPosta.length()==0)ipPosta=ipDeger(j,"postal");
-        if(ipOrg.length()==0&&baglanti!=null)ipOrg=ipDeger(baglanti,"isp");
-        if(ipSaat.length()==0&&zaman!=null)ipSaat=ipDeger(zaman,"id");
-        if(j.has("success")&&!j.optBoolean("success",true)&&ip.length()==0)throw new Exception(ipDeger(j,"message"));
-      } catch(Exception e){hata2=String.valueOf(e.getMessage());}
+      // Gizlilik: IP sorgusu yalnızca tek sağlayıcıya gider; eksik alanlar ikinci servise sızdırılmaz.
       }
       boolean ipOk=ip.length()>0; String ipHata=ipKonumunuIste?"":"IP konumu kullanici tarafindan istenmedi.";
-      if(ipKonumunuIste&&!ipOk)ipHata="IP konum servislerinden veri alinamadi. "+hata1+" "+hata2;
+      if(ipKonumunuIste&&!ipOk)ipHata="IP konum servisi ipapi.co üzerinden veri alinamadi. "+hata1;
       else if(ipKonumunuIste&&(ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0))
         ipHata="IP bulundu; bazi konum alanlari servis tarafindan saglanmadi veya gizlendi.";
       final boolean fCihazOk=cihazOk,fIpOk=ipOk; final double fLat=lat,fLon=lon;
@@ -2914,7 +2920,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       URL hedef=new URL(adres);
       String host=hedef.getHost();
       if(!"https".equalsIgnoreCase(hedef.getProtocol())||
-          !("ipapi.co".equalsIgnoreCase(host)||"ipwho.is".equalsIgnoreCase(host)))
+          !("ipapi.co".equalsIgnoreCase(host)))
         throw new SecurityException("IP konum istegi yalnizca izin verilen HTTPS servislerine gidebilir");
       InetAddress sabit=gelenMedyaHedefiAdresi(hedef);
       c=guvenliHttpsBaglantisi(hedef,sabit);
@@ -2982,24 +2988,75 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return new File(dir,hexDizisi(MessageDigest.getInstance("SHA-256").digest(alias.getBytes("UTF-8")))+".key");}
     catch(Exception e){throw new IOException("AES anahtar adi turetilemedi",e);}
   }
+  // API 21-22: AES anahtari dogrudan dosyada tutulmaz; AndroidKeyStore'daki RSA anahtariyla sarilir.
+  // Cihaz donanimi RSA anahtarini TEE/StrongBox benzeri donanimda tutabilir; bu garanti edilmez.
+  private static String rsaSarmaAlias(String alias)throws Exception{
+    return "haydutlar_wrap_"+hexDizisi(MessageDigest.getInstance("SHA-256").digest(alias.getBytes("UTF-8"))).substring(0,40);
+  }
+  private static KeyStore rsaSarmaKeyStore()throws Exception{
+    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);return ks;
+  }
+  private static void rsaSarmaAnahtariHazirla(Context c,String alias)throws Exception{
+    KeyStore ks=rsaSarmaKeyStore();String rsaAlias=rsaSarmaAlias(alias);
+    if(ks.containsAlias(rsaAlias))return;
+    java.util.Calendar bas=java.util.Calendar.getInstance(),son=(java.util.Calendar)bas.clone();son.add(java.util.Calendar.YEAR,30);
+    java.security.KeyPairGenerator g=java.security.KeyPairGenerator.getInstance("RSA","AndroidKeyStore");
+    android.security.KeyPairGeneratorSpec spec=new android.security.KeyPairGeneratorSpec.Builder(c)
+      .setAlias(rsaAlias).setSubject(new javax.security.auth.x500.X500Principal("CN=Haydutlar-"+rsaAlias))
+      .setSerialNumber(java.math.BigInteger.ONE).setStartDate(bas.getTime()).setEndDate(son.getTime())
+      .setKeySize(2048).build();
+    g.initialize(spec);g.generateKeyPair();
+  }
+  private static File yazilimAesSarmaliDosyasi(Context c,String alias)throws IOException{
+    File raw=yazilimAesAnahtarDosyasi(c,alias);
+    return new File(raw.getParentFile(),raw.getName().replace(".key",".wrapped"));
+  }
+  private static void byteDizisiniAtomikYaz(File hedef,byte[] veri)throws IOException{
+    File tmp=File.createTempFile("keywrap_","tmp",hedef.getParentFile());
+    try{
+      FileOutputStream out=new FileOutputStream(tmp);
+      try{out.write(veri);out.flush();out.getFD().sync();}finally{out.close();}
+      tmp.setReadable(false,false);tmp.setReadable(true,true);tmp.setWritable(false,false);tmp.setWritable(true,true);
+      if(!tmp.renameTo(hedef)){
+        if(hedef.exists())throw new IOException("Anahtar sarmali hedef dosyasi zaten var");
+        throw new IOException("Anahtar sarmali atomik kaydedilemedi");
+      }
+    }finally{if(tmp.exists())tmp.delete();}
+  }
   private static synchronized SecretKey yazilimAesAnahtari(Context c,String alias,boolean olustur)throws Exception{
-    File f=yazilimAesAnahtarDosyasi(c,alias);
-    if(!f.isFile()){
-      if(!olustur)throw new SecurityException("Bu cihazda gerekli uygulama AES anahtari yok");
-      byte[] raw=new byte[32];new SecureRandom().nextBytes(raw);
-      File tmp=File.createTempFile("aes_key_"," .tmp".trim(),f.getParentFile());
+    File legacy=yazilimAesAnahtarDosyasi(c,alias),wrapped=yazilimAesSarmaliDosyasi(c,alias);
+    if(!wrapped.isFile()&&!legacy.isFile()&&!olustur)throw new SecurityException("Bu cihazda gerekli uygulama AES anahtari yok");
+    rsaSarmaAnahtariHazirla(c,alias);
+    byte[] raw=null;
+    if(wrapped.isFile()){
+      byte[] zarf=new byte[wrapped.length()>0?(int)wrapped.length():0];
+      if(zarf.length!=256)throw new IOException("RSA ile sarilmis AES anahtar dosyasi boyutu gecersiz");
+      FileInputStream in=new FileInputStream(wrapped);
+      try{int off=0,n;while(off<zarf.length&&(n=in.read(zarf,off,zarf.length-off))!=-1)off+=n;
+        if(off!=zarf.length||in.read()!=-1)throw new IOException("AES anahtar sarmali eksik veya bozuk");}
+      finally{in.close();}
       try{
-        FileOutputStream out=new FileOutputStream(tmp);
-        try{out.write(raw);out.flush();out.getFD().sync();}finally{out.close();}
-        tmp.setReadable(false,false);tmp.setReadable(true,true);tmp.setWritable(false,false);tmp.setWritable(true,true);
-        if(!tmp.renameTo(f)&&!f.isFile())throw new IOException("AES anahtari atomik kaydedilemedi");
-      }finally{Arrays.fill(raw,(byte)0);if(tmp.exists())tmp.delete();}
+        java.security.Key privateKey=rsaSarmaKeyStore().getKey(rsaSarmaAlias(alias),null);
+        Cipher cp=Cipher.getInstance("RSA/ECB/PKCS1Padding");cp.init(Cipher.DECRYPT_MODE,privateKey);raw=cp.doFinal(zarf);
+      }finally{Arrays.fill(zarf,(byte)0);}
+    }else{
+      if(legacy.isFile()){
+        raw=new byte[32];FileInputStream in=new FileInputStream(legacy);
+        try{int off=0,n;while(off<raw.length&&(n=in.read(raw,off,raw.length-off))!=-1)off+=n;
+          if(off!=32||in.read()!=-1)throw new IOException("Eski AES anahtar dosyasi bozuk");}
+        finally{in.close();}
+      }else{raw=new byte[32];new SecureRandom().nextBytes(raw);}
+      if(raw.length!=32)throw new IOException("AES anahtar uzunlugu gecersiz");
+      Cipher cp=Cipher.getInstance("RSA/ECB/PKCS1Padding");
+      cp.init(Cipher.ENCRYPT_MODE,rsaSarmaKeyStore().getCertificate(rsaSarmaAlias(alias)).getPublicKey());
+      byte[] zarf=cp.doFinal(raw);
+      try{byteDizisiniAtomikYaz(wrapped,zarf);}finally{Arrays.fill(zarf,(byte)0);}
+      if(legacy.exists()&&!legacy.delete())android.util.Log.w("HaydutlarChat","Eski acik AES anahtar dosyasi silinemedi; sarilmis kopya olusturuldu");
     }
-    byte[] raw=new byte[32];FileInputStream in=new FileInputStream(f);
-    try{int off=0,n;while(off<raw.length&&(n=in.read(raw,off,raw.length-off))!=-1)off+=n;
-      if(off!=32||in.read()!=-1)throw new IOException("Uygulama AES anahtar dosyasi bozuk");}
-    finally{in.close();}
-    try{return new SecretKeySpec(raw,"AES");}finally{Arrays.fill(raw,(byte)0);}
+    try{
+      if(raw.length!=32)throw new IOException("Cozulen AES anahtari 256 bit degil");
+      return new SecretKeySpec(raw,"AES");
+    }finally{Arrays.fill(raw,(byte)0);}
   }
   private SecretKey aesAnahtariniAl(String alias,boolean olustur)throws Exception{
     if(alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
@@ -3016,10 +3073,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void aesAnahtariOlustur(String alias)throws Exception{aesAnahtariniAl(alias,true);}
   private boolean aesAnahtariVarMi(String alias)throws Exception{
-    return Build.VERSION.SDK_INT<23?yazilimAesAnahtarDosyasi(context,alias).isFile():androidKeyStore().containsAlias(alias);
+    return Build.VERSION.SDK_INT<23?(yazilimAesSarmaliDosyasi(context,alias).isFile()||yazilimAesAnahtarDosyasi(context,alias).isFile()):androidKeyStore().containsAlias(alias);
   }
   private boolean aesAnahtariniSil(String alias)throws Exception{
-    if(Build.VERSION.SDK_INT<23){File f=yazilimAesAnahtarDosyasi(context,alias);return !f.exists()||f.delete();}
+    if(Build.VERSION.SDK_INT<23){
+      boolean ok=true;File f=yazilimAesAnahtarDosyasi(context,alias),w=yazilimAesSarmaliDosyasi(context,alias);
+      if(f.exists()&&!f.delete())ok=false;if(w.exists()&&!w.delete())ok=false;
+      try{KeyStore ks=rsaSarmaKeyStore();String ra=rsaSarmaAlias(alias);if(ks.containsAlias(ra))ks.deleteEntry(ra);}catch(Exception e){ok=false;}
+      return ok;
+    }
     KeyStore ks=androidKeyStore();if(ks.containsAlias(alias))ks.deleteEntry(alias);return !ks.containsAlias(alias);
   }
 
