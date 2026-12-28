@@ -1733,20 +1733,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void hcbKurtarmaKaydiniSakla(HcbGeriYuklemeDosyasi item,Exception hata){
     try{
-      if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("HCB kurtarma snapshot dosyasi yok");
+      if(item.hedefVardi&&(item.snapshot==null||!item.snapshot.isFile()))
+        throw new IOException("Mevcut hedef icin HCB kurtarma snapshot dosyasi yok");
+      File recoveryDir=new File(context.getFilesDir(),"hcb_recovery");
+      if(!recoveryDir.exists()&&!recoveryDir.mkdirs())throw new IOException("HCB kurtarma klasoru olusturulamadi");
       SharedPreferences p=context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE);
       JSONArray a=new JSONArray(p.getString("pending","[]"));JSONObject j=new JSONObject();
-      j.put("id",UUID.randomUUID().toString());j.put("archivePath",item.arsivYolu);
-      j.put("snapshot",item.snapshot.getAbsolutePath());j.put("hadTarget",item.hedefVardi);
+      String id=UUID.randomUUID().toString();
+      j.put("id",id);j.put("archivePath",item.arsivYolu);
+      j.put("snapshot",item.snapshot==null?"":item.snapshot.getAbsolutePath());j.put("hadTarget",item.hedefVardi);
       j.put("localTarget",item.yerelHedef==null?"":item.yerelHedef.getAbsolutePath());
       j.put("sharedTarget",item.ortakHedef==null?"":item.ortakHedef.toString());
       j.put("created",System.currentTimeMillis());j.put("error",hata==null?"":hata.getClass().getSimpleName());
-      File sidecar=new File(item.snapshot.getAbsolutePath()+".json");
-      File sideTmp=File.createTempFile("hcb_record_"," .tmp".trim(),sidecar.getParentFile());
+      File sidecar=new File(recoveryDir,"hcb_recovery_"+id+".json");
+      File sideTmp=File.createTempFile("hcb_record_"," .tmp".trim(),recoveryDir);
       try{
         FileOutputStream sideOut=new FileOutputStream(sideTmp);
         try{sideOut.write(j.toString().getBytes("UTF-8"));sideOut.flush();sideOut.getFD().sync();}finally{sideOut.close();}
-        if(!sideTmp.renameTo(sidecar)&&!sidecar.isFile())throw new IOException("HCB yan kurtarma kaydi atomik kaydedilemedi");
+        if(!sideTmp.renameTo(sidecar))throw new IOException("HCB yan kurtarma kaydi atomik kaydedilemedi");
       }finally{if(sideTmp.exists())sideTmp.delete();}
       a.put(j);
       if(!p.edit().putString("pending",a.toString()).commit())
@@ -1754,8 +1758,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       item.kurtarmaGerekli=true;
     }catch(Exception kayitHatasi){
       item.kurtarmaGerekli=true;
-      android.util.Log.e("HaydutlarChat","HCB kurtarma kaydi yazilamadi; snapshot korunuyor: "+
-        (item.snapshot==null?"yok":item.snapshot.getAbsolutePath()),kayitHatasi);
+      android.util.Log.e("HaydutlarChat","HCB kurtarma kaydi yazilamadi; kurtarma verisi korunuyor: "+
+        (item.snapshot==null?"silme islemi":item.snapshot.getAbsolutePath()),kayitHatasi);
     }
   }
   @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
@@ -1785,17 +1789,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONObject j=old.optJSONObject(i);if(j==null)continue;
         File snap=new File(j.optString("snapshot",""));
         try{
-          if(!snap.isFile())throw new IOException("HCB kurtarma snapshot dosyasi bulunamadi");
+          boolean hadTarget=j.optBoolean("hadTarget",false);
+          if(hadTarget&&!snap.isFile())throw new IOException("HCB kurtarma snapshot dosyasi bulunamadi");
           String local=j.optString("localTarget","");
           if(local.length()>0){
             File target=new File(local);
-            if(j.optBoolean("hadTarget",false))dosyayiAtomikKopyala(snap,target,MAKS_YEDEK_GIRIS_BAYT);
+            if(hadTarget)dosyayiAtomikKopyala(snap,target,MAKS_YEDEK_GIRIS_BAYT);
             else if(target.exists()&&!target.delete())throw new IOException("Yeni yerel hedef silinemedi");
           }else{
             String uriText=j.optString("sharedTarget","");
             if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
             Uri target=Uri.parse(uriText);
-            if(j.optBoolean("hadTarget",false))haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
+            if(hadTarget)haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
             else if(context.getContentResolver().delete(target,null,null)<=0)throw new IOException("Yeni ortak hedef silinemedi");
           }
           restored++;
@@ -1807,7 +1812,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<old.length();i++){
         JSONObject item=old.optJSONObject(i);if(item==null||pendingIds.contains(item.optString("id","")))continue;
         File snap=new File(item.optString("snapshot",""));
-        File sidecar=new File(snap.getAbsolutePath()+".json");
+        File sidecar=new File(context.getFilesDir(),"hcb_recovery/hcb_recovery_"+item.optString("id","")+".json");
         if(sidecar.exists()&&!sidecar.delete())android.util.Log.w("HaydutlarChat","HCB yan kurtarma kaydi temizlenemedi: "+sidecar.getAbsolutePath());
         if(snap.exists()&&!snap.delete())android.util.Log.w("HaydutlarChat","HCB kurtarma snapshot'i temizlenemedi: "+snap.getAbsolutePath());
       }
