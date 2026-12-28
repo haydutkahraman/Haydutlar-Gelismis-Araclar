@@ -2713,19 +2713,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }finally{if(cur!=null)cur.close();}
         return -1L;
       }
-      File f=new File(dosyaYolu);return f.isFile()?f.length():-1L;
+      Uri uri=Uri.parse(dosyaYolu);
+      File f="file".equalsIgnoreCase(uri.getScheme())?new File(uri.getPath()):new File(dosyaYolu);
+      return f.isFile()?f.length():-1L;
     }catch(Exception e){return -1L;}
   }
   private static String txtYedekDosyaMetniniOku(Context c,String dosyaYolu)throws Exception{
-    if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("TXT yedek konumu bos");
-    if(dosyaYolu.startsWith("content://")){
-      Uri uri=Uri.parse(dosyaYolu);InputStream in=c.getContentResolver().openInputStream(uri);
-      if(in==null)throw new IOException("Ortak depolamadaki TXT yedek acilamadi");
-      ByteArrayOutputStream out=new ByteArrayOutputStream();
-      try{kopyalaSinirli(in,out,TXT_YEDEK_MAKS_DOSYA_BAYT);}finally{in.close();}
-      return out.toString("UTF-8");
-    }
-    return dosyaOkuStatik(new File(dosyaYolu),TXT_YEDEK_MAKS_DOSYA_BAYT);
+    return dosyaYolundanMetinOku(c,dosyaYolu,TXT_YEDEK_MAKS_DOSYA_BAYT);
   }
   private static String txtYedekCoz(Context c,String dosyaYolu,String parola)throws Exception{
     String raw=txtYedekDosyaMetniniOku(c,dosyaYolu);
@@ -2829,7 +2823,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(history.isFile()&&history.length()<1024L*1024L){BufferedReader br=new BufferedReader(new InputStreamReader(new FileInputStream(history),"UTF-8"));try{String line;while((line=br.readLine())!=null)lines.add(line);}finally{br.close();}}
       String safe=(mesaj==null?"":mesaj).replace("\t"," ").replace("\r"," ").replace("\n"," ");
       String safePath=(path==null?"":path).replace("\t"," ").replace("\r"," ").replace("\n"," ");
-      String fileLabel=safePath.startsWith("content://")?String.valueOf(Uri.parse(safePath).getLastPathSegment()):new File(safePath).getName();
+      Uri safeUri=Uri.parse(safePath);
+      String fileLabel=("content".equalsIgnoreCase(safeUri.getScheme())||"file".equalsIgnoreCase(safeUri.getScheme()))?
+        String.valueOf(safeUri.getLastPathSegment()):new File(safePath).getName();
       lines.add(zaman+"\t"+(ok?"BASARILI":"BASARISIZ")+"\t"+fileLabel+"\t"+txtYedekDosyaBoyutunuGetir(c,safePath)+"\t"+safe);
       while(lines.size()>100)lines.remove(0);
       StringBuilder historyText=new StringBuilder();
