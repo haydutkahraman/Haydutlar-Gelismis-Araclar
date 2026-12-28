@@ -2890,7 +2890,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try {
           birinci=ipJsonOku("https://ipapi.co/json/");
           if(birinci.optBoolean("error",false)) throw new IOException("ipapi.co hata yaniti: "+birinci.optString("reason","istek reddedildi"));
-        } catch(Exception e) { hata1=String.valueOf(e.getMessage()); }
+        } catch(Exception e) { hata1=String.valueOf(e.getMessage()); birinci=null; }
         if(birinci!=null) {
           ip=ipDeger(birinci,"ip"); ipUlke=ipDeger(birinci,"country_name"); ipKod=ipDeger(birinci,"country_code");
           ipSehir=ipDeger(birinci,"city"); ipBolge=ipDeger(birinci,"region"); ipPosta=ipDeger(birinci,"postal");
@@ -2901,7 +2901,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(eksik) {
           try {
             ikinci=ipJsonOku("https://ipwho.is/");
-            if(!ikinci.optBoolean("success",true)) throw new IOException("ipwho.is hata yaniti: "+ikinci.optString("message","istek reddedildi"));
+            if(!ikinci.has("success")||!ikinci.optBoolean("success",false)) throw new IOException("ipwho.is hata yaniti: "+ikinci.optString("message","gecersiz veya basarisiz servis yaniti"));
             JSONObject baglanti=ikinci.optJSONObject("connection");
             JSONObject saatDilimi=ikinci.optJSONObject("timezone");
             if(ip.length()==0)ip=ipDeger(ikinci,"ip");
