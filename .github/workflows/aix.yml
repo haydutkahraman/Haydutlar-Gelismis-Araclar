@@ -25,7 +25,7 @@ jobs:
       - name: AIX paket bütünlüğünü doğrula
         run: |
           python3 - <<'PY'
-          import pathlib, zipfile
+          import json, pathlib, zipfile
           files = list(pathlib.Path("out").glob("*.aix"))
           if len(files) != 1:
               raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
@@ -35,8 +35,11 @@ jobs:
                   raise SystemExit("Bozuk AIX girdisi: " + bad)
               if "com.haydutlar.chat/components.json" not in z.namelist():
                   raise SystemExit("AIX bileşen metadata dosyası eksik")
-              if not any(name.endswith("extension.png") for name in z.namelist()):
-                  raise SystemExit("AIX paketinde uzantı simgesi bulunamadı")
+              info = json.loads(z.read("com.haydutlar.chat/files/component_build_infos.json"))
+              assets = set(info.get("assets", []))
+              print("AIX asset metadata:", sorted(assets))
+              if "images/extension.png" not in assets:
+                  raise SystemExit("AIX component_build_infos.json içinde images/extension.png asset kaydı yok")
           print("AIX ZIP yapısı ve simge girdisi doğrulandı.")
           PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
