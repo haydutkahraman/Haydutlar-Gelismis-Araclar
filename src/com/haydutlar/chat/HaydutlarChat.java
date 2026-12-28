@@ -1377,6 +1377,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
+  private static void zipGirisAdiniDogrula(String ad)throws IOException{
+    if(ad==null||ad.length()==0||".".equals(ad)||"..".equals(ad)||ad.indexOf('/')>=0||ad.indexOf('\\')>=0||ad.indexOf(':')>=0)
+      throw new IOException("Yedek dosya adi guvenli olmayan karakter iceriyor");
+    for(int i=0;i<ad.length();i++)if(Character.isISOControl(ad.charAt(i)))
+      throw new IOException("Yedek dosya adinda kontrol karakteri var");
+  }
+
   private static void zipOrtakKlasor(Context c,Uri tree,Uri klasor,String yol,ZipOutputStream zip,long[] toplam,int derinlik)throws Exception{
     if(derinlik>20)throw new IOException("Arsiv klasor derinligi sinirini asti");
     String id=DocumentsContract.getDocumentId(klasor);
@@ -1392,6 +1399,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             "Haydutlar Yedekleme".equals(name)||name.toLowerCase(Locale.ROOT).endsWith(".hcb")||
             name.toLowerCase(Locale.ROOT).endsWith(".hca")||name.toLowerCase(Locale.ROOT).endsWith(".tmp"))continue;
         Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,childId);
+        zipGirisAdiniDogrula(name);
         String entryName=yol+name;
         if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
           zip.putNextEntry(new ZipEntry(entryName+"/"));zip.closeEntry();
@@ -1419,8 +1427,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(File item:items){
       if(++toplam[1]>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
       String name=item.getName();
-      if(name.length()==0||".".equals(name)||"..".equals(name)||name.indexOf('/')>=0||name.indexOf('\\')>=0||
-          name.endsWith(".tmp")||name.endsWith(".hcb")||name.endsWith(".hca"))continue;
+      if(name.endsWith(".tmp")||name.endsWith(".hcb")||name.endsWith(".hca"))continue;
+      zipGirisAdiniDogrula(name);
+      String itemPath=item.getCanonicalPath();
+      if(!itemPath.startsWith(rootPath+File.separator))
+        throw new SecurityException("Yedeklenecek dosya kok klasor disina cikiyor: "+name);
       String entry=entryRoot+name;
       if(item.isDirectory()){
         zip.putNextEntry(new ZipEntry(entry+"/"));zip.closeEntry();
