@@ -1637,6 +1637,50 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(eski!=null)Arrays.fill(eski,(byte)0);
     }
   }
+  private static void haydutlarIcerikDosyaYaz(Context c,Uri hedef,File kaynak,long max)throws Exception{
+    ContentResolver cr=c.getContentResolver();Cursor meta=null;File yedek=null;
+    try{
+      meta=cr.query(hedef,null,null,null,null);
+      if(meta==null||!meta.moveToFirst())throw new IOException("Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi");
+      int ix=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+      if(ix<0)ix=meta.getColumnIndex(android.provider.OpenableColumns.SIZE);
+      long boyut=(ix<0||meta.isNull(ix))?-1L:meta.getLong(ix);
+      if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut hedef 128 MB geri alma sinirini asiyor");
+      yedek=File.createTempFile(".haydut_uri_geri_","tmp",c.getCacheDir());
+      InputStream eskiIn=cr.openInputStream(hedef);if(eskiIn==null)throw new IOException("Mevcut hedef geri alma icin okunamadi");
+      FileOutputStream eskiOut=new FileOutputStream(yedek);
+      try{kopyalaSinirli(eskiIn,eskiOut,MAKS_YEDEK_GIRIS_BAYT);eskiOut.flush();eskiOut.getFD().sync();}
+      finally{try{eskiIn.close();}finally{eskiOut.close();}}
+      if(boyut>=0&&yedek.length()!=boyut)throw new IOException("Mevcut hedef boyutu dogrulanamadi");
+    }finally{if(meta!=null)meta.close();}
+    OutputStream out=null;InputStream in=null;
+    try{
+      in=new FileInputStream(kaynak);out=cr.openOutputStream(hedef,"wt");
+      if(out==null)throw new IOException("Ortak depolama hedefi acilamadi");
+      kopyalaSinirli(in,out,max);out.flush();out.close();out=null;in.close();in=null;
+      Cursor verify=null;
+      try{
+        verify=cr.query(hedef,null,null,null,null);
+        if(verify!=null&&verify.moveToFirst()){
+          int ix=verify.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+          if(ix<0)ix=verify.getColumnIndex(android.provider.OpenableColumns.SIZE);
+          if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=kaynak.length())
+            throw new IOException("Ortak depolama kopyasi boyut dogrulamasindan gecemedi");
+        }
+      }finally{if(verify!=null)verify.close();}
+    }catch(Exception yazmaHatasi){
+      if(in!=null)try{in.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}
+      if(out!=null)try{out.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}
+      try{
+        if(yedek==null)throw new IOException("Geri alma kopyasi bulunamadi");
+        InputStream geriIn=new FileInputStream(yedek);OutputStream geriOut=cr.openOutputStream(hedef,"wt");
+        if(geriOut==null)throw new IOException("Eski hedef geri acilamadi");
+        try{kopyalaSinirli(geriIn,geriOut,MAKS_YEDEK_GIRIS_BAYT);geriOut.flush();}
+        finally{try{geriIn.close();}finally{geriOut.close();}}
+      }catch(Exception geriHatasi){yazmaHatasi.addSuppressed(geriHatasi);}
+      throw yazmaHatasi;
+    }finally{if(yedek!=null&&yedek.exists())yedek.delete();}
+  }
   private static String indirmeKategorisi(String ad,String mime){
     String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad==null?"":ad);ext=ext==null?"":ext.toLowerCase(Locale.ROOT);
     if(mime!=null&&mime.startsWith("image/"))return "Resimler";
@@ -2812,9 +2856,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static void dosyaYolunaYaz(Context c,String yol,byte[] data)throws Exception{
     if(yol==null||yol.trim().length()==0)throw new IOException("Hedef dosya yolu bos");
     Uri uri=Uri.parse(yol);String scheme=uri.getScheme();
-    if("content".equalsIgnoreCase(scheme)){haydutlarIcerikYaz(c,uri,data);return;}
+    if("content".equalsIgnoreCase(scheme)){
+      File tmp=File.createTempFile(".haydut_uri_yaz_","tmp",c.getCacheDir());
+      try{FileOutputStream out=new FileOutputStream(tmp);try{out.write(data);out.flush();out.getFD().sync();}finally{out.close();}
+        haydutlarIcerikDosyaYaz(c,uri,tmp,Math.max(data.length,1L));}
+      finally{if(tmp.exists())tmp.delete();}
+      return;
+    }
     if("file".equalsIgnoreCase(scheme)){dosyayiAtomikYaz(new File(uri.getPath()),data);return;}
     dosyayiAtomikYaz(new File(yol),data);
+  }
+  private static void dosyaYolundanYolaKopyala(Context c,String kaynak,String hedef,long max)throws Exception{
+    if(kaynak==null||hedef==null||kaynak.equals(hedef))throw new IOException("Kaynak ve hedef ayni veya bos");
+    File tmp=File.createTempFile(".haydut_yol_kopya_","tmp",c.getCacheDir());
+    try{
+      InputStream in=dosyaYolundanAkisAc(c,kaynak);FileOutputStream out=new FileOutputStream(tmp);
+      try{kopyalaSinirli(in,out,max);out.flush();out.getFD().sync();}
+      finally{try{in.close();}finally{out.close();}}
+      Uri uri=Uri.parse(hedef);String scheme=uri.getScheme();
+      if("content".equalsIgnoreCase(scheme))haydutlarIcerikDosyaYaz(c,uri,tmp,max);
+      else if("file".equalsIgnoreCase(scheme))dosyayiAtomikKopyala(tmp,new File(uri.getPath()),max);
+      else dosyayiAtomikKopyala(tmp,new File(hedef),max);
+    }finally{if(tmp.exists())tmp.delete();}
   }
   private static void txtGecmisiEkle(Context c,long zaman,boolean ok,String mesaj,String path){
     try{
@@ -3726,14 +3789,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));}catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
-    byte[] data=null;
     try{
-      if(kaynakYolu==null||hedefYol==null||kaynakYolu.equals(hedefYol))return false;
-      data=dosyaYolundanBaytOku(context,kaynakYolu,TXT_YEDEK_MAKS_DOSYA_BAYT);
-      dosyaYolunaYaz(context,hedefYol,data);
+      dosyaYolundanYolaKopyala(context,kaynakYolu,hedefYol,TXT_YEDEK_MAKS_DOSYA_BAYT);
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek disari aktarilamadi",e);return false;}
-    finally{if(data!=null)Arrays.fill(data,(byte)0);}
   }
 
   @SimpleFunction(description="Uygulamaya özel şifreli TXT yedeğini dosya yoluna veya önceden seçilmiş içerik URI hedefine aktarır. İçerik URI için okuma/yazma izni gerekir.")
