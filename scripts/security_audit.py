@@ -54,6 +54,7 @@ require('"https".equalsIgnoreCase(hedef.getProtocol())' in source,
 require("ipapi.co" in source and "ipwho.is" in source and "hedef.openConnection(java.net.Proxy.NO_PROXY)" in source,
         "IP lookup does not use the fixed provider allowlist and standard TLS path.")
 require("setInstanceFollowRedirects(false)" in source, "Main network requests must disable automatic redirects.")
+require("http://" not in combined, "Cleartext HTTP endpoint found in Java source.")
 require("gelenMedyaHedefiAdresi" in source and "guvenliHttpsBaglantisi" in source,
         "Media download DNS/IP pinning is missing.")
 require("64L*1024L*1024L" in source and "100L*1024L*1024L" in source,
@@ -104,7 +105,8 @@ require("DocumentsContract.isTreeUri(target)" in source and "DocumentsContract.g
         "SAF tree/document URI checks are missing.")
 
 # The helper source is not packaged into this AIX, but must remain safe if reused.
-require("isFirebaseRealtimeDatabaseHost" in helper and "firebaseHostBelongsToProject" in helper,
+require("isFirebaseRealtimeDatabaseHost" in helper and "firebaseHostBelongsToProject" in helper
+        and "firebaseProjectIdFromToken" in helper and "securetoken.google.com/" in helper,
         "Legacy helper does not restrict Firebase endpoints and bind ID tokens to their project.")
 require('setRequestProperty("Authorization", "Bearer " + bearer)' in helper,
         "Firebase bearer token is not sent in the Authorization header.")
