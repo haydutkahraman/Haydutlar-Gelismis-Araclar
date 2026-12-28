@@ -714,6 +714,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       socket.connect(new InetSocketAddress(address,port),15000);socket.setSoTimeout(30000);return socket;
     }
     private Socket tls(Socket socket,int port,boolean autoClose)throws IOException{
+      if(socket==null||socket.isClosed()||!socket.isConnected()||
+          socket.getInetAddress()==null||!address.equals(socket.getInetAddress())){
+        if(socket!=null)try{socket.close();}catch(IOException ignored){}
+        throw new IOException("HTTPS soketi DNS ile sabitlenen IP adresine bagli degil");
+      }
       javax.net.ssl.SSLSocket ssl=(javax.net.ssl.SSLSocket)delegate.createSocket(socket,hostname,port,autoClose);
       // setEndpointIdentificationAlgorithm API 24+; on API 21-23 HttpsURLConnection
       // applies its default HostnameVerifier after the TLS handshake.
