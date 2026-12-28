@@ -4652,7 +4652,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private String OtomatikYedeklemeArtimliYedegiGeriKurDahili(String manifestYolu){
     if(hca2DosyaMagicMi(manifestYolu,HCA2_PLAIN_MAGIC))return hca2AcikArtimliYedegiGeriKur(manifestYolu);
-    ByteArrayOutputStream all=new ByteArrayOutputStream();try{
+    ByteArrayOutputStream all=new ByteArrayOutputStream();
+    ArrayList<File> yeniHcaParcalari=new ArrayList<File>();boolean hcaParcalariKalici=false;
+    try{
       JSONObject m=new JSONObject(dosyaYolundanMetinOku(context,manifestYolu,90L*1024L*1024L));
       if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
         JSONObject manifest=new JSONObject(m.getString("manifest"));JSONArray packed=m.getJSONArray("chunks");
@@ -4686,6 +4688,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(!sha256Hex(part).equals(hash))throw new IOException("Tasınabilir HCA parca dogrulamasi degisti");
             String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
             File cf=new File(root,hash+".chunk");
+            if(!cf.exists())yeniHcaParcalari.add(cf);
             dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
           }finally{Arrays.fill(part,(byte)0);}
         }
@@ -4694,7 +4697,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{
           FileOutputStream mo=new FileOutputStream(mf);
           try{mo.write(manifest.toString().getBytes("UTF-8"));mo.flush();mo.getFD().sync();}finally{mo.close();}
-          return OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
+          String geriKurulan=OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
+          if(geriKurulan==null||geriKurulan.length()==0)throw new IOException("HCA tasinabilir yedek geri yukleme dogrulamasindan gecemedi");
+          hcaParcalariKalici=true;
+          return geriKurulan;
         }finally{mf.delete();}
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
@@ -4716,7 +4722,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String beklenenOzeti=m.optString("contentHash","");
       if(beklenenOzeti.length()>0&&!beklenenOzeti.equals(hexDizisi(geriKurOzeti.digest())))return "";
       return all.toString("UTF-8");
-    }catch(Exception e){return "";}
+    }catch(Exception e){
+      android.util.Log.e("HaydutlarChat","HCA artimli yedek geri yukleme hatasi",e);return "";
+    }finally{
+      if(!hcaParcalariKalici)for(File chunk:yeniHcaParcalari)if(chunk.exists()&&!chunk.delete())
+        android.util.Log.w("HaydutlarChat","Basarisiz HCA aktarimindan kalan yeni parca silinemedi: "+chunk.getName());
+    }
   }
   @SimpleFunction(description="Artımlı yedeği doğrulayarak özgün veriyi tür-korumalı metin belgesi olarak verir.")
   public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
@@ -4865,6 +4876,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private String hca2AcikArtimliYedegiGeriKur(String yol){
     File stageRoot=null,manifestTemp=null;DataInputStream in=null;byte[] manifestBytes=null;
+    ArrayList<File> yeniParcalar=new ArrayList<File>();boolean parcalarKalici=false;
     try{
       in=new DataInputStream(new BufferedInputStream(dosyaYolundanAkisAc(context,yol)));
       byte[] magic=new byte[8];in.readFully(magic);
@@ -4906,14 +4918,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
       if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
       File[] staged=stageRoot.listFiles();if(staged==null||staged.length!=seen.size())throw new IOException("HCA2 gecici parcalar eksik");
-      for(File file:staged)dosyayiAtomikKopyala(file,new File(root,file.getName()),1024L*1024L);
+      for(File file:staged){
+        File hedef=new File(root,file.getName());
+        if(!hedef.exists())yeniParcalar.add(hedef);
+        dosyayiAtomikKopyala(file,hedef,1024L*1024L);
+      }
       File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");
       if(!backups.exists()&&!backups.mkdirs())throw new IOException("HCA manifest klasoru olusturulamadi");
       manifestTemp=File.createTempFile("hca2_import_",".hca",backups);
       dosyayiAtomikYaz(manifestTemp,manifestBytes);
-      return OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestTemp.getAbsolutePath());
+      String geriKurulan=OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestTemp.getAbsolutePath());
+      if(geriKurulan==null||geriKurulan.length()==0)throw new IOException("HCA2 manifest/parca baglantisi dogrulanamadi");
+      parcalarKalici=true;
+      return geriKurulan;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 artimli geri yukleme basarisiz",e);return "";}
     finally{
+      if(!parcalarKalici)for(File chunk:yeniParcalar)if(chunk.exists()&&!chunk.delete())
+        android.util.Log.w("HaydutlarChat","Basarisiz HCA2 aktarimindan kalan yeni parca silinemedi: "+chunk.getName());
       if(in!=null)try{in.close();}catch(Exception ignored){}
       if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);
       if(manifestTemp!=null&&manifestTemp.exists()&&!manifestTemp.delete())android.util.Log.w("HaydutlarChat","HCA2 gecici manifest dosyasi silinemedi: "+manifestTemp.getAbsolutePath());
