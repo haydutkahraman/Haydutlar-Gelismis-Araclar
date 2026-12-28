@@ -1722,6 +1722,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void hcbArsivDosyalariniUygula(ArrayList<HcbGeriYuklemeDosyasi> items)throws Exception{
     long snapshotToplam=0L;
+    boolean geriAlmaBasarisiz=false;
     try{
       for(HcbGeriYuklemeDosyasi item:items){
         long n=hcbSnapshotHedefiniAl(item,MAKS_YEDEK_TOPLAM_ACILMIS_BAYT-snapshotToplam);
@@ -1736,13 +1737,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           HcbGeriYuklemeDosyasi item=items.get(i);
           if(!item.denendi)continue;
           try{hcbGeriYuklemeGeriAl(item);}
-          catch(Exception geriAlmaHatasi){commitHatasi.addSuppressed(geriAlmaHatasi);}
+          catch(Exception geriAlmaHatasi){
+            geriAlmaBasarisiz=true;
+            commitHatasi.addSuppressed(geriAlmaHatasi);
+            android.util.Log.e("HaydutlarChat","HCB geri alma basarisiz; kurtarma snapshot'i korunuyor: "+
+              (item.snapshot==null?"yok":item.snapshot.getAbsolutePath()),geriAlmaHatasi);
+          }
         }
         throw commitHatasi;
       }
     }finally{
       for(HcbGeriYuklemeDosyasi item:items){
-        if(item.snapshot!=null&&item.snapshot.exists())item.snapshot.delete();
+        // Geri alma basarisizsa tek kurtarma kopyasini silme; kullanici/gelistirici
+        // cihazdaki cache snapshot'ini inceleyip elle kurtarma yapabilsin.
+        if(!geriAlmaBasarisiz&&item.snapshot!=null&&item.snapshot.exists())item.snapshot.delete();
         if(item.staged!=null&&item.staged.exists())item.staged.delete();
       }
     }
