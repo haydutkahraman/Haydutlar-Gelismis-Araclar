@@ -106,6 +106,8 @@ jobs:
                   if marker not in source: raise SystemExit("Mesaj bildirim tekrar onleme altyapisi eksik: "+marker)
               for marker in ["yedekZipDosyasiniOlustur","CipherOutputStream","hcaYetimParcalariTemizle","new BufferedInputStream(new FileInputStream(kaynak))"]:
                   if marker not in source: raise SystemExit("Buyuk yedek/HCA parca yonetimi eksik: "+marker)
+              for marker in ["hcbPaketDosyasiniOlustur","CipherInputStream","private String yedekZipOku(File arsiv)","yedekZipOku(arsivGecici)"]:
+                  if marker not in source: raise SystemExit("HCB akisli geri yukleme eksik: "+marker)
               if "public void GelenMesajBildiriminiOtomatikGoster(String mesajTuru,String gonderen,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi)" not in source:
                   raise SystemExit("Gelen bildirim parametreleri genisletilmedi")
               if "public void GonderilenMesajDurumBildiriminiGoster(String mesajTuru,String alici,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi)" not in source:
