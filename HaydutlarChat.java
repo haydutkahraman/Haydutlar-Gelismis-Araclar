@@ -1374,6 +1374,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return parola==null?0:parola.codePointCount(0,parola.length());
   }
 
+  private static boolean hcbSifreVeyaDosyaHatasi(Throwable hata){
+    for(Throwable t=hata;t!=null;t=t.getCause()){
+      if(t instanceof javax.crypto.AEADBadTagException||t instanceof javax.crypto.BadPaddingException)return true;
+    }
+    return false;
+  }
+
   // HCHAT01 eski biçimi için geriye dönük uyumluluk; yeni yedekler HCHAT02 kullanır.
   private Cipher sifreci(int mod, String parola, byte[] tuz, byte[] iv) throws Exception {
     char[] parolaKarakterleri = parola.toCharArray();
