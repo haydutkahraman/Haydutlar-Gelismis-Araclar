@@ -30,6 +30,30 @@ jobs:
         run: rush build
       - name: AAR manifest guvenlik niteliklerini AIX'e aktar ve dogrula
         run: python3 scripts/patch_aix_manifest.py
+      - name: Designer simgesini Kodular'in bekledigi AIX asset yoluna yerlestir
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, os
+          files = list(pathlib.Path("out").glob("*.aix"))
+          if len(files) != 1:
+              raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
+          icon = pathlib.Path("images/extension.png")
+          if not icon.is_file() or not icon.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):
+              raise SystemExit("Kaynak Designer simgesi eksik veya geçersiz PNG")
+          target = "assets/com.haydutlar.chat/images/extension.png"
+          aix = files[0]
+          temp = aix.with_suffix(".patched.aix")
+          with zipfile.ZipFile(aix, "r") as src, zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED) as dst:
+              for item in src.infolist():
+                  if item.filename != target:
+                      dst.writestr(item, src.read(item.filename))
+              dst.writestr(target, icon.read_bytes())
+          os.replace(temp, aix)
+          with zipfile.ZipFile(aix) as check:
+              assert check.testzip() is None
+              assert check.read(target) == icon.read_bytes()
+          print("Kodular Designer icon embedded:", target)
+          PY
       - name: AIX paket bütünlüğünü doğrula
         run: |
           python3 - <<'PY'
@@ -49,16 +73,12 @@ jobs:
               print("AIX declared assets:", sorted(assets))
               if "images/extension.png" not in assets:
                   raise SystemExit("AIX component metadata does not declare images/extension.png")
-              icon_entry = "com.haydutlar.chat/images/extension.png"
-              asset_entry = "com.haydutlar.chat/assets/images/extension.png"
-              for required in (icon_entry, asset_entry):
-                  if required not in z.namelist():
-                      raise SystemExit("AIX paketinde zorunlu görsel yok: " + required)
-                  if not z.read(required).startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
-                      raise SystemExit("AIX görseli geçerli PNG değil: " + required)
-              if z.read(icon_entry) != z.read(asset_entry):
-                  raise SystemExit("Simge ve asset görselleri birbirinden farklı")
-              print("AIX icon and runtime asset paths: verified")
+              icon_entry = "assets/com.haydutlar.chat/images/extension.png"
+              if icon_entry not in z.namelist():
+                  raise SystemExit("Kodular Designer simgesi AIX içinde yok: " + icon_entry)
+              if not z.read(icon_entry).startswith(bytes.fromhex("89504e470d0a1a0a")):
+                  raise SystemExit("Kodular Designer simgesi geçerli PNG değil")
+              print("Kodular Designer icon path verified:", icon_entry)
           print("AIX ZIP yapısı ve simge girdisi doğrulandı.")
           PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
