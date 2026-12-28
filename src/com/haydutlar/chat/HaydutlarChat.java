@@ -1742,7 +1742,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         (item.snapshot==null?"yok":item.snapshot.getAbsolutePath()),kayitHatasi);
     }
   }
-  @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını JSON olarak listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
+  @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
   public String HcbKurtarmaKayitlariniGetir(){
     return context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE).getString("pending","[]");
   }
