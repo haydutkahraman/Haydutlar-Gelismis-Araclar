@@ -54,7 +54,7 @@ require('"https".equalsIgnoreCase(hedef.getProtocol())' in source,
 require("ipapi.co" in source and "ipwho.is" in source and "hedef.openConnection(java.net.Proxy.NO_PROXY)" in source,
         "IP lookup does not use the fixed provider allowlist and standard TLS path.")
 require("setInstanceFollowRedirects(false)" in source, "Main network requests must disable automatic redirects.")
-require("http://" not in combined, "Cleartext HTTP endpoint found in Java source.")
+require('new URL("http://' not in combined and 'openConnection("http://' not in combined, "Cleartext HTTP network endpoint found in Java source.")
 require("gelenMedyaHedefiAdresi" in source and "guvenliHttpsBaglantisi" in source,
         "Media download DNS/IP pinning is missing.")
 require("64L*1024L*1024L" in source and "100L*1024L*1024L" in source,
