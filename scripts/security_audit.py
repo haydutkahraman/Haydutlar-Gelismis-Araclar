@@ -266,4 +266,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
+print("PUBLIC API VERIFIED: 122 unique methods and 20 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
