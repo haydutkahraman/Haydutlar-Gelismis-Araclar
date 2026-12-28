@@ -86,8 +86,8 @@ jobs:
                   raise SystemExit("KonumuGetir birlesik cihaz+IP sorgusu olmali; ayri IP sorgu blogu kaldirilmali")
               if "KonumVeIPKonumSonucu" not in all_events or "KonumSonucu" in all_events or "IPKonumSonucu" in all_events:
                   raise SystemExit("Cihaz ve IP konumu tek birlesik olayda sunulmali")
-              if "ipapi.co/json/" not in source or "ipwho.is/" in source:
-                  raise SystemExit("IP konumu yalnizca kullanicinin onayladigi tek HTTPS saglayicisina gitmeli; ikinci servis sorgusu bulunmamali")
+              if "ipapi.co/json/" not in source or "ipwho.is/" not in source or "ikinci=ipJsonOku(\"https://ipwho.is/\")" not in source or "new URL(adres).openConnection(java.net.Proxy.NO_PROXY)" not in source:
+                  raise SystemExit("IP konumu birincil ipapi.co ve eksik/hata durumunda ipwho.is yedek akisini veya standart TLS baglantisini icermiyor")
               for marker in ["android.security.KeyPairGeneratorSpec.Builder(c)","RSA/ECB/PKCS1Padding","yazilimAesSarmaliDosyasi","byteDizisiniAtomikYaz","nm.notify(etiket,numara,b.build())","mesajBildirimEtiketi","setOnlyAlertOnce(true)","DocumentsContract.isTreeUri(target)","DocumentsContract.getTreeDocumentId(target)"]:
                   if marker not in source: raise SystemExit("Android 5 anahtar sarma, idempotent bildirim veya SAF kurtarma kontrolu eksik: "+marker)
               network_blocks=["GonderilenVeri","AlinanVeri","ToplamVeri","BaglantiTuruGetir","WifiGonderilenVeri","WifiAlinanVeri","MobilGonderilenVeri","MobilAlinanVeri","GunlukGonderilenVeri","GunlukAlinanVeri","GunlukWifiGonderilenVeri","GunlukWifiAlinanVeri","GunlukMobilGonderilenVeri","GunlukMobilAlinanVeri","AylikGonderilenVeri","AylikAlinanVeri","AylikWifiGonderilenVeri","AylikWifiAlinanVeri","AylikMobilGonderilenVeri","AylikMobilAlinanVeri","SonAgOlcumZamani"]
