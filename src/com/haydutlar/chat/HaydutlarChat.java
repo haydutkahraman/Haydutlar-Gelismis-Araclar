@@ -1712,15 +1712,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     else android.util.Log.w("HaydutlarChat","Bilinmeyen gelen mesaj turu; bildirim gosterilmedi: "+mesajTuru);
   }
   @SimpleFunction(description="Android 13 ve uzeri cihazlarda bildirim izni ister. Bu blogu uygulama acilisinda bir kez cagir.")
-  public void BildirimIzniIste(){
-    if(Build.VERSION.SDK_INT<33){BildirimIzniSonucu(true);return;}
-    if(bildirimIzniVarMi()){BildirimIzniSonucu(true);return;}
+  public void GelenBildirimIzniIste(){
+    if(Build.VERSION.SDK_INT<33){GelenBildirimIzniSonucu(true);return;}
+    if(bildirimIzniVarMi()){GelenBildirimIzniSonucu(true);return;}
     form.askPermission("android.permission.POST_NOTIFICATIONS",new PermissionResultHandler(){
-      public void HandlePermissionResponse(String izin,boolean verildi){BildirimIzniSonucu(verildi);}
+      public void HandlePermissionResponse(String izin,boolean verildi){GelenBildirimIzniSonucu(verildi);}
     });
   }
   @SimpleEvent(description="Bildirim izni isteginin sonucunu bildirir.")
-  public void BildirimIzniSonucu(boolean verildi){EventDispatcher.dispatchEvent(this,"BildirimIzniSonucu",verildi);}
+  public void GelenBildirimIzniSonucu(boolean verildi){EventDispatcher.dispatchEvent(this,"GelenBildirimIzniSonucu",verildi);}
 
   private void turBildirimGoster(int numara, String tur, String baslik, String icerik, boolean kapat) {
     String kanal = "haydutlar_" + tur;
