@@ -41,10 +41,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 124 and len(set(method_names)) == 124,
-        "Public API must contain exactly 124 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 21 and len(set(event_names)) == 21,
-        "Public API must contain exactly 21 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 122 and len(set(method_names)) == 122,
+        "Public API must contain exactly 122 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 20 and len(set(event_names)) == 20,
+        "Public API must contain exactly 20 unique SimpleEvent events; found " + str(len(event_names)))
 
 # Reject high-risk APIs and TLS bypasses in both Java sources.
 for forbidden, label in [
@@ -266,5 +266,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 124 unique methods and 21 unique events.")
+print("PUBLIC API VERIFIED: 122 unique methods and 20 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
