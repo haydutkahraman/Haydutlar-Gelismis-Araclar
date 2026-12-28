@@ -76,6 +76,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
   private final java.util.HashMap<Integer,String> medyaIstekleri = new java.util.HashMap<Integer,String>();
   private static volatile HaydutlarChat etkinBilesen;
+  private final Object hcaIslemKilidi = new Object();
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
@@ -1682,20 +1683,61 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String icerikGuvenli = icerik == null ? "" : icerik;
     b.setSmallIcon(ikon).setContentTitle(baslikGuvenli)
       .setContentText(icerikGuvenli).setStyle(new Notification.BigTextStyle().bigText(icerikGuvenli))
-      .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true);
+      .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true).setOnlyAlertOnce(true);
     if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
     nm.notify(numara, b.build());
   }
 
   // MESAJ BILDIRIMLERI: gonderen ve alan cihaz icin ayri akislardir.
   // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
-  private synchronized int mesajBildirimNumarasi(){
-    SharedPreferences p=context.getSharedPreferences("haydutlar_notification_ids",Context.MODE_PRIVATE);
-    int id=p.getInt("next_message_id",100000);
-    if(id<100000 || id>=2000000000) id=100000;
-    int next=id+1;
-    if(!p.edit().putInt("next_message_id",next).commit()) android.util.Log.w("HaydutlarChat","Bildirim numarasi kalici kaydedilemedi");
-    return id;
+  private synchronized int mesajBildirimNumarasi(String parmakIzi){
+    try{
+      byte[] hash=MessageDigest.getInstance("SHA-256").digest(parmakIzi.getBytes("UTF-8"));
+      int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
+      return 100000+(raw%1900000000);
+    }catch(Exception e){return 100000+(Math.abs(parmakIzi.hashCode())%1900000000);}
+  }
+
+  private synchronized boolean mesajBildirimiYeniMi(String parmakIzi){
+    SharedPreferences p=context.getSharedPreferences("haydutlar_notification_dedupe",Context.MODE_PRIVATE);
+    String key="m_"+parmakIzi;
+    long now=System.currentTimeMillis(),last=p.getLong(key,0L);
+    if(last>0L&&Math.abs(now-last)<120000L)return false;
+    SharedPreferences.Editor edit=p.edit().putLong(key,now);
+    java.util.Map<String,?> all=p.getAll();
+    int kept=0;
+    for(java.util.Map.Entry<String,?> item:all.entrySet()){
+      if(!item.getKey().startsWith("m_"))continue;
+      Object value=item.getValue();
+      long stamp=value instanceof Long?((Long)value).longValue():0L;
+      if(stamp<=0L||now-stamp>24L*60L*60L*1000L)edit.remove(item.getKey());
+      else kept++;
+    }
+    if(kept>512){
+      java.util.ArrayList<java.util.Map.Entry<String,?>> entries=new java.util.ArrayList<java.util.Map.Entry<String,?>>(all.entrySet());
+      java.util.Collections.sort(entries,new java.util.Comparator<java.util.Map.Entry<String,?>>(){
+        public int compare(java.util.Map.Entry<String,?> a,java.util.Map.Entry<String,?> b){
+          long x=a.getValue() instanceof Long?((Long)a.getValue()).longValue():0L;
+          long y=b.getValue() instanceof Long?((Long)b.getValue()).longValue():0L;
+          return x<y?-1:(x==y?0:1);
+        }});
+      int remove=kept-512;
+      for(java.util.Map.Entry<String,?> item:entries){
+        if(remove<=0)break;
+        if(item.getKey().startsWith("m_")){edit.remove(item.getKey());remove--;}
+      }
+    }
+    if(!edit.commit())android.util.Log.w("HaydutlarChat","Bildirim tekrar onleme kaydi kalici yazilamadi");
+    return true;
+  }
+
+  private String mesajBildirimiParmakIzi(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
+    try{
+      StringBuilder b=new StringBuilder();
+      String[] alanlar={giden?"giden":"gelen",tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama};
+      for(String alan:alanlar){String v=alan==null?"":alan;b.append(v.length()).append(':').append(v).append('|');}
+      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b.toString().getBytes("UTF-8")));
+    }catch(Exception e){return String.valueOf((giden?"g":"a")+String.valueOf(tur)+String.valueOf(kisi)+String.valueOf(mesajMetni)+String.valueOf(medyaAdresi)+String.valueOf(dosyaAdi)+String.valueOf(aciklama)).hashCode();}
   }
 
   private String bildirimMetniniTemizle(String deger,int sinir){
@@ -1755,7 +1797,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     String satir=mesajBildirimSatiri(t,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
     String baslik=giden?"Gönderildi · "+ad:ad;
-    GelismisBildirimGoster(mesajBildirimNumarasi(),kanalId,baslik,satir,true);
+    String parmakIzi=mesajBildirimiParmakIzi(giden,t,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
+    if(!mesajBildirimiYeniMi(parmakIzi))return;
+    GelismisBildirimGoster(mesajBildirimNumarasi(parmakIzi),kanalId,baslik,satir,true);
   }
 
   // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
@@ -3419,39 +3463,112 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
   @SimpleFunction(description="Veriyi SHA-256 parçalarına ayirip yalnızca yeni parçaları şifreli saklar; manifest yolu döndürür.")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
-    try{byte[] all=(veri==null?"":veri).getBytes("UTF-8");if(all.length>64L*1024L*1024L)return "";
-      int chunk=Math.max(16384,Math.min(262144,parcaBoyutu));
-      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())return "";
-      File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");if(!backups.exists()&&!backups.mkdirs())return "";
-      JSONArray refs=new JSONArray();int count=0;
-      for(int off=0;off<all.length;off+=chunk){int len=Math.min(chunk,all.length-off);byte[] part=Arrays.copyOfRange(all,off,off+len);
-        String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File cf=new File(root,hash+".chunk");
-        if(cf.isFile()){
-          String existing=dosyaOkuSinirli(cf,1024L*1024L);
-          byte[] recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,existing),android.util.Base64.DEFAULT);
-          boolean valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
-          Arrays.fill(recovered,(byte)0);
-          if(!valid)throw new IOException("Mevcut HCA parcasi bozuk veya anahtarla uyumsuz: "+hash);
-        }else{
-          String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
-          File temp=File.createTempFile(hash,".tmp",root);
-          FileOutputStream out=new FileOutputStream(temp);
-          try{out.write(enc.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
-          if(!temp.renameTo(cf)){temp.delete();throw new IOException("HCA parcasi atomik olarak kaydedilemedi");}
-        }
-        refs.put(hash);count++;Arrays.fill(part,(byte)0);
-      }
-      JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
-      m.put("chunkSize",chunk);m.put("totalBytes",all.length);m.put("chunkCount",count);m.put("chunks",refs);
-      File temp=File.createTempFile("hca_manifest_",".tmp",backups);
-      File mf=new File(backups,"artimli_"+System.currentTimeMillis()+".hca");
+    synchronized(hcaIslemKilidi){
+      File kaynak=null;
       try{
-        FileOutputStream out=new FileOutputStream(temp);
-        try{out.write(m.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
-        if(!temp.renameTo(mf))throw new IOException("HCA manifest atomik olarak kaydedilemedi");
+        String icerik=veri==null?"":veri;
+        int chunk=Math.max(16384,Math.min(262144,parcaBoyutu));
+        File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+        if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
+        File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");
+        if(!backups.exists()&&!backups.mkdirs())throw new IOException("HCA manifest klasoru olusturulamadi");
+        kaynak=File.createTempFile("hca_input_",".tmp",context.getCacheDir());
+        java.io.Writer writer=new java.io.BufferedWriter(new java.io.OutputStreamWriter(new FileOutputStream(kaynak),"UTF-8"));
+        try{writer.write(icerik);}finally{writer.close();}
+        if(kaynak.length()>64L*1024L*1024L)throw new IOException("HCA yedek verisi 64 MB sinirini asiyor");
+        JSONArray refs=new JSONArray();int count=0;long total=0;
+        InputStream in=new BufferedInputStream(new FileInputStream(kaynak));
+        byte[] buffer=new byte[chunk];
+        try{
+          while(true){
+            int len=0,n;
+            while(len<buffer.length&&(n=in.read(buffer,len,buffer.length-len))!=-1)len+=n;
+            if(len==0)break;
+            byte[] part=Arrays.copyOf(buffer,len);
+            try{
+              String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));
+              File cf=new File(root,hash+".chunk");
+              if(cf.isFile()){
+                String existing=dosyaOkuSinirli(cf,1024L*1024L);
+                byte[] recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,existing),android.util.Base64.DEFAULT);
+                boolean valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
+                Arrays.fill(recovered,(byte)0);
+                if(!valid)throw new IOException("Mevcut HCA parcasi bozuk veya anahtarla uyumsuz: "+hash);
+              }else{
+                String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
+                File temp=File.createTempFile("hca_"," .tmp".trim(),root);
+                FileOutputStream out=new FileOutputStream(temp);
+                try{out.write(enc.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
+                if(!temp.renameTo(cf)){temp.delete();throw new IOException("HCA parcasi atomik olarak kaydedilemedi");}
+              }
+              refs.put(hash);count++;total+=len;
+            }finally{Arrays.fill(part,(byte)0);}
+          }
+        }finally{Arrays.fill(buffer,(byte)0);in.close();}
+        JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);
+        m.put("timestamp",System.currentTimeMillis());m.put("chunkSize",chunk);
+        m.put("totalBytes",total);m.put("chunkCount",count);m.put("chunks",refs);
+        File temp=File.createTempFile("hca_manifest_",".tmp",backups);
+        File mf=new File(backups,"artimli_"+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().replace("-","")+".hca");
+        try{
+          FileOutputStream out=new FileOutputStream(temp);
+          try{out.write(m.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
+          if(!temp.renameTo(mf))throw new IOException("HCA manifest atomik olarak kaydedilemedi");
+        }finally{if(temp.exists())temp.delete();}
+        hcaYetimParcalariTemizle(backups,root);
         return mf.getAbsolutePath();
-      }finally{if(temp.exists())temp.delete();}
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
+      finally{if(kaynak!=null&&kaynak.exists())kaynak.delete();}
+    }
+  }
+
+  // Yalnizca tum yerel manifestler okunup dogrulanabildiginde referanssiz HCA parcalarini siler.
+  // Sifreli/bozuk/bilinmeyen manifest gorulurse guvenlik icin hicbir parcayi silmez.
+  private boolean hcaYetimParcalariTemizle(File backups,File root){
+    try{
+      java.util.HashSet<String> kullanilan=new java.util.HashSet<String>();
+      File[] manifests=backups.listFiles();
+      if(manifests==null)return false;
+      for(File mf:manifests){
+        if(!mf.isFile()||!mf.getName().toLowerCase(Locale.ROOT).endsWith(".hca"))continue;
+        JSONObject top=new JSONObject(dosyaOkuSinirli(mf,4L*1024L*1024L));
+        String fmt=top.optString("format","");
+        JSONObject manifest=top;
+        if("HAYDUTLAR-HCA-PORTABLE-1".equals(fmt)){
+          manifest=new JSONObject(top.getString("manifest"));
+        }else if("HAYDUTLAR-HCA-LOCK-1".equals(fmt)){
+          return false;
+        }else if(!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-AUTO-1".equals(fmt)){
+          return false;
+        }
+        if("HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format",""))){
+          JSONArray refs=manifest.getJSONArray("chunks");
+          if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",refs.length()))return false;
+          for(int i=0;i<refs.length();i++){
+            String hash=refs.getString(i);
+            if(!hash.matches("[A-F0-9]{64}"))return false;
+            kullanilan.add(hash);
+          }
+        }
+      }
+      File[] chunks=root.listFiles();
+      if(chunks==null)return false;
+      long simdi=System.currentTimeMillis();
+      for(File file:chunks){
+        String name=file.getName();
+        if(name.matches("[A-F0-9]{64}\\.chunk")){
+          String hash=name.substring(0,64);
+          if(!kullanilan.contains(hash)&&file.isFile()&&!file.delete())
+            android.util.Log.w("HaydutlarChat","Yetim HCA parcasi silinemedi: "+name);
+        }else if(name.endsWith(".tmp")&&simdi-file.lastModified()>24L*60L*60L*1000L){
+          file.delete();
+        }
+      }
+      return true;
+    }catch(Exception e){
+      android.util.Log.w("HaydutlarChat","HCA eski parca temizligi guvenli sekilde atlandi",e);
+      return false;
+    }
   }
   private String OtomatikYedeklemeArtimliYedegiGeriKurDahili(String manifestYolu){
     ByteArrayOutputStream all=new ByteArrayOutputStream();try{
