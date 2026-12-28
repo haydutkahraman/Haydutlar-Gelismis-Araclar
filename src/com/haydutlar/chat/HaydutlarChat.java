@@ -2556,7 +2556,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       KeyStore ks=androidKeyStore();
       java.security.cert.Certificate cert=ks.getCertificate(identityAlias);
       if(cert==null){
-        if(ks.containsAlias(identityAlias))ks.deleteEntry(identityAlias);
+        if(ks.containsAlias(identityAlias))return "";
         java.security.KeyPairGenerator generator=java.security.KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC,"AndroidKeyStore");
         KeyGenParameterSpec spec=new KeyGenParameterSpec.Builder(identityAlias,KeyProperties.PURPOSE_SIGN|KeyProperties.PURPOSE_VERIFY)
           .setAlgorithmParameterSpec(new java.security.spec.ECGenParameterSpec("secp256r1"))
@@ -3339,6 +3339,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(s==null || !s.matches("[A-Za-z0-9._-]{1,48}")) throw new IllegalArgumentException("Gecersiz kimlik");
     return s;
   }
+  private static boolean anahtarTakmaAdiRezerveMi(String alias){
+    return alias==null||alias.length()==0||AUTO_BACKUP_ALIAS.equals(alias)||USER_AES_ALIAS.equals(alias)||
+      TXT_YEDEK_KASA_ALIAS.equals(alias)||alias.startsWith("haydut_one_")||alias.endsWith("_identity_ec");
+  }
+  private boolean tekKullanimlikAnahtarKaydet(String alias){
+    try{
+      SharedPreferences p=context.getSharedPreferences("haydutlar_one_time_keys",Context.MODE_PRIVATE);
+      JSONArray a=new JSONArray(p.getString("aliases","[]"));
+      for(int i=0;i<a.length();i++)if(alias.equals(a.optString(i)))return true;
+      a.put(alias);return p.edit().putString("aliases",a.toString()).commit();
+    }catch(Exception e){return false;}
+  }
+  private boolean tekKullanimlikAnahtarKayitliMi(String alias){
+    try{
+      JSONArray a=new JSONArray(context.getSharedPreferences("haydutlar_one_time_keys",Context.MODE_PRIVATE).getString("aliases","[]"));
+      for(int i=0;i<a.length();i++)if(alias.equals(a.optString(i)))return true;
+    }catch(Exception e){}
+    return false;
+  }
+  private boolean tekKullanimlikAnahtarKaydiniSil(String alias){
+    try{
+      SharedPreferences p=context.getSharedPreferences("haydutlar_one_time_keys",Context.MODE_PRIVATE);
+      JSONArray a=new JSONArray(p.getString("aliases","[]")),b=new JSONArray();
+      for(int i=0;i<a.length();i++){String x=a.optString(i);if(!alias.equals(x))b.put(x);}
+      return p.edit().putString("aliases",b.toString()).commit();
+    }catch(Exception e){return false;}
+  }
   @SimpleFunction(description="Belirtilen kök ad için yeni bir Keystore AES anahtarı sürümü oluşturur. Eski anahtarı silmez ve mevcut şifreli verileri yeniden şifrelemez.")
   public String AnahtariRoteEt(String anahtarKokAdi) {
     try {
@@ -3369,7 +3396,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try {
       if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
       String alias=guvenliEtiket(anahtarAdi);
-      if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
+      if(alias.length()==0 || anahtarTakmaAdiRezerveMi(alias) || androidKeyStore().containsAlias(alias)) return "";
       raw=new byte[32]; byte[] salt=new byte[16]; rastgele.nextBytes(raw); rastgele.nextBytes(salt);
       parola=kurtarmaParolasi.toCharArray();
       wrapBytes=pbkdf2HmacSha256(parola,salt,600000,256);
@@ -3409,7 +3436,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       if(!"HCHAT-PORTABLE-KEY-1".equals(j.optString("format"))) return "";
       String alias=guvenliEtiket(j.optString("name",j.optString("NAME","")));
-      if(alias.length()==0 || androidKeyStore().containsAlias(alias)) return "";
+      if(alias.length()==0 || anahtarTakmaAdiRezerveMi(alias) || androidKeyStore().containsAlias(alias)) return "";
       int iterations=j.optInt("iterations",j.optInt("ITERATIONS",210000));
       if(iterations<100000 || iterations>1000000) return "";
       byte[] salt=android.util.Base64.decode(j.optString("salt",j.optString("SALT","")),0);
@@ -3489,7 +3516,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean GuvenliOturumuSonlandirSonuc(String oturumKimligi){
     try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); JSONArray b=new JSONArray(); boolean found=false;
       for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i); if(j.optString("id").equals(oturumKimligi)){j.put("active",false);j.put("ended",System.currentTimeMillis());found=true;} b.put(j);}
-      p.edit().putString("sessions",b.toString()).commit(); return found;
+      boolean saved=p.edit().putString("sessions",b.toString()).commit(); return found&&saved;
     }catch(Exception e){return false;}
   }
 
@@ -3502,7 +3529,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public int TumGuvenliOturumlariSonlandir(){
     try { SharedPreferences p=context.getSharedPreferences("haydutlar_secure_sessions",Context.MODE_PRIVATE); JSONArray a=new JSONArray(p.getString("sessions","[]")); int n=0;
       for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i);if(j.optBoolean("active",false)){j.put("active",false);j.put("ended",System.currentTimeMillis());n++;}}
-      p.edit().putString("sessions",a.toString()).commit(); return n;
+      if(!p.edit().putString("sessions",a.toString()).commit())return 0; return n;
     }catch(Exception e){return 0;}
   }
   @SimpleFunction(description="Verinin SHA-256 özetini hesaplar ve beklenen özetle karşılaştırır.")
@@ -3512,33 +3539,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Tek kullanımlık Keystore AES anahtarı oluşturur ve takma adını verir.")
   public String TekKullanimlikAnahtarOlustur(){
-    try {String alias="haydut_one_"+UUID.randomUUID().toString().replace("-",""); aesAnahtariOlustur(alias); return alias;}catch(Exception e){return "";}
+    String alias="haydut_one_"+UUID.randomUUID().toString().replace("-","");
+    try{
+      KeyStore ks=androidKeyStore();if(ks.containsAlias(alias))return "";
+      aesAnahtariOlustur(alias);
+      if(!ks.containsAlias(alias)||!tekKullanimlikAnahtarKaydet(alias)){if(ks.containsAlias(alias))ks.deleteEntry(alias);return "";}
+      return alias;
+    }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Tek kullanımlık anahtarla şifreler ve işlem sonunda anahtarı siler. Bu işlemden sonra şifreli veri çözülemez; geri alma bloğu bulunmaz.")
   public String TekKullanimlikSifreleVeSil(String anahtarAdi,String veri){
     try {
-      if(anahtarAdi==null||!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}"))return "";
-      if(!androidKeyStore().containsAlias(anahtarAdi))return "";
+      if(anahtarAdi==null||!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}")||!tekKullanimlikAnahtarKayitliMi(anahtarAdi))return "";
+      KeyStore ks=androidKeyStore();if(!ks.containsAlias(anahtarAdi))return "";
       String out=aesSifrele(anahtarAdi,veri);
       if(out.length()==0)return "";
-      androidKeyStore().deleteEntry(anahtarAdi);
+      ks.deleteEntry(anahtarAdi);
+      if(ks.containsAlias(anahtarAdi))return "";
+      if(!tekKullanimlikAnahtarKaydiniSil(anahtarAdi))android.util.Log.w("HaydutlarChat","Tek kullanimlik anahtar kaydi temizlenemedi");
       return out;
     }catch(Exception e){return "";}
   }
   private boolean GuvenliDosyaVeAnahtarSilSonuc(String goreliYol,String anahtarAdi){
     boolean fileOk=true,keyOk=true;
-    try {File f=guvenliDosya(goreliYol); if(f.exists()){RandomAccessFile r=new RandomAccessFile(f,"rw");try{byte[] z=new byte[8192];long left=f.length();while(left>0){int n=(int)Math.min(z.length,left);r.write(z,0,n);left-=n;}r.getFD().sync();}finally{r.close();} fileOk=f.delete();}}catch(Exception e){fileOk=false;}
-    try {
-      if(anahtarAdi!=null && anahtarAdi.length()>0){
-        // Bu blok yalnızca tek kullanımlık uzantı anahtarlarını silebilir.
-        // Sistem, uygulama kimliği, oturum, otomatik yedek ve kullanıcı veri anahtarları korunur.
-        if(!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}")) {
-          keyOk=false;
-        } else {
-          KeyStore ks=androidKeyStore();if(ks.containsAlias(anahtarAdi))ks.deleteEntry(anahtarAdi);
-        }
+    try{
+      File f=guvenliDosya(goreliYol);
+      if(f.exists()){
+        RandomAccessFile r=new RandomAccessFile(f,"rw");
+        try{byte[] z=new byte[8192];long left=f.length();while(left>0){int n=(int)Math.min(z.length,left);r.write(z,0,n);left-=n;}r.getFD().sync();}
+        finally{r.close();}
+        fileOk=f.delete();
       }
-    }catch(Exception e){keyOk=false;}
+    }catch(Exception e){fileOk=false;android.util.Log.e("HaydutlarChat","Guvenli dosya silme basarisiz",e);}
+    if(anahtarAdi!=null&&anahtarAdi.length()>0){
+      if(!fileOk||!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}")||!tekKullanimlikAnahtarKayitliMi(anahtarAdi)){
+        keyOk=false;
+      }else{
+        try{
+          KeyStore ks=androidKeyStore();if(ks.containsAlias(anahtarAdi))ks.deleteEntry(anahtarAdi);
+          if(ks.containsAlias(anahtarAdi))keyOk=false;
+          else if(!tekKullanimlikAnahtarKaydiniSil(anahtarAdi))keyOk=false;
+        }catch(Exception e){keyOk=false;android.util.Log.e("HaydutlarChat","Tek kullanimlik anahtar silinemedi",e);}
+      }
+    }
     return fileOk&&keyOk;
   }
 
