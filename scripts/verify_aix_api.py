@@ -39,7 +39,7 @@ with tempfile.NamedTemporaryFile(suffix=".jar") as jar:
 
 compiled = {}
 for line in result.stdout.splitlines():
-    match = re.match(r"\\s*public\\s+(?:synchronized\\s+)?(.+?)\\s+([A-Za-z_$][\\w$]*)\\((.*)\\);$", line)
+    match = re.match(r"\s*public\s+(?:synchronized\s+)?(.+?)\s+([A-Za-z_$][\w$]*)\((.*)\);$", line)
     if not match:
         continue
     return_type, name, raw_params = match.groups()
