@@ -5301,6 +5301,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void HavaEfektiDegisti(String kosul){EventDispatcher.dispatchEvent(this,"HavaEfektiDegisti",kosul);}
 
 
+@SimpleFunction(description = "UzantiCalismaTestiSonucu olayini tetikleyerek komut ve olay bloklarinin calistigini test eder. Ag veya dosya islemi yapmaz.")
+  public void UzantiOlayTestiniBaslat() {
+    boolean basarili = context != null && kayit != null;
+    String sonuc = basarili
+      ? "OK | Komut blogu calisti; olay blogu tetikleniyor."
+      : "HATA | Ekran baglami veya yerel bilesen depolamasi hazir degil.";
+    UzantiCalismaTestiSonucu(basarili, sonuc);
+  }
+
+  @SimpleEvent(description = "UzantiOlayTestiniBaslat komutunun sonucunu verir. Basarili true ise uzanti komut ve olay akisiyla calisiyor demektir.")
+  public void UzantiCalismaTestiSonucu(boolean basarili, String sonuc) {
+    EventDispatcher.dispatchEvent(this, "UzantiCalismaTestiSonucu", basarili, sonuc);
+  }
+
   // API21 AES fallback, persistent HCB recovery and stable message-ID dedupe finalized.
   // Final CI descriptor alignment.
   // Trigger final HCB sidecar and message-ID validation build.
