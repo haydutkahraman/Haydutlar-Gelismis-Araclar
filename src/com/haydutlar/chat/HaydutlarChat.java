@@ -1640,45 +1640,47 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static void haydutlarIcerikDosyaYaz(Context c,Uri hedef,File kaynak,long max)throws Exception{
     ContentResolver cr=c.getContentResolver();Cursor meta=null;File yedek=null;
     try{
-      meta=cr.query(hedef,null,null,null,null);
-      if(meta==null||!meta.moveToFirst())throw new IOException("Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi");
-      int ix=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
-      if(ix<0)ix=meta.getColumnIndex(android.provider.OpenableColumns.SIZE);
-      long boyut=(ix<0||meta.isNull(ix))?-1L:meta.getLong(ix);
-      if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut hedef 128 MB geri alma sinirini asiyor");
-      yedek=File.createTempFile(".haydut_uri_geri_","tmp",c.getCacheDir());
-      InputStream eskiIn=cr.openInputStream(hedef);if(eskiIn==null)throw new IOException("Mevcut hedef geri alma icin okunamadi");
-      FileOutputStream eskiOut=new FileOutputStream(yedek);
-      try{kopyalaSinirli(eskiIn,eskiOut,MAKS_YEDEK_GIRIS_BAYT);eskiOut.flush();eskiOut.getFD().sync();}
-      finally{try{eskiIn.close();}finally{eskiOut.close();}}
-      if(boyut>=0&&yedek.length()!=boyut)throw new IOException("Mevcut hedef boyutu dogrulanamadi");
-    }finally{if(meta!=null)meta.close();}
-    OutputStream out=null;InputStream in=null;
-    try{
-      in=new FileInputStream(kaynak);out=cr.openOutputStream(hedef,"wt");
-      if(out==null)throw new IOException("Ortak depolama hedefi acilamadi");
-      kopyalaSinirli(in,out,max);out.flush();out.close();out=null;in.close();in=null;
-      Cursor verify=null;
       try{
-        verify=cr.query(hedef,null,null,null,null);
-        if(verify!=null&&verify.moveToFirst()){
-          int ix=verify.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
-          if(ix<0)ix=verify.getColumnIndex(android.provider.OpenableColumns.SIZE);
-          if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=kaynak.length())
-            throw new IOException("Ortak depolama kopyasi boyut dogrulamasindan gecemedi");
-        }
-      }finally{if(verify!=null)verify.close();}
-    }catch(Exception yazmaHatasi){
-      if(in!=null)try{in.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}
-      if(out!=null)try{out.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}
+        meta=cr.query(hedef,null,null,null,null);
+        if(meta==null||!meta.moveToFirst())throw new IOException("Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi");
+        int ix=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+        if(ix<0)ix=meta.getColumnIndex(android.provider.OpenableColumns.SIZE);
+        long boyut=(ix<0||meta.isNull(ix))?-1L:meta.getLong(ix);
+        if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut hedef 128 MB geri alma sinirini asiyor");
+        yedek=File.createTempFile(".haydut_uri_geri_","tmp",c.getCacheDir());
+        InputStream eskiIn=cr.openInputStream(hedef);if(eskiIn==null)throw new IOException("Mevcut hedef geri alma icin okunamadi");
+        FileOutputStream eskiOut=new FileOutputStream(yedek);
+        try{kopyalaSinirli(eskiIn,eskiOut,MAKS_YEDEK_GIRIS_BAYT);eskiOut.flush();eskiOut.getFD().sync();}
+        finally{try{eskiIn.close();}finally{eskiOut.close();}}
+        if(boyut>=0&&yedek.length()!=boyut)throw new IOException("Mevcut hedef boyutu dogrulanamadi");
+      }finally{if(meta!=null)meta.close();}
+      OutputStream out=null;InputStream in=null;
       try{
-        if(yedek==null)throw new IOException("Geri alma kopyasi bulunamadi");
-        InputStream geriIn=new FileInputStream(yedek);OutputStream geriOut=cr.openOutputStream(hedef,"wt");
-        if(geriOut==null)throw new IOException("Eski hedef geri acilamadi");
-        try{kopyalaSinirli(geriIn,geriOut,MAKS_YEDEK_GIRIS_BAYT);geriOut.flush();}
-        finally{try{geriIn.close();}finally{geriOut.close();}}
-      }catch(Exception geriHatasi){yazmaHatasi.addSuppressed(geriHatasi);}
-      throw yazmaHatasi;
+        in=new FileInputStream(kaynak);out=cr.openOutputStream(hedef,"wt");
+        if(out==null)throw new IOException("Ortak depolama hedefi acilamadi");
+        kopyalaSinirli(in,out,max);out.flush();out.close();out=null;in.close();in=null;
+        Cursor verify=null;
+        try{
+          verify=cr.query(hedef,null,null,null,null);
+          if(verify!=null&&verify.moveToFirst()){
+            int ix=verify.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+            if(ix<0)ix=verify.getColumnIndex(android.provider.OpenableColumns.SIZE);
+            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=kaynak.length())
+              throw new IOException("Ortak depolama kopyasi boyut dogrulamasindan gecemedi");
+          }
+        }finally{if(verify!=null)verify.close();}
+      }catch(Exception yazmaHatasi){
+        if(in!=null)try{in.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}
+        if(out!=null)try{out.close();}catch(Exception kapatma){yazmaHatasi.addSuppressed(kapatma);}
+        try{
+          if(yedek==null)throw new IOException("Geri alma kopyasi bulunamadi");
+          InputStream geriIn=new FileInputStream(yedek);OutputStream geriOut=cr.openOutputStream(hedef,"wt");
+          if(geriOut==null)throw new IOException("Eski hedef geri acilamadi");
+          try{kopyalaSinirli(geriIn,geriOut,MAKS_YEDEK_GIRIS_BAYT);geriOut.flush();}
+          finally{try{geriIn.close();}finally{geriOut.close();}}
+        }catch(Exception geriHatasi){yazmaHatasi.addSuppressed(geriHatasi);}
+        throw yazmaHatasi;
+      }
     }finally{if(yedek!=null&&yedek.exists())yedek.delete();}
   }
   private static String indirmeKategorisi(String ad,String mime){
