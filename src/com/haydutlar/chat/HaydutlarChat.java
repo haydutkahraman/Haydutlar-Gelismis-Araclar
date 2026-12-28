@@ -790,7 +790,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       kopyalaSinirli(in,out,100L*1024L*1024L);out.flush();
       if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
       out.close();out=null;in.close();in=null;
-      if(hedefUri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);context.getContentResolver().update(hedefUri,done,null,null);}
+      if(hedefUri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);int yayinlanan=context.getContentResolver().update(hedefUri,done,null,null);if(yayinlanan!=1)throw new IOException("Medya ortak depolamada yayımlanamadı");}
       if(hedefFile!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
       final String path=hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath(),uri=kaynak.toString(),sonAd=ad;
       form.runOnUiThread(new Runnable(){public void run(){
@@ -1718,9 +1718,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("dosya".equals(t)||"dosyalar".equals(t)||"file".equals(t)||"document".equals(t))
       return not.length()>0?not:(ad.length()>0?"📎 "+ad:"📎 Dosya gönderdi");
     if("ses".equals(t)||"sesler".equals(t)||"audio".equals(t)||"voice".equals(t)){
-      boolean adres=metin.startsWith("https://")||metin.startsWith("http://")||metin.startsWith("content://")||metin.startsWith("file://")||metin.startsWith("/");
-      boolean aciklamaAdres=not.startsWith("https://")||not.startsWith("http://")||not.startsWith("content://")||not.startsWith("file://")||not.startsWith("/")||not.startsWith("data:");
-      return not.length()>0&&!aciklamaAdres?not:"🎤 Ses mesajı gönderdi";
+      String aciklamaKucuk=not.toLowerCase(Locale.ROOT);
+      boolean aciklamaAdres=aciklamaKucuk.startsWith("https://") || aciklamaKucuk.startsWith("http://") || aciklamaKucuk.startsWith("content://") || aciklamaKucuk.startsWith("file://") || aciklamaKucuk.startsWith("/") || aciklamaKucuk.startsWith("data:");
+      boolean kodlanmisVeri=not.length()>=80 && not.matches("[A-Za-z0-9+/=_-]+");
+      boolean yapisalVeri=aciklamaKucuk.startsWith("{") || aciklamaKucuk.startsWith("[");
+      return not.length()>0&&!aciklamaAdres&&!kodlanmisVeri&&!yapisalVeri?not:"🎤 Ses mesajı gönderdi";
     }
     if("müzik".equals(t)||"müzikler".equals(t)||"muzik".equals(t)||"music".equals(t))
       return not.length()>0?not:(ad.length()>0?"🎵 "+ad:"🎵 Müzik gönderdi");
