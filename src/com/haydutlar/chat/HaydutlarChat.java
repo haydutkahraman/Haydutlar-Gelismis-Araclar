@@ -2333,7 +2333,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }},"Haydutlar-Manuel-Yedek").start();
   }
 
-  @SimpleFunction(description = "Mesajları ve Haydutlar Chat klasöründeki dosyaları tek bir şifreli HCB arşivinde yedekler. Yeni parola 12-48 karakter uzunluğunda olmalıdır.")
+  @SimpleFunction(description = "Mesajları ve Haydutlar Chat klasöründeki dosyaları tek bir şifreli HCB arşivinde yedekler. Yeni HCHAT02 biçimi PBKDF2-HMAC-SHA256 (310.000 iterasyon) ve AES-256-GCM kullanır. Yeni parola 12-48 karakter uzunluğunda olmalıdır.")
   public void MesajlariYedekle(final String mesajlar, final String parola) {
     if (parolaKarakterSayisi(parola) < 12 || parolaKarakterSayisi(parola) > 48) { YedekDurumu(false, "Yeni HCB yedekleri icin parola 12-48 karakter arasinda olmali"); return; }
     if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
@@ -2355,7 +2355,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description = "Seçilen Haydutlar Chat yedeğini parola ile geri yükler.")
+  @SimpleFunction(description = "HCHAT02 (PBKDF2-HMAC-SHA256) yedeklerini ve geriye dönük uyumluluk için eski HCHAT01 (PBKDF2-HMAC-SHA1) yedeklerini parola ile geri yükler.")
   public void YedegiGeriYukle(final String parola) {
     if (parola == null || parola.length() < 1) { YedekDurumu(false, "Yedek parolasi girilmeli"); return; }
     if (yedekIslem != 0) { YedekDurumu(false, "Baska bir yedekleme islemi devam ediyor"); return; }
@@ -2830,7 +2830,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez.")
   public void KonumuGetir() { konumuGetir(false); }
 
-  @SimpleFunction(description = "Cihaz konumunu alır; ipKonumunuIste true ise genel IP adresini üçüncü taraf IP konum servislerine göndererek tahmini konum sorgular.")
+  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden ipapi.co servisine ve gerektiğinde ipwho.is servisine gönderilerek yaklaşık IP konumu sorgulanır; bu GPS konumu değildir.")
   public void KonumVeIPKonumunuGetir(boolean ipKonumunuIste) { konumuGetir(ipKonumunuIste); }
 
   private void konumuGetir(final boolean ipKonumunuIste) {
