@@ -756,7 +756,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         ad=ad.replace('/','_').replace('\\','_');
         String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad));
         if(mime==null)mime="application/octet-stream";
-        if(kaynak.startsWith("https://")){
+        Uri kaynakUri=Uri.parse(kaynak);
+        String kaynakSemasi=kaynakUri.getScheme();
+        if("https".equalsIgnoreCase(kaynakSemasi)){
           URL hedef=new URL(kaynak);int kod=-1;
           for(int yon=0;yon<=5;yon++){
             InetAddress sabitAdres=gelenMedyaHedefiAdresi(hedef);
@@ -768,10 +770,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             in=conn.getInputStream();break;
           }
           if(in==null)throw new IOException("HTTPS yonlendirme siniri asildi veya akis acilamadi");
-        }else{
-          Uri u=Uri.parse(kaynak);in=context.getContentResolver().openInputStream(u);
+        }else if("content".equalsIgnoreCase(kaynakSemasi)||"file".equalsIgnoreCase(kaynakSemasi)){
+          in=context.getContentResolver().openInputStream(kaynakUri);
           if(in==null)throw new IOException("Gelen medya kaynagi okunamadi");
-          String mt=context.getContentResolver().getType(u);if(mt!=null)mime=mt;
+          String mt=context.getContentResolver().getType(kaynakUri);if(mt!=null)mime=mt;
+        }else{
+          throw new IOException("Kaynak yalnizca HTTPS, content:// veya file:// URI olabilir");
         }
         String path=gelenAkisiOrtakDepolamayaYaz(in,ad,mime,medyaTuru);
         final String sonPath=path;
@@ -1597,10 +1601,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     byte[] eski=null;boolean eskiVardi=false;
     Cursor meta=null;
     try{
-      meta=cr.query(hedef,new String[]{DocumentsContract.Document.COLUMN_SIZE},null,null,null);
+      meta=cr.query(hedef,null,null,null,null);
       if(meta==null||!meta.moveToFirst())throw new IOException("Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi");
       eskiVardi=true;
       int sizeIndex=meta.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+      if(sizeIndex<0)sizeIndex=meta.getColumnIndex(android.provider.OpenableColumns.SIZE);
       long boyut=(sizeIndex<0||meta.isNull(sizeIndex))?-1L:meta.getLong(sizeIndex);
       if(boyut>MAKS_YEDEK_GIRIS_BAYT)throw new IOException("Mevcut dosya 128 MB geri alma sinirini asiyor; guvenli yazma iptal edildi");
       InputStream oldIn=cr.openInputStream(hedef);
@@ -3212,7 +3217,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu.")
   public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
     try {
-      JSONObject j=new JSONObject(dosyaOkuSinirli(new File(dosyaYolu),70L*1024L*1024L));
+      JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,70L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
       if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
       if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
