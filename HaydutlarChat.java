@@ -1612,6 +1612,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean hedefVardi;
     boolean denendi;
     boolean yeniOrtakDosya;
+    boolean kurtarmaGerekli;
   }
   private Uri hcbOrtakDosyaBul(Uri tree,Uri parent,String ad)throws Exception{
     Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getDocumentId(parent));
@@ -1662,7 +1663,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private long hcbSnapshotHedefiniAl(HcbGeriYuklemeDosyasi item,long kalan)throws Exception{
     if(!item.hedefVardi)return 0L;
-    item.snapshot=File.createTempFile("hcb_rollback_"," .tmp".trim(),context.getCacheDir());
+    File recoveryDir=new File(context.getFilesDir(),"hcb_recovery");
+    if(!recoveryDir.exists()&&!recoveryDir.mkdirs())throw new IOException("HCB kurtarma klasoru olusturulamadi");
+    item.snapshot=File.createTempFile("hcb_rollback_"," .snapshot".trim(),recoveryDir);
     InputStream in=null;FileOutputStream out=null;long n=0;
     try{
       if(item.yerelHedef!=null){
@@ -1720,6 +1723,62 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         throw new IOException("Yeni ortak dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
     }
   }
+  private void hcbKurtarmaKaydiniSakla(HcbGeriYuklemeDosyasi item,Exception hata){
+    try{
+      if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("HCB kurtarma snapshot dosyasi yok");
+      SharedPreferences p=context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE);
+      JSONArray a=new JSONArray(p.getString("pending","[]"));JSONObject j=new JSONObject();
+      j.put("id",UUID.randomUUID().toString());j.put("archivePath",item.arsivYolu);
+      j.put("snapshot",item.snapshot.getAbsolutePath());j.put("hadTarget",item.hedefVardi);
+      j.put("localTarget",item.yerelHedef==null?"":item.yerelHedef.getAbsolutePath());
+      j.put("sharedTarget",item.ortakHedef==null?"":item.ortakHedef.toString());
+      j.put("created",System.currentTimeMillis());j.put("error",hata==null?"":hata.getClass().getSimpleName());
+      a.put(j);
+      if(!p.edit().putString("pending",a.toString()).commit())throw new IOException("HCB kurtarma kaydi kalici saklanamadi");
+      item.kurtarmaGerekli=true;
+    }catch(Exception kayitHatasi){
+      item.kurtarmaGerekli=true;
+      android.util.Log.e("HaydutlarChat","HCB kurtarma kaydi yazilamadi; snapshot korunuyor: "+
+        (item.snapshot==null?"yok":item.snapshot.getAbsolutePath()),kayitHatasi);
+    }
+  }
+  @SimpleFunction(description="Başarısız HCB geri alma işlemlerinden kalan kurtarma kayıtlarını JSON olarak listeler. Snapshot dosyaları uygulamanın özel alanında tutulur.")
+  public String HcbKurtarmaKayitlariniGetir(){
+    return context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE).getString("pending","[]");
+  }
+  @SimpleFunction(description="Daha önce SAF sağlayıcısı erişilemediği için tamamlanamayan HCB geri alma işlemlerini yeniden dener. Sağlayıcı ve klasör izni erişilebilir olmalıdır; başarılı kayıtlar temizlenir.")
+  public int HcbKurtarmaKopyalariniYenidenUygula(){
+    synchronized(hcaIslemKilidi){
+      SharedPreferences p=context.getSharedPreferences("haydutlar_hcb_recovery",Context.MODE_PRIVATE);
+      JSONArray old;
+      try{old=new JSONArray(p.getString("pending","[]"));}catch(Exception e){return 0;}
+      JSONArray keep=new JSONArray();int restored=0;
+      for(int i=0;i<old.length();i++){
+        JSONObject j=old.optJSONObject(i);if(j==null)continue;
+        File snap=new File(j.optString("snapshot",""));
+        try{
+          if(!snap.isFile())throw new IOException("HCB kurtarma snapshot dosyasi bulunamadi");
+          String local=j.optString("localTarget","");
+          if(local.length()>0){
+            File target=new File(local);
+            if(j.optBoolean("hadTarget",false))dosyayiAtomikKopyala(snap,target,MAKS_YEDEK_GIRIS_BAYT);
+            else if(target.exists()&&!target.delete())throw new IOException("Yeni yerel hedef silinemedi");
+          }else{
+            String uriText=j.optString("sharedTarget","");
+            if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
+            Uri target=Uri.parse(uriText);
+            if(j.optBoolean("hadTarget",false))haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
+            else if(context.getContentResolver().delete(target,null,null)<=0)throw new IOException("Yeni ortak hedef silinemedi");
+          }
+          if(!snap.delete())android.util.Log.w("HaydutlarChat","HCB kurtarma snapshot'i silinemedi: "+snap.getAbsolutePath());
+          restored++;
+        }catch(Exception e){keep.put(j);android.util.Log.e("HaydutlarChat","HCB kurtarma yeniden denemesi basarisiz: "+j.optString("archivePath"),e);}
+      }
+      if(!p.edit().putString("pending",keep.toString()).commit())return 0;
+      return restored;
+    }
+  }
+
   private void hcbArsivDosyalariniUygula(ArrayList<HcbGeriYuklemeDosyasi> items)throws Exception{
     long snapshotToplam=0L;
     boolean geriAlmaBasarisiz=false;
@@ -1739,6 +1798,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{hcbGeriYuklemeGeriAl(item);}
           catch(Exception geriAlmaHatasi){
             geriAlmaBasarisiz=true;
+            hcbKurtarmaKaydiniSakla(item,geriAlmaHatasi);
             commitHatasi.addSuppressed(geriAlmaHatasi);
             android.util.Log.e("HaydutlarChat","HCB geri alma basarisiz; kurtarma snapshot'i korunuyor: "+
               (item.snapshot==null?"yok":item.snapshot.getAbsolutePath()),geriAlmaHatasi);
@@ -1750,7 +1810,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(HcbGeriYuklemeDosyasi item:items){
         // Geri alma basarisizsa tek kurtarma kopyasini silme; kullanici/gelistirici
         // cihazdaki cache snapshot'ini inceleyip elle kurtarma yapabilsin.
-        if(!geriAlmaBasarisiz&&item.snapshot!=null&&item.snapshot.exists())item.snapshot.delete();
+        if(!item.kurtarmaGerekli&&item.snapshot!=null&&item.snapshot.exists())item.snapshot.delete();
         if(item.staged!=null&&item.staged.exists())item.staged.delete();
       }
     }
