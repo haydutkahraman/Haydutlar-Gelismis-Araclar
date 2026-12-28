@@ -68,7 +68,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=119: raise SystemExit(f"Kaynakta 119 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=120: raise SystemExit(f"Kaynakta 120 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -192,7 +192,7 @@ jobs:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
               for marker in ["YedeklemeKlasorunuSec","takePersistableUriPermission","zipYerelKlasor","Uygulama Dosyalari/","Mevcut HCA parcasi bozuk","dosyayiAtomikYaz","txtYedekDosyaBoyutunuGetir","ECGenParameterSpec"]:
                   if marker not in source: raise SystemExit("A-Z duzeltme denetimi eksik: "+marker)
-              for marker in ["baglantiTuruAyni","long gunDeltaTx = deltaTx","File gecici = File.createTempFile(\".resim_secim_\"","// IKINCI GECIS: ar\u015fiv butunluk ve boyut kontrolunu gectikten sonra dosyalari yaz.","Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.","Android 6 ve yenisinde Keystore EC acik anahtarinin SHA-256 parmak izini",".haydut_indir_","out.getFD().sync()","yeniUriKaydedildi","parolaKarakterSayisi(parola) < 12","AgIstatistikleriHazir olayindaki toplam","anahtar malzemesi yerine alias adini verir","packed.length()>4096","toplamPaketBayt!=manifest.optLong","Ilk gecis: butun paket parcalarini dogrula","Rehber okunamadi:","Android 5.0+; Keystore tabanli AES","ard arda iki olcumde baglanti turu ayniysa","Android 6.0+ cihazlarda bu cihaz icin yerel AES-256-GCM","parolaKarakterSayisi(parola) > 48","zipArsivYolunuDogrula(ad)","seenEntries.add(ad)","Mevcut dosya 128 MB geri alma sinirini","yazmaHatasi.addSuppressed","Arrays.fill(paketVerisi","parolaKarakterSayisi(parola)","Profil resmi guvenli sekilde kaydedilemedi","avatar_","eski dosya kurtarma kopyasi korunuyor","dosyayiAtomikKopyala(src,dst,TXT_YEDEK_MAKS_DOSYA_BAYT)","Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi","Kaynak aktarim sirasinda degisti veya eksik kopyalandi","dosyayiAtomikYaz(history,historyText.toString()","TXT onbellek kurtarma kopyasi korunuyor","dosyayiAtomikYaz(target,body.getBytes"]:
+              for marker in ["baglantiTuruAyni","long gunDeltaTx = deltaTx","File gecici = File.createTempFile(\".resim_secim_\"","// IKINCI GECIS: ar\u015fiv butunluk ve boyut kontrolunu gectikten sonra dosyalari yaz.","Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.","Yerel anahtar veya Android ID tabanlı değişmeyen bir kimlik özeti",".haydut_indir_","out.getFD().sync()","yeniUriKaydedildi","parolaKarakterSayisi(parola) < 12","AgIstatistikleriHazir olayindaki toplam","anahtar malzemesi yerine alias adını verir","packed.length()>4096","toplamPaketBayt!=manifest.optLong","Ilk gecis: butun paket parcalarini dogrula","Rehber okunamadi:","Android 5.0+; Keystore tabanlı AES","art arda iki ölçümde bağlantı türü aynıysa","Android 6.0+ cihazlarda bu cihaz için yerel AES-256-GCM","parolaKarakterSayisi(parola) > 48","zipArsivYolunuDogrula(ad)","seenEntries.add(ad)","Mevcut dosya 128 MB geri alma sinirini","yazmaHatasi.addSuppressed","Arrays.fill(paketVerisi","parolaKarakterSayisi(parola)","Profil resmi guvenli sekilde kaydedilemedi","avatar_","eski dosya kurtarma kopyasi korunuyor","dosyayiAtomikKopyala(src,dst,TXT_YEDEK_MAKS_DOSYA_BAYT)","Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi","Kaynak aktarim sirasinda degisti veya eksik kopyalandi","dosyayiAtomikYaz(history,historyText.toString()","TXT onbellek kurtarma kopyasi korunuyor","dosyayiAtomikYaz(target,body.getBytes"]:
                   if marker not in source: raise SystemExit("Son guclendirme kontrolu eksik: "+marker)
               if "AylikMobilGonderilenVeri" in source[source.find("Bayt degerini"):source.find("public String VeriBicimlendir")]:
                   raise SystemExit("VeriBicimlendir aciklamasinda kaldirilmis eski blok adlari var")
@@ -210,7 +210,7 @@ jobs:
                   raise SystemExit("HCB yedekleme okunamayan dosya/klasoru sessizce atlayabilir")
               if "long boyut=(sizeIndex<0||meta.isNull(sizeIndex))?-1L:meta.getLong(sizeIndex);" not in source:
                   raise SystemExit("SAF NULL dosya boyutu uyumluluk yolu eksik")
-              print("Dogrulandi: kaynak/AIX 105 fonksiyon ve 16 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - uses: actions/upload-artifact@v4
         with:
