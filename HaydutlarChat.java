@@ -2356,41 +2356,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return 100000+((parmakIzi.hashCode()&0x7fffffff)%1900000000);}
   }
 
-  private synchronized boolean mesajBildirimiYeniMi(String parmakIzi){
-    SharedPreferences p=context.getSharedPreferences("haydutlar_notification_dedupe",Context.MODE_PRIVATE);
-    String key="m_"+parmakIzi;
-    long now=System.currentTimeMillis(),last=p.getLong(key,0L);
-    if(last>0L&&Math.abs(now-last)<5000L)return false;
-    SharedPreferences.Editor edit=p.edit().putLong(key,now);
-    java.util.ArrayList<java.util.Map.Entry<String,Long>> entries=new java.util.ArrayList<java.util.Map.Entry<String,Long>>();
-    java.util.Map<String,?> all=p.getAll();
-    for(java.util.Map.Entry<String,?> item:all.entrySet()){
-      if(!item.getKey().startsWith("m_")||item.getKey().equals(key))continue;
-      Object value=item.getValue();
-      long stamp=value instanceof Long?((Long)value).longValue():0L;
-      if(stamp<=0L||(now>=stamp&&now-stamp>24L*60L*60L*1000L)){edit.remove(item.getKey());continue;}
-      entries.add(new java.util.AbstractMap.SimpleImmutableEntry<String,Long>(item.getKey(),Long.valueOf(stamp)));
-    }
-    entries.add(new java.util.AbstractMap.SimpleImmutableEntry<String,Long>(key,Long.valueOf(now)));
-    java.util.Collections.sort(entries,new java.util.Comparator<java.util.Map.Entry<String,Long>>(){
-      public int compare(java.util.Map.Entry<String,Long> a,java.util.Map.Entry<String,Long> b){
-        return a.getValue().longValue()<b.getValue().longValue()?-1:
-          (a.getValue().longValue()==b.getValue().longValue()?0:1);
-      }});
-    while(entries.size()>512){edit.remove(entries.remove(0).getKey());}
-    if(!edit.commit())android.util.Log.w("HaydutlarChat","Bildirim tekrar onleme kaydi kalici yazilamadi");
-    return true;
-  }
-
-  private String mesajBildirimiParmakIzi(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
-    try{
-      StringBuilder b=new StringBuilder();
-      String[] alanlar={giden?"giden":"gelen",tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama};
-      for(String alan:alanlar){String v=alan==null?"":alan;b.append(v.length()).append(':').append(v).append('|');}
-      return hexDizisi(MessageDigest.getInstance("SHA-256").digest(b.toString().getBytes("UTF-8")));
-    }catch(Exception e){return String.valueOf(((giden?"g":"a")+String.valueOf(tur)+String.valueOf(kisi)+String.valueOf(mesajMetni)+String.valueOf(medyaAdresi)+String.valueOf(dosyaAdi)+String.valueOf(aciklama)).hashCode());}
-  }
-
   private String bildirimMetniniTemizle(String deger,int sinir){
     if(deger==null)return "";
     String temiz=deger.replaceAll("[\\p{Cc}&&[^\\n\\t]]","");
@@ -2450,8 +2415,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String baslik=giden?"Gönderildi · "+ad:ad;
     // Mesaj kimligi API tarafindan verilmedigi icin icerik hash'iyle tekrar engelleme yapilmaz.
     // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
-    String parmakIzi=mesajBildirimiParmakIzi(giden,t,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
-    GelismisBildirimGoster(mesajBildirimNumarasi(parmakIzi+":"+System.nanoTime()),kanalId,baslik,satir,true);
+    // Kararlı mesaj kimliği API'de bulunmadığından içerik özetiyle dedupe yapılmaz.
+    // Her çağrı ayrı bildirim alır; böylece aynı içeriğe sahip iki gerçek mesaj kaybolmaz.
+    GelismisBildirimGoster(mesajBildirimNumarasi(java.util.UUID.randomUUID().toString()),kanalId,baslik,satir,true);
   }
 
   // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
