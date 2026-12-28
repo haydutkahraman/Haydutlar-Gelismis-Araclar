@@ -10,6 +10,8 @@ import android.location.*;
 import android.provider.ContactsContract;
 import android.provider.OpenableColumns;
 import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.os.Environment;
 import android.database.Cursor;
 import org.json.JSONObject;
 import org.json.JSONArray;
@@ -71,6 +73,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private File bekleyenIndirme;
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
+  private final java.util.HashMap<Integer,String> medyaIstekleri = new java.util.HashMap<Integer,String>();
   private static volatile HaydutlarChat etkinBilesen;
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
@@ -79,6 +82,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     super(container.$form());
     context = container.$context();
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
+    if (Build.VERSION.SDK_INT >= 29) {
+      new Thread(new Runnable(){ public void run(){
+        try { haydutlarOrtakKlasorleriHazirla(context); }
+        catch(Exception e){ android.util.Log.e("HaydutlarChat","Ortak medya klasorleri olusturulamadi",e); }
+      }}).start();
+    }
     try {
       haydutlarYerelKlasoru(context,"Resimler");
       haydutlarYerelKlasoru(context,"Görseller");
@@ -618,8 +627,95 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"YedeklemeKlasoruSecildi",basarili,mesaj);
   }
 
-  @SimpleFunction(description = "Android sistem resim secicisini acarak tek veya birden fazla resmi otomatik algilayarak secer")
-  public void ResimSec() { resimSeciciAc(); }
+  @SimpleFunction(description = "Sistem resim secicisini acar; secilen resimleri ortak depolamada Haydutlar Chat/Gonderilen/Resimler altina kaydeder.")
+  public void ResimSec() { medyaSeciciAc("Resimler","image/*",true); }
+
+  @SimpleFunction(description = "Android 5-9 icin ortak depolama izni ister; izin verildiginde klasorleri otomatik olusturur.")
+  public void OrtakDepolamaIzniIste() {
+    if (Build.VERSION.SDK_INT >= 29) {
+      new Thread(new Runnable(){public void run(){try{haydutlarOrtakKlasorleriHazirla(context);ortakDepolamaSonucuBildir(true,"Ortak depolama klasorleri hazir.");}catch(Exception e){ortakDepolamaSonucuBildir(false,"Klasor olusturma hatasi: "+e.getMessage());}}}).start(); return;
+    }
+    if (Build.VERSION.SDK_INT < 23) {
+      try { haydutlarEskiOrtakKlasorleriHazirla(context); ortakDepolamaSonucuBildir(true,"Ortak depolama klasorleri hazir."); }
+      catch(Exception e){ortakDepolamaSonucuBildir(false,"Klasor olusturma hatasi: "+e.getMessage());} return;
+    }
+    form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE", new PermissionResultHandler(){
+      public void HandlePermissionResponse(String izin, boolean verildi) {
+        if(!verildi){ortakDepolamaSonucuBildir(false,"Ortak depolama izni verilmedi.");return;}
+        new Thread(new Runnable(){public void run(){try{haydutlarEskiOrtakKlasorleriHazirla(context);ortakDepolamaSonucuBildir(true,"Izin verildi; ortak klasorler olusturuldu.");}catch(Exception e){ortakDepolamaSonucuBildir(false,"Klasor olusturma hatasi: "+e.getMessage());}}}).start();
+      }
+    });
+  }
+  @SimpleEvent(description = "Ortak depolama izni ve klasor hazirlik sonucunu bildirir")
+  public void OrtakDepolamaSonucu(boolean basarili,String mesaj){EventDispatcher.dispatchEvent(this,"OrtakDepolamaSonucu",basarili,mesaj);}
+  private void ortakDepolamaSonucuBildir(final boolean ok,final String mesaj){form.runOnUiThread(new Runnable(){public void run(){OrtakDepolamaSonucu(ok,mesaj);}});}
+
+  @SimpleFunction(description = "Metin mesajini tur bilgisiyle hazirlar; uzantidan tur tahmini yapmaz.")
+  public String MetinMesajiHazirla(String mesaj){return mesaj==null?"":mesaj;}
+  @SimpleFunction(description = "Sistem dosya secicisini acar ve secilen dosyayi Gonderilen/Dosyalar klasorune kaydeder.")
+  public void DosyaSec(){medyaSeciciAc("Dosyalar","*/*",false);}
+  @SimpleFunction(description = "Sistem ses secicisini acar ve secilen dosyayi Gonderilen/Sesler klasorune kaydeder.")
+  public void SesSec(){medyaSeciciAc("Sesler","audio/*",false);}
+  @SimpleFunction(description = "Sistem muzik secicisini acar ve secilen dosyayi Gonderilen/Muzikler klasorune kaydeder.")
+  public void MuzikSec(){medyaSeciciAc("Muzikler","audio/*",false);}
+  @SimpleFunction(description = "Sistem video secicisini acar ve secilen dosyayi Gonderilen/Videolar klasorune kaydeder.")
+  public void VideoSec(){medyaSeciciAc("Videolar","video/*",false);}
+  private void medyaSeciciAc(String tur,String mime,boolean coklu){
+    try{int kod=form.registerForActivityResult(this);synchronized(medyaIstekleri){medyaIstekleri.put(kod,tur);}
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,coklu);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      form.startActivityForResult(i,kod);
+    }catch(Exception e){IslemSonucu("MedyaSec",false,"Secici acilamadi: "+e.getMessage());}
+  }
+  private void secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String tur)throws Exception{
+    String mime=context.getContentResolver().getType(kaynak);if(mime==null||mime.length()==0)mime="application/octet-stream";
+    String ad="medya_"+System.currentTimeMillis();Cursor c=null;
+    try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
+      if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(ix>=0&&!c.isNull(ix))ad=c.getString(ix);}
+    }finally{if(c!=null)c.close();}
+    if(ad==null||ad.trim().length()==0)ad="medya_"+System.currentTimeMillis();
+    ad=ad.replace('/','_').replace('\\','_');
+    InputStream in=null;OutputStream out=null;Uri hedefUri=null;File hedefFile=null;
+    try{
+      in=context.getContentResolver().openInputStream(kaynak);if(in==null)throw new IOException("Secilen medya okunamadi");
+      if(Build.VERSION.SDK_INT>=29){
+        ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);v.put(MediaStore.MediaColumns.MIME_TYPE,mime);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Gonderilen/"+tur+"/");v.put(MediaStore.MediaColumns.IS_PENDING,1);
+        hedefUri=context.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
+        if(hedefUri==null)throw new IOException("Ortak depolamada hedef dosya olusturulamadi");
+        out=context.getContentResolver().openOutputStream(hedefUri,"w");
+      }else{
+        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Gonderilen/"+tur);
+        if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak klasor olusturulamadi: "+dir);
+        hedefFile=new File(dir,ad);int n=1;while(hedefFile.exists())hedefFile=new File(dir,(n++)+"_"+ad);
+        out=new FileOutputStream(hedefFile);
+      }
+      if(out==null)throw new IOException("Hedef dosya yazmaya acilamadi");
+      kopyalaSinirli(in,out,100L*1024L*1024L);out.flush();
+      if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
+      out.close();out=null;in.close();in=null;
+      if(hedefUri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);context.getContentResolver().update(hedefUri,done,null,null);}
+      if(hedefFile!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
+      final String path=hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath(),uri=kaynak.toString(),sonAd=ad;
+      form.runOnUiThread(new Runnable(){public void run(){MedyaSecildi(tur,sonAd,path,uri);}});
+    }catch(Exception e){if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;}
+    finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
+  }
+  @SimpleEvent(description = "Secilen medyanin turunu, adini, kayit konumunu ve kaynak URI bilgisini bildirir")
+  public void MedyaSecildi(String medyaTuru,String dosyaAdi,String kayitKonumu,String kaynakUri){EventDispatcher.dispatchEvent(this,"MedyaSecildi",medyaTuru,dosyaAdi,kayitKonumu,kaynakUri);}
+  private void haydutlarOrtakKlasorleriHazirla(Context c)throws Exception{
+    String[] yollar={"Gonderilen","Gonderilen/Resimler","Gonderilen/Videolar","Gonderilen/Sesler","Gonderilen/Muzikler","Gonderilen/Dosyalar","Alinan","Alinan/Resimler","Alinan/Videolar","Alinan/Sesler","Alinan/Muzikler","Alinan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
+    for(String yol:yollar){ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,".nomedia");v.put(MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
+      v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/"+yol+"/");
+      Uri u=c.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
+      if(u==null)throw new IOException("Ortak klasor olusturulamadi: "+yol);
+    }
+  }
+  private static void haydutlarEskiOrtakKlasorleriHazirla(Context c)throws IOException{
+    File root=new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat");
+    String[] yollar={"Gonderilen","Gonderilen/Resimler","Gonderilen/Videolar","Gonderilen/Sesler","Gonderilen/Muzikler","Gonderilen/Dosyalar","Alinan","Alinan/Resimler","Alinan/Videolar","Alinan/Sesler","Alinan/Muzikler","Alinan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
+    for(String yol:yollar){File d=new File(root,yol);if(!d.exists()&&!d.mkdirs())throw new IOException("Klasor olusturulamadi: "+d);if(!d.isDirectory())throw new IOException("Klasor yolu gecersiz: "+d);}
+  }
 
   private void resimSeciciAc() {
     if (resimSecimiDevamEdiyor) return;
@@ -756,6 +852,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
       }}).start();
       return;
+    }
+    String medyaTuru=null;synchronized(medyaIstekleri){medyaTuru=medyaIstekleri.remove(istek);}
+    if(medyaTuru!=null){
+      if(sonuc!=Activity.RESULT_OK||veri==null)return;final String secimTuru=medyaTuru;
+      final ArrayList<Uri> secimler=new ArrayList<Uri>();
+      if(veri.getClipData()!=null){android.content.ClipData clip=veri.getClipData();if(clip.getItemCount()>20){IslemSonucu("MedyaSec",false,"Tek seferde en fazla 20 oge secilebilir.");return;}for(int i=0;i<clip.getItemCount();i++)secimler.add(clip.getItemAt(i).getUri());}
+      else if(veri.getData()!=null)secimler.add(veri.getData());
+      new Thread(new Runnable(){public void run(){try{for(Uri u:secimler)secilenMedyayiOrtakDepolamayaKopyala(u,secimTuru);}catch(final Exception e){form.runOnUiThread(new Runnable(){public void run(){IslemSonucu("MedyaSec",false,"Medya kaydedilemedi: "+e.getMessage());}});}}}).start();return;
     }
     if (istek != resimKodu) return;
     resimSecimiDevamEdiyor = false;
@@ -1249,8 +1353,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(mime!=null&&(mime.startsWith("text/")||mime.contains("pdf")||mime.contains("officedocument")||mime.contains("msword")))return "Belgeler";
     return "Diğer Dosyalar";
   }
-  @SimpleFunction(description="Otomatik olusturulan Haydutlar Chat ana klasorunun cihazdaki yolunu verir.")
-  public String HaydutlarKlasorKonumunuGetir(){try{return haydutlarYerelKlasoru(context).getAbsolutePath();}catch(Exception e){return "";}}
+  @SimpleFunction(description="Dahili depolama kokundeki ortak Haydutlar Chat klasorunun yolunu verir; Download altina kaydetmez.")
+  public String HaydutlarKlasorKonumunuGetir(){return new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat").getAbsolutePath();}
 
   @SimpleFunction(description = "HTTPS uzerinden dosya indirir, uzantisini koruyarak Haydutlar Chat icindeki uygun klasore otomatik kaydeder; guvensiz HTTP yonlendirmelerini reddeder")
   public void DosyaIndir(final String adres) {
@@ -1481,56 +1585,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler; URL sorgu parametrelerini dosya adina katmaz.
-  private String mesajDosyaUzantisiniBul(String kaynak) {
-    if (kaynak == null) return "";
-    String deger = kaynak.trim();
-    if (deger.length() == 0) return "";
-    try {
-      Uri uri = Uri.parse(deger);
-      String yol = uri.getEncodedPath();
-      if (yol != null && yol.length() > 0) {
-        yol = URLDecoder.decode(yol, "UTF-8");
-        while (yol.endsWith("/")) yol = yol.substring(0, yol.length() - 1);
-        int son = yol.lastIndexOf('/');
-        deger = son >= 0 ? yol.substring(son + 1) : yol;
-      }
-    } catch (Exception e) {
-      int soru = deger.indexOf('?'); if (soru >= 0) deger = deger.substring(0, soru);
-      int kare = deger.indexOf('#'); if (kare >= 0) deger = deger.substring(0, kare);
-      int bolu = deger.lastIndexOf('/'); if (bolu >= 0) deger = deger.substring(bolu + 1);
-    }
-    deger = deger.trim().toLowerCase(Locale.US);
-    int nokta = deger.lastIndexOf('.');
-    if (nokta < 0 || nokta == deger.length() - 1) return "";
-    String uzanti = deger.substring(nokta + 1);
-    return uzanti.matches("[a-z0-9]{1,10}") ? uzanti : "";
-  }
-
-  private String mesajUzantisiniTureCevir(String uzanti) {
-    if (uzanti.length() == 0) return "";
-    if (" png jpg jpeg webp gif bmp heic heif tif tiff avif svg ".contains(" " + uzanti + " ")) return "Resim";
-    if (" mp3 wav ogg oga opus m4a aac amr flac mid midi caf 3gp 3gpp ".contains(" " + uzanti + " ")) return "Ses";
-    if (" mp4 m4v mov mkv webm avi wmv 3g2 ".contains(" " + uzanti + " ")) return "Video";
-    if (" pdf doc docx odt rtf txt md xls xlsx ods csv ppt pptx odp ".contains(" " + uzanti + " ")) return "Belge";
-    if (" zip rar 7z tar gz bz2 xz ".contains(" " + uzanti + " ")) return "Arsiv";
-    if (" apk aab ".contains(" " + uzanti + " ")) return "Uygulama Dosyasi";
-    return "Diger Dosya";
-  }
-
-  @SimpleFunction(description = "Mesaj turunu URL veya dosya adi uzantisina gore belirler. Resim, Ses, Video, Belge, Arsiv, Uygulama Dosyasi, Diger Dosya veya Metin dondurur. Ag istegi yapmaz.")
-  public String MesajTurunuDosyaUzantisindanBelirle(String mesajMetni, String dosyaURL, String dosyaAdi) {
-    String urlUzantisi = mesajDosyaUzantisiniBul(dosyaURL);
-    String urlTuru = mesajUzantisiniTureCevir(urlUzantisi);
-    if (urlTuru.length() > 0 && !"Diger Dosya".equals(urlTuru)) return urlTuru;
-    String adUzantisi = mesajDosyaUzantisiniBul(dosyaAdi);
-    String adTuru = mesajUzantisiniTureCevir(adUzantisi);
-    if (adTuru.length() > 0 && !"Diger Dosya".equals(adTuru)) return adTuru;
-    if ((dosyaURL != null && dosyaURL.trim().length() > 0) ||
-        (dosyaAdi != null && dosyaAdi.trim().length() > 0)) return "Diger Dosya";
-    if (mesajMetni != null && mesajMetni.trim().length() > 0) return "Metin";
-    return "Bilinmiyor";
-  }
-
   // REHBER: yalnizca kullanici izni ile okunur
   @SimpleFunction(description = "Rehber okuma izni ister")
   public void RehberIzniIste() {
