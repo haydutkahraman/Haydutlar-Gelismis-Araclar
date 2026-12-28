@@ -76,7 +76,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 123 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 122 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -239,7 +239,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 123 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 122 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
