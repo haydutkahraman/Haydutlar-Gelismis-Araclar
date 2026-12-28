@@ -635,7 +635,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   @SimpleFunction(description = "Sistem resim seçicisini açar; seçilen resimleri ortak depolamada Haydutlar Chat/gönderilen/Resimler altına kaydeder.")
-  public void ResimSec() { medyaSeciciAc("Resimler","image/*",true); }
+  public void ResimSec() { resimSeciciAc(); }
 
   @SimpleFunction(description = "Android 5-9 için ortak depolama izni ister; izin verildiğinde klasörleri otomatik oluşturur.")
   public void OrtakDepolamaIzniIste() {
@@ -1180,7 +1180,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }else if(veri.getData()!=null)secimler.add(veri.getData());
     if(secimler.isEmpty())return;
     new Thread(new Runnable(){public void run(){
-      final ArrayList<String> yollar=new ArrayList<String>(),uriler=new ArrayList<String>();
+      final ArrayList<String> yollar=new ArrayList<String>(),uriler=new ArrayList<String>(),adlar=new ArrayList<String>();
       long toplamResimBayti=0L;
       try{
         for(Uri uri:secimler){
@@ -1190,10 +1190,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             throw new IOException("Toplam secilen resim boyutu 100 MB sinirini asti");
           }
           toplamResimBayti+=kopya.boyut;
-          yollar.add(kopya.konum);uriler.add(uri.toString());
+          yollar.add(kopya.konum);uriler.add(uri.toString());adlar.add(ortakResimAdiniGetir(uri));
         }
         form.runOnUiThread(new Runnable(){public void run(){
-          for(int n=0;n<yollar.size();n++)ResimSecildi(yollar.get(n),uriler.get(n));
+          for(int n=0;n<yollar.size();n++){
+            MedyaSecildi("Resimler",adlar.get(n),yollar.get(n),uriler.get(n));
+            ResimSecildi(yollar.get(n),uriler.get(n));
+          }
           ResimlerSecildi(android.text.TextUtils.join("\n",yollar),android.text.TextUtils.join("\n",uriler),yollar.size());
         }});
         for(int n=0;n<yollar.size();n++)resimBilgisiniBildir(uriler.get(n),yollar.get(n));
