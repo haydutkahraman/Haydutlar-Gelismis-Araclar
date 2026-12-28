@@ -22,6 +22,30 @@ jobs:
         run: python3 scripts/security_audit.py
       - name: AIX derle
         run: rush build
+      - name: Kodular Designer simgesini AIX asset yoluna yerlestir
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, os
+          files = list(pathlib.Path("out").glob("*.aix"))
+          if len(files) != 1:
+              raise SystemExit(f"Tek AIX bekleniyordu: {len(files)}")
+          icon = pathlib.Path("images/extension.png")
+          if not icon.is_file() or not icon.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):
+              raise SystemExit("Kaynak Designer simgesi eksik veya gecersiz PNG")
+          target = "assets/com.haydutlar.chat/images/extension.png"
+          aix = files[0]
+          temp = aix.with_suffix(".patched.aix")
+          with zipfile.ZipFile(aix, "r") as src, zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED) as dst:
+              for item in src.infolist():
+                  if item.filename != target:
+                      dst.writestr(item, src.read(item.filename))
+              dst.writestr(target, icon.read_bytes())
+          os.replace(temp, aix)
+          with zipfile.ZipFile(aix) as check:
+              assert check.testzip() is None
+              assert check.read(target) == icon.read_bytes()
+          print("Kodular asset embedded:", target)
+          PY
       - name: AAR manifest guvenlik niteliklerini AIX'e aktar ve dogrula
         run: python3 scripts/patch_aix_manifest.py
       - name: AIX paket bütünlüğünü doğrula
@@ -41,8 +65,11 @@ jobs:
               info = infos[0] if infos else {}
               if "images/extension.png" not in info.get("assets", []):
                   raise SystemExit("AIX component metadata does not declare images/extension.png")
-              if not any(n.lower().endswith(".png") for n in z.namelist()):
-                  raise SystemExit("Extension icon is not packaged in the AIX archive")
+              icon_entry = "assets/com.haydutlar.chat/images/extension.png"
+              if icon_entry not in z.namelist():
+                  raise SystemExit("Kodular Designer icon missing: " + icon_entry)
+              if not z.read(icon_entry).startswith(bytes.fromhex("89504e470d0a1a0a")):
+                  raise SystemExit("Kodular Designer icon is not a valid PNG")
           PY
       - name: AIX dosyasini yukle
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
