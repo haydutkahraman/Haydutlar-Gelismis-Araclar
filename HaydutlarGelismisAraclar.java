@@ -330,6 +330,8 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
     }
 
     private String firebaseProjectIdFromToken(String token) throws Exception {
+        if (!token.matches("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"))
+            throw new SecurityException("Firebase ID token biçimi geçersiz");
         String[] parts = token.split("\\.");
         if (parts.length != 3) throw new SecurityException("Firebase ID token biçimi geçersiz");
         byte[] payload = android.util.Base64.decode(parts[1],
@@ -355,7 +357,7 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
             int regionSeparator = prefix.indexOf('.');
             databaseName = regionSeparator < 0 ? prefix : prefix.substring(0, regionSeparator);
         } else return false;
-        return databaseName.equals(projectId) || databaseName.startsWith(projectId + "-");
+        return databaseName.equals(projectId) || databaseName.equals(projectId + "-default-rtdb");
     }
 
     private void firebaseIstek(String method, String address, String body, String token) {
@@ -452,7 +454,8 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
             return true;
         }
         if (!value.contains(":") || !value.matches("[0-9A-Fa-f:.]+")) return false;
-        return InetAddress.getByName(value) instanceof Inet6Address;
+        try { return InetAddress.getByName(value) instanceof Inet6Address; }
+        catch (Exception e) { return false; }
     }
 
     // ---------------- ACTIVITY SONUÇLARI ----------------
