@@ -1803,6 +1803,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray keep=new JSONArray();int restored=0;
       for(int i=0;i<old.length();i++){
         JSONObject j=old.optJSONObject(i);if(j==null)continue;
+        String recoveryId=j.optString("id","");
+        if(!recoveryId.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")){keep.put(j);continue;}
         File snap=new File(j.optString("snapshot",""));
         try{
           boolean hadTarget=j.optBoolean("hadTarget",false);
