@@ -100,13 +100,13 @@ jobs:
                   raise SystemExit("Kaldirilmasi istenen MetinMesajiHazirla blogu kaldi")
               for name in ["MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster"]:
                   if name not in all_methods: raise SystemExit("Yeni mesaj bildirim blogu eksik: "+name)
-              if "public void MesajBildiriminiKimlikleGoster(" not in source or "mesajBildirimKimligiYeniMi(" not in source:
+              if "public synchronized void MesajBildiriminiKimlikleGoster(" not in source or "mesajBildirimKimligiKayitliMi(" not in source or "mesajBildirimKimliginiKaydet(" not in source or "private boolean mesajBildiriminiGoster(" not in source:
                   raise SystemExit("Kararli mesaj kimligiyle tekrar bildirim engelleme blogu eksik")
               if "mesajBildirimiYeniMi(" in source or "Math.abs(now-last)<5000L" in source:
                   raise SystemExit("Ayni icerikli gercek mesajlari yanlislikla dusurebilen dedupe kodu kaldirilmadi")
               for marker in ["UUID.randomUUID().toString()","setOnlyAlertOnce(true)"]:
                   if marker not in source: raise SystemExit("Benzersiz yerel bildirim kimligi altyapisi eksik: "+marker)
-              for marker in ["yazilimAesAnahtari(Context c,String alias,boolean olustur)","Build.VERSION.SDK_INT<23)return yazilimAesAnahtari(context,alias,olustur)","hcbKurtarmaKaydiniSakla","HcbKurtarmaKayitlariniGetir","HcbKurtarmaKopyalariniYenidenUygula","item.kurtarmaGerekli"]:
+              for marker in ["yazilimAesAnahtari(Context c,String alias,boolean olustur)","Build.VERSION.SDK_INT<23)return yazilimAesAnahtari(context,alias,olustur)","hcbKurtarmaKaydiniSakla","HcbKurtarmaKayitlariniGetir","HcbKurtarmaKopyalariniYenidenUygula","item.kurtarmaGerekli","sidecar.getAbsolutePath()+\".json\"","dosyayiOkuSinirli(side,64*1024)"]:
                   if marker not in source: raise SystemExit("Android 5 AES/HCB kalici kurtarma destegi eksik: "+marker)
               for marker in ["yedekZipDosyasiniOlustur","CipherOutputStream","hcaYetimParcalariTemizle","new BufferedInputStream(new FileInputStream(kaynak))","HcbGeriYuklemeDosyasi","hcbArsivDosyalariniUygula","hcbGeriYuklemeGeriAl","HCA2_LOCK_MAGIC","HCA2_PLAIN_MAGIC","hca2TasinabilirPaketOlustur","hca2KilitliPaketiAc","hca2AcikArtimliYedegiGeriKur"]:
                   if marker not in source: raise SystemExit("Buyuk yedek/HCA parca yonetimi eksik: "+marker)
