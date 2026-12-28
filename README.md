@@ -1,5 +1,7 @@
 # Haydutlar Sohbet – Gelişmiş Araçlar AIX
 
+> **Paket kapsamı uyarısı (28 Aralık 2026):** Güncel AIX v7 paketi 123 fonksiyon ve 20 olay dışa aktarır. Bu README'nin aşağıdaki tarihsel/geliştirme notlarında geçen bazı eski veya planlanmış adlar (ör. NFC eşleştirme, RSA cihazlar arası aktarım, bazı eski ağ sayaç blokları ve Firebase veritabanına geri yükleme) güncel AIX'in blok kataloğunda bulunmayabilir. Kullanılabilir blokların kesin listesi, Kodular'a yüklenen AIX içindeki blok paletidir; yalnızca bu belgede geçen bir isim mevcut blok olarak kabul edilmemelidir. CI derlemesi paketlemeyi doğrular, gerçek cihaz davranışını doğrulamaz.
+
 Kodular / MIT App Inventor için Türkçe bloklar içeren tek AIX uzantısı. Blok adları değiştirilmeden, AIX paketleme aşamasında özellik gruplarına göre özel sıraya konur.
 
 ## Kaynak ve derleme
