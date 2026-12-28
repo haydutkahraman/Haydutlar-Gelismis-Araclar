@@ -283,7 +283,12 @@ public class HaydutlarGelismisAraclar extends AndroidNonvisibleComponent
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/json");
             String title = (dosyaAdi == null || dosyaAdi.trim().isEmpty()) ? "haydutlar_yedek.json" : dosyaAdi.trim();
-            title = title.replaceAll("[\\\\/\\\\p{Cntrl}]", "_");
+            StringBuilder safeTitle = new StringBuilder(title.length());
+            for (int i = 0; i < title.length(); i++) {
+                char ch = title.charAt(i);
+                safeTitle.append(ch == '/' || ch == '\\\\' || Character.isISOControl(ch) ? '_' : ch);
+            }
+            title = safeTitle.toString();
             if (title.length() > 120) title = title.substring(0, 120);
             intent.putExtra(Intent.EXTRA_TITLE, title);
             form.startActivityForResult(intent, jsonSaveRequestCode);
