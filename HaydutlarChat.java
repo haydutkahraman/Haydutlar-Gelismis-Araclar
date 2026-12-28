@@ -1734,7 +1734,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("Ortak geri alma kopyasi bulunamadi: "+item.arsivYolu);
       haydutlarIcerikDosyaYaz(context,item.ortakHedef,item.snapshot,MAKS_YEDEK_GIRIS_BAYT);
     }else{
-      if(context.getContentResolver().delete(item.ortakHedef,null,null)<=0)
+      if(!hcbOrtakHedefSil(item.ortakHedef))
         throw new IOException("Yeni ortak dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
     }
   }
@@ -1842,9 +1842,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             String uriText=j.optString("sharedTarget","");
             if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
             Uri target=Uri.parse(uriText),tree=haydutlarKokUri(context);
-            if(tree==null||!DocumentsContract.isDocumentUri(context,target)||!DocumentsContract.isTreeUri(target)||
-               !DocumentsContract.getTreeDocumentId(tree).equals(DocumentsContract.getTreeDocumentId(target)))
-              throw new SecurityException("HCB ortak kurtarma URI secili SAF klasorunun disinda");
+            if(tree==null||!DocumentsContract.isDocumentUri(context,target))
+              throw new SecurityException("HCB ortak kurtarma URI belge veya secili SAF agaci degil");
+            String rootDocumentId=DocumentsContract.getTreeDocumentId(tree);
+            String targetDocumentId=DocumentsContract.getDocumentId(target);
+            if(targetDocumentId==null||!(targetDocumentId.equals(rootDocumentId)||targetDocumentId.startsWith(rootDocumentId+"/")))
+              throw new SecurityException("HCB ortak kurtarma hedefi secili SAF klasorunun disinda");
             if(hadTarget)haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
             else if(!hcbOrtakHedefSil(target))throw new IOException("Yeni ortak hedef silinemedi");
           }
@@ -2842,7 +2845,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez.")
   public void KonumuGetir() { konumuGetir(false); }
 
-  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden ipapi.co servisine ve gerektiğinde ipwho.is servisine gönderilerek yaklaşık IP konumu sorgulanır; bu GPS konumu değildir.")
+  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden yalnızca ipapi.co servisine gönderilerek yaklaşık IP konumu sorgulanır. Eksik alanlar için ikinci sağlayıcıya istek yapılmaz; bu GPS konumu değildir.")
   public void KonumVeIPKonumunuGetir(boolean ipKonumunuIste) { konumuGetir(ipKonumunuIste); }
 
   private void konumuGetir(final boolean ipKonumunuIste) {
@@ -2876,7 +2879,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } catch(Exception e) { cihazHata=e.getMessage()==null?"Cihaz konumu alinamadi":e.getMessage(); android.util.Log.w("HaydutlarChat","Cihaz konumu alinamadi",e); }
       else cihazHata="Cihaz konum izni verilmedi";
 
-      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="", hata2="";
+      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="";
       if(ipKonumunuIste) {
       try {
         JSONObject j=ipJsonOku("https://ipapi.co/json/");
@@ -2884,19 +2887,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         ipSehir=ipDeger(j,"city"); ipBolge=ipDeger(j,"region"); ipPosta=ipDeger(j,"postal");
         ipOrg=ipDeger(j,"org"); ipSaat=ipDeger(j,"timezone");
       } catch(Exception e){hata1=String.valueOf(e.getMessage());}
-      if(ip.length()==0||ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0) try {
-        JSONObject j=ipJsonOku("https://ipwho.is/");
-        JSONObject baglanti=j.optJSONObject("connection"), zaman=j.optJSONObject("timezone");
-        if(ip.length()==0)ip=ipDeger(j,"ip"); if(ipUlke.length()==0)ipUlke=ipDeger(j,"country");
-        if(ipKod.length()==0)ipKod=ipDeger(j,"country_code"); if(ipSehir.length()==0)ipSehir=ipDeger(j,"city");
-        if(ipBolge.length()==0)ipBolge=ipDeger(j,"region"); if(ipPosta.length()==0)ipPosta=ipDeger(j,"postal");
-        if(ipOrg.length()==0&&baglanti!=null)ipOrg=ipDeger(baglanti,"isp");
-        if(ipSaat.length()==0&&zaman!=null)ipSaat=ipDeger(zaman,"id");
-        if(j.has("success")&&!j.optBoolean("success",true)&&ip.length()==0)throw new Exception(ipDeger(j,"message"));
-      } catch(Exception e){hata2=String.valueOf(e.getMessage());}
+      // Gizlilik: IP sorgusu yalnızca tek sağlayıcıya gider; eksik alanlar ikinci servise sızdırılmaz.
       }
       boolean ipOk=ip.length()>0; String ipHata=ipKonumunuIste?"":"IP konumu kullanici tarafindan istenmedi.";
-      if(ipKonumunuIste&&!ipOk)ipHata="IP konum servislerinden veri alinamadi. "+hata1+" "+hata2;
+      if(ipKonumunuIste&&!ipOk)ipHata="IP konum servisi ipapi.co üzerinden veri alinamadi. "+hata1;
       else if(ipKonumunuIste&&(ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0))
         ipHata="IP bulundu; bazi konum alanlari servis tarafindan saglanmadi veya gizlendi.";
       final boolean fCihazOk=cihazOk,fIpOk=ipOk; final double fLat=lat,fLon=lon;
@@ -2926,7 +2920,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       URL hedef=new URL(adres);
       String host=hedef.getHost();
       if(!"https".equalsIgnoreCase(hedef.getProtocol())||
-          !("ipapi.co".equalsIgnoreCase(host)||"ipwho.is".equalsIgnoreCase(host)))
+          !("ipapi.co".equalsIgnoreCase(host)))
         throw new SecurityException("IP konum istegi yalnizca izin verilen HTTPS servislerine gidebilir");
       InetAddress sabit=gelenMedyaHedefiAdresi(hedef);
       c=guvenliHttpsBaglantisi(hedef,sabit);
