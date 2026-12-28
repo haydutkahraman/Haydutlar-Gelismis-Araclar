@@ -1790,13 +1790,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(j.optBoolean("hadTarget",false))haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
             else if(context.getContentResolver().delete(target,null,null)<=0)throw new IOException("Yeni ortak hedef silinemedi");
           }
-          if(!snap.delete())android.util.Log.w("HaydutlarChat","HCB kurtarma snapshot'i silinemedi: "+snap.getAbsolutePath());
-          File sidecar=new File(snap.getAbsolutePath()+".json");
-          if(sidecar.exists()&&!sidecar.delete())android.util.Log.w("HaydutlarChat","HCB yan kurtarma kaydi silinemedi: "+sidecar.getAbsolutePath());
           restored++;
         }catch(Exception e){keep.put(j);android.util.Log.e("HaydutlarChat","HCB kurtarma yeniden denemesi basarisiz: "+j.optString("archivePath"),e);}
       }
       if(!p.edit().putString("pending",keep.toString()).commit())return 0;
+      java.util.HashSet<String> pendingIds=new java.util.HashSet<String>();
+      for(int i=0;i<keep.length();i++){JSONObject item=keep.optJSONObject(i);if(item!=null)pendingIds.add(item.optString("id",""));}
+      for(int i=0;i<old.length();i++){
+        JSONObject item=old.optJSONObject(i);if(item==null||pendingIds.contains(item.optString("id","")))continue;
+        File snap=new File(item.optString("snapshot",""));
+        File sidecar=new File(snap.getAbsolutePath()+".json");
+        if(sidecar.exists()&&!sidecar.delete())android.util.Log.w("HaydutlarChat","HCB yan kurtarma kaydi temizlenemedi: "+sidecar.getAbsolutePath());
+        if(snap.exists()&&!snap.delete())android.util.Log.w("HaydutlarChat","HCB kurtarma snapshot'i temizlenemedi: "+snap.getAbsolutePath());
+      }
       return restored;
     }
   }
