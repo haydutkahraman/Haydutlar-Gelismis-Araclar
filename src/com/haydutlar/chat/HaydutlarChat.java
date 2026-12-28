@@ -3522,18 +3522,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             try{
               String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));
               File cf=new File(root,hash+".chunk");
+              boolean valid=false;
               if(cf.isFile()){
-                String existing=dosyaOkuSinirli(cf,1024L*1024L);
-                byte[] recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,existing),android.util.Base64.DEFAULT);
-                boolean valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
-                Arrays.fill(recovered,(byte)0);
-                if(!valid)throw new IOException("Mevcut HCA parcasi bozuk veya anahtarla uyumsuz: "+hash);
-              }else{
+                byte[] recovered=null;
+                try{
+                  String existing=dosyaOkuSinirli(cf,1024L*1024L);
+                  recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,existing),android.util.Base64.DEFAULT);
+                  valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
+                }catch(Exception bozuk){valid=false;}
+                finally{if(recovered!=null)Arrays.fill(recovered,(byte)0);}
+              }
+              if(!valid){
                 String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
-                File temp=File.createTempFile("hca_",".tmp",root);
-                FileOutputStream out=new FileOutputStream(temp);
-                try{out.write(enc.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
-                if(!temp.renameTo(cf)){temp.delete();throw new IOException("HCA parcasi atomik olarak kaydedilemedi");}
+                byte[] encoded=enc.getBytes("UTF-8");
+                try{dosyayiAtomikYaz(cf,encoded);}finally{Arrays.fill(encoded,(byte)0);}
+                String check=dosyaOkuSinirli(cf,1024L*1024L);
+                byte[] recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,check),android.util.Base64.DEFAULT);
+                try{if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))throw new IOException("HCA parcasi yeniden olusturulamadi: "+hash);}
+                finally{Arrays.fill(recovered,(byte)0);}
               }
               refs.put(hash);count++;total+=len;
             }finally{Arrays.fill(part,(byte)0);}
