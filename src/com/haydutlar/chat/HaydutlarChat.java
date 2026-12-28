@@ -71,6 +71,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private int yedekKlasorSecimKodu;
   private volatile boolean indirmeDevamEdiyor = false;
   private boolean resimSecimiDevamEdiyor = false;
+  private boolean resimIzniIsteniyor = false;
   private File bekleyenIndirme;
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
@@ -962,6 +963,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
         if(context.getContentResolver().update(hedefUri,done,null,null)!=1)
           throw new IOException("Resim ortak depolamada yayimlanamadi");
+        Cursor verify=null;
+        try{
+          verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
+          if(verify!=null&&verify.moveToFirst()){
+            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
+            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)
+              throw new IOException("Ortak resim kopyasi boyut dogrulamasindan gecemedi");
+          }
+        }finally{if(verify!=null)verify.close();}
         return new OrtakResimKopyasi(hedefUri.toString(),boyut);
       }
       File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Resimler");
@@ -993,12 +1003,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private void resimSeciciAc() {
-    if(resimSecimiDevamEdiyor)return;
+    if(resimSecimiDevamEdiyor||resimIzniIsteniyor)return;
     if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
         context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      resimIzniIsteniyor=true;
       form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
-          if(verildi)resimSeciciAc();
+          resimIzniIsteniyor=false;
+          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            resimSeciciAc();
           else IslemSonucu("ResimSec",false,"Ortak depolama izni verilmedi.");
         }
       });
