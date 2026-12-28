@@ -5126,7 +5126,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description="Yerel hava animasyonlarını WebViewer kullanmadan Android ekranında gösterir. AIX kendi Canvas çizimini kullanır.")
+  @SimpleFunction(description="Yerel hava efektlerini Android ekranında mevcut Canvas çizimiyle gösterir.")
   public void HavaEfektleriniEkranaUygula() {
     boolean sonuc = HavaEfektleriniEkranaUygulaSonuc();
     IslemSonucu("HavaEfektleriniEkranaUygula", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
