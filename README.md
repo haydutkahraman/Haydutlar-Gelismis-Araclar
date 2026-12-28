@@ -240,3 +240,16 @@ Bu surumde eski parola korumali `.hcb` yedekleme akisi ve eski tarih/sure blokla
 - JobScheduler kesin zamanli calisma garantisi vermez.
 - Firebase geri yukleme yalnizca Realtime Database REST JSON semasina uygundur; Firestore veya baska veritabani turlerine yazmaz.
 - Derleme basarisi kaynak kodun paketlendigini gosterir; iki fiziksel cihazda calistigi anlamina gelmez.
+
+
+## Android 5 AES uyumlulugu ve güvenlik sınırı
+
+Android 5.0-5.1 (API 21-22) cihazlarda cihaz-özel AES anahtarları uygulamanın özel dosya alanında oluşturulur ve saklanır. Android 6.0+ cihazlarda Android Keystore kullanılır. API 21-22 yazılım anahtarı yaklaşımı işlevsel uyumluluk sağlar ancak root erişimine, uygulama verilerinin dışarı alınmasına veya cihazın ele geçirilmesine karşı donanım destekli Keystore güvenliği sağlamaz. Bu nedenle yüksek güvence gereken veriler için Android 6.0+ tercih edilmelidir. Tek kullanımlık/taşınabilir Keystore anahtarı yönetimi gibi Keystore'a özgü bloklar Android 6+ gereksinimini korur.
+
+## HCB geri alma kurtarması
+
+HCB geri alma sırasında ortak depolama/SAF sağlayıcısı erişilemezse mevcut hedeflerin snapshot kopyaları uygulamanın kalıcı özel dosya alanındaki `hcb_recovery` klasöründe tutulur. Başarısız geri alma kaydı `HcbKurtarmaKayitlariniGetir` bloğuyla listelenebilir; sağlayıcı ve izin yeniden erişilebilir olduğunda `HcbKurtarmaKopyalariniYenidenUygula` bloğu önceki dosyaları geri yüklemeyi veya işlem sırasında oluşturulmuş yeni hedefleri kaldırmayı yeniden dener. Kurtarma işlemi sağlayıcının erişilebilir olmasına bağlıdır.
+
+## Mesaj bildirimlerinde yinelenen ileti engelleme
+
+Aynı mesajın tekrar teslim edilmesini güvenilir biçimde ayırt etmek için `MesajBildiriminiKimlikleGoster` bloğunu kullanın. `mesajKimligi` alanına sunucu/veri tabanının her mesaj için ürettiği sabit ve benzersiz kimliği verin. Aynı kimlik 24 saat içinde ikinci kez bildirim oluşturmaz; aynı metne sahip farklı kimlikli mesajlar engellenmez. Eski kimliksiz bildirim blokları geriye dönük uyumluluk için korunur ancak kararlı mesaj kimliği almadıklarından tekrar engelleme garantisi vermez.
