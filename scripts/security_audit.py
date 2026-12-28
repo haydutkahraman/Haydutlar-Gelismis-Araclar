@@ -175,7 +175,7 @@ except Exception as exc:
 
 require(ICON_PATH.is_file(), "images/extension.png is missing.")
 require(ICON_ASSET_PATH.is_file(), "assets/images/extension.png is missing.")
-require("icon: images/extension.png" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
+require("assets:\\n  - images/extension.png" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
         "Rush metadata does not declare the extension icon.")
 if ICON_PATH.is_file():
     require(ICON_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Extension icon is not PNG.")
