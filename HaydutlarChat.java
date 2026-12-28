@@ -1842,12 +1842,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             String uriText=j.optString("sharedTarget","");
             if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
             Uri target=Uri.parse(uriText),tree=haydutlarKokUri(context);
-            if(tree==null||!DocumentsContract.isDocumentUri(context,target))
-              throw new SecurityException("HCB ortak kurtarma URI belge veya secili SAF agaci degil");
-            String rootDocumentId=DocumentsContract.getTreeDocumentId(tree);
-            String targetDocumentId=DocumentsContract.getDocumentId(target);
-            if(targetDocumentId==null||!(targetDocumentId.equals(rootDocumentId)||targetDocumentId.startsWith(rootDocumentId+"/")))
-              throw new SecurityException("HCB ortak kurtarma hedefi secili SAF klasorunun disinda");
+            if(tree==null||!DocumentsContract.isDocumentUri(context,target)||!DocumentsContract.isTreeUri(target)||
+               !tree.getAuthority().equals(target.getAuthority())||
+               !DocumentsContract.getTreeDocumentId(tree).equals(DocumentsContract.getTreeDocumentId(target)))
+              throw new SecurityException("HCB ortak kurtarma URI secili SAF agacinin disinda");
             if(hadTarget)haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
             else if(!hcbOrtakHedefSil(target))throw new IOException("Yeni ortak hedef silinemedi");
           }
