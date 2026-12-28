@@ -1210,7 +1210,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           }
         } catch (Exception e) {
           if(islem==1)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception temizleme){e.addSuppressed(temizleme);}
-          String hata = e instanceof javax.crypto.AEADBadTagException
+          String hata = hcbSifreVeyaDosyaHatasi(e)
               ? "Parola yanlis veya yedek dosyasi bozuk."
               : "Yedekleme/geri yukleme hatasi: " + e.getMessage();
           durumBildir(false, hata, null);
@@ -4721,7 +4721,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{mo.write(manifest.toString().getBytes("UTF-8"));mo.flush();mo.getFD().sync();}finally{mo.close();}
           String geriKurulan=OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
           if(geriKurulan==null||geriKurulan.length()==0)throw new IOException("HCA tasinabilir yedek geri yukleme dogrulamasindan gecemedi");
-          hcaParcalariKalici=true;
+
           return geriKurulan;
         }finally{mf.delete();}
       }
@@ -4958,7 +4958,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyayiAtomikYaz(manifestTemp,manifestBytes);
       String geriKurulan=OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestTemp.getAbsolutePath());
       if(geriKurulan==null||geriKurulan.length()==0)throw new IOException("HCA2 manifest/parca baglantisi dogrulanamadi");
-      parcalarKalici=true;
+
       return geriKurulan;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 artimli geri yukleme basarisiz",e);return "";}
     finally{
