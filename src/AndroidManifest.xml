@@ -7,20 +7,14 @@
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-<uses-permission android:name="android.permission.WAKE_LOCK"/>
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 <application>
-<service android:name="com.haydutlar.chat.HaydutlarChat$ArkaPlanGorevServisi" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
-<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started ongoing background tasks configured by the app user"/>
-</service>
 <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi" android:exported="false" android:foregroundServiceType="specialUse">
 <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled continuous measurement of this app network traffic counters"/>
 </service>
 <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
 <service android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
-<receiver android:name="com.haydutlar.chat.HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
 <receiver android:name="com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi" android:exported="false">
 <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
 </receiver>
