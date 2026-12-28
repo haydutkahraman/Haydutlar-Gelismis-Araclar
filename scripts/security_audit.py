@@ -205,6 +205,10 @@ require('manifestAdi.startsWith("hca2_import_")' in source and
         'manifestAdi.startsWith("haydutlar_portable_")' in source and
         "simdi-mf.lastModified()>24L*60L*60L*1000L" in source,
         "Stale HCA temporary-manifest cleanup missing.")
+require("hcaParcalariKalici=true" not in source and "parcalarKalici=true" not in source,
+        "Imported HCA chunks are incorrectly retained after their temporary manifest is deleted.")
+require("hcbSifreVeyaDosyaHatasi(e)" in source and "javax.crypto.BadPaddingException" in source,
+        "HCB wrong-password/authentication failure is not detected through wrapped causes.")
 
 # CI supply-chain and path coverage.
 for sha in [
