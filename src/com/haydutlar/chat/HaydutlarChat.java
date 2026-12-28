@@ -49,8 +49,8 @@ import java.util.zip.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
 
-@Extension(description = "Haydutlar Sohbet için ağ, Keystore, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Keystore tabanlı AES ve otomatik şifreli yedekleme özellikleri Android 6.0+ gerektirir.")
-@DesignerComponent(version = 6, description = "Haydutlar Sohbet için ağ, Keystore, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Keystore tabanlı AES ve otomatik şifreli yedekleme özellikleri Android 6.0+ gerektirir.",
+@Extension(description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları uygulamanın özel alanında saklanır ve donanım destekli Keystore koruması sağlamaz.")
+@DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları uygulamanın özel alanında saklanır ve donanım destekli Keystore koruması sağlamaz.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE")
@@ -2765,14 +2765,54 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private KeyStore androidKeyStore() throws Exception {
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks;
   }
-  private void aesAnahtariOlustur(String alias) throws Exception {
-    if(alias==null || !alias.matches("[A-Za-z0-9._-]{1,80}")) throw new IllegalArgumentException("Gecersiz anahtar adi");
-    KeyStore ks=androidKeyStore(); if(ks.containsAlias(alias)) return;
-    if(Build.VERSION.SDK_INT<23)throw new UnsupportedOperationException("Android Keystore AES anahtari icin Android 6.0 veya ustu gerekir");
-    KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-    g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-      .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-      .setKeySize(256).setRandomizedEncryptionRequired(true).build()); g.generateKey();
+  // API 21-22 icin uygulama-ozel alanda yazilim anahtari. Root/cihaz ele gecirilmesine
+  // karsi Android Keystore donanim korumasi saglamaz; Android 6+ Keystore kullanir.
+  private static File yazilimAesAnahtarDosyasi(Context c,String alias)throws IOException{
+    if(alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
+    File dir=new File(c.getFilesDir(),"haydutlar_aes_keys");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("AES anahtar klasoru olusturulamadi");
+    try{return new File(dir,hexDizisi(MessageDigest.getInstance("SHA-256").digest(alias.getBytes("UTF-8")))+".key");}
+    catch(Exception e){throw new IOException("AES anahtar adi turetilemedi",e);}
+  }
+  private static synchronized SecretKey yazilimAesAnahtari(Context c,String alias,boolean olustur)throws Exception{
+    File f=yazilimAesAnahtarDosyasi(c,alias);
+    if(!f.isFile()){
+      if(!olustur)throw new SecurityException("Bu cihazda gerekli uygulama AES anahtari yok");
+      byte[] raw=new byte[32];new SecureRandom().nextBytes(raw);
+      File tmp=File.createTempFile("aes_key_"," .tmp".trim(),f.getParentFile());
+      try{
+        FileOutputStream out=new FileOutputStream(tmp);
+        try{out.write(raw);out.flush();out.getFD().sync();}finally{out.close();}
+        tmp.setReadable(false,false);tmp.setReadable(true,true);tmp.setWritable(false,false);tmp.setWritable(true,true);
+        if(!tmp.renameTo(f)&&!f.isFile())throw new IOException("AES anahtari atomik kaydedilemedi");
+      }finally{Arrays.fill(raw,(byte)0);if(tmp.exists())tmp.delete();}
+    }
+    byte[] raw=new byte[32];FileInputStream in=new FileInputStream(f);
+    try{int off=0,n;while(off<raw.length&&(n=in.read(raw,off,raw.length-off))!=-1)off+=n;
+      if(off!=32||in.read()!=-1)throw new IOException("Uygulama AES anahtar dosyasi bozuk");}
+    finally{in.close();}
+    try{return new SecretKeySpec(raw,"AES");}finally{Arrays.fill(raw,(byte)0);}
+  }
+  private SecretKey aesAnahtariniAl(String alias,boolean olustur)throws Exception{
+    if(alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
+    if(Build.VERSION.SDK_INT<23)return yazilimAesAnahtari(context,alias,olustur);
+    KeyStore ks=androidKeyStore();
+    if(!ks.containsAlias(alias)){
+      if(!olustur)throw new SecurityException("Bu cihazda gerekli Keystore anahtari yok");
+      KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+      g.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256).setRandomizedEncryptionRequired(true).build());g.generateKey();
+    }
+    return (SecretKey)ks.getKey(alias,null);
+  }
+  private void aesAnahtariOlustur(String alias)throws Exception{aesAnahtariniAl(alias,true);}
+  private boolean aesAnahtariVarMi(String alias)throws Exception{
+    return Build.VERSION.SDK_INT<23?yazilimAesAnahtarDosyasi(context,alias).isFile():androidKeyStore().containsAlias(alias);
+  }
+  private boolean aesAnahtariniSil(String alias)throws Exception{
+    if(Build.VERSION.SDK_INT<23){File f=yazilimAesAnahtarDosyasi(context,alias);return !f.exists()||f.delete();}
+    KeyStore ks=androidKeyStore();if(ks.containsAlias(alias))ks.deleteEntry(alias);return !ks.containsAlias(alias);
   }
 
   private static String metinPaketiOlustur(String baslik,String... alanlar){
@@ -2790,16 +2830,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private String aesSifrele(String alias,String veri) throws Exception {
-    aesAnahtariOlustur(alias); javax.crypto.SecretKey k=(javax.crypto.SecretKey)androidKeyStore().getKey(alias,null);
+    javax.crypto.SecretKey k=aesAnahtariniAl(alias,true);
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,k);
     byte[] encrypted=c.doFinal((veri==null?"":veri).getBytes("UTF-8"));
     return metinPaketiOlustur("HCHAT-AES-GCM-1",android.util.Base64.encodeToString(c.getIV(),android.util.Base64.NO_WRAP),
       android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP));
   }
   private String aesCoz(String alias,String paket) throws Exception {
-    String[] alan=metinPaketiCoz(paket,"HCHAT-AES-GCM-1",2);KeyStore ks=androidKeyStore();
-    if(!ks.containsAlias(alias)) throw new SecurityException("Bu cihazda gerekli cihaz anahtari yok");
-    javax.crypto.SecretKey k=(javax.crypto.SecretKey)ks.getKey(alias,null);
+    String[] alan=metinPaketiCoz(paket,"HCHAT-AES-GCM-1",2);
+    javax.crypto.SecretKey k=aesAnahtariniAl(alias,false);
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
     c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,android.util.Base64.decode(alan[0],android.util.Base64.DEFAULT)));
     return new String(c.doFinal(android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)),"UTF-8");
@@ -2814,25 +2853,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean CihazSifrelemeAnahtariOlusturSonuc(){
     try{aesAnahtariOlustur(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
   }
-  @SimpleFunction(description="Android 6.0+ cihazlarda bu cihaz için yerel AES-256-GCM şifreleme anahtarını hazırlar; anahtar adını kullanıcıya göstermez.")
+  @SimpleFunction(description="Android 5.0+ cihazlarda yerel AES-256-GCM anahtarını hazırlar. Android 6+ Keystore kullanır; Android 5.0-5.1 uygulama özel alanında yazılım anahtarı kullanır ve donanım koruması sağlamaz.")
   public void CihazSifrelemeAnahtariOlustur(){
     boolean sonuc=CihazSifrelemeAnahtariOlusturSonuc();
     IslemSonucu("CihazSifrelemeAnahtariOlustur",sonuc,sonuc?"Cihaz sifreleme anahtari hazir.":"Cihaz anahtari hazirlanamadi.");
   }
-  @SimpleFunction(description="Android 6.0+ cihazlarda metni bu cihazın Keystore AES-GCM anahtarıyla sürümlü TXT paketine dönüştürür.")
+  @SimpleFunction(description="Android 5.0+ cihazlarda metni cihaz AES-GCM anahtarıyla sürümlü TXT paketine dönüştürür; Android 5.0-5.1 anahtarları uygulama özel alanında saklanır.")
   public String CihazAnahtariylaSifrele(String metin){
     try{return aesSifrele(USER_AES_ALIAS,metin);}catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Android 6.0+ cihazlarda TXT şifre paketini yalnızca aynı cihazdaki Keystore anahtarıyla açar.")
+  @SimpleFunction(description="TXT şifre paketini yalnızca aynı cihazdaki AES anahtarıyla açar; Android 5.0-5.1 anahtarı uygulama özel alanından okunur.")
   public String CihazAnahtariylaSifreCoz(String sifreliMetin){
     try{return aesCoz(USER_AES_ALIAS,sifreliMetin);}catch(Exception e){return "";}
   }
   @SimpleFunction(description="Bu cihazda yerel şifreleme anahtarı bulunup bulunmadığını bildirir.")
   public boolean CihazAnahtariVarMi(){
-    try{return androidKeyStore().containsAlias(USER_AES_ALIAS);}catch(Exception e){return false;}
+    try{return aesAnahtariVarMi(USER_AES_ALIAS);}catch(Exception e){return false;}
   }
   private boolean CihazAnahtariniSilSonuc(){
-    try{KeyStore ks=androidKeyStore();if(ks.containsAlias(USER_AES_ALIAS))ks.deleteEntry(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
+    try{return aesAnahtariniSil(USER_AES_ALIAS);}catch(Exception e){return false;}
   }
   @SimpleFunction(description="Bu cihazın yerel şifreleme anahtarını siler; bu anahtarla şifrelenmiş eski veriler artık açılamaz.")
   public void CihazAnahtariniSil(){
@@ -2873,7 +2912,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final long TXT_YEDEK_MAKS_DOSYA_BAYT = 100L*1024L*1024L;
 
   private static SecretKey txtYerelAnahtar(Context c)throws Exception{
-    if(Build.VERSION.SDK_INT<23)throw new UnsupportedOperationException("TXT otomatik yedekleme icin Android 6.0 veya yenisi gerekir");
+    if(Build.VERSION.SDK_INT<23)return yazilimAesAnahtari(c,TXT_YEDEK_KASA_ALIAS,true);
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
     if(!ks.containsAlias(TXT_YEDEK_KASA_ALIAS)){
       KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
@@ -3367,9 +3406,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private static String autoCrypto(Context c,String input,boolean encrypt)throws Exception{
-    KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-    if(!ks.containsAlias(AUTO_BACKUP_ALIAS))throw new SecurityException("Otomatik yedek anahtari bulunamadi");
-    javax.crypto.SecretKey key=(javax.crypto.SecretKey)ks.getKey(AUTO_BACKUP_ALIAS,null);
+    javax.crypto.SecretKey key;
+    if(Build.VERSION.SDK_INT<23)key=yazilimAesAnahtari(c,AUTO_BACKUP_ALIAS,true);
+    else{
+      KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+      if(!ks.containsAlias(AUTO_BACKUP_ALIAS))throw new SecurityException("Otomatik yedek anahtari bulunamadi");
+      key=(javax.crypto.SecretKey)ks.getKey(AUTO_BACKUP_ALIAS,null);
+    }
     if(encrypt){
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,key);
       byte[] data=cp.doFinal((input==null?"":input).getBytes("UTF-8"));
