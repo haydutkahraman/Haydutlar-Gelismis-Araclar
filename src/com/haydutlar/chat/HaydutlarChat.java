@@ -2697,7 +2697,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         String enc=autoCrypto(c,android.util.Base64.encodeToString(part,2),true);
         dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));
       }else{
-        String enc=dosyaOkuSinirli(f,1024L*1024L);
+        String enc=dosyaOkuStatik(f,1024L*1024L);
         byte[] recovered=android.util.Base64.decode(autoCrypto(c,enc,false),2);
         try{
           if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))
