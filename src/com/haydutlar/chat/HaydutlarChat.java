@@ -949,15 +949,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               OutputStream tempOut=new BufferedOutputStream(new FileOutputStream(arsivGecici));
               try{kopyalaSinirli(decrypted,tempOut,MAKS_YEDEK_GIRIS_BAYT);tempOut.flush();}
               finally{try{decrypted.close();}finally{tempOut.close();}}
-              if(arsivGecici.length()>Integer.MAX_VALUE)throw new IOException("Acik arsiv boyutu desteklenen siniri asiyor");
-              acik=new byte[(int)arsivGecici.length()];
-              InputStream plainIn=new BufferedInputStream(new FileInputStream(arsivGecici));
-              try{
-                int offset=0,n;
-                while(offset<acik.length&&(n=plainIn.read(acik,offset,acik.length-offset))!=-1)offset+=n;
-                if(offset!=acik.length||plainIn.read()!=-1)throw new IOException("Geri yukleme arsivi eksik veya degismis");
-              }finally{plainIn.close();}
-              String metin=yedekZipOku(acik);
+              String metin=yedekZipOku(arsivGecici);
               durumBildir(true,"Yedek dosyasi acildi",metin);
             }finally{
               if(giris!=null)try{giris.close();}catch(Exception ignored){}
@@ -1398,6 +1390,53 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return firebaseMetniniNormalizeEt(txt != null ? txt : json);
   }
 
+
+  // HCB arsivini byte[] olarak RAM'e almadan iki geciste dogrular ve geri yukler.
+  private String yedekZipOku(File arsiv)throws Exception{
+    java.util.zip.ZipFile z=new java.util.zip.ZipFile(arsiv);
+    String txt=null,json=null;boolean ortakKlasorGerekli=false;
+    long toplam=0;int adet=0;
+    java.util.HashSet<String> yollar=new java.util.HashSet<String>();
+    try{
+      java.util.Enumeration<? extends ZipEntry> entries=z.entries();
+      while(entries.hasMoreElements()){
+        ZipEntry entry=entries.nextElement();
+        if(++adet>10000)throw new IOException("Yedekte en fazla 10000 dosya/klasor olabilir");
+        String ad=entry.getName();zipArsivYolunuDogrula(ad);
+        if(ad!=null&&!yollar.add(ad))throw new IOException("Yedekte ayni ZIP yolu birden fazla kez kullanilmis");
+        if(ad!=null&&ad.startsWith("Haydutlar Chat/")&&!ad.startsWith("Haydutlar Chat/Uygulama Dosyalari/"))ortakKlasorGerekli=true;
+        InputStream in=z.getInputStream(entry);
+        try{
+          if("Haydutlar Chat.txt".equals(ad)||"Haydutlar Chat - Mesajlar.txt".equals(ad)||(ad!=null&&ad.endsWith("/Mesajlar/Haydutlar Chat.txt"))||"Haydutlar Chat.json".equals(ad)){
+            ByteArrayOutputStream data=new ByteArrayOutputStream();
+            long n=kopyalaSinirli(in,data,MAKS_YEDEK_KAYIT_BAYT);toplam+=n;
+            if(toplam>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
+            String value=new String(data.toByteArray(),"UTF-8");
+            if("Haydutlar Chat.json".equals(ad))json=value;else txt=value;
+          }else{
+            byte[] buffer=new byte[8192];int n;long entryBytes=0;
+            while((n=in.read(buffer))!=-1){
+              entryBytes+=n;toplam+=n;
+              if(entryBytes>MAKS_YEDEK_KAYIT_BAYT||toplam>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)
+                throw new IOException("Yedek arsivinin acilmis icerigi izin verilen boyutu asiyor");
+            }
+          }
+        }finally{in.close();}
+      }
+      if(txt==null&&json==null)throw new IOException("ZIP icinde TXT veya JSON yedegi bulunamadi");
+      if(ortakKlasorGerekli&&haydutlarKokUri(context)==null)
+        throw new IOException("Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.");
+      // Ikinci gecis: ilk geciste tum CRC, yol ve boyut kontrolleri tamamlandi.
+      entries=z.entries();
+      while(entries.hasMoreElements()){
+        ZipEntry entry=entries.nextElement();
+        InputStream in=z.getInputStream(entry);ByteArrayOutputStream data=new ByteArrayOutputStream();
+        try{kopyalaSinirli(in,data,MAKS_YEDEK_KAYIT_BAYT);}finally{in.close();}
+        zipArsivYolunuGeriYukle(entry.getName(),data.toByteArray());
+      }
+      return firebaseMetniniNormalizeEt(txt!=null?txt:json);
+    }finally{z.close();}
+  }
 
   // ORTAK ANDROID DOSYA ALANI: kullanicinin sectigi Haydutlar Chat kok klasoru.
   private static File haydutlarYerelKlasoru(Context c, String... parcalar) throws IOException {
