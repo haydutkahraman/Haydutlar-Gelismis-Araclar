@@ -63,8 +63,8 @@ jobs:
               import json
               infos = json.loads(z.read("com.haydutlar.chat/files/component_build_infos.json"))
               info = infos[0] if infos else {}
-              if "images/extension.png" not in info.get("assets", []):
-                  raise SystemExit("AIX component metadata does not declare images/extension.png")
+              if info.get("assets", []):
+                  raise SystemExit("Designer icon must not be declared as a runtime component asset")
               icon_entry = "assets/com.haydutlar.chat/images/extension.png"
               if icon_entry not in z.namelist():
                   raise SystemExit("Kodular Designer icon missing: " + icon_entry)
