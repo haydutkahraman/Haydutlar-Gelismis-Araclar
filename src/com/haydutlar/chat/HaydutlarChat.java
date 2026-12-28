@@ -312,7 +312,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description = "uygulama ekranı kapalıyken ağ trafiği sayacını ön plan hizmeti ve periyodik sistem işiyle izlemeye çalışır. Android pil ve arka plan kuralları ölçümleri erteleyebilir; kesin zaman garantisi yoktur. aralık saniyedir.")
+  @SimpleFunction(description = "Uygulama ekranı kapalıyken ağ trafiği sayacını ön plan hizmeti ve periyodik sistem işiyle izlemeye çalışır. Android pil ve arka plan kuralları ölçümleri erteleyebilir; kesin zaman garantisi yoktur. Ölçüm aralığı saniye cinsindendir.")
   public void ArkaPlanAgTakibiniBaslat(int aralikSaniye) {
     int ms = Math.max(15, Math.min(3600, aralikSaniye)) * 1000;
     kayit.edit().putBoolean("agTakibiEtkin", true).putInt("agTakipAraligiMs", ms).apply();
@@ -506,7 +506,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return saniye + " saniye";
   }
 
-  @SimpleFunction(description = "Verilen saatten şu ana kadar geçen süreyi normal metin olarak verir. saat HH:mm veya HH:mm:ss biçiminde girilir. gece yarısı geçişini otomatik hesaplar.")
+  @SimpleFunction(description = "Verilen saatten şu ana kadar geçen süreyi normal metin olarak verir. Saat HH:mm veya HH:mm:ss biçiminde girilir. Gece yarısı geçişini otomatik hesaplar.")
   public String GecenSureyiHesapla(String sonSaat) {
     try {
       Calendar simdi = Calendar.getInstance();
@@ -521,7 +521,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return "Gecersiz saat"; }
   }
 
-  @SimpleFunction(description = "Verilen saate kalan süreyi normal metin olarak verir. saat HH:mm veya HH:mm:ss biçiminde girilir. saat geçmişse sonraki günü hesaplar.")
+  @SimpleFunction(description = "Verilen saate kalan süreyi normal metin olarak verir. Saat HH:mm veya HH:mm:ss biçiminde girilir. Saat geçmişse sonraki günü hesaplar.")
   public String KalanSureyiHesapla(String hedefSaat) {
     try {
       Calendar simdi = Calendar.getInstance();
@@ -536,7 +536,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return "Gecersiz saat"; }
   }
 
-  @SimpleFunction(description = "İki mesajın HH:mm veya HH:mm:ss saatleri arasındaki süreyi normal metin olarak verir. ikinci saat ilk saatten küçükse gece yarısı sonrası kabul edilir.")
+  @SimpleFunction(description = "İki mesajın HH:mm veya HH:mm:ss saatleri arasındaki süreyi normal metin olarak verir. İkinci saat ilk saatten küçükse gece yarısı sonrası kabul edilir.")
   public String IkiMesajArasiSureyiHesapla(String ilkSaat, String ikinciSaat) {
     try {
       Calendar bugun = Calendar.getInstance();
@@ -1921,13 +1921,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return renkler[indeks];
   }
 
-  @SimpleFunction(description = "Bir harfin profil rengini ARGB renk degeriyle belirler")
+  @SimpleFunction(description = "Bir harfin profil rengini ARGB renk değeriyle belirler.")
   public void HarfRenginiAyarla(String harf, int renk) {
     if (harf == null || harf.trim().length() == 0) return;
     kayit.edit().putInt(harfRenkAnahtari(harf), renk).apply();
   }
 
-  @SimpleFunction(description = "Bir harfin profil rengini #RRGGBB veya #AARRGGBB HEX koduyla belirler")
+  @SimpleFunction(description = "Bir harfin profil rengini #RRGGBB veya #AARRGGBB HEX koduyla belirler.")
   public void HarfRenginiHexAyarla(String harf, String renkHex) {
     if (harf == null || harf.trim().length() == 0 || renkHex == null) return;
     try {
@@ -1947,7 +1947,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     kayit.edit().remove(harfRenkAnahtari(harf)).apply();
   }
 
-  @SimpleFunction(description = "WhatsApp ve Telegram tarzı dairesel profil resmi dosyası oluşturur. resim yoksa bu dosyayı Image.Picture özelliğine verin")
+  @SimpleFunction(description = "WhatsApp ve Telegram tarzı dairesel profil resmi dosyası oluşturur. Profil resmi seçilmemişse bu dosyayı Image.Picture özelliğine verin.")
   public String ProfilAvatarDosyasiOlustur(String isim, int boyut) {
     Bitmap bitmap = null;
     FileOutputStream cikti = null;
@@ -2225,7 +2225,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean CihazAnahtariniSilSonuc(){
     try{KeyStore ks=androidKeyStore();if(ks.containsAlias(USER_AES_ALIAS))ks.deleteEntry(USER_AES_ALIAS);return true;}catch(Exception e){return false;}
   }
-  @SimpleFunction(description="Bu cihazın yerel şifreleme anahtarını siler; bu anahtarla şifrelenmiş eski veriler artik açılamaz")
+  @SimpleFunction(description="Bu cihazın yerel şifreleme anahtarını siler; bu anahtarla şifrelenmiş eski veriler artık açılamaz.")
   public void CihazAnahtariniSil(){
     boolean sonuc=CihazAnahtariniSilSonuc();
     IslemSonucu("CihazAnahtariniSil",sonuc,sonuc?"Cihaz sifreleme anahtari silindi.":"Cihaz anahtari silinemedi.");
@@ -2563,7 +2563,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc=txtYedekParolasiniSakla(parola);
     IslemSonucu("OtomatikYedeklemeParolasiniAyarla",sonuc,sonuc?"Yedekleme parolasi guvenli yerel kasaya kaydedildi.":"Parola kaydedilemedi; en az 12 karakter kullanin.");
   }
-  @SimpleFunction(description="seçilen Haydutlar Chat klasörüne parola korumalı yerel TXT otomatik yedekleme görevini kurar. veri anlık goruntudur; aralık dakika cinsindendir.")
+  @SimpleFunction(description="Seçilen Haydutlar Chat klasörüne parola korumalı yerel TXT otomatik yedekleme görevini kurar. Veri anlık görüntüdür; aralık dakika cinsindendir.")
   public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Ortak yedekleme klasoru izinleri kullanilabilir olmali; yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
@@ -2629,11 +2629,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public boolean OtomatikYedeklemeDogrula(String dosyaYolu){
     try{return txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context))!=null;}catch(Exception e){return false;}
   }
-  @SimpleFunction(description="parola kullanarak taşınabilir TXT yedeği açar ve orijinal veri metnini verir. dosya başka cihazda da aynı parola ile açılabilir.")
+  @SimpleFunction(description="Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir.")
   public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
     try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,parola));}catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek acilamadi",e);return "";}
   }
-  @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen formatta false verir.")
+  @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
   public boolean OtomatikYedeklemeTXTParolaylaDogrula(String dosyaYolu,String parola){
     try{txtYedekCoz(context,dosyaYolu,parola);return true;}catch(Exception e){return false;}
   }
@@ -2942,7 +2942,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return alias;
     } catch(Exception e) { return ""; }
   }
-  @SimpleFunction(description="anahtar kök adının su anki sürümlü Keystore alias adını verir")
+  @SimpleFunction(description="Anahtar kök adının şu anki sürümlü Keystore alias adını verir.")
   public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
     try {
       String root=guvenliEtiket(anahtarKokAdi);
@@ -3021,7 +3021,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(wrapBytes!=null)Arrays.fill(wrapBytes,(byte)0);
       if(parola!=null)Arrays.fill(parola,'\0');if(spec!=null)spec.clearPassword();}
   }
-  @SimpleFunction(description="ekran kilidi, hata ayiklama ve güvenlik yamasinin tarihsel güncelliği gibi yerel göstergeleri puanlar; donanım veya sistem bütünlüğü sertifikası değildir.")
+  @SimpleFunction(description="Ekran kilidi, hata ayıklama ve güvenlik yamasının tarihsel güncelliği gibi yerel göstergeleri puanlar; donanım veya sistem bütünlüğü sertifikası değildir.")
   public String CihazGuvenlikPuaniniGetir() {
     int score=100; JSONArray issues=new JSONArray(); String yama=Build.VERSION.SDK_INT>=23?Build.VERSION.SECURITY_PATCH:"";
     try {
@@ -3521,7 +3521,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return false;}finally{if(temp!=null)temp.delete();}
   }
 
-  @SimpleFunction(description="Artimli HCA manifestini ve bütün parcalarini parola korumalı tek taşınabilir dosyaya paketler")
+  @SimpleFunction(description="Artımlı HCA manifestini ve bütün parçalarını parola korumalı tek taşınabilir dosyaya paketler.")
   public void OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(String manifestYolu,String hedefYolu,String parola) {
     boolean sonuc = OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(manifestYolu, hedefYolu, parola);
     IslemSonucu("OtomatikYedeklemeTasinabilirArtimliPaketiOlustur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
@@ -3650,7 +3650,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("HavaEfektleriniEkranaUygula", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
 
-  @SimpleFunction(description="Ekrandaki yerel hava animasyon katmanını kaldirir; diğer AIX ozelliklerini etkilemez.")
+  @SimpleFunction(description="Ekrandaki yerel hava animasyon katmanını kaldırır; diğer AIX özelliklerini etkilemez.")
   public void HavaEfektleriniEkrandanKaldir() {
     form.runOnUiThread(new Runnable() {
       @Override public void run() {
@@ -3812,7 +3812,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="fırtına ve şimşek efektini bağımsız açar veya kapatır.") public void FirtinaEfektiniEtkinlestir(boolean etkin){havaAyarla("firtina",etkin);HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
   @SimpleFunction(description="tüm yerel hava efektlerini kapatır.") public void TumHavaEfektleriniKapat(){havaAyarla("kar",false);havaAyarla("yagmur",false);havaAyarla("sis",false);havaAyarla("bulut",false);havaAyarla("gunes",false);havaAyarla("firtina",false);havaGorunumunuYenile();}
   @SimpleFunction(description="animasyon yoğunluğunu 1-100 aralığında ayarlar.") public void EfektYogunluguAyarla(int yogunluk){kayit.edit().putInt("yerel_hava_yogunluk",Math.max(1,Math.min(100,yogunluk))).apply();havaGorunumunuYenile();}
-  @SimpleFunction(description="otomatik yerel gündüz/gece temasını açar veya kapatır.") public void DinamikTemayiEtkinlestir(boolean etkin){kayit.edit().putBoolean("yerel_hava_dinamik_tema",etkin).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
+  @SimpleFunction(description="Otomatik yerel gündüz/gece temasını açar veya kapatır.") public void DinamikTemayiEtkinlestir(boolean etkin){kayit.edit().putBoolean("yerel_hava_dinamik_tema",etkin).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}
   @SimpleFunction(description="tema modunu otomatik, gündüz veya gece olarak ayarlar.") public void GunduzGeceModuAyarla(String mod){if(mod==null)return;String m=mod.trim().toLowerCase(Locale.ROOT);if(m.equals("otomatik")||m.equals("gunduz")||m.equals("gece")){kayit.edit().putString("yerel_hava_tema",m).apply();HavaEfektleriniEkranaUygulaSonuc();havaGorunumunuYenile();}}
 
   @SimpleFunction(description="çevrimdışı animasyon HTML içeriğini verir. Kodular WebViewer bileşeninin LoadHtml bloğuna aktararak ekranda göster.")
