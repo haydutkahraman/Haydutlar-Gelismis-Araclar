@@ -1248,14 +1248,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       try { if (tarihCursor != null) tarihCursor.close(); } catch (Exception ignored) {}
     }
 
-    File yerelDosya = new File(yol);
-    if (boyut < 0 && yerelDosya.isFile()) boyut = yerelDosya.length();
-    if (tarih == 0) {
-      tarih = yerelDosya.lastModified();
-      kaynak = "Kopyalama tarihi (orijinal tarih saglanmadi)";
-    } else {
-      kaynak = "Belge son degistirilme tarihi";
+    Uri kayitUri=Uri.parse(yol);
+    if(boyut<0&&"content".equalsIgnoreCase(kayitUri.getScheme())){
+      Cursor kayitBoyut=null;
+      try{
+        kayitBoyut=context.getContentResolver().query(kayitUri,new String[]{OpenableColumns.SIZE},null,null,null);
+        if(kayitBoyut!=null&&kayitBoyut.moveToFirst()){
+          int ix=kayitBoyut.getColumnIndex(OpenableColumns.SIZE);
+          if(ix>=0&&!kayitBoyut.isNull(ix))boyut=kayitBoyut.getLong(ix);
+        }
+      }catch(Exception ignored){}finally{if(kayitBoyut!=null)kayitBoyut.close();}
     }
+    File yerelDosya=new File("file".equalsIgnoreCase(kayitUri.getScheme())?kayitUri.getPath():yol);
+    if(boyut<0&&yerelDosya.isFile())boyut=yerelDosya.length();
+    if(tarih==0){
+      tarih=yerelDosya.lastModified();
+      if(tarih<=0)tarih=System.currentTimeMillis();
+      kaynak="Kopyalama tarihi (orijinal tarih saglanmadi)";
+    }else kaynak="Belge son degistirilme tarihi";
     final long boyutSon = boyut;
     final String boyutMetni = boyut < 0 ? "Bilinmiyor" : VeriBicimlendir(boyut);
     final String tarihSaatSon = tarih > 0 ? new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new Date(tarih)) : "Bilinmiyor";
@@ -2387,7 +2397,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void KonumIzniIste() {
     if (Build.VERSION.SDK_INT >= 23) {
       form.askPermission("android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
-        public void HandlePermissionResponse(String izin, boolean verildi) { KonumIzniSonucu(verildi); }
+        public void HandlePermissionResponse(String izin, boolean verildi) {
+          boolean yaklasik=Build.VERSION.SDK_INT>=23&&
+            context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+          KonumIzniSonucu(verildi||yaklasik);
+        }
       });
     } else KonumIzniSonucu(true);
   }
