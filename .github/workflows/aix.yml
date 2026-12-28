@@ -94,7 +94,7 @@ jobs:
               if "AgIstatistikleriHazir" not in all_events: raise SystemExit("AgIstatistikleriHazir sonucu olayi eksik")
               if "AgIstatistikleriniOku" not in all_methods: raise SystemExit("AgIstatistikleriniOku tetikleyici blogu eksik")
               if "agOlcumBilgisi(context)" not in source: raise SystemExit("Ag olcum bilgisi sonuc olayinda korunmadi")
-              for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","MetinMesajiHazirla","DosyaSec","SesSec","MuzikSec","VideoSec","MedyaSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","BildirimIzniIste","BildirimIzniSonucu"]:
+              for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","MetinMesajiHazirla","DosyaSec","SesSec","MuzikSec","VideoSec","MedyaSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GelenBildirimIzniIste","GelenBildirimIzniSonucu"]:
                   if block not in source: raise SystemExit("Medya/depolama blogu eksik: "+block)
               if "MediaStore.MediaColumns.RELATIVE_PATH" not in source or '"Haydutlar Chat/"+yol+"/"' not in source:
                   raise SystemExit("MediaStore ortak kok dizin yolu dogru tanimlanmadi")
