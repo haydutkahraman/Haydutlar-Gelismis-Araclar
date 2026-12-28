@@ -1411,7 +1411,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             ByteArrayOutputStream data=new ByteArrayOutputStream();
             long n=kopyalaSinirli(in,data,MAKS_YEDEK_KAYIT_BAYT);toplam+=n;
             if(toplam>MAKS_YEDEK_TOPLAM_ACILMIS_BAYT)throw new IOException("Yedek arsivinin acilmis icerigi 128 MB sinirini asiyor");
-            String value=new String(data.toByteArray(),"UTF-8");
+            String value=data.toString("UTF-8");
             if("Haydutlar Chat.json".equals(ad))json=value;else txt=value;
           }else{
             byte[] buffer=new byte[8192];int n;long entryBytes=0;
