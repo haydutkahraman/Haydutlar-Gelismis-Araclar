@@ -4703,7 +4703,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
   private String hca2AcikArtimliYedegiGeriKur(String yol){
-    File stageRoot=null;DataInputStream in=null;byte[] manifestBytes=null;
+    File stageRoot=null,manifestTemp=null;DataInputStream in=null;byte[] manifestBytes=null;
     try{
       in=new DataInputStream(new BufferedInputStream(dosyaYolundanAkisAc(context,yol)));
       byte[] magic=new byte[8];in.readFully(magic);
@@ -4748,14 +4748,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(File file:staged)dosyayiAtomikKopyala(file,new File(root,file.getName()),1024L*1024L);
       File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");
       if(!backups.exists()&&!backups.mkdirs())throw new IOException("HCA manifest klasoru olusturulamadi");
-      File mf=File.createTempFile("hca2_import_"," .hca".trim(),backups);
-      dosyayiAtomikYaz(mf,manifestBytes);
-      return OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
+      manifestTemp=File.createTempFile("hca2_import_",".hca",backups);
+      dosyayiAtomikYaz(manifestTemp,manifestBytes);
+      return OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestTemp.getAbsolutePath());
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 artimli geri yukleme basarisiz",e);return "";}
     finally{
       if(in!=null)try{in.close();}catch(Exception ignored){}
       if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);
-      if(stageRoot!=null&&stageRoot.exists()){File[] files=stageRoot.listFiles();if(files!=null)for(File file:files)file.delete();stageRoot.delete();}
+      if(manifestTemp!=null&&manifestTemp.exists()&&!manifestTemp.delete())android.util.Log.w("HaydutlarChat","HCA2 gecici manifest dosyasi silinemedi: "+manifestTemp.getAbsolutePath());
+       if(stageRoot!=null&&stageRoot.exists()){File[] files=stageRoot.listFiles();if(files!=null)for(File file:files)file.delete();stageRoot.delete();}
     }
   }
 
