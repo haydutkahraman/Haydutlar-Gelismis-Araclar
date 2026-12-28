@@ -1194,6 +1194,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             }
           }
         } catch (Exception e) {
+          if(islem==1)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception temizleme){e.addSuppressed(temizleme);}
           String hata = e instanceof javax.crypto.AEADBadTagException
               ? "Parola yanlis veya yedek dosyasi bozuk."
               : "Yedekleme/geri yukleme hatasi: " + e.getMessage();
