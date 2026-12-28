@@ -1185,10 +1185,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               if(giris==null)throw new IOException("Yedek dosyasi okunamadi");
               java.io.DataInputStream header=new java.io.DataInputStream(giris);
               byte[] imza=new byte[7];header.readFully(imza);
-              if(!Arrays.equals(imza,"HCHAT01".getBytes("UTF-8")))throw new IOException("Bu dosya Haydutlar Chat yedegi degil veya bozuk");
+              boolean eskiHcb=Arrays.equals(imza,"HCHAT01".getBytes("UTF-8"));
+              boolean yeniHcb=Arrays.equals(imza,"HCHAT02".getBytes("UTF-8"));
+              if(!eskiHcb&&!yeniHcb)throw new IOException("Bu dosya taninmayan veya bozuk Haydutlar Chat yedegi");
               header.readFully(tuz);header.readFully(iv);
               arsivGecici=File.createTempFile("haydutlar_hcb_restore_",".zip",context.getCacheDir());
-              javax.crypto.CipherInputStream decrypted=new javax.crypto.CipherInputStream(header,sifreci(Cipher.DECRYPT_MODE,parola,tuz,iv));
+              Cipher hcbCipher=eskiHcb?sifreci(Cipher.DECRYPT_MODE,parola,tuz,iv):sifreciHcbV2(Cipher.DECRYPT_MODE,parola,tuz,iv);
+              javax.crypto.CipherInputStream decrypted=new javax.crypto.CipherInputStream(header,hcbCipher);
               OutputStream tempOut=new BufferedOutputStream(new FileOutputStream(arsivGecici));
               try{kopyalaSinirli(decrypted,tempOut,MAKS_YEDEK_GIRIS_BAYT);tempOut.flush();}
               finally{try{decrypted.close();}finally{tempOut.close();}}
@@ -1366,6 +1369,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return parola==null?0:parola.codePointCount(0,parola.length());
   }
 
+  // HCHAT01 eski biçimi için geriye dönük uyumluluk; yeni yedekler HCHAT02 kullanır.
   private Cipher sifreci(int mod, String parola, byte[] tuz, byte[] iv) throws Exception {
     char[] parolaKarakterleri = parola.toCharArray();
     PBEKeySpec anahtarSpec = new PBEKeySpec(parolaKarakterleri, tuz, 150000, 256);
@@ -1383,6 +1387,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
+
+  // HCHAT02: PBKDF2-HMAC-SHA256, 310.000 iterasyon, 256-bit AES-GCM anahtari.
+  private Cipher sifreciHcbV2(int mod,String parola,byte[] tuz,byte[] iv)throws Exception{
+    char[] chars=parola.toCharArray();byte[] anahtar=null;
+    try{
+      anahtar=pbkdf2HmacSha256(chars,tuz,310000,256);
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+      c.init(mod,new SecretKeySpec(anahtar,"AES"),new GCMParameterSpec(128,iv));
+      return c;
+    }finally{Arrays.fill(chars,'\\0');if(anahtar!=null)Arrays.fill(anahtar,(byte)0);}
+  }
 
   private static void zipGirisAdiniDogrula(String ad)throws IOException{
     if(ad==null||ad.length()==0||".".equals(ad)||"..".equals(ad)||ad.indexOf('/')>=0||ad.indexOf('\\')>=0||ad.indexOf(':')>=0)
@@ -1517,8 +1532,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       paket=File.createTempFile("haydutlar_hcb_crypted_",".hcb",context.getCacheDir());
       FileOutputStream raw=new FileOutputStream(paket);
       try{
-        raw.write("HCHAT01".getBytes("UTF-8"));raw.write(tuz);raw.write(iv);raw.flush();
-        javax.crypto.CipherOutputStream encrypted=new javax.crypto.CipherOutputStream(raw,sifreci(Cipher.ENCRYPT_MODE,parola,tuz,iv));
+        raw.write("HCHAT02".getBytes("UTF-8"));raw.write(tuz);raw.write(iv);raw.flush();
+        javax.crypto.CipherOutputStream encrypted=new javax.crypto.CipherOutputStream(raw,sifreciHcbV2(Cipher.ENCRYPT_MODE,parola,tuz,iv));
         InputStream zipIn=new BufferedInputStream(new FileInputStream(arsiv));
         try{kopyalaSinirli(zipIn,encrypted,MAKS_YEDEK_GIRIS_BAYT);}finally{zipIn.close();}
         encrypted.close();
@@ -2512,7 +2527,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Mesaj bildirim kimligi kaydedilemedi",e);return false;}
   }
 
-  @SimpleFunction(description="Mesajın sunucu/veri tabanı tarafından üretilmiş sabit ve benzersiz kimliğiyle bildirim gösterir. Aynı kimlik 24 saat içinde yeniden gelirse ikinci bildirimi engeller; aynı metne sahip farklı kimlikli mesajları engellemez. Eski kimliksiz bloklardan farklı olarak mesajKimligi zorunludur.")
+  @SimpleFunction(description="Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Kimlik, bildirimden önce kalıcı olarak ayrılır; böylece çökme sonrası aynı kimliğin ikinci bildirimi engellenir. Çok dar bir çökme aralığında bildirim ayrıldıktan sonra gösterilemeyebilir; bu, yinelenen bildirim yerine at-most-once davranışıdır. Aynı metinli farklı kimlikler engellenmez.")
   public synchronized void MesajBildiriminiKimlikleGoster(boolean giden,String mesajKimligi,String mesajTuru,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
     String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(Locale.ROOT);
     if(!bildirimIzniVarMi()||!("metin".equals(tur)||"text".equals(tur)||"message".equals(tur)||
@@ -2521,14 +2536,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
        "ses".equals(tur)||"sesler".equals(tur)||"audio".equals(tur)||"voice".equals(tur)||
        "muzik".equals(tur)||"müzik".equals(tur)||"music".equals(tur)||
        "video".equals(tur)||"videolar".equals(tur)))return;
-    if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256||
-       mesajBildirimKimligiKayitliMi(mesajKimligi)){
-      android.util.Log.d("HaydutlarChat","Tekrarlanan veya gecersiz mesaj kimligi; bildirim atlandi");
-      return;
+    if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256||mesajBildirimKimligiKayitliMi(mesajKimligi)){
+      android.util.Log.d("HaydutlarChat","Tekrarlanan veya gecersiz mesaj kimligi; bildirim atlandi");return;
     }
-    if(!mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi))return;
-    if(!mesajBildirimKimliginiKaydet(mesajKimligi))
-      android.util.Log.e("HaydutlarChat","Bildirim gosterildi ancak mesaj kimligi kalici kaydedilemedi; tekrar teslimde yinelenebilir");
+    if(!mesajBildirimKimliginiKaydet(mesajKimligi)){
+      android.util.Log.e("HaydutlarChat","Mesaj kimligi kalici olarak ayrilamadi; bildirim guvenli bicimde atlandi");return;
+    }
+    if(!mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi))
+      mesajBildirimKimligiKaydiniSil(mesajKimligi);
+  }
+
+  private synchronized void mesajBildirimKimligiKaydiniSil(String mesajKimligi){
+    try{
+      String key=hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));
+      SharedPreferences p=context.getSharedPreferences("haydutlar_message_notification_ids",Context.MODE_PRIVATE);
+      JSONArray old=new JSONArray(p.getString("ids","[]")),next=new JSONArray();
+      for(int i=0;i<old.length();i++){JSONObject item=old.optJSONObject(i);if(item!=null&&!key.equals(item.optString("id","")))next.put(item);}
+      p.edit().putString("ids",next.toString()).commit();
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim kimligi geri alinmadi",e);}
   }
 
   // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
