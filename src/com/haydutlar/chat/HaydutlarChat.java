@@ -652,6 +652,68 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Metin mesajini tur bilgisiyle hazirlar; uzantidan tur tahmini yapmaz.")
   public String MetinMesajiHazirla(String mesaj){return mesaj==null?"":mesaj;}
+  @SimpleFunction(description = "Gelen medya URI veya HTTPS adresini Alinan altindaki belirtilen medya klasorune kaydeder. Mesaj alma akisi bu blogu cagirmalidir.")
+  public void GelenMedyayiKaydet(final String kaynakUriVeyaUrl,final String dosyaAdi,final String medyaTuru){
+    if(kaynakUriVeyaUrl==null||kaynakUriVeyaUrl.trim().length()==0){GelenMedyaKaydedildi(false,"Kaynak URI veya HTTPS adresi gerekli.","");return;}
+    if(!("Resimler".equals(medyaTuru)||"Videolar".equals(medyaTuru)||"Sesler".equals(medyaTuru)||"Müzikler".equals(medyaTuru)||"Dosyalar".equals(medyaTuru))){GelenMedyaKaydedildi(false,"Gecersiz medya turu.","");return;}
+    new Thread(new Runnable(){public void run(){
+      InputStream in=null;HttpURLConnection conn=null;Uri hedefUri=null;File hedefFile=null;
+      try{
+        String kaynak=kaynakUriVeyaUrl.trim(),ad=dosyaAdi==null||dosyaAdi.trim().length()==0?"gelen_"+System.currentTimeMillis():dosyaAdi.trim();
+        ad=ad.replace('/','_').replace('\\','_');
+        String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad));
+        if(mime==null)mime="application/octet-stream";
+        if(kaynak.startsWith("https://")){
+          URL hedef=new URL(kaynak);int kod=-1;
+          for(int yon=0;yon<=5;yon++){
+            if(!"https".equalsIgnoreCase(hedef.getProtocol()))throw new IOException("HTTPS disina yonlendirme engellendi");
+            conn=(HttpURLConnection)hedef.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(30000);
+            kod=conn.getResponseCode();
+            if(kod>=300&&kod<400){String location=conn.getHeaderField("Location");conn.disconnect();conn=null;if(location==null)throw new IOException("Yonlendirme adresi eksik");hedef=new URL(hedef,location);continue;}
+            if(kod<200||kod>=300)throw new IOException("Indirme HTTP kodu: "+kod);
+            String cevapMime=conn.getContentType();if(cevapMime!=null&&cevapMime.length()>0)mime=cevapMime.split(";")[0].trim();
+            in=conn.getInputStream();break;
+          }
+          if(in==null)throw new IOException("HTTPS yonlendirme siniri asildi veya akis acilamadi");
+        }else{
+          Uri u=Uri.parse(kaynak);in=context.getContentResolver().openInputStream(u);
+          if(in==null)throw new IOException("Gelen medya kaynagi okunamadi");
+          String mt=context.getContentResolver().getType(u);if(mt!=null)mime=mt;
+        }
+        String path=gelenAkisiOrtakDepolamayaYaz(in,ad,mime,medyaTuru);
+        final String sonPath=path;
+        GelenMedyaKaydedildi(true,"Gelen medya Alinan klasorune kaydedildi.",sonPath);
+      }catch(final Exception e){GelenMedyaKaydedildi(false,"Gelen medya kaydedilemedi: "+e.getMessage(),"");}
+      finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(conn!=null)conn.disconnect();}
+    }}).start();
+  }
+  private String gelenAkisiOrtakDepolamayaYaz(InputStream in,String ad,String mime,String tur)throws Exception{
+    Uri uri=null;File file=null;OutputStream out=null;
+    try{
+      if(Build.VERSION.SDK_INT>=29){
+        ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);v.put(MediaStore.MediaColumns.MIME_TYPE,mime);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Alınan/"+tur+"/");v.put(MediaStore.MediaColumns.IS_PENDING,1);
+        uri=context.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
+        if(uri==null)throw new IOException("Alinan ortak klasorunde dosya olusturulamadi");
+        out=context.getContentResolver().openOutputStream(uri,"w");
+      }else{
+        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Alınan/"+tur);
+        if(!dir.exists()&&!dir.mkdirs())throw new IOException("Alinan klasoru olusturulamadi");
+        file=new File(dir,ad);int n=1;while(file.exists())file=new File(dir,(n++)+"_"+ad);
+        out=new FileOutputStream(file);
+      }
+      if(out==null)throw new IOException("Gelen medya hedefi yazmaya acilamadi");
+      kopyalaSinirli(in,out,100L*1024L*1024L);out.flush();
+      if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
+      out.close();out=null;
+      if(uri!=null){ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);context.getContentResolver().update(uri,done,null,null);}
+      if(file!=null)android.media.MediaScannerConnection.scanFile(context,new String[]{file.getAbsolutePath()},new String[]{mime},null);
+      return uri!=null?uri.toString():file.getAbsolutePath();
+    }catch(Exception e){if(uri!=null)try{context.getContentResolver().delete(uri,null,null);}catch(Exception ignored){}if(file!=null&&file.exists())file.delete();throw e;}
+    finally{if(out!=null)try{out.close();}catch(Exception ignored){}}
+  }
+  @SimpleEvent(description = "Gelen medya kaydetme isleminin sonucunu ve kayit konumunu bildirir.")
+  public void GelenMedyaKaydedildi(boolean basarili,String mesaj,String kayitKonumu){EventDispatcher.dispatchEvent(this,"GelenMedyaKaydedildi",basarili,mesaj,kayitKonumu);}
   @SimpleFunction(description = "Sistem dosya secicisini acar ve secilen dosyayi Gonderilen/Dosyalar klasorune kaydeder.")
   public void DosyaSec(){medyaSeciciAc("Dosyalar","*/*",false);}
   @SimpleFunction(description = "Sistem ses secicisini acar ve secilen dosyayi Gonderilen/Sesler klasorune kaydeder.")
