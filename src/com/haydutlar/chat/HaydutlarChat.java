@@ -1396,7 +1396,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
       c.init(mod,new SecretKeySpec(anahtar,"AES"),new GCMParameterSpec(128,iv));
       return c;
-    }finally{Arrays.fill(chars,'\\0');if(anahtar!=null)Arrays.fill(anahtar,(byte)0);}
+    }finally{Arrays.fill(chars,(char)0);if(anahtar!=null)Arrays.fill(anahtar,(byte)0);}
   }
 
   private static void zipGirisAdiniDogrula(String ad)throws IOException{
