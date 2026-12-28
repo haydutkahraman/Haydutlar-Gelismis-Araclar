@@ -68,8 +68,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=111: raise SystemExit(f"Kaynakta 111 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=19: raise SystemExit(f"Kaynakta 19 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=118: raise SystemExit(f"Kaynakta 118 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -94,7 +94,7 @@ jobs:
               if "AgIstatistikleriHazir" not in all_events: raise SystemExit("AgIstatistikleriHazir sonucu olayi eksik")
               if "AgIstatistikleriniOku" not in all_methods: raise SystemExit("AgIstatistikleriniOku tetikleyici blogu eksik")
               if "agOlcumBilgisi(context)" not in source: raise SystemExit("Ag olcum bilgisi sonuc olayinda korunmadi")
-              for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","MetinMesajiHazirla","DosyaSec","SesSec","MuzikSec","VideoSec","MedyaSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi"]:
+              for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","MetinMesajiHazirla","DosyaSec","SesSec","MuzikSec","VideoSec","MedyaSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","BildirimIzniIste","BildirimIzniSonucu"]:
                   if block not in source: raise SystemExit("Medya/depolama blogu eksik: "+block)
               if "MediaStore.MediaColumns.RELATIVE_PATH" not in source or '"Haydutlar Chat/"+yol+"/"' not in source:
                   raise SystemExit("MediaStore ortak kok dizin yolu dogru tanimlanmadi")
