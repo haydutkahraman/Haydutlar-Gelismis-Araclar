@@ -31,11 +31,11 @@ def fail(message: str) -> None:
 def parse_public_methods(javap_text: str):
     methods = {}
     for line in javap_text.splitlines():
-        match = re.match(r"\\s+public\\s+(.+?)\\s+(\\w+)\\((.*)\\);$", line)
+        match = re.match(r"\s+public\s+(.+?)\s+(\w+)\((.*)\);$", line)
         if not match:
             continue
         return_type, name, raw_args = match.groups()
-        return_type = re.sub(r"^(?:synchronized|final|native|strictfp)\\s+", "", return_type)
+        return_type = re.sub(r"^(?:synchronized|final|native|strictfp)\s+", "", return_type)
         args = [] if not raw_args.strip() else [part.strip() for part in raw_args.split(",")]
         methods.setdefault(name, []).append((return_type, args))
     return methods
@@ -52,11 +52,11 @@ if not SOURCE.is_file():
     fail("compiled Java source is missing")
 source = SOURCE.read_text(encoding="utf-8")
 source_functions = re.findall(
-    r"@SimpleFunction\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\].]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+    r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\].]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
     source,
 )
 source_events = re.findall(
-    r"@SimpleEvent\\b[\\s\\S]{0,1000}?public\\s+(?:[\\w<>\\[\\].]+\\s+)+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+    r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\].]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
     source,
 )
 if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != EXPECTED_FUNCTIONS:
@@ -117,7 +117,7 @@ with zipfile.ZipFile(aix_path) as aix:
     if not required_permissions.issubset(set(build_info.get("permissions", []))):
         fail("component_build_infos.json is missing one or more declared permissions")
 
-    activities = "\\n".join(build_info.get("activities", []))
+    activities = "\n".join(build_info.get("activities", []))
     for service in (
         "HaydutlarChat$AgTakipServisi",
         "HaydutlarChat$AgTakipZamanlanmisIs",
@@ -142,7 +142,7 @@ with zipfile.ZipFile(aix_path) as aix:
             if "com/haydutlar/chat/HaydutlarChat" + inner not in runtime_names:
                 fail("compiled AndroidRuntime.jar is missing service class " + inner)
     with zipfile.ZipFile(io.BytesIO(dex_bytes)) as dex_jar:
-        if "classes.dex" not in dex_jar.namelist() or not dex_jar.read("classes.dex").startswith(b"dex\\n"):
+        if "classes.dex" not in dex_jar.namelist() or not dex_jar.read("classes.dex").startswith(b"dex\n"):
             fail("classes.jar does not contain a valid DEX payload")
 
     # javap reads the class files packaged in AndroidRuntime.jar and verifies
@@ -215,7 +215,7 @@ with zipfile.ZipFile(aix_path) as aix:
                 fail("AAR data extraction rules do not exclude sensitive storage from " + section_name)
 
     icon = aix.read("assets/com.haydutlar.chat/images/extension.png")
-    if not icon.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if not icon.startswith(b"\x89PNG\r\n\x1a\n"):
         fail("Designer icon is not a valid PNG")
 
 print(
