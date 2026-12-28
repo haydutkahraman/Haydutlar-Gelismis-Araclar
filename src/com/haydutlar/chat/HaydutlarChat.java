@@ -656,8 +656,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void DosyaSec(){medyaSeciciAc("Dosyalar","*/*",false);}
   @SimpleFunction(description = "Sistem ses secicisini acar ve secilen dosyayi Gonderilen/Sesler klasorune kaydeder.")
   public void SesSec(){medyaSeciciAc("Sesler","audio/*",false);}
-  @SimpleFunction(description = "Sistem muzik secicisini acar ve secilen dosyayi Gonderilen/Muzikler klasorune kaydeder.")
-  public void MuzikSec(){medyaSeciciAc("Muzikler","audio/*",false);}
+  @SimpleFunction(description = "Sistem muzik secicisini acar ve secilen dosyayi Gonderilen/Müzikler klasorune kaydeder.")
+  public void MuzikSec(){medyaSeciciAc("Müzikler","audio/*",false);}
   @SimpleFunction(description = "Sistem video secicisini acar ve secilen dosyayi Gonderilen/Videolar klasorune kaydeder.")
   public void VideoSec(){medyaSeciciAc("Videolar","video/*",false);}
   private void medyaSeciciAc(String tur,String mime,boolean coklu){
@@ -707,16 +707,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description = "Secilen medyanin turunu, adini, kayit konumunu ve kaynak URI bilgisini bildirir")
   public void MedyaSecildi(String medyaTuru,String dosyaAdi,String kayitKonumu,String kaynakUri){EventDispatcher.dispatchEvent(this,"MedyaSecildi",medyaTuru,dosyaAdi,kayitKonumu,kaynakUri);}
   private void haydutlarOrtakKlasorleriHazirla(Context c)throws Exception{
-    String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Muzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Muzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
-    for(String yol:yollar){ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,".nomedia");v.put(MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
-      v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/"+yol+"/");
-      Uri u=c.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
-      if(u==null)throw new IOException("Ortak klasor olusturulamadi: "+yol);
+    String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Müzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Müzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Geçmişi"};
+    for(String yol:yollar){
+      String relative="Haydutlar Chat/"+yol+"/";boolean mevcut=false;Cursor cur=null;
+      try{cur=c.getContentResolver().query(MediaStore.Files.getContentUri("external"),
+        new String[]{MediaStore.MediaColumns._ID},
+        MediaStore.MediaColumns.RELATIVE_PATH+"=? AND "+MediaStore.MediaColumns.DISPLAY_NAME+"=?",
+        new String[]{relative,".nomedia"},null);
+        mevcut=cur!=null&&cur.moveToFirst();
+      }finally{if(cur!=null)cur.close();}
+      if(!mevcut){
+        ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,".nomedia");
+        v.put(MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH,relative);
+        Uri u=c.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
+        if(u==null)throw new IOException("Ortak klasor olusturulamadi: "+yol);
+      }
     }
   }
   private static void haydutlarEskiOrtakKlasorleriHazirla(Context c)throws IOException{
     File root=new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat");
-    String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Muzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Muzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Gecmisi"};
+    String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Müzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Müzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Geçmişi"};
     for(String yol:yollar){File d=new File(root,yol);if(!d.exists()&&!d.mkdirs())throw new IOException("Klasor olusturulamadi: "+d);if(!d.isDirectory())throw new IOException("Klasor yolu gecersiz: "+d);}
   }
 
