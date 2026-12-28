@@ -20,12 +20,8 @@ jobs:
           version: 2.1.1
       - name: Kaynak kod statik guvenlik kontrolleri
         run: python3 scripts/security_audit.py
-      - name: Uzanti simgesini paket tanimlayicisinda beklenen kaynak yoluna hazirla
-        run: |
-          mkdir -p src/com/haydutlar/chat/images
-          test -s images/extension.png
-          cp images/extension.png src/com/haydutlar/chat/images/extension.png
-          cmp images/extension.png src/com/haydutlar/chat/images/extension.png
+      - name: Designer simgesinin kaynak PNG oldugunu dogrula
+        run: test -s images/extension.png
       - name: AIX derle
         run: rush build
       - name: AAR manifest guvenlik niteliklerini AIX'e aktar ve dogrula
@@ -71,8 +67,8 @@ jobs:
               info = infos[0] if infos else {}
               assets = set(info.get("assets", []))
               print("AIX declared assets:", sorted(assets))
-              if "images/extension.png" not in assets:
-                  raise SystemExit("AIX component metadata does not declare images/extension.png")
+              if assets:
+                  raise SystemExit("Designer simgesi runtime component asset olarak tanimlanmamali: " + str(sorted(assets)))
               icon_entry = "assets/com.haydutlar.chat/images/extension.png"
               if icon_entry not in z.namelist():
                   raise SystemExit("Kodular Designer simgesi AIX içinde yok: " + icon_entry)
