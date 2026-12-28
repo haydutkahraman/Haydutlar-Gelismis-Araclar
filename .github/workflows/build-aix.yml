@@ -22,6 +22,8 @@ jobs:
         run: python3 scripts/security_audit.py
       - name: AIX derle
         run: rush build
+      - name: AAR manifest guvenlik niteliklerini AIX'e aktar ve dogrula
+        run: python3 scripts/patch_aix_manifest.py
       - name: AIX paket bütünlüğünü doğrula
         run: |
           python3 - <<'PY'
