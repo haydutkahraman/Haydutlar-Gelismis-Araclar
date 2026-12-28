@@ -2850,7 +2850,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez.")
   public void KonumuGetir() { konumuGetir(false); }
 
-  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden yalnızca ipapi.co servisine gönderilerek yaklaşık IP konumu sorgulanır. Eksik alanlar için ikinci sağlayıcıya istek yapılmaz; bu GPS konumu değildir.")
+  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden önce ipapi.co servisine gönderilir; hata veya eksik alan varsa ipwho.is yedek sağlayıcı olarak kullanılır ve alanlar birleştirilir. Bu GPS konumu değildir.")
   public void KonumVeIPKonumunuGetir(boolean ipKonumunuIste) { konumuGetir(ipKonumunuIste); }
 
   private void konumuGetir(final boolean ipKonumunuIste) {
@@ -2884,20 +2884,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       } catch(Exception e) { cihazHata=e.getMessage()==null?"Cihaz konumu alinamadi":e.getMessage(); android.util.Log.w("HaydutlarChat","Cihaz konumu alinamadi",e); }
       else cihazHata="Cihaz konum izni verilmedi";
 
-      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="";
+      String ip="", ipUlke="", ipKod="", ipSehir="", ipBolge="", ipPosta="", ipOrg="", ipSaat="", hata1="", hata2="";
       if(ipKonumunuIste) {
-      try {
-        JSONObject j=ipJsonOku("https://ipapi.co/json/");
-        ip=ipDeger(j,"ip"); ipUlke=ipDeger(j,"country_name"); ipKod=ipDeger(j,"country_code");
-        ipSehir=ipDeger(j,"city"); ipBolge=ipDeger(j,"region"); ipPosta=ipDeger(j,"postal");
-        ipOrg=ipDeger(j,"org"); ipSaat=ipDeger(j,"timezone");
-      } catch(Exception e){hata1=String.valueOf(e.getMessage());}
-      // Gizlilik: IP sorgusu yalnızca tek sağlayıcıya gider; eksik alanlar ikinci servise sızdırılmaz.
+        JSONObject birinci=null, ikinci=null;
+        try {
+          birinci=ipJsonOku("https://ipapi.co/json/");
+          if(birinci.optBoolean("error",false)) throw new IOException("ipapi.co hata yaniti: "+birinci.optString("reason","istek reddedildi"));
+        } catch(Exception e) { hata1=String.valueOf(e.getMessage()); }
+        if(birinci!=null) {
+          ip=ipDeger(birinci,"ip"); ipUlke=ipDeger(birinci,"country_name"); ipKod=ipDeger(birinci,"country_code");
+          ipSehir=ipDeger(birinci,"city"); ipBolge=ipDeger(birinci,"region"); ipPosta=ipDeger(birinci,"postal");
+          ipOrg=ipDeger(birinci,"org"); ipSaat=ipDeger(birinci,"timezone");
+        }
+        boolean eksik=ip.length()==0||ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||
+          ipBolge.length()==0||ipPosta.length()==0||ipOrg.length()==0||ipSaat.length()==0;
+        if(eksik) {
+          try {
+            ikinci=ipJsonOku("https://ipwho.is/");
+            if(!ikinci.optBoolean("success",true)) throw new IOException("ipwho.is hata yaniti: "+ikinci.optString("message","istek reddedildi"));
+            JSONObject baglanti=ikinci.optJSONObject("connection");
+            JSONObject saatDilimi=ikinci.optJSONObject("timezone");
+            if(ip.length()==0)ip=ipDeger(ikinci,"ip");
+            if(ipUlke.length()==0)ipUlke=ipDeger(ikinci,"country");
+            if(ipKod.length()==0)ipKod=ipDeger(ikinci,"country_code");
+            if(ipSehir.length()==0)ipSehir=ipDeger(ikinci,"city");
+            if(ipBolge.length()==0)ipBolge=ipDeger(ikinci,"region");
+            if(ipPosta.length()==0)ipPosta=ipDeger(ikinci,"postal");
+            if(ipOrg.length()==0)ipOrg=ipDeger(baglanti,"isp");
+            if(ipSaat.length()==0)ipSaat=ipDeger(saatDilimi,"id");
+          } catch(Exception e) { hata2=String.valueOf(e.getMessage()); }
+        }
       }
       boolean ipOk=ip.length()>0; String ipHata=ipKonumunuIste?"":"IP konumu kullanici tarafindan istenmedi.";
-      if(ipKonumunuIste&&!ipOk)ipHata="IP konum servisi ipapi.co üzerinden veri alinamadi. "+hata1;
-      else if(ipKonumunuIste&&(ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipOrg.length()==0||ipSaat.length()==0))
-        ipHata="IP bulundu; bazi konum alanlari servis tarafindan saglanmadi veya gizlendi.";
+      if(ipKonumunuIste&&!ipOk)ipHata="IP konum servislerinden veri alinamadi. ipapi.co: "+hata1+" | ipwho.is: "+hata2;
+      else if(ipKonumunuIste&&(ipUlke.length()==0||ipKod.length()==0||ipSehir.length()==0||ipBolge.length()==0||ipPosta.length()==0||ipOrg.length()==0||ipSaat.length()==0))
+        ipHata="IP bulundu; servislerin saglayamadigi bazi alanlar bos kaldi.";
       final boolean fCihazOk=cihazOk,fIpOk=ipOk; final double fLat=lat,fLon=lon;
       final String fAdres=adres,fCihazSehir=cihazSehir,fCihazUlke=cihazUlke,fCihazPosta=cihazPosta;
       final String fIp=ip,fIpUlke=ipUlke,fIpKod=ipKod,fIpSehir=ipSehir,fIpBolge=ipBolge,fIpPosta=ipPosta,
@@ -2920,18 +2941,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private JSONObject ipJsonOku(String adres) throws Exception {
-    HttpURLConnection c=null;
+    javax.net.ssl.HttpsURLConnection c=null;
     try {
       URL hedef=new URL(adres);
       String host=hedef.getHost();
       if(!"https".equalsIgnoreCase(hedef.getProtocol())||
-          !("ipapi.co".equalsIgnoreCase(host)))
+          (hedef.getPort()!=-1&&hedef.getPort()!=443)||hedef.getUserInfo()!=null||
+          !("ipapi.co".equalsIgnoreCase(host)||"ipwho.is".equalsIgnoreCase(host)))
         throw new SecurityException("IP konum istegi yalnizca izin verilen HTTPS servislerine gidebilir");
-      InetAddress sabit=gelenMedyaHedefiAdresi(hedef);
-      c=guvenliHttpsBaglantisi(hedef,sabit);
+      // Hedefler sabit ve izin listelidir. Standart TLS/hostname dogrulamasi kullanilir;
+      // genel medya indirme akisindaki DNS-sabitli ozel soket katmani burada kullanilmaz.
+      java.net.URLConnection raw=hedef.openConnection(java.net.Proxy.NO_PROXY);
+      if(!(raw instanceof javax.net.ssl.HttpsURLConnection))throw new IOException("IP konum HTTPS baglantisi kurulamadi");
+      c=(javax.net.ssl.HttpsURLConnection)raw;
       c.setInstanceFollowRedirects(false);
       c.setRequestMethod("GET");
-      c.setConnectTimeout(12000);c.setReadTimeout(12000);
+      c.setConnectTimeout(15000);c.setReadTimeout(15000);
       c.setRequestProperty("Accept","application/json");
       c.setRequestProperty("User-Agent","HaydutlarChat-Android");
       int kod=c.getResponseCode();
