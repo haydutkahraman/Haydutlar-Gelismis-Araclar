@@ -238,7 +238,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       ayGiden, ayGelen, ayGiden + ayGelen, ayWifiGiden, ayWifiGelen, ayMobilGiden, ayMobilGelen,
       agOlcumBilgisi(context));
   }
-  @SimpleEvent(description = "Bu uygulamanın UID ağ trafiğini verir; cihazdaki diğer uygulamalar dahil değildir. Wi-Fi/mobil alt toplamlar yalnızca art arda İki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır.")
+  @SimpleEvent(description = "Bu uygulamanın UID ağ trafiğini verir; cihazdaki diğer uygulamalar dahil değildir. Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır.")
   public void AgIstatistikleriHazir(String baglantiTuru,
       long toplamDonemGonderilenBayt, long toplamDonemAlinanBayt, long toplamDonemTrafikBayt,
       long wifiGonderilenBayt, long wifiAlinanBayt, long mobilGonderilenBayt, long mobilAlinanBayt,
