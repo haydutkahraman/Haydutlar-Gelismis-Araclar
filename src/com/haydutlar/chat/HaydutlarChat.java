@@ -677,15 +677,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(raw.length==4){
         int x=raw[0]&255,y=raw[1]&255;
         if(x==0||x==10||x==127||(x==100&&y>=64&&y<=127)||(x==169&&y==254)||
-            (x==172&&y>=16&&y<=31)||(x==192&&y==168)||(x==198&&(y==18||y==19))||x>=224)
-          throw new IOException("Genel olmayan IPv4 hedefi engellendi");
+            (x==172&&y>=16&&y<=31)||(x==192&&(y==0||y==88||y==168))||
+            (x==198&&(y==18||y==19||y==51))||(x==203&&y==0)||x>=224)
+          throw new IOException("Genel olmayan veya ayrilmis IPv4 hedefi engellendi");
       }else if(raw.length==16){
         int x=raw[0]&255,y=raw[1]&255;
         boolean ula=(x&0xfe)==0xfc;
         boolean siteLocal=x==0xfe&&(y&0xc0)==0xc0;
         boolean mapped=true;for(int i=0;i<10;i++)if(raw[i]!=0)mapped=false;
         mapped=mapped&&(raw[10]&255)==255&&(raw[11]&255)==255;
-        if(ula||siteLocal||mapped)throw new IOException("Genel olmayan IPv6 hedefi engellendi");
+        boolean globalUnicast=(x&0xe0)==0x20;
+        boolean nat64=raw[0]==0&&raw[1]==0x64&&raw[2]==0xff&&raw[3]==0x9b;
+        boolean sixToFour=x==0x20&&y==0x02;
+        boolean teredo=x==0x20&&y==0x01&&raw[2]==0&&raw[3]==0;
+        boolean documentation=x==0x20&&y==0x01&&(raw[2]&255)==0x0d&&(raw[3]&255)==0xb8;
+        if(ula||siteLocal||mapped||!globalUnicast||nat64||sixToFour||teredo||documentation)
+          throw new IOException("Genel olmayan, ceviri veya ayrilmis IPv6 hedefi engellendi");
       }
     }
     return addresses[0];
