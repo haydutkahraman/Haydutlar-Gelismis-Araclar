@@ -1720,7 +1720,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
   private synchronized int mesajBildirimNumarasi(String parmakIzi){
     try{
-      byte[] hash=MessageDigest.getInstance("SHA-256").digest(parmakIzi.getBytes("UTF-8"));
+      byte[] hash=MessageDigest.getInstance("SHA-256").digest((parmakIzi+":"+(System.currentTimeMillis()/120000L)).getBytes("UTF-8"));
       int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
       return 100000+(raw%1900000000);
     }catch(Exception e){return 100000+(Math.abs(parmakIzi.hashCode())%1900000000);}
@@ -3524,7 +3524,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
                 if(!valid)throw new IOException("Mevcut HCA parcasi bozuk veya anahtarla uyumsuz: "+hash);
               }else{
                 String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
-                File temp=File.createTempFile("hca_"," .tmp".trim(),root);
+                File temp=File.createTempFile("hca_",".tmp",root);
                 FileOutputStream out=new FileOutputStream(temp);
                 try{out.write(enc.getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
                 if(!temp.renameTo(cf)){temp.delete();throw new IOException("HCA parcasi atomik olarak kaydedilemedi");}
