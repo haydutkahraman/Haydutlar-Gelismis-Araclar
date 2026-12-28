@@ -11,7 +11,7 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
   <application android:allowBackup="false" android:fullBackupContent="false"
-      android:usesCleartextTraffic="false" android:dataExtractionRules="@xml/data_extraction_rules">
+      android:usesCleartextTraffic="false" android:dataExtractionRules="@xml/com_haydutlar_chat_data_extraction_rules">
     <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi"
         android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
