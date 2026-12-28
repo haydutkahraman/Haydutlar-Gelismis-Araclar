@@ -735,6 +735,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void GelenMedyayiKaydet(final String kaynakUriVeyaUrl,final String dosyaAdi,final String medyaTuru){
     if(kaynakUriVeyaUrl==null||kaynakUriVeyaUrl.trim().length()==0){GelenMedyaKaydedildi(false,"Kaynak URI veya HTTPS adresi gerekli.","");return;}
     if(!("Resimler".equals(medyaTuru)||"Videolar".equals(medyaTuru)||"Sesler".equals(medyaTuru)||"Müzikler".equals(medyaTuru)||"Dosyalar".equals(medyaTuru))){GelenMedyaKaydedildi(false,"Gecersiz medya turu.","");return;}
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String izin,boolean verildi){
+          if(verildi)GelenMedyayiKaydet(kaynakUriVeyaUrl,dosyaAdi,medyaTuru);
+          else GelenMedyaKaydedildi(false,"Ortak depolama izni verilmedi.","");
+        }
+      });
+      return;
+    }
     new Thread(new Runnable(){public void run(){
       InputStream in=null;HttpURLConnection conn=null;Uri hedefUri=null;File hedefFile=null;
       try{
