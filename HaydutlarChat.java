@@ -1723,6 +1723,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         throw new IOException("Yeni ortak dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
     }
   }
+  private boolean hcbOrtakHedefSil(Uri target)throws Exception{
+    if(target==null)throw new IOException("HCB ortak hedef URI eksik");
+    int deleted=context.getContentResolver().delete(target,null,null);
+    if(deleted>0)return true;
+    Cursor verify=null;
+    try{
+      verify=context.getContentResolver().query(target,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID},null,null,null);
+      if(verify==null)throw new IOException("SAF saglayicisi silme sonucunu dogrulayamadi");
+      return !verify.moveToFirst();
+    }catch(FileNotFoundException e){return true;}
+    finally{if(verify!=null)verify.close();}
+  }
   private static byte[] hcbKurtarmaKaydiniOku(File file,int limit)throws IOException{
     if(file==null||!file.isFile()||limit<1||file.length()>limit)throw new IOException("HCB kurtarma kaydi boyut sinirini asti");
     ByteArrayOutputStream out=new ByteArrayOutputStream();InputStream in=new FileInputStream(file);
@@ -1805,7 +1817,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(uriText.length()==0)throw new IOException("SAF hedef URI kaydi yok");
             Uri target=Uri.parse(uriText);
             if(hadTarget)haydutlarIcerikDosyaYaz(context,target,snap,MAKS_YEDEK_GIRIS_BAYT);
-            else if(context.getContentResolver().delete(target,null,null)<=0)throw new IOException("Yeni ortak hedef silinemedi");
+            else if(!hcbOrtakHedefSil(target))throw new IOException("Yeni ortak hedef silinemedi");
           }
           restored++;
         }catch(Exception e){keep.put(j);android.util.Log.e("HaydutlarChat","HCB kurtarma yeniden denemesi basarisiz: "+j.optString("archivePath"),e);}
