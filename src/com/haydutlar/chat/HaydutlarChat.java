@@ -687,9 +687,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean mapped=true;for(int i=0;i<10;i++)if(raw[i]!=0)mapped=false;
         mapped=mapped&&(raw[10]&255)==255&&(raw[11]&255)==255;
         boolean globalUnicast=(x&0xe0)==0x20;
-        boolean nat64=raw[0]==0&&raw[1]==0x64&&raw[2]==0xff&&raw[3]==0x9b;
+        boolean nat64=(raw[0]&255)==0&&(raw[1]&255)==0x64&&(raw[2]&255)==0xff&&(raw[3]&255)==0x9b;
         boolean sixToFour=x==0x20&&y==0x02;
-        boolean teredo=x==0x20&&y==0x01&&raw[2]==0&&raw[3]==0;
+        boolean teredo=x==0x20&&y==0x01&&(raw[2]&255)==0&&(raw[3]&255)==0;
         boolean documentation=x==0x20&&y==0x01&&(raw[2]&255)==0x0d&&(raw[3]&255)==0xb8;
         if(ula||siteLocal||mapped||!globalUnicast||nat64||sixToFour||teredo||documentation)
           throw new IOException("Genel olmayan, ceviri veya ayrilmis IPv6 hedefi engellendi");
