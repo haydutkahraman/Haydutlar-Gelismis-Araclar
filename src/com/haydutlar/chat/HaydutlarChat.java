@@ -4061,6 +4061,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{writer.write(icerik);}finally{writer.close();}
         if(kaynak.length()>64L*1024L*1024L)throw new IOException("HCA yedek verisi 64 MB sinirini asiyor");
         JSONArray refs=new JSONArray();int count=0;long total=0;
+        MessageDigest icerikOzeti=MessageDigest.getInstance("SHA-256");
         InputStream in=new BufferedInputStream(new FileInputStream(kaynak));
         byte[] buffer=new byte[chunk];
         try{
@@ -4091,6 +4092,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
                 try{if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))throw new IOException("HCA parcasi yeniden olusturulamadi: "+hash);}
                 finally{Arrays.fill(recovered,(byte)0);}
               }
+              icerikOzeti.update(part);
               refs.put(hash);count++;total+=len;
             }finally{Arrays.fill(part,(byte)0);}
           }
@@ -4098,6 +4100,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);
         m.put("timestamp",System.currentTimeMillis());m.put("chunkSize",chunk);
         m.put("totalBytes",total);m.put("chunkCount",count);m.put("chunks",refs);
+        m.put("contentHash",hexDizisi(icerikOzeti.digest()));
         File temp=File.createTempFile("hca_manifest_",".tmp",backups);
         File mf=new File(backups,"artimli_"+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().replace("-","")+".hca");
         try{
@@ -4177,18 +4180,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(refs.length()!=packed.length()||refs.length()!=manifest.optInt("chunkCount",-1)||
             chunkSize<16384||chunkSize>262144)return "";
         // Ilk gecis: butun paket parcalarini dogrula; hicbir yerel parcayi yazma.
-        long toplamPaketBayt=0;
+        long toplamPaketBayt=0;MessageDigest paketOzeti=MessageDigest.getInstance("SHA-256");
         for(int i=0;i<packed.length();i++){
           JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
           if(!hash.matches("[A-F0-9]{64}")||!hash.equals(refs.getString(i)))return "";
           byte[] part=android.util.Base64.decode(item.getString("data"),2);
           try{
             if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
-            toplamPaketBayt+=part.length;
+            toplamPaketBayt+=part.length;paketOzeti.update(part);
             if(toplamPaketBayt>64L*1024L*1024L)return "";
           }finally{Arrays.fill(part,(byte)0);}
         }
         if(toplamPaketBayt!=manifest.optLong("totalBytes",-1))return "";
+        String beklenenIcerikOzeti=manifest.optString("contentHash","");
+        if(beklenenIcerikOzeti.length()>0&&!beklenenIcerikOzeti.equals(hexDizisi(paketOzeti.digest())))return "";
         // Ikinci gecis: ancak tum parcalar dogrulandiktan sonra yerel sifreli parcala.
         File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())return "";
         for(int i=0;i<packed.length();i++){
@@ -4211,12 +4216,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
       JSONArray refs=m.getJSONArray("chunks");if(refs.length()>4096)return "";File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      MessageDigest geriKurOzeti=MessageDigest.getInstance("SHA-256");
       for(int i=0;i<refs.length();i++){String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
         String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
         byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,enc),2);
         if(!sha256Hex(part).equals(hash))return "";
-        if(all.size()+part.length>64L*1024L*1024L)return "";all.write(part);Arrays.fill(part,(byte)0);}
-      if(all.size()!=m.optLong("totalBytes",-1))return "";return all.toString("UTF-8");
+        if(all.size()+part.length>64L*1024L*1024L)return "";
+        geriKurOzeti.update(part);all.write(part);Arrays.fill(part,(byte)0);}
+      if(all.size()!=m.optLong("totalBytes",-1))return "";
+      String beklenenOzeti=m.optString("contentHash","");
+      if(beklenenOzeti.length()>0&&!beklenenOzeti.equals(hexDizisi(geriKurOzeti.digest())))return "";
+      return all.toString("UTF-8");
     }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Artımlı yedeği doğrulayarak özgün veriyi tür-korumalı metin belgesi olarak verir.")
@@ -4232,18 +4242,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray refs=manifest.getJSONArray("chunks"),packed=new JSONArray();File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
       int chunkSize=manifest.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return false;
-      long total=0;
+      long total=0;MessageDigest paketOzeti=MessageDigest.getInstance("SHA-256");
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return false;
         String encrypted=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
         byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,encrypted),2);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return false;
+          paketOzeti.update(part);
           total+=part.length;if(total>48L*1024L*1024L)return false;
           JSONObject item=new JSONObject();item.put("hash",hash);item.put("data",android.util.Base64.encodeToString(part,2));packed.put(item);
         }finally{Arrays.fill(part,(byte)0);}
       }
       if(total!=manifest.optLong("totalBytes",-1))return false;
+      String beklenenOzeti=manifest.optString("contentHash","");
+      if(beklenenOzeti.length()>0&&!beklenenOzeti.equals(hexDizisi(paketOzeti.digest())))return false;
       JSONObject portable=new JSONObject();portable.put("format","HAYDUTLAR-HCA-PORTABLE-1");portable.put("version",1);
       portable.put("manifest",manifest.toString());portable.put("chunks",packed);
       temp=new File(context.getCacheDir(),"portable_"+System.currentTimeMillis()+".hca");
