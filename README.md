@@ -24,19 +24,19 @@ Yeni HCB dosyaları `HCHAT02` biçiminde oluşturulur:
 
 Eski `HCHAT01` dosyaları geriye dönük uyumluluk için açılmaya devam eder; bu eski biçimin PBKDF2-HMAC-SHA1 türetmesi yalnızca eski yedekleri çözmek için tutulur. Yeni dosyalar eski SHA-1 biçiminde üretilmez. Eski HCB dosyasını yeni biçime geçirmek için uygulamada eski dosyayı açıp yeniden yedeklemek gerekir.
 
-HCB geri yükleme, dosyaları hedefe yazmadan önce geçici alana çıkarır ve mevcut hedeflerin geri alma kopyalarını hazırlar. Geri alma başarısız olursa kurtarma kayıtları ve kopyaları uygulamanın özel alanında korunur. SAF sağlayıcısı erişilemez durumdaysa uzantı sağlayıcı yerine yazamaz; sağlayıcı tekrar erişilebilir olduğunda kurtarma yeniden denenmelidir.
+HCB geri yükleme, dosyaları hedefe yazmadan önce geçici alana çıkarır ve mevcut hedeflerin geri alma kopyalarını hazırlar. Geri alma başarısız olursa kurtarma kayıtları ve kopyaları uygulamanın özel alanında korunur. SAF sağlayıcısı erişilemez durumdaysa uzantı sağlayıcı yerine yazamaz; sağlayıcı tekrar erişilebilir olduğunda kurtarma yeniden denenmelidir. Kurtarma hedefi, seçilmiş SAF ağacının belge kimliğiyle yol öneki üzerinden doğrulanır; hedef URI yanlışlıkla ağaç URI sanılarak reddedilmez. Geri alma sırasında silme yanıtı belirsizse hedefin gerçekten kaybolduğu sorgulanarak doğrulanır.
 
 ### Android 5.0–5.1 anahtar saklama
 
-Android 5.0–5.1 (API 21–22) cihazlarda bazı cihaz-özel AES anahtarları uygulamanın özel dosya alanında saklanır. Bu, işlevsel uyumluluk sağlar ancak donanım destekli Android Keystore koruması değildir. Android 6.0+ cihazlarda desteklenen anahtar işlemleri Android Keystore kullanır. Root erişimi veya uygulama verilerinin ele geçirilmesi hâlinde Android 5 yazılım anahtarı daha düşük güvence sunar.
+Android 5.0–5.1 (API 21–22) üzerinde AES anahtarı artık düz metin olarak uygulama dosyasında tutulmaz. AES anahtarı, AndroidKeyStore içinde saklanan RSA-2048 özel anahtarıyla sarılır; uygulama dosyasında yalnızca RSA ile şifrelenmiş anahtar zarfı bulunur. Önceki sürümden kalan düz AES anahtarı varsa, ilk erişimde RSA ile sarılmış biçime taşınır ve yeni zarf güvenli biçimde yazıldıktan sonra eski dosya silinir. AndroidKeyStore özel anahtarının donanım destekli olması cihazın donanımına/uygulamasına bağlıdır; donanım destekli olduğu varsayılmaz. Bu yaklaşım önceki düz dosya anahtarına göre korumayı artırır ancak Android 6+ AES Keystore ile aynı güvenceyi her cihazda garanti etmez.
 
 ### Mesaj bildirimlerinde tekrar engelleme
 
-`MesajBildiriminiKimlikleGoster` bloğuna sunucu/veri tabanı tarafından üretilmiş sabit ve benzersiz mesaj kimliği verilmelidir. Kimlik bildirim gösterilmeden önce kalıcı olarak kaydedilir; böylece aynı kimliğin tekrar tesliminde ikinci bildirim engellenir. Bu tasarım at-most-once davranışıdır: süreç kimlik kaydından sonra fakat bildirim gösterilmeden önce kapanırsa bildirim kaçabilir. Android bildirim yöneticisi ile yerel kayıt arasında gerçek bir dağıtık atomik işlem bulunmadığından hem sıfır kayıp hem sıfır tekrar garantisi verilemez. Kimliksiz eski bildirim blokları tekrar engelleme garantisi sağlamaz.
+`MesajBildiriminiKimlikleGoster` bloğuna sunucu/veri tabanı tarafından üretilmiş sabit ve benzersiz mesaj kimliği verilmelidir. Bu kimlikten deterministik Android bildirim numarası türetilir. Bildirim önce gösterilir, ardından kimlik kalıcı kaydedilir. Süreç bildirim ile kayıt arasında kapanırsa aynı mesaj tekrar geldiğinde aynı Android bildirimi güncellenir; `setOnlyAlertOnce` aynı bildirimin yeniden uyarı vermesini önler. Böylece tekrar çağrıda ayrı bildirim yığını oluşturulması önlenir. Android bildirimi ve yerel kayıt hâlâ tek bir atomik işlem değildir; cihaz yeniden başlatma, bildirim merkezi temizliği veya kimlik kaydı bozulması gibi uç durumlar ayrıca cihaz testinde doğrulanmalıdır. Kimliksiz eski bildirim blokları idempotent tekrar koruması sağlamaz.
 
 ### IP konumu ve gizlilik
 
-`KonumVeIPKonumunuGetir` içindeki IP konumu sorgusu yalnızca bu özellik çağrıldığında yapılır. Genel IP adresi ve istek bilgileri HTTPS üzerinden `ipapi.co` ve gerektiğinde `ipwho.is` servislerine gönderilebilir. Bu GPS/cihaz konumu değildir. VPN, proxy, servis politikaları veya eksik coğrafi veri sonucu etkileyebilir.
+`KonumVeIPKonumunuGetir` içindeki IP konumu sorgusu yalnızca kullanıcı `ipKonumunuIste=true` verdiğinde çalışır. Genel IP adresi ve istek bilgileri HTTPS üzerinden yalnızca `ipapi.co` servisine gönderilir. Eksik alanları tamamlamak için ikinci bir IP konum servisine istek yapılmaz. Bu GPS/cihaz konumu değildir; VPN, proxy, servis politikaları veya eksik coğrafi veri sonucu etkileyebilir.
 
 ### Taşınabilir HCA yedekleri
 
