@@ -730,7 +730,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       form.startActivityForResult(i,kod);
     }catch(Exception e){IslemSonucu("MedyaSec",false,"Secici acilamadi: "+e.getMessage());}
   }
-  private void secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String tur)throws Exception{
+  private String secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String tur)throws Exception{
     String mime=context.getContentResolver().getType(kaynak);if(mime==null||mime.length()==0)mime="application/octet-stream";
     String ad="medya_"+System.currentTimeMillis();Cursor c=null;
     try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
@@ -762,8 +762,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       final String path=hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath(),uri=kaynak.toString(),sonAd=ad;
       form.runOnUiThread(new Runnable(){public void run(){
         MedyaSecildi(tur,sonAd,path,uri);
-        if("Resimler".equals(tur)){ResimSecildi(path,uri);ResimlerSecildi(path,uri,1);}
+        if("Resimler".equals(tur))ResimSecildi(path,uri);
       }});
+      return path;
     }catch(Exception e){if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;}
     finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
   }
@@ -936,7 +937,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       final ArrayList<Uri> secimler=new ArrayList<Uri>();
       if(veri.getClipData()!=null){android.content.ClipData clip=veri.getClipData();if(clip.getItemCount()>20){IslemSonucu("MedyaSec",false,"Tek seferde en fazla 20 oge secilebilir.");return;}for(int i=0;i<clip.getItemCount();i++)secimler.add(clip.getItemAt(i).getUri());}
       else if(veri.getData()!=null)secimler.add(veri.getData());
-      new Thread(new Runnable(){public void run(){try{for(Uri u:secimler)secilenMedyayiOrtakDepolamayaKopyala(u,secimTuru);}catch(final Exception e){form.runOnUiThread(new Runnable(){public void run(){IslemSonucu("MedyaSec",false,"Medya kaydedilemedi: "+e.getMessage());}});}}}).start();return;
+      new Thread(new Runnable(){public void run(){try{
+        ArrayList<String> kayitYollari=new ArrayList<String>(),kaynakUriler=new ArrayList<String>();
+        for(Uri u:secimler){kayitYollari.add(secilenMedyayiOrtakDepolamayaKopyala(u,secimTuru));kaynakUriler.add(u.toString());}
+        if("Resimler".equals(secimTuru)&&!kayitYollari.isEmpty()){
+          final String yollar=android.text.TextUtils.join("\n",kayitYollari),uriler=android.text.TextUtils.join("\n",kaynakUriler);final int adet=kayitYollari.size();
+          form.runOnUiThread(new Runnable(){public void run(){ResimlerSecildi(yollar,uriler,adet);}});
+        }
+      }catch(final Exception e){form.runOnUiThread(new Runnable(){public void run(){IslemSonucu("MedyaSec",false,"Medya kaydedilemedi: "+e.getMessage());}});}}}).start();return;
     }
     if (istek != resimKodu) return;
     resimSecimiDevamEdiyor = false;
