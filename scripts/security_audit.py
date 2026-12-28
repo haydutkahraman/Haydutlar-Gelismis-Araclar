@@ -16,7 +16,7 @@ WORKFLOW_PATH = ROOT / ".github/workflows/aix.yml"
 BUILD_WORKFLOW_PATH = ROOT / ".github/workflows/build-aix.yml"
 MANIFEST_PATH = ROOT / "src/AndroidManifest.xml"
 ICON_PATH = ROOT / "images/extension.png"
-DATA_RULES_PATH = ROOT / "res/xml/data_extraction_rules.xml"
+DATA_RULES_PATH = ROOT / "res/xml/com_haydutlar_chat_data_extraction_rules.xml"
 
 errors = []
 
