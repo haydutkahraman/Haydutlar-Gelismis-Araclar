@@ -1498,8 +1498,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         URL hedef = new URL(adres);
         int code = -1;
         for (int yonlendirme = 0; yonlendirme <= 5; yonlendirme++) {
-          if (!"https".equalsIgnoreCase(hedef.getProtocol()) || hedef.getHost().length() == 0)
-            throw new IOException("HTTPS disina yonlendirme guvenlik nedeniyle engellendi");
+          if (!gelenMedyaHedefiGuvenli(hedef))
+            throw new IOException("Güvenli olmayan HTTPS hedefi veya özel ağ adresi engellendi");
           c = (HttpURLConnection)hedef.openConnection();
           c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(false);
           c.setRequestProperty("User-Agent", "HaydutlarChat-Android");
@@ -1719,7 +1719,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return not.length()>0?not:(ad.length()>0?"📎 "+ad:"📎 Dosya gönderdi");
     if("ses".equals(t)||"sesler".equals(t)||"audio".equals(t)||"voice".equals(t)){
       boolean adres=metin.startsWith("https://")||metin.startsWith("http://")||metin.startsWith("content://")||metin.startsWith("file://")||metin.startsWith("/");
-      return not.length()>0?not:(!adres&&metin.length()>0?metin:"🎤 Ses mesajı gönderdi");
+      boolean aciklamaAdres=not.startsWith("https://")||not.startsWith("http://")||not.startsWith("content://")||not.startsWith("file://")||not.startsWith("/")||not.startsWith("data:");
+      return not.length()>0&&!aciklamaAdres?not:"🎤 Ses mesajı gönderdi";
     }
     if("müzik".equals(t)||"müzikler".equals(t)||"muzik".equals(t)||"music".equals(t))
       return not.length()>0?not:(ad.length()>0?"🎵 "+ad:"🎵 Müzik gönderdi");
@@ -1729,7 +1730,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private void mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
-    String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):kisi.trim();
+    String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):bildirimMetniniTemizle(kisi,120);
     String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
     if(t.equals("text")||t.equals("message"))t="metin";
     else if(t.equals("resimler")||t.equals("image")||t.equals("photo"))t="resim";
