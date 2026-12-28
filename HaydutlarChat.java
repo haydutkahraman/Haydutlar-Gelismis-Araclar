@@ -1723,6 +1723,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         throw new IOException("Yeni ortak dosya geri alma sirasinda silinemedi: "+item.arsivYolu);
     }
   }
+  private static byte[] hcbKurtarmaKaydiniOku(File file,int limit)throws IOException{
+    if(file==null||!file.isFile()||limit<1||file.length()>limit)throw new IOException("HCB kurtarma kaydi boyut sinirini asti");
+    ByteArrayOutputStream out=new ByteArrayOutputStream();InputStream in=new FileInputStream(file);
+    try{byte[] b=new byte[4096];int n;long total=0;
+      while((n=in.read(b))!=-1){total+=n;if(total>limit)throw new IOException("HCB kurtarma kaydi boyut sinirini asti");out.write(b,0,n);}
+      return out.toByteArray();
+    }finally{in.close();}
+  }
   private void hcbKurtarmaKaydiniSakla(HcbGeriYuklemeDosyasi item,Exception hata){
     try{
       if(item.snapshot==null||!item.snapshot.isFile())throw new IOException("HCB kurtarma snapshot dosyasi yok");
@@ -1759,7 +1767,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File dir=new File(context.getFilesDir(),"hcb_recovery");File[] sidecars=dir.listFiles();
       if(sidecars!=null)for(File side:sidecars){
         if(!side.isFile()||!side.getName().endsWith(".json"))continue;
-        try{byte[] data=dosyayiOkuSinirli(side,64*1024);JSONObject item=new JSONObject(new String(data,"UTF-8"));
+        try{byte[] data=hcbKurtarmaKaydiniOku(side,64*1024);JSONObject item=new JSONObject(new String(data,"UTF-8"));
           String id=item.optString("id","");if(id.length()>0&&ids.add(id))merged.put(item);
         }catch(Exception e){android.util.Log.e("HaydutlarChat","HCB yan kurtarma kaydi okunamadi: "+side.getName(),e);}
       }
