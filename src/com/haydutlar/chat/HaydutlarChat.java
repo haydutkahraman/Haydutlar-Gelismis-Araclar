@@ -2693,8 +2693,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     JSONArray refs=new JSONArray();
     for(int off=0;off<all.length;off+=chunk){byte[] part=Arrays.copyOfRange(all,off,Math.min(all.length,off+chunk));
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,hash+".chunk");
-      if(!f.isFile()){String enc=autoCrypto(c,android.util.Base64.encodeToString(part,2),true);
-        dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));}
+      if(!f.isFile()){
+        String enc=autoCrypto(c,android.util.Base64.encodeToString(part,2),true);
+        dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));
+      }else{
+        String enc=dosyaOkuSinirli(f,1024L*1024L);
+        byte[] recovered=android.util.Base64.decode(autoCrypto(c,enc,false),2);
+        try{
+          if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))
+            throw new IOException("Mevcut otomatik yedek parçası bozuk veya anahtarla uyumsuz: "+hash);
+        }finally{Arrays.fill(recovered,(byte)0);}
+      }
       refs.put(hash);Arrays.fill(part,(byte)0);
     }
     JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);m.put("timestamp",System.currentTimeMillis());
@@ -2931,7 +2940,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(s==null || !s.matches("[A-Za-z0-9._-]{1,48}")) throw new IllegalArgumentException("Gecersiz kimlik");
     return s;
   }
-  @SimpleFunction(description="Belirtilen Keystore AES anahtarını rotasyonla yeni sürüme taşır; eski anahtarı otomatik silmez.")
+  @SimpleFunction(description="Belirtilen kök ad için yeni bir Keystore AES anahtarı sürümü oluşturur. Eski anahtarı silmez ve mevcut şifreli verileri yeniden şifrelemez.")
   public String AnahtariRoteEt(String anahtarKokAdi) {
     try {
       String root=guvenliEtiket(anahtarKokAdi);
@@ -3106,7 +3115,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String TekKullanimlikAnahtarOlustur(){
     try {String alias="haydut_one_"+UUID.randomUUID().toString().replace("-",""); aesAnahtariOlustur(alias); return alias;}catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Tek kullanımlık anahtarla şifreler ve işlem sonunda anahtarı siler.")
+  @SimpleFunction(description="Tek kullanımlık anahtarla şifreler ve işlem sonunda anahtarı siler. Bu işlemden sonra şifreli veri çözülemez; geri alma bloğu bulunmaz.")
   public String TekKullanimlikSifreleVeSil(String anahtarAdi,String veri){
     try {
       if(anahtarAdi==null||!anahtarAdi.matches("haydut_one_[a-fA-F0-9]{32}"))return "";
