@@ -85,6 +85,10 @@ with zipfile.ZipFile(aix_path) as aix:
     except Exception as exc:
         fail("invalid component metadata: " + str(exc))
 
+    declared_assets = build_info.get("assets", [])
+    if declared_assets:
+        fail("Designer icon must not be declared as a runtime component asset: " + repr(declared_assets))
+
     methods = component.get("methods", [])
     events = component.get("events", [])
     method_names = [item.get("name") for item in methods]
