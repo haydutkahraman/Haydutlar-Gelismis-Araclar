@@ -107,6 +107,20 @@ require("otomatikTarihselSnapshotKaydet" in source and "HAYDUTLAR-AUTO-SNAPSHOT-
 require("HAYDUTLAR-TXT-BACKUP-2" in source and "KEY_ID=" in source and
         "HAYDUTLAR-TXT-BACKUP-1" in source and "otomatikYedekAnahtariGetir(c,keyId,false)" in source,
         "TXT v2 password/HKEY dual recovery or legacy TXT v1 read compatibility is missing.")
+require("path=otomatikArtimliYedekOlustur(c,plain,65536,etkinBilesen,true)" in source and
+        "path=txtYedekOlustur(c,plain,password,true)" in source,
+        "Scheduled backup does not select incremental mode after the first full backup.")
+require("Tam yedekleme sifreleme parca kontrol noktasinda durduruldu" in source and
+        "Tam yedekleme sifreleme parcasindan sonra durduruldu" in source and
+        "USER_STOPPED:" in source and "stopRequested" in source,
+        "Scheduled full backup is missing chunk-level safe-stop checkpoints.")
+require("name.equals(meta.optString(\"taskID\",\"\")+\".txt\")" in source and
+        'endsWith(".meta.json")' in source,
+        "Historical snapshot selector does not match its persisted task metadata.")
+require('final String fBackupType=fPath.endsWith(".hca")?"artimli":"tam";' in source and
+        'pending.put("yedeklemeTuru",fBackupType)' in source,
+        "Backup completion event does not report the actual full/incremental backup type.")
+
 require("otomatikVeriGuncellemesiniArkaPlanaAl" in source and
         "Haydutlar-Otomatik-Veri-Guncelle" in source,
         "Automatic backup data updates are not dispatched to a background worker.")
