@@ -4530,6 +4530,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeDurumunuGetir()b=>{
  const old=`      out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));`;
  const neu=`      out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));
+      out.put("kurtarmaPaketindekiAnahtarSayisi",p.getInt("lastHkeyKeyCount",0));
+      out.put("sonKurtarmaPaketiIceriAktarmaZamani",p.getLong("lastHkeyImportAt",0L));
       out.put("geriDonusNoktasiDurumu",p.getLong("lastRollbackAt",0L)>0?"Hazir":"Hazir degil");
       out.put("geriDonusNoktasiZamani",p.getLong("lastRollbackAt",0L));
       out.put("geriDonusNoktasiYolu",p.getString("lastRollbackPath",""));
