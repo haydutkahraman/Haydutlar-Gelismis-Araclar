@@ -154,6 +154,8 @@ require("new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(n
         "Pending O2 and missed-task results must be delivered automatically after app startup.")
 require('haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler")' not in source,
         "Do not create a misleading app-specific automatic-backup fallback directory.")
+require('otomatikOrtakYedekDizini(context)' in source and 'File outputDir=otomatikOrtakYedekDizini(context);' in source,
+        "Compressed backup and decompression outputs must also use the fixed shared folder.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
