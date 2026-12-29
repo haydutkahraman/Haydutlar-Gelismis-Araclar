@@ -41,10 +41,14 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 122 and len(set(method_names)) == 122,
-        "Public API must contain exactly 122 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(method_names) == 121 and len(set(method_names)) == 121,
+        "Public API must contain exactly 121 unique SimpleFunction methods; found " + str(len(method_names)))
 require(len(event_names) == 20 and len(set(event_names)) == 20,
         "Public API must contain exactly 20 unique SimpleEvent events; found " + str(len(event_names)))
+require("public void KonumuGetir() { konumuGetir(true); }" in source,
+        "KonumuGetir must start both device and IP location lookups.")
+require("public void KonumVeIPKonumunuGetir(" not in source,
+        "Obsolete second location-start block must be removed.")
 
 # Reject high-risk APIs and TLS bypasses in both Java sources.
 for forbidden, label in [
@@ -266,5 +270,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 122 unique methods and 20 unique events.")
+print("PUBLIC API VERIFIED: 121 unique methods and 20 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
