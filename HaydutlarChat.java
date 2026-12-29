@@ -6883,8 +6883,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
       if(!hcaBinary){
         raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
-        txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1");
-        if(txt)detectedFormat="HAYDUTLAR-TXT-BACKUP-1";
+        txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1")||raw.startsWith("HAYDUTLAR-TXT-BACKUP-2");
+        if(txt)detectedFormat=raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")?"HAYDUTLAR-TXT-BACKUP-2":"HAYDUTLAR-TXT-BACKUP-1";
         else try{JSONObject header=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));detectedFormat=header.optString("format","Bilinmiyor");}catch(Exception ignored){}
       }else detectedFormat=hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC)?"HCA3-LOCK":
         (hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)?"HCA2-LOCK":"HCA2-PLAIN");
@@ -6924,7 +6924,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       out.put("gecerli",true);out.put("basarili",true);out.put("onizlemeID",previewId);
       out.put("yedeklemeID",previewId);out.put("format",detectedFormat);
-      out.put("formatSurumu",detectedFormat.startsWith("HAYDUTLAR-TXT")?1:(detectedFormat.startsWith("HCA3")?3:2));
+      out.put("formatSurumu",detectedFormat.equals("HAYDUTLAR-TXT-BACKUP-2")?2:(detectedFormat.startsWith("HAYDUTLAR-TXT")?1:(detectedFormat.startsWith("HCA3")?3:2)));
       out.put("olusturulmaZamani",createdAt);
       out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
       out.put("toplamKayitSayisi",total);out.put("kategoriOzeti",categories);
@@ -6937,7 +6937,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       try{rollbackReady=txtYedekOnbellekGetir(context).length()>0;txtYedekParolasiniGetir(context);}
       catch(Exception ignored){}
       SharedPreferences statusPrefs=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt);
+      out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt&&validatedTxtPassword.length()>0);
       out.put("geriDonusNoktasiHazir",statusPrefs.getLong("lastRollbackAt",0L)>0);
       out.put("geriDonusNoktasiOlusturulabilir",rollbackReady);
       out.put("uygulamaVerisineDokunuldu",false);
