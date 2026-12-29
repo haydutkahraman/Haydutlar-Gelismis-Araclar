@@ -144,9 +144,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
       }
       if (Build.VERSION.SDK_INT >= 33 &&
-          context.checkCallingOrSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+          context.checkCallingOrSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+          !context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("notificationPermissionDeclined",false)) {
         form.askPermission(android.Manifest.permission.POST_NOTIFICATIONS, new PermissionResultHandler(){
           public void HandlePermissionResponse(String permission,boolean granted){
+            context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+              .putBoolean("notificationPermissionDeclined",!granted).commit();
             // Bildirim izni istege baglidir; verilmezse yedekleme yine calisir.
             OtomatikYedeklemeSisteminiBaslat();
           }
