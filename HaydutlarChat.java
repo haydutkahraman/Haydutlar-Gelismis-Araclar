@@ -4575,7 +4575,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long started=p.getLong("operationStartedAt",0L);
       long progressAt=p.getLong("lastProgressAt",started);
       boolean rebooted=started>0L&&started<bootTime-60000L;
-      boolean stale=progressAt>0L&&now-progressAt>30L*60L*1000L;
+      boolean paused=p.getBoolean("jobTemporarilyPaused",false)||p.getBoolean("androidJobPaused",false);
+      boolean stale=!paused&&progressAt>0L&&now-progressAt>30L*60L*1000L;
       if(!rebooted&&!stale)return null;
       String operationId=p.getString("lastOperationId",UUID.randomUUID().toString());
       String fileName=p.getString("currentFile","");
@@ -5181,6 +5182,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         long plannedAt=p.getLong("nextScheduledAt",now);
         long delayMs=Math.max(0L,now-plannedAt);
         long bootTime=now-android.os.SystemClock.elapsedRealtime();
+        synchronized(HaydutlarChat.hcaIslemKilidi){
+          if(p.getBoolean("backupRunning",false)){
+            JSONObject interrupted=otomatikKesilenIslemiKurtar(c,now,bootTime);
+            if(interrupted==null){jobFinished(params,true);return;}
+          }
+        }
         if(plannedAt>0L&&plannedAt<bootTime-60000L){
           try{
             JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
@@ -5200,17 +5207,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           jobFinished(params,false);return;
         }
         synchronized(HaydutlarChat.hcaIslemKilidi){
-          if(p.getBoolean("backupRunning",false)){
-            JSONObject interrupted=otomatikKesilenIslemiKurtar(c,now,bootTime);
-            if(interrupted==null){jobFinished(params,true);return;}
-          }
-          if(!p.edit().putBoolean("backupRunning",true).commit()){jobFinished(params,true);return;}
+          if(p.getBoolean("backupRunning",false)){jobFinished(params,true);return;}
+          if(!p.edit().putBoolean("backupRunning",true).putInt("progress",0)
+              .putString("currentFile","OtomatikYedekleme.txt").putLong("lastProgressAt",now)
+              .putLong("lastPlannedBackupAt",plannedAt).putLong("lastActualBackupStartAt",now)
+              .putString("lastScheduleDelayReason",delayMs>0L?"Android gorevi planlanan zamandan sonra calistirdi":"Gecikme yok")
+              .putString("lastOperationId",operationId).putString("lastOperationStatus","Basladi")
+              .putLong("operationStartedAt",now).commit()){jobFinished(params,true);return;}
         }
-        p.edit().putInt("progress",0).putString("currentFile","OtomatikYedekleme.txt")
-          .putLong("lastProgressAt",now).putLong("lastPlannedBackupAt",plannedAt)
-          .putLong("lastActualBackupStartAt",now)
-          .putString("lastScheduleDelayReason",delayMs>0L?"Android gorevi planlanan zamandan sonra calistirdi":"Gecikme yok")
-          .putString("lastOperationId",operationId).putString("lastOperationStatus","Basladi").putLong("operationStartedAt",now).commit();
         if(p.getBoolean("enabled",false))otomatikYedekBildirimGoster(c,74111,"Otomatik yedekleme başladı","Otomatik yedekleme işlemi başlatıldı.");
         try{
           if(!p.getBoolean("enabled",false)){cancelled=true;msg="Kullanici durdurma istegi nedeniyle yedekleme baslamadan durduruldu";}
