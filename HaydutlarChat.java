@@ -68,6 +68,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String bekleyenYedek = "";
   private String bekleyenParola = "";
   private int indirmeKodu;
+  private int otomatikYedekAyarIstekKodu=0;
+  private int otomatikYedekAyarAsamasi=0;
   private final java.util.concurrent.atomic.AtomicBoolean indirmeDevamEdiyor = new java.util.concurrent.atomic.AtomicBoolean(false);
   private boolean resimSecimiDevamEdiyor = false;
   private boolean resimIzniIsteniyor = false;
@@ -105,6 +107,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return target;
   }
 
+  private void otomatikYedeklemeAyarEkraniniAc(Intent intent,int asama){
+    try{
+      otomatikYedekAyarAsamasi=asama;
+      otomatikYedekAyarIstekKodu=form.registerForActivityResult(this);
+      form.startActivityForResult(intent,otomatikYedekAyarIstekKodu);
+    }catch(Exception e){
+      otomatikYedekAyarIstekKodu=0;otomatikYedekAyarAsamasi=0;
+      IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Android izin ayarlari acilamadi: "+e.getMessage());
+    }
+  }
+
   // Android 11+ tum dosyalara erisim ve Android 12+ kesin alarm erisimi ayri
   // sistem ekranlaridir; izinler her baslatmada yeniden dogrulanir.
   private boolean otomatikYedeklemeOzelIzinleriniKontrolEtVeAyarAc() {
@@ -112,9 +125,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
         Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             Uri.parse("package:" + context.getPackageName()));
-        form.startActivity(i);
         IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
-            "Otomatik yedekler icin Tum Dosyalara Erisim iznini sistem ayarlarindan verin; sonra baslatma blogunu yeniden calistirin.");
+            "Otomatik yedekler icin Tum Dosyalara Erisim ayari aciliyor.");
+        otomatikYedeklemeAyarEkraniniAc(i,1);
         return false;
       }
       if (Build.VERSION.SDK_INT == 29) {
@@ -137,9 +150,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if (am == null || !am.canScheduleExactAlarms()) {
           Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
               Uri.parse("package:" + context.getPackageName()));
-          form.startActivity(i);
           IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
-              "Kesin alarm erisimini sistem ayarlarindan verin; sonra baslatma blogunu yeniden calistirin.");
+              "Kesin alarm erisim ayari aciliyor.");
+          otomatikYedeklemeAyarEkraniniAc(i,2);
           return false;
         }
       }
@@ -1211,6 +1224,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
+    if(otomatikYedekAyarIstekKodu!=0&&istek==otomatikYedekAyarIstekKodu){
+      int asama=otomatikYedekAyarAsamasi;
+      otomatikYedekAyarIstekKodu=0;otomatikYedekAyarAsamasi=0;
+      if(asama==1&&Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){
+        IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Tum Dosyalara Erisim izni verilmedi; otomatik yedekleme baslatilmadi.");return;
+      }
+      if(asama==2&&Build.VERSION.SDK_INT>=31){
+        AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
+        if(am==null||!am.canScheduleExactAlarms()){
+          IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Kesin alarm erisimi verilmedi; otomatik yedekleme baslatilmadi.");return;
+        }
+      }
+      OtomatikYedeklemeSisteminiBaslat();return;
+    }
     if (indirmeKodu != 0 && istek == indirmeKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
         indirmeDevamEdiyor.set(false);
