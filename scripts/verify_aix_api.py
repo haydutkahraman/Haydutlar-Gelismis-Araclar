@@ -242,6 +242,33 @@ with zipfile.ZipFile(aix_path) as aix:
             if not {"root", "file", "database", "sharedpref", "external"}.issubset(excluded):
                 fail("AAR data extraction rules do not exclude sensitive storage from " + section_name)
 
+    history_method = next((item for item in methods if item.get("name") == "OtomatikYedeklemeGecmisiGetir"), None)
+    if history_method is None or len(history_method.get("params", [])) != 2:
+        fail("backup history Designer block must expose page and page-size parameters")
+    if any(param.get("type") != "number" for param in history_method.get("params", [])):
+        fail("backup history page parameters must be numeric")
+
+    zstd_classes_found = False
+    zstd_arm64_found = False
+    for aar_name in (name for name in aix.namelist() if name.endswith(".aar")):
+        try:
+            with zipfile.ZipFile(io.BytesIO(aix.read(aar_name))) as library_aar:
+                if "classes.jar" in library_aar.namelist():
+                    with zipfile.ZipFile(io.BytesIO(library_aar.read("classes.jar"))) as library_classes:
+                        class_names = set(library_classes.namelist())
+                        if ("com/github/luben/zstd/ZstdInputStream.class" in class_names and
+                                "com/github/luben/zstd/ZstdOutputStream.class" in class_names):
+                            zstd_classes_found = True
+                if any(name.startswith("jni/arm64-v8a/") and name.endswith(".so") and "zstd" in name.lower()
+                       for name in library_aar.namelist()):
+                    zstd_arm64_found = True
+        except zipfile.BadZipFile:
+            continue
+    if not zstd_classes_found:
+        fail("AIX does not package Zstandard Java streaming classes")
+    if not zstd_arm64_found:
+        fail("AIX does not package the Android arm64 Zstandard native library")
+
     icon = aix.read("assets/com.haydutlar.chat/images/extension.png")
     if not icon.startswith(b"\x89PNG\r\n\x1a\n"):
         fail("Designer icon is not a valid PNG")
