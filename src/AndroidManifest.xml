@@ -26,5 +26,17 @@
     <receiver android:name="com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi" android:exported="false">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
     </receiver>
+    <receiver android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekAlarmAlicisi" android:exported="false">
+      <intent-filter><action android:name="com.haydutlar.chat.AUTO_BACKUP_ALARM" /></intent-filter>
+    </receiver>
+    <receiver android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekBaslatmaAlicisi" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>
