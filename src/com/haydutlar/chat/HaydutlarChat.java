@@ -3452,10 +3452,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64;
   }
   private static String txtYedekAadV2(long created,String keyId,String saltB64,String wrapIvB64,String wrappedKeyB64,String ivB64){
-    return "HAYDUTLAR-TXT-BACKUP-2\\nVERSION=2\\nCREATED="+created+
-      "\\nKDF=PBKDF2-HMAC-SHA256\\nITERATIONS="+TXT_YEDEK_ITERASYON+
-      "\\nCIPHER=AES-256-GCM\\nCOMPRESSION=GZIP\\nKEY_ID="+keyId+
-      "\\nSALT="+saltB64+"\\nWRAP_IV="+wrapIvB64+"\\nWRAPPED_KEY="+wrappedKeyB64+"\\nIV="+ivB64;
+    return "HAYDUTLAR-TXT-BACKUP-2\nVERSION=2\nCREATED="+created+
+      "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
+      "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nKEY_ID="+keyId+
+      "\nSALT="+saltB64+"\nWRAP_IV="+wrapIvB64+"\nWRAPPED_KEY="+wrappedKeyB64+"\nIV="+ivB64;
   }
     private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
     return txtYedekOlustur(c,veri,parola,false);
@@ -3521,7 +3521,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
       target=new File(outputDirectory,"haydutlar_yedek_"+stamp+".txt");
       temp=new File(outputDirectory,target.getName()+".tmp");
-      String body=aad+"\\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\\n";
+      String body=aad+"\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
       byte[] bodyBytes=body.getBytes("UTF-8");
       try{
         FileOutputStream out=new FileOutputStream(temp,false);
