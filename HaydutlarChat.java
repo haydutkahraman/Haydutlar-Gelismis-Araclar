@@ -7265,7 +7265,12 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
             if(keyId.equals(previousManifest.optString("keyId","")))
               for(int z=0;z<oldRefs.length();z++)previousHashes.add(oldRefs.getString(z));
             chainIndex=previousManifest.optInt("zincirIndeksi",0)+1;
-            previousSnapshot=OtomatikYedeklemeArtimliYedegiGeriKurDahili(previousPath);
+            if(callback!=null)previousSnapshot=callback.OtomatikYedeklemeArtimliYedegiGeriKurDahili(previousPath);
+            else{
+              previousId="";previousPath="";chainIndex=1;
+              previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
+              previousHashes.clear();
+            }
           }else{
             previousId="";previousPath="";chainIndex=1;
             previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
@@ -7395,7 +7400,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
 
   // Yalnizca tum yerel manifestler okunup dogrulanabildiginde referanssiz HCA parcalarini siler.
   // Sifreli/bozuk/bilinmeyen manifest gorulurse guvenlik icin hicbir parcayi silmez.
-  private boolean hcaYetimParcalariTemizle(File backups,File root){
+  private static boolean hcaYetimParcalariTemizle(File backups,File root){
     try{
       java.util.HashSet<String> kullanilan=new java.util.HashSet<String>();
       File[] manifests=backups.listFiles();
