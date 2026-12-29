@@ -3307,6 +3307,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   // Otomatik yedeklerin tamamı kullanıcının kararlaştırdığı ortak klasörde tutulur.
   // Android 11+ üzerinde bu doğrudan dosya yolu için kullanıcı tarafından özel izin verilmelidir.
+  private static void otomatikEskiDiziniKopyala(File source,File target)throws IOException{
+    if(source==null||!source.exists())return;
+    if(source.isDirectory()){
+      if(!target.exists()&&!target.mkdirs())throw new IOException("Eski yedek klasörü taşınırken hedef oluşturulamadı.");
+      File[] children=source.listFiles();if(children==null)throw new IOException("Eski yedek klasörü okunamadı.");
+      for(File child:children)otomatikEskiDiziniKopyala(child,new File(target,child.getName()));
+      return;
+    }
+    if(!source.isFile())return;
+    if(target.exists()){
+      if(target.length()==source.length())return;
+      throw new IOException("Eski yedek dosyasıyla aynı adlı hedef dosya çakışıyor: "+target.getName());
+    }
+    File parent=target.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())
+      throw new IOException("Eski yedek dosyası için hedef klasör oluşturulamadı.");
+    File temp=new File(parent,target.getName()+".migration.tmp");
+    InputStream in=new FileInputStream(source);FileOutputStream out=new FileOutputStream(temp,false);
+    byte[] buffer=new byte[32768];long total=0L;int n;
+    try{while((n=in.read(buffer))!=-1){out.write(buffer,0,n);total+=n;}out.flush();out.getFD().sync();}
+    finally{Arrays.fill(buffer,(byte)0);try{in.close();}finally{out.close();}}
+    if(total!=source.length()||!temp.renameTo(target)){temp.delete();throw new IOException("Eski yedek dosyası güvenli biçimde kopyalanamadı: "+source.getName());}
+  }
   private static File otomatikYedeklemeKlasoru(Context c)throws IOException{
     if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())
       throw new IOException("MANAGE_EXTERNAL_STORAGE izni gerekli; Android Tüm dosyalara erişim ayarını etkinleştirin.");
@@ -3318,6 +3340,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler").getCanonicalFile();
     if(!canonical.equals(expected)||!canonical.isDirectory()||!canonical.canRead()||!canonical.canWrite())
       throw new IOException("Sabit otomatik yedekleme klasörüne erişilemiyor.");
+    otomatikEskiDiziniKopyala(new File(c.getFilesDir(),"haydutlar_auto_backups"),canonical);
+    otomatikEskiDiziniKopyala(new File(c.getFilesDir(),"haydutlar_auto_chunks"),new File(canonical,".chunks"));
+    otomatikEskiDiziniKopyala(new File(c.getFilesDir(),"haydutlar_auto_snapshots"),new File(canonical,".snapshots"));
     return canonical;
   }
   private static File otomatikYedeklemeAltKlasoru(Context c,String name)throws IOException{
