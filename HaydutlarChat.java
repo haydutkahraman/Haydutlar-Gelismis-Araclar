@@ -1301,7 +1301,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               OrtakMedyaKopyasi k=kopyalar.get(n);String kaynakUri=kaynakUriler.get(n);
               yollar.add(k.konum);uriler.add(kaynakUri);
               MedyaSecildi(secimTuru,k.ad,k.konum,kaynakUri);
+              if("Resimler".equals(secimTuru))ResimSecildi(k.konum,kaynakUri);
             }
+            if("Resimler".equals(secimTuru)&&!yollar.isEmpty())
+              ResimlerSecildi(android.text.TextUtils.join("\n",yollar),android.text.TextUtils.join("\n",uriler),yollar.size());
           }});
         }catch(final Exception e){
           for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
@@ -1460,6 +1463,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String tarihSaatYazisi=new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss",yerel).format(new Date(tarih));
     return new ResimBilgiKaydi(dosyaYolu,kaynakUri.toString(),dosyaAdi,mime,boyut,
       agBaytMetniniBicimlendir(boyut),tarihYazisi,tarihSaatYazisi,tarih,tarihKaynagi);
+  }
+
+  // MedyaSecici icin eski dahili olay dagiticilari; Designer bloklari olarak yayinlanmaz.
+  private void ResimSecildi(String dosyaYolu,String uri){
+    EventDispatcher.dispatchEvent(this,"ResimSecildi",dosyaYolu,uri);
+  }
+  private void ResimlerSecildi(String dosyaYollari,String uriListesi,int adet){
+    EventDispatcher.dispatchEvent(this,"ResimlerSecildi",dosyaYollari,uriListesi,adet);
   }
 
   @SimpleEvent(description = "Resim seçimi tamamlandığında tek veya çoklu seçilen tüm resimlerin bilgilerini aynı olayda listeler halinde verir. Her listedeki aynı sıra numarası aynı resme aittir; tek resimde listeler bir, çoklu seçimde seçilen resim sayısı kadar öğe içerir. Boyut Bayt cinsindendir; tarih ve tarih-saat cihazın yerel biçiminde verilir.")
