@@ -4606,7 +4606,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     long stuckWait=0L,lastProgress=0L;
     try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      java.util.Map<String,?> snap=new java.util.HashMap<String,?>(p.getAll());
+      java.util.Map<String,?> snap=p.getAll();
       enabled=otoDurumBoolean(snap,"enabled",false);
       running=otoDurumBoolean(snap,"backupRunning",false);
       lastOperationStatus=otoDurumMetni(snap,"lastOperationStatus","Bilinmiyor");
