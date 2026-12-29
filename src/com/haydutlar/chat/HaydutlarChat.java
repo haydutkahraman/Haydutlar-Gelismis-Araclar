@@ -3835,8 +3835,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Object before=null,after=null;boolean hasBefore=false,hasAfter=false;
       for(int j=0;j<aliases[i].length;j++){if(!hasBefore&&oldRoot.has(aliases[i][j])){before=oldRoot.get(aliases[i][j]);hasBefore=true;}
         if(!hasAfter&&newRoot.has(aliases[i][j])){after=newRoot.get(aliases[i][j]);hasAfter=true;}}
-      if(!hasAfter)continue;
-      JSONObject oldMap=hasBefore?otomatikKayitDegerHaritasi(before):new JSONObject(),newMap=otomatikKayitDegerHaritasi(after);
+      // Kategori yeni snapshot'ta yoksa boş kategori kabul edilir; eski kayıtların
+      // tamamı silme/tombstone olarak WAL'a yazılmalıdır.
+      JSONObject oldMap=hasBefore?otomatikKayitDegerHaritasi(before):new JSONObject();
+      JSONObject newMap=hasAfter?otomatikKayitDegerHaritasi(after):new JSONObject();
       Iterator<String> oldKeys=oldMap.keys();
       while(oldKeys.hasNext()){String id=oldKeys.next();String canonical=otomatikJsonKanonik(oldMap.get(id));
         String oldHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes("UTF-8")));
@@ -4011,13 +4013,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
         if(!hc&&current.has(aliases[i][j])){c=current.get(aliases[i][j]);hc=true;}}
       JSONObject item=new JSONObject();item.put("kategori",labels[i]);
-      if(!hb||!hc){item.put("durum","Karsilastirilamadi");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);}
-      else{
-        comparableCount++;JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
+      // Bir kategorinin iki snapshot'tan birinde bulunmaması geçerli boş kategori
+      // anlamına gelir; karşılaştırma yapılamadı diye sayıları bilinmez göstermeyiz.
+      {
+        comparableCount++;
+        JSONObject bm=hb?otomatikKayitHaritasi(b):new JSONObject();
+        JSONObject cm=hc?otomatikKayitHaritasi(c):new JSONObject();
         long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
         while(it.hasNext()){String key=it.next();if(!cm.has(key))del++;else if(bm.optString(key).equals(cm.optString(key)))same++;else change++;}
         it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))add++;
-        item.put("durum","Karsilastirildi");item.put("eklenen",add);item.put("degisen",change);
+        item.put("durum",(!hb||!hc)?"BosKategoriyleKarsilastirildi":"Karsilastirildi");
+        item.put("eklenen",add);item.put("degisen",change);
         item.put("silinen",del);item.put("degismeyen",same);
         addTotal+=add;changeTotal+=change;deleteTotal+=del;sameTotal+=same;
       }
@@ -6489,14 +6495,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject check=new JSONObject();check.put("islemID",UUID.randomUUID().toString());
       check.put("kontrolZamani",System.currentTimeMillis());check.put("degisiklikVar",changed);
       check.put("kategoriDegisiklikleri",changes);
-      try{if(p.contains("lastInputHash"))check.put("kayitBazliFarklar",otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v));
-        else check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
-      catch(Exception diffError){check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
       check.put("durum",changed?"DegisiklikBulundu":"DegisiklikYok");
       if(!changed){
+        check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",true)
+          .put("eklenenKayitSayisi",0).put("degisenKayitSayisi",0).put("silinenKayitSayisi",0)
+          .put("degismeyenKayitSayisi",0));
         check.put("basarili",true);
         return p.edit().putString("lastChangeCheck",check.toString()).commit();
       }
+      try{if(p.contains("lastInputHash"))check.put("kayitBazliFarklar",otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v));
+        else check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
+      catch(Exception diffError){check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
       boolean updated=OtomatikYedeklemeVerisiniGuncelleSonuc(v);
       check.put("durum",updated?"GuncellemeTamamlandi":"GuncellemeBasarisiz");
       check.put("basarili",updated);
