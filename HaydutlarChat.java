@@ -3685,7 +3685,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
     }finally{Arrays.fill(key,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
-  private static byte[] otomatikChunkAc(Context c,String stored)throws Exception{
+  private static byte[] otomatikChunkAc(Context c,String stored,HaydutlarChat callback)throws Exception{
     if(stored!=null&&stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2")){
       String[] lines=stored.split("\\n");String id=txtAlan(lines,"KEY_ID=");
       byte[] iv=android.util.Base64.decode(txtAlan(lines,"IV="),2);
@@ -3697,7 +3697,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         cp.updateAAD(("HAYDUTLAR-AUTO-CHUNK-2|"+id).getBytes("UTF-8"));return cp.doFinal(encrypted);
       }finally{Arrays.fill(iv,(byte)0);Arrays.fill(encrypted,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);}
     }
-    return android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,stored),android.util.Base64.DEFAULT);
+    if(callback==null)throw new SecurityException("Eski HCA parçasını açmak için etkin uzantı örneği gerekli.");
+    return android.util.Base64.decode(callback.aesCoz(AUTO_BACKUP_ALIAS,stored),android.util.Base64.DEFAULT);
   }
 
 
@@ -5507,7 +5508,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     return out.toString();
   }
-    private String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
+    private static String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
     @SimpleFunction(description="20 numaralı TXT parola doğrulama bloğunun aynı dosya için oluşturduğu, süresi dolmamış doğrulama bağlamını kullanarak içeriği verir. Doğrudan parola kabul edip doğrulama adımını atlamaz.")
   public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
     try{
@@ -6718,7 +6719,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         storedBytes=new byte[storedLength];in.readFully(storedBytes);
         String stored=new String(storedBytes,"UTF-8");
         if(!stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Şifreli parça anahtar kimliği manifest ile uyuşmuyor");
-        compressed=otomatikChunkAc(context,stored);
+        compressed=otomatikChunkAc(context,stored,this);
         long rawSize=meta.optLong("originalSize",-1L);if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
         if(compressed.length!=meta.optLong("compressedSize",-1L))throw new IOException("Sıkıştırılmış parça boyutu manifest ile uyuşmuyor");
         part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
@@ -7277,8 +7278,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
       
   // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
-  @SimpleFunction(description="Altı veri kategorisinde yalnızca eklenen, değişen ve silinen kayıtların fark paketini oluşturur; şifreli parçalara yazar ve ana/önceki artımlı yedek zincirine bağlar.")
-    @SimpleFunction(description="Altı veri kategorisindeki farkları şifreli parçalara yazar ve önceki yedek zincirine bağlar; her parçada güvenli durdurma kontrolü yapar.")
+  @SimpleFunction(description="Altı veri kategorisindeki farkları şifreli parçalara yazar ve önceki yedek zincirine bağlar; her parçada güvenli durdurma kontrolü yapar.")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
     return otomatikArtimliYedekOlustur(context,veri,parcaBoyutu,this,false);
   }
@@ -7359,7 +7359,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
                 byte[] recovered=null;
                 try{
                   String existing=dosyaOkuSinirli(cf,1024L*1024L);
-                  recovered=otomatikChunkAc(context,existing);
+                  recovered=otomatikChunkAc(context,existing,callback);
                   valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
                 }catch(Exception bozuk){valid=false;}
                 finally{if(recovered!=null)Arrays.fill(recovered,(byte)0);}
@@ -7369,7 +7369,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
                 byte[] encoded=enc.getBytes("UTF-8");
                 try{dosyayiAtomikYaz(cf,encoded);}finally{Arrays.fill(encoded,(byte)0);}
                 String check=dosyaOkuSinirli(cf,1024L*1024L);
-                byte[] recovered=otomatikChunkAc(context,check);
+                byte[] recovered=otomatikChunkAc(context,check,callback);
                 try{if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))throw new IOException("HCA parcasi yeniden olusturulamadi: "+hash);}
                 finally{Arrays.fill(recovered,(byte)0);}
               }
