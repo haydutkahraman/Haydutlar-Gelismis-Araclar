@@ -5599,6 +5599,31 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }catch(Exception e){android.util.Log.e("HaydutlarChat","Exact alarm tetikleyicisi yedek gorevini baslatamadi",e);}
     }
   }
+  // Android yeniden başlatıldığında ve uygulama güncellendiğinde otomatik yedek alarmı/job'u yeniden kurulur.
+  public static class OtomatikYedekBaslatmaAlicisi extends BroadcastReceiver{
+    @Override public void onReceive(final Context c,Intent intent){
+      if(intent==null)return;
+      String action=intent.getAction();
+      if(!Intent.ACTION_BOOT_COMPLETED.equals(action)&&!Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))return;
+      final SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(!p.getBoolean("enabled",false))return;
+      final PendingResult pending=goAsync();
+      new Thread(new Runnable(){public void run(){
+        try{
+          if(p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(c,p.getInt("interval",1440))){
+            p.edit().putString("lastErrorCode","BOOT_RESCHEDULE_FAILED")
+              .putString("lastError","Telefon açılışında otomatik yedekleme zamanlaması yeniden kurulamadı.")
+              .putString("lastKnownStatus","ZamanlamaBasarisiz").commit();
+          }
+        }catch(Exception e){
+          p.edit().putString("lastErrorCode","BOOT_RESCHEDULE_FAILED")
+            .putString("lastError","Telefon açılışında otomatik yedekleme zamanlaması yeniden kurulamadı.")
+            .putString("lastKnownStatus","ZamanlamaBasarisiz").commit();
+          android.util.Log.e("HaydutlarChat","Boot sonrası otomatik yedek zamanlaması kurulamadı",e);
+        }finally{pending.finish();}
+      }},"Haydutlar-OtoYedek-Boot").start();
+    }
+  }
   public static class OtomatikYedekServisi extends JobService{
     @Override public boolean onStartJob(final JobParameters params){
       new Thread(new Runnable(){public void run(){
