@@ -4826,18 +4826,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     }
   }
+  private void otomatikKesintiOlayiniGonder(){
+    SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(!p.getBoolean("interruptedPendingEvent",false))return;
+    long start=p.getLong("interruptedStartedAt",0L),finish=p.getLong("interruptedFinishedAt",System.currentTimeMillis());
+    String operationId=p.getString("interruptedOperationId",UUID.randomUUID().toString());
+    OtomatikYedeklemeSonucu(false,operationId,"","YaridaKesildi","tam",
+      p.getString("interruptedFileName",""),"","",0L,0,0,start,finish,Math.max(0L,finish-start),
+      "Dogrulanamadi","","INTERRUPTED_RECOVERED",
+      "Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
+    p.edit().putBoolean("interruptedPendingEvent",false).commit();
+  }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
   public void OtomatikYedeklemeyeDevamEt(){
     boolean ok=OtomatikYedeklemeyeDevamEtSonuc();SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    if(p.getBoolean("interruptedPendingEvent",false)){
-      long start=p.getLong("interruptedStartedAt",0L),finish=p.getLong("interruptedFinishedAt",System.currentTimeMillis());
-      String operationId=p.getString("interruptedOperationId",UUID.randomUUID().toString());
-      OtomatikYedeklemeSonucu(false,operationId,"","YaridaKesildi","tam",
-        p.getString("interruptedFileName",""),"","",0L,0,0,start,finish,Math.max(0L,finish-start),
-        "Dogrulanamadi","","INTERRUPTED_RECOVERED",
-        "Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
-      p.edit().putBoolean("interruptedPendingEvent",false).commit();
-    }
+    otomatikKesintiOlayiniGonder();
     JSONObject result=new JSONObject();try{result=new JSONObject(p.getString("resumeLastResult","{}"));}catch(Exception ignored){}
     String status=result.optString("durum",ok?"Etkin":"Basarisiz");
     int queue=result.optInt("kuyrukSayisi",0),completed=result.optInt("tamamlananSayisi",0),failed=result.optInt("basarisizSayisi",0);
@@ -4859,6 +4862,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Otomatik yedekleme sisteminin salt okunur, tutarlı durum anlık görüntüsünü tek seferde OtomatikYedeklemeDurumuHazir olayıyla döndürür.")
   public void OtomatikYedeklemeDurumunuGetir(){
+    otomatikKesintiOlayiniGonder();
     final long now=System.currentTimeMillis();final String queryId=UUID.randomUUID().toString();
     boolean success=false,enabled=false,running=false,keyAccessible=false,keyVerified=false,keyRecoverable=false,stuck=false;
     String generalStatus="Bilinmiyor",lastOperationStatus="Bilinmiyor",lastOperationId="",currentFile="";
