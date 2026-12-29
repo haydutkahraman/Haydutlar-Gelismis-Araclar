@@ -4581,29 +4581,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Belirtilen kök ad için yeni bir cihaz AES anahtarı sürümü oluşturur. Android 6+ Keystore, Android 5.0-5.1 uygulama özel alanı kullanır. Eski anahtarı silmez ve mevcut şifreli verileri yeniden şifrelemez.")
   public String AnahtariRoteEt(String anahtarKokAdi) {
-    try {
+    try{
       String root=guvenliEtiket(anahtarKokAdi);
+      if("otomatik_yedekleme".equals(root)||"haydutlar_auto_backup".equals(root)){
+        synchronized(hcaIslemKilidi){
+          byte[] raw=new byte[32];new SecureRandom().nextBytes(raw);String id=UUID.randomUUID().toString();
+          try{otomatikYedekAnahtariniKaydet(context,id,raw,true);}finally{Arrays.fill(raw,(byte)0);}
+          return id;
+        }
+      }
       SharedPreferences p=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE);
-      int mevcut=p.getInt(root,0);
-      if(mevcut<0 || mevcut>=Integer.MAX_VALUE-1)return "";
-      int v=mevcut+1; String alias=root+"_v"+v;
-      aesAnahtariOlustur(alias);
+      int mevcut=p.getInt(root,0);if(mevcut<0||mevcut>=Integer.MAX_VALUE-1)return "";
+      int v=mevcut+1;String alias=root+"_v"+v;aesAnahtariOlustur(alias);
       if(!p.edit().putInt(root,v).commit()){aesAnahtariniSil(alias);return "";}
       return alias;
-    } catch(Exception e) { return ""; }
+    }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Anahtar kök adına ait mevcut sürümlü cihaz AES anahtar takma adını verir; Android 5.0-5.1'de uygulama özel alanındaki yazılım anahtarı da desteklenir.")
   public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
-    try {
+    try{
       String root=guvenliEtiket(anahtarKokAdi);
+      if("otomatik_yedekleme".equals(root)||"haydutlar_auto_backup".equals(root))
+        return otomatikYedekAnahtarKimligi(context,false);
       int v=context.getSharedPreferences("haydutlar_key_versions",Context.MODE_PRIVATE).getInt(root,0);
-      if(v<1)return "";
-      String alias=root+"_v"+v;
-      return aesAnahtariVarMi(alias)?alias:"";
-    } catch(Exception e) { return ""; }
+      if(v<1)return "";String alias=root+"_v"+v;return aesAnahtariVarMi(alias)?alias:"";
+    }catch(Exception e){return "";}
   }
 
-  @SimpleFunction(description="Parola korumalı taşınabilir AES-256 anahtarı oluşturur, Android Keystore'a yükler ve aynı anahtarın metin tabanlı şifreli yedek paketini verir. Android 6+ gerekir.")
+  @SimpleFunction(description="Otomatik yedekleme verisinin AES-256 anahtarını parola korumalı HKEY kurtarma paketine dönüştürür. Paket başka cihazda anahtarı geri kurmak için kullanılır.")
   public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
     byte[] raw=null,key=null,salt=new byte[16],iv=null,encrypted=null;
     try{
@@ -4623,7 +4628,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
       Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
-  @SimpleFunction(description="Parola korumalı taşınabilir AES anahtarını açar, Android Keystore'a aynı takma adla yükler ve anahtar malzemesini değil takma adını verir. Android 6+ gerekir.")
+  @SimpleFunction(description="HKEY kurtarma paketini doğrular ve otomatik yedekleme anahtarını cihazın korumalı yerel anahtar kasasına ekler; eski anahtar sürümlerini silmez.")
   public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
     byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
