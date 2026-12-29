@@ -269,6 +269,8 @@ jobs:
                   if marker not in source: raise SystemExit("23/24 akisli sifreli sikistirma/geri acma altyapisi eksik: "+marker)
               for marker in ["OtomatikYedeklemeyeDevamEdildi","otomatikGecmisGorevleriIsle","otomatikTarihselSonrakiCalisma","HISTORICAL_SNAPSHOT_UNAVAILABLE","calismaDonemiID","hedefYedeklemeZamani"]:
                   if marker not in source: raise SystemExit("08 kalici kacirilan gorev kuyrugu veya calisma donemi altyapisi eksik: "+marker)
+              if 'OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli"' not in source or 'OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli"' not in source:
+                  raise SystemExit("Artimli yedekleme basari/hatasi O2 final sonucu iletilmiyor")
               if "if(plannedAt>0L&&plannedAt<bootTime-60000L)" not in source:
                   raise SystemExit("Cihaz kapaliyken kacirilan gorevler guncel veriyle gecmis tarihli yedek olarak olusturulmamali")
               portable_start=source.index("private boolean hca2TasinabilirPaketOlustur")
