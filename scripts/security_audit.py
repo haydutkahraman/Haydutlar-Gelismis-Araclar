@@ -143,7 +143,7 @@ require('if(version==3)' in source and 'compressedSum!=expectedCompressed' in so
 require("tamamlanan_yedekler.json" in source and "otomatikTamamlananYedegiKaydet" in source,
         "Completed automatic backup catalogue is missing.")
 require("OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum" in source,
-        "Approved ten-field automatic backup result event is missing.")
+        "Approved 18-parameter automatic backup result event is missing.")
 require("PBKDF2WithHmacSHA256" in source and "AES/GCM/NoPadding" in source,
         "PBKDF2-HMAC-SHA256 or AES-GCM is missing.")
 require("HCA3_KDF_ITERATIONS=600000" in source and "HCA3_LOCK_MAGIC" in source,
@@ -274,6 +274,9 @@ require('public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,Str
         'int islenenKayitSayisi,int ilerlemeYuzdesi,long baslamaZamani,long bitisZamani,long sureMs,' in source and
         'String butunlukDurumu,String anahtarKimligi,String hataKodu,String mesaj)' in source,
         "Automatic backup result event does not match the approved 18-parameter contract.")
+require('OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli"' in source and
+        'OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli"' in source,
+        "Incremental backup must emit one final O2 result event for success and failure.")
 require('active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,' in source and
         'fPath,fUri,fSize,fRecords' in source and
         'fNow,fFinished,fDuration,fIntegrity,fKeyIdentity' in source,
