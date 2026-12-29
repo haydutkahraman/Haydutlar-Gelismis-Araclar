@@ -118,6 +118,20 @@ require("scheduledMinute>=120&&scheduledMinute<180" in source,
 require("android.permission.MANAGE_EXTERNAL_STORAGE" in source and
         "android.permission.MANAGE_EXTERNAL_STORAGE" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8"),
         "MANAGE_EXTERNAL_STORAGE declaration is missing.")
+require("otomatikArtimliYedekOlustur(c,plain,65536,etkinBilesen,true)" in source and
+        "private static String otomatikArtimliYedekOlustur" in source and
+        "USER_STOPPED: Kullanıcı isteği parçalı kontrol noktasında uygulandı." in source,
+        "Scheduled incremental engine or per-chunk stop checkpoints are missing.")
+require("OtomatikYedeklemeBildirimIzni" in source and
+        "OtomatikYedeklemeDepolamaIzni" in source and
+        "android.Manifest.permission.POST_NOTIFICATIONS" in source and
+        "android.Manifest.permission.READ_EXTERNAL_STORAGE" in source,
+        "Runtime notification or legacy storage permission flow is missing.")
+require("android.permission.READ_EXTERNAL_STORAGE" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8") and
+        "android.permission.POST_NOTIFICATIONS" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8") and
+        "requestLegacyExternalStorage" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8"),
+        "Legacy shared storage or notification manifest declarations are missing.")
+
 require(source.count('new File(c.getFilesDir(),"haydutlar_auto_backups")') == 1 and
         source.count('new File(c.getFilesDir(),"haydutlar_auto_chunks")') == 1 and
         source.count('new File(c.getFilesDir(),"haydutlar_auto_snapshots")') == 1 and
