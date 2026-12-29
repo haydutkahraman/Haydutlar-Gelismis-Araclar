@@ -6410,6 +6410,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
       JSONObject j;
       String paketMetni=paket==null?"":paket.trim();
+      if(!paketMetni.startsWith("HAYDUTLAR-HKEY-2")&&paketMetni.length()>0){
+        // Blok hem doğrudan HKEY metnini hem de sabit klasördeki dosya yolu/URI değerini kabul eder.
+        try{paketMetni=dosyaYolundanMetinOku(context,paketMetni,1024L*1024L).trim();}
+        catch(Exception notAFilePath){/* Parametre doğrudan paket metni olabilir. */}
+      }
       if(paketMetni.startsWith("HAYDUTLAR-HKEY-2")){
         String[] lines=paketMetni.split("\\r?\\n");
         if(lines.length!=12||!"2".equals(txtAlan(lines,"KEY_VERSION="))||
