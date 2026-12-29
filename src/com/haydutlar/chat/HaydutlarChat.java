@@ -4638,7 +4638,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return false;}
   }
 
-  @SimpleFunction(description="Otomatik yedekleme takvimini günlük, haftalık veya aylık olarak ayarlar. JSON ile haftanın günleri, ayın günü ve başlangıç/bitiş tarihleri belirtilebilir.")
+  @SimpleFunction(description="Otomatik yedekleme takvimini günlük, haftalık veya aylık olarak ayarlar. Ayrıntılı takvim metniyle haftanın günleri, ayın günü ve başlangıç/bitiş tarihleri belirtilebilir.")
   public void OtomatikYedeklemeTakvimiAyarla(String veri,String takvim) {
     boolean sonuc = OtomatikYedeklemeTakvimiAyarlaSonuc(veri, takvim);
     IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
