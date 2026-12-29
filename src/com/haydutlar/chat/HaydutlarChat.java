@@ -3989,24 +3989,48 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       File catalog=otomatikTamamlananKatalogDosyasi(context);
       JSONArray all=catalog.isFile()?new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L)):new JSONArray();
-      int success=0,missing=0;
+      ArrayList<JSONObject> entries=new ArrayList<JSONObject>();
+      int successful=0,missing=0,failed=0,cancelled=0;
       for(int i=all.length()-1;i>=0;i--){
         JSONObject src=all.getJSONObject(i);JSONObject item=new JSONObject(src.toString());
-        String path=item.optString("dosyaYolu","");
-        File f=new File(path);boolean exists=f.isFile()&&f.length()>0;
+        String path=item.optString("dosyaYolu","");File f=new File(path);
+        boolean exists=f.isFile()&&f.length()>0;
         item.put("dosyaMevcut",exists);item.put("dosyaErisilebilir",exists&&f.canRead());
         if(!exists){item.put("butunlukDurumu","Dosya bulunamadi");missing++;}
-        rows.put(item);success++;
+        item.put("durum","Tamamlandi");entries.add(item);successful++;
       }
-      out.put("basarili",true);out.put("toplamKayitSayisi",success);
-      out.put("basariliKayitSayisi",success-missing);out.put("basarisizKayitSayisi",0);
-      out.put("iptalEdilenKayitSayisi",0);out.put("gecmisVerisi",rows);
+      File legacyLog=new File(context.getFilesDir(),"haydutlar_auto_backups/yedek_gecmisi.txt");
+      if(legacyLog.isFile()&&legacyLog.length()<=1024L*1024L){
+        String[] lines=dosyaOkuStatik(legacyLog,1024L*1024L).split("\\n");
+        for(String line:lines){
+          String[] cols=line.split("\\t",5);if(cols.length<2)continue;
+          String status=cols[1].trim();
+          if(!"BASARISIZ".equals(status)&&!"IPTAL".equals(status)&&!"CANCELLED".equals(status))continue;
+          JSONObject item=new JSONObject();long timestamp=0L;
+          try{timestamp=Long.parseLong(cols[0]);}catch(Exception ignored){}
+          item.put("islemID","legacy-"+timestamp+"-"+(cols.length>2?cols[2]:""));
+          item.put("yedeklemeID","");item.put("durum","BASARISIZ".equals(status)?"Basarisiz":"IptalEdildi");
+          item.put("olusturulmaZamani",timestamp);item.put("dosyaAdi",cols.length>2?cols[2]:"");
+          long size=-1L;try{if(cols.length>3)size=Long.parseLong(cols[3]);}catch(Exception ignored){}
+          item.put("dosyaBoyutu",size);item.put("mesaj",cols.length>4?cols[4]:"");
+          item.put("dosyaMevcut",false);item.put("butunlukDurumu","Uygulanamaz");
+          entries.add(item);if("BASARISIZ".equals(status))failed++;else cancelled++;
+        }
+      }
+      Collections.sort(entries,new Comparator<JSONObject>(){
+        public int compare(JSONObject a,JSONObject b){return Long.compare(b.optLong("olusturulmaZamani",0L),a.optLong("olusturulmaZamani",0L));}
+      });
+      for(JSONObject item:entries)rows.put(item);
+      out.put("basarili",true);out.put("toplamKayitSayisi",entries.size());
+      out.put("basariliKayitSayisi",successful-missing);out.put("basarisizKayitSayisi",failed);
+      out.put("iptalEdilenKayitSayisi",cancelled);out.put("gecmisVerisi",rows);
       out.put("mevcutSayfa",1);out.put("toplamSayfa",1);out.put("sonrakiSayfaVar",false);
-      out.put("kaynak","tamamlanan_yedekler.json");out.put("mesaj","Tamamlanmis otomatik yedek katalogu");
+      out.put("kaynak","tamamlanan_yedek_katalogu+islem_gunlugu");
+      out.put("mesaj","Basarili yedekler katalogdan, basarisiz/iptal islemler gunlukten birlestirildi");
       out.put("hataKodu","");
     }catch(Exception e){
       try{out.put("basarili",false);out.put("toplamKayitSayisi",0);out.put("gecmisVerisi",new JSONArray());
-        out.put("mesaj","Tamamlanan yedek katalogu okunamadi");out.put("hataKodu","BACKUP_CATALOG_READ_FAILED");}catch(Exception ignored){}
+        out.put("mesaj","Yedekleme gecmisi okunamadi");out.put("hataKodu","BACKUP_HISTORY_READ_FAILED");}catch(Exception ignored){}
     }
     return out.toString();
   }
