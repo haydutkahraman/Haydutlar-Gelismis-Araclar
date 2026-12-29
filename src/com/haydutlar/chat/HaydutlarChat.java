@@ -5329,8 +5329,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         +"; Yedekleme klasörü: "+(folderAccessible?"Erişilebilir":"Erişilemiyor");
       lastError=lastError.length()==0?"":lastError;
       generalStatus=running?"Devam ediyor":(enabled?"Etkin":"Duraklatildi");
-      if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
-      nextAction=running?"Devam eden yedeklemeyi tamamla":(enabled?"Sonraki yedekleme zamanini bekle":"Kullanici baslatmasi bekleniyor");
+      if(Build.VERSION.SDK_INT==29)generalStatus="Android 10 desteklenmiyor";
+      else if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
+      else if(enabled&&(!allFilesAccess||!exactAlarmPermission||!folderAccessible))generalStatus="IzinBekleniyor";
+      nextAction=running?"Devam eden yedeklemeyi tamamla":
+        (Build.VERSION.SDK_INT==29?"Android 10 sabit ortak klasoru desteklemiyor":
+        (enabled&&(!allFilesAccess||!exactAlarmPermission||!folderAccessible)?"Gerekli Android erisimlerini ver":
+        (enabled?"Sonraki yedekleme zamanini bekle":"Kullanici baslatmasi bekleniyor")));
       dataFreshness=lastChange<=0L?"Bilinmiyor":(now-lastChange<=24L*60L*60L*1000L?"Guncel":"Eski");
       liveStatus="Canli kontrol yapildi";
       success=true;
