@@ -194,6 +194,12 @@ require("public void OtomatikYedeklemeDurumunuGetir()" in source and
 require("public void OtomatikYedeklemeDurumuHazir(" in source and
         'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeDurumuHazir"' in source,
         "Automatic backup status snapshot event is missing.")
+require("public void OtomatikYedeklemeVeriGuncellemeSonucu(" in source and
+        'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeriGuncellemeSonucu"' in source,
+        "Automatic backup data-update result event is missing.")
+require("public void OtomatikYedeklemeIcerigiHazir(" in source and
+        'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeIcerigiHazir"' in source,
+        "General automatic backup content event is missing.")
 require('public String OtomatikYedekVerisiniSikistir(String kaynakYoluVeyaVeri,String algoritma,int sikistirmaSeviyesi)' in source,
         "Compression block must expose algorithm and compression-level selection.")
 require('"HAYDUTLAR-COMPRESS-CHECKPOINT-1"' in source and 'envelope.put("version",3)' in source,
