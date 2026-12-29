@@ -77,7 +77,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
   private final java.util.HashMap<Integer,String> medyaIstekleri = new java.util.HashMap<Integer,String>();
   private static volatile HaydutlarChat etkinBilesen;
-  private final Object hcaIslemKilidi = new Object();
+  private static final Object hcaIslemKilidi = new Object();
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
@@ -4511,6 +4511,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
+    synchronized(hcaIslemKilidi){
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))
+        throw new IOException("Başka bir yedekleme işlemi devam ediyor");
+
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     try{
       if(!p.contains("txtPasswordBlob")||!p.getBoolean("txtCacheReady",false))return false;
@@ -4540,6 +4544,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){
       p.edit().putString("lastErrorCode","SCHEDULE_START_FAILED").putString("lastKnownStatus","Baslatilamadi").commit();
       android.util.Log.e("HaydutlarChat","Otomatik yedekleme baslatilamadi",e);return false;
+    }
     }
   }
   @SimpleFunction(description="Daha önce belirlenen saat ve takvime göre yerel otomatik yedekleme sistemini başlatır. Veri, tekrar türü ve tarih ayarlarını değiştirmez.")
@@ -4737,6 +4742,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
+    synchronized(hcaIslemKilidi){
+
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
     String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
@@ -4792,6 +4799,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
       }catch(Exception ignored){}
       android.util.Log.e("HaydutlarChat","Otomatik yedekleme guvenli devam ettirilemedi",e);return false;
+    }
     }
   }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
@@ -5154,7 +5162,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           }
           jobFinished(params,false);return;
         }
-        p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("currentFile","OtomatikYedekleme.txt")
+        synchronized(HaydutlarChat.hcaIslemKilidi){
+          if(p.getBoolean("backupRunning",false)){jobFinished(params,true);return;}
+          if(!p.edit().putBoolean("backupRunning",true).commit()){jobFinished(params,true);return;}
+        }
+        p.edit().putInt("progress",0).putString("currentFile","OtomatikYedekleme.txt")
           .putLong("lastProgressAt",now).putLong("lastPlannedBackupAt",plannedAt)
           .putLong("lastActualBackupStartAt",now)
           .putString("lastScheduleDelayReason",delayMs>0L?"Android gorevi planlanan zamandan sonra calistirdi":"Gecikme yok")
@@ -6748,6 +6760,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Altı veri kategorisinde yalnızca eklenen, değişen ve silinen kayıtların fark paketini oluşturur; şifreli parçalara yazar ve ana/önceki artımlı yedek zincirine bağlar.")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
     synchronized(hcaIslemKilidi){
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
       File kaynak=null;
       try{
         String icerik=veri==null?"":veri;
@@ -7015,12 +7028,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Artımlı yedeği doğrulayarak özgün veriyi tür-korumalı metin belgesi olarak verir.")
   public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
-    try{
-      String restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
-      if(restored==null||restored.length()==0)return "";
-      otomatikGeriDonusNoktasiOlustur(context);
-      return restored;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli geri kurma icin geri donus noktasi olusturulamadi",e);return "";}
+    synchronized(hcaIslemKilidi){
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
+      try{
+        String restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
+        if(restored==null||restored.length()==0)return "";
+        otomatikGeriDonusNoktasiOlustur(context);
+        return restored;
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli geri kurma icin geri donus noktasi olusturulamadi",e);return "";}
+    }
   }
 
 
@@ -7283,7 +7299,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Artımlı HCA manifestini HCA3 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile parola korumalı tek dosyaya paketler. Eski HCA2 paketleri açılmaya devam eder.")
   public void OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(String manifestYolu,String hedefYolu,String parola) {
-    boolean sonuc = OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(manifestYolu, hedefYolu, parola);
+    boolean sonuc=false;
+    synchronized(hcaIslemKilidi){
+      if(!context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))
+        sonuc=OtomatikYedeklemeTasinabilirArtimliPaketiOlusturSonuc(manifestYolu,hedefYolu,parola);
+    }
     IslemSonucu("OtomatikYedeklemeTasinabilirArtimliPaketiOlustur", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
 
