@@ -5541,7 +5541,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(interrupted==null){jobFinished(params,true);return;}
           }
         }
-        if(plannedAt>0L&&plannedAt<now-60000L){
+        if(plannedAt>0L&&plannedAt<bootTime-60000L){
           try{
             JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
             p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",true)
