@@ -3595,12 +3595,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     File[] metas=root.listFiles();if(metas==null)return "";
     JSONObject best=null;File bestFile=null;long bestAt=-1L;
     for(File metaFile:metas){
-      if(!metaFile.isFile()||!metaFile.getName().endsWith(".txt.meta.json")||metaFile.length()>65536L)continue;
+      if(!metaFile.isFile()||!metaFile.getName().endsWith(".meta.json")||metaFile.length()>65536L)continue;
       try{
         JSONObject meta=new JSONObject(dosyaOkuStatik(metaFile,65536L));
         long captured=meta.optLong("capturedAt",0L);
         String name=meta.optString("fileName","");
-        if(captured<=0L||captured>target||captured<=bestAt||!name.matches("snapshot_[0-9]{10,16}_[A-Fa-f0-9]{32}\\.txt"))continue;
+        if(captured<=0L||captured>target||captured<=bestAt||!meta.optString("taskID","").matches("[A-Fa-f0-9-]{16,64}")||!name.equals(meta.optString("taskID","")+".txt"))continue;
         File candidate=new File(root,name).getCanonicalFile();
         if(!candidate.getParentFile().equals(root)||!candidate.isFile()||candidate.length()!=meta.optLong("fileSize",-1L))continue;
         best=meta;bestFile=candidate;bestAt=captured;
