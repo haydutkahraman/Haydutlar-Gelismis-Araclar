@@ -5441,6 +5441,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       stuckWait=stuck?Math.max(0L,now-lastProgress):0L;
       stuckReason=stuck?"Son ilerleme zamanindan beri kayit guncellenmedi":(otoDurumBoolean(snap,"jobTemporarilyPaused",false)?"Android gorevi gecici duraklatti":"Takili gorev yok");
       requiredBytes=otoDurumSayisi(snap,"estimatedRequiredBytes",-1L);
+      if(otoDurumBoolean(snap,"txtCacheReady",false)){
+        try{requiredBytes=otomatikYedeklemeGerekliDepolamaBayt(txtYedekOnbellekGetir(context),1);}
+        catch(Exception estimateError){if(requiredBytes<0L)requiredBytes=-1L;}
+      }
       // Salt okunur sorgu: klasör oluşturma, taşıma veya katalog yazma yapılmaz.
       File backupDir=new File(Environment.getExternalStorageDirectory(),
         "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler").getAbsoluteFile();
