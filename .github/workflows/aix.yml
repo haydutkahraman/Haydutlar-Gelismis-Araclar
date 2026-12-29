@@ -261,7 +261,7 @@ jobs:
                   raise SystemExit("AES anahtar boyutu ayarinda tekrar eden cagrilar bulundu")
               if 'p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))' not in source:
                   raise SystemExit("Otomatik yedek saat degisikligi kaydedilmis takvimi yeniden planlamali")
-              for marker in ["public void OtomatikYedeklemeZamanla(int aralikDakika)","public void OtomatikYedeklemeSisteminiBaslat()","public void OtomatikYedeklemeTakvimiAyarla(String takvim)"]:
+              for marker in ["public void OtomatikYedeklemeZamanla(int saatDakika)","public void OtomatikYedeklemeSisteminiBaslat()","public void OtomatikYedeklemeTakvimiAyarla(String takvim)"]:
                   if marker not in source: raise SystemExit("04/05/06 blok imzasi tasarimla uyusmuyor: "+marker)
               for marker in ["HCA4_LOCK_MAGIC","hca4KilitliPaketiAc","CipherInputStream","GZIPInputStream"]:
                   if marker not in source: raise SystemExit("HCA4 akisli kilitleme/acma altyapisi eksik: "+marker)
