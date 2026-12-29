@@ -6484,7 +6484,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{mo.write(manifest.toString().getBytes("UTF-8"));mo.flush();mo.getFD().sync();}finally{mo.close();}
           String geriKurulan=OtomatikYedeklemeArtimliYedegiGeriKurDahili(mf.getAbsolutePath());
           if(geriKurulan==null||geriKurulan.length()==0)throw new IOException("HCA tasinabilir yedek geri yukleme dogrulamasindan gecemedi");
-          hcaParcalariKalici=true;
           return geriKurulan;
         }finally{mf.delete();}
       }
@@ -6535,6 +6534,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final String HCA2_PLAIN_MAGIC="HCAP2RAW";
   private static final String HCA2_AAD="HAYDUTLAR-HCA-PORTABLE-2";
   private static final String HCA3_AAD="HAYDUTLAR-HCA-PORTABLE-3";
+  private static final String HCA4_LOCK_MAGIC="HCA4LOCK";
+  private static final String HCA4_AAD="HAYDUTLAR-HCA-LOCK-4";
   private boolean hca2DosyaMagicMi(String yol,String magic){
     InputStream in=null;
     try{
@@ -6563,10 +6564,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       rastgele.nextBytes(salt);rastgele.nextBytes(iv);key=parolaKdfSha256(parola,salt,HCA3_KDF_ITERATIONS,256);
       Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
       cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
-      cipher.updateAAD(HCA3_AAD.getBytes("UTF-8"));
+      cipher.updateAAD(HCA4_AAD.getBytes("UTF-8"));
       temp=File.createTempFile("hca3_portable_"," .hca".trim(),context.getCacheDir());
       header=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(temp)));
-      header.write(HCA3_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
+      header.write(HCA4_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
       CipherOutputStream encrypted=new CipherOutputStream(header,cipher);
       GZIPOutputStream gzip=new GZIPOutputStream(encrypted);
       data=new DataOutputStream(gzip);
@@ -6603,6 +6604,43 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(temp!=null&&temp.exists())temp.delete();
     }
   }
+  private boolean hca4KilitliPaketiAc(String kilitliYol,String hedefYol,String parola){
+    File temp=null;InputStream raw=null;GZIPInputStream gzip=null;FileOutputStream out=null;
+    byte[] salt=new byte[16],iv=new byte[12],key=null,buffer=new byte[32768];
+    try{
+      if(parola==null||parola.length()<12||parola.length()>256)return false;
+      raw=dosyaYolundanAkisAc(context,kilitliYol);
+      DataInputStream header=new DataInputStream(new BufferedInputStream(raw));
+      byte[] magic=new byte[8];header.readFully(magic);
+      if(!HCA4_LOCK_MAGIC.equals(new String(magic,"US-ASCII")))return false;
+      header.readFully(salt);header.readFully(iv);
+      key=parolaKdfSha256(parola,salt,HCA3_KDF_ITERATIONS,256);
+      Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+      cipher.updateAAD(HCA4_AAD.getBytes("UTF-8"));
+      CipherInputStream decrypted=new CipherInputStream(header,cipher);
+      gzip=new GZIPInputStream(decrypted);
+      temp=File.createTempFile("hca4_unlocked_"," .tmp".trim(),context.getCacheDir());
+      out=new FileOutputStream(temp,false);long total=0L;int n;
+      while((n=gzip.read(buffer))!=-1){
+        total+=n;if(total>70L*1024L*1024L)throw new IOException("Acik yedek 70 MB sinirini asiyor");
+        out.write(buffer,0,n);
+      }
+      gzip.close();gzip=null;raw=null;
+      out.flush();out.getFD().sync();out.close();out=null;
+      dosyaYolundanYolaKopyala(context,temp.getAbsolutePath(),hedefYol,100L*1024L*1024L);
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA4 yedek kilidi acilamadi",e);return false;}
+    finally{
+      if(gzip!=null)try{gzip.close();}catch(Exception ignored){}
+      else if(raw!=null)try{raw.close();}catch(Exception ignored){}
+      if(out!=null)try{out.close();}catch(Exception ignored){}
+      Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);Arrays.fill(buffer,(byte)0);
+      if(key!=null)Arrays.fill(key,(byte)0);
+      if(temp!=null&&temp.exists())temp.delete();
+    }
+  }
+
   private boolean hca2KilitliPaketiAc(String kilitliYol,String hedefYol,String parola){
     File temp=null;InputStream raw=null;DataInputStream data=null;DataOutputStream out=null;
     byte[] salt=new byte[16],iv=new byte[12],key=null,manifestBytes=null;
@@ -6729,7 +6767,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyayiAtomikYaz(manifestTemp,manifestBytes);
       String geriKurulan=OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestTemp.getAbsolutePath());
       if(geriKurulan==null||geriKurulan.length()==0)throw new IOException("HCA2 manifest/parca baglantisi dogrulanamadi");
-      parcalarKalici=true;
       return geriKurulan;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 artimli geri yukleme basarisiz",e);return "";}
     finally{
@@ -6812,6 +6849,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeParolaylaKilitle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
   private boolean OtomatikYedeklemeKilidiniAcSonuc(String kilitliYol,String parola,String hedefYol){
+    if(hca2DosyaMagicMi(kilitliYol,HCA4_LOCK_MAGIC))
+      return hca4KilitliPaketiAc(kilitliYol,hedefYol,parola);
     if(hca2DosyaMagicMi(kilitliYol,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(kilitliYol,HCA3_LOCK_MAGIC))
       return hca2KilitliPaketiAc(kilitliYol,hedefYol,parola);
     byte[] plain=null,key=null,compressed=null,encrypted=null;
