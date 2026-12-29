@@ -211,9 +211,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     e.apply();
   }
 
-  @SimpleFunction(description = "Ağ istatistiklerini tek seferde okur ve tüm bağlantı, toplam, Wi-Fi, mobil, günlük ve aylık değerleri AgIstatistikleriHazir olayında verir.")
+  @SimpleFunction(description = "Ağ istatistiklerini tek seferde okur. Arka plan takibi açıksa son zamanlanmış ölçümü ve yaşını gösterir; kapalıysa sayaçları anlık yeniler. Tüm trafik değerleri birimleriyle birlikte AgIstatistikleriHazir olayında verilir.")
   public void AgIstatistikleriniOku() {
-    agGuncelle();
+    if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();
     long giden = kayit.getLong("giden", 0);
     long gelen = kayit.getLong("gelen", 0);
     long wifiGiden = kayit.getLong("wifiGiden", 0);
