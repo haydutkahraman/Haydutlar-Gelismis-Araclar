@@ -4242,42 +4242,53 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable(){public void run(){
         Context c=getApplicationContext();SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
         Calendar localNow=Calendar.getInstance();
-        if(p.getInt("backupMinuteOfDay",120)==120&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
+        if(p.getBoolean("enabled",false)&&p.getInt("backupMinuteOfDay",120)==120&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
           Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
           otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
         }
-        boolean ok=false,created=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
+        boolean ok=false,created=false,cancelled=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("lastOperationId",operationId)
           .putString("lastOperationStatus","Basladi").putLong("operationStartedAt",now).commit();
         otomatikYedekBildirimGoster(c,74110,"Otomatik yedekleme başladı","Yerel otomatik yedekleme işlemi başlatıldı.");
         try{
-          if(!p.getBoolean("enabled",false))throw new IllegalStateException("TXT yedekleme etkin degil");
-          String plain=txtYedekOnbellekGetir(c),password=txtYedekParolasiniGetir(c);
-          if(plain.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Veri boyut sinirini asti");
-          String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
-          if(hash.equals(p.getString("lastScheduledHash",""))){ok=true;msg="Veri degismedi; yeni yedek olusturulmadi";path="";}
+          if(!p.getBoolean("enabled",false)){cancelled=true;msg="Kullanici durdurma istegi nedeniyle yedekleme baslamadan durduruldu";}
           else{
-            path=txtYedekOlustur(c,plain,password);
-            backupId=java.util.UUID.randomUUID().toString();
-            otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam");
-            created=true;ok=true;msg="Sifreli TXT yedegi olusturuldu, yazimi ve katalog kaydi tamamlandi";
-            p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
+            String plain=txtYedekOnbellekGetir(c),password=txtYedekParolasiniGetir(c);
+            if(plain.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Veri boyut sinirini asti");
+            String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
+            if(!p.getBoolean("enabled",false)){cancelled=true;msg="Kullanici durdurma istegi guvenli kontrol noktasinda uygulandi";}
+            else if(hash.equals(p.getString("lastScheduledHash",""))){ok=true;msg="Veri degismedi; yeni yedek olusturulmadi";path="";}
+            else{
+              path=txtYedekOlustur(c,plain,password);
+              if(!p.getBoolean("enabled",false)){
+                File unregistered=new File(path);if(unregistered.exists())unregistered.delete();
+                path="";cancelled=true;msg="Yedek dosyasi kataloglanmadan once guvenli sekilde durduruldu";
+              }else{
+                backupId=java.util.UUID.randomUUID().toString();
+                otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam");
+                created=true;ok=true;msg="Sifreli TXT yedegi olusturuldu, yazimi ve katalog kaydi tamamlandi";
+                p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
+              }
+            }
           }
         }catch(Exception e){msg="TXT yedekleme basarisiz: "+e.getMessage();}
+        String operationStatus=cancelled?"Durduruldu":(ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz");
         p.edit().putBoolean("backupRunning",false).putInt("progress",ok?100:0)
-          .putString("lastOperationStatus",ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz")
-          .putString("lastErrorCode",ok?"": "AUTO_BACKUP_FAILED")
-          .putString("lastError",ok?"":msg).putLong("lastOperationFinishedAt",System.currentTimeMillis()).commit();
-        otomatikYedekBildirimGoster(c,74111,ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız",
-          ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg);
+          .putString("lastOperationStatus",operationStatus)
+          .putString("lastErrorCode",cancelled?"USER_STOPPED":(ok?"":"AUTO_BACKUP_FAILED"))
+          .putString("lastError",cancelled?"":(ok?"":msg)).putBoolean("stopRequested",false)
+          .putLong("lastOperationFinishedAt",System.currentTimeMillis()).commit();
+        otomatikYedekBildirimGoster(c,cancelled?74112:74111,
+          cancelled?"Otomatik yedekleme durduruldu":(ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız"),
+          cancelled?msg:(ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg));
         txtGecmisiEkle(c,now,ok,msg,created?path:"");
         final boolean fOk=ok;final boolean fCreated=created;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
         final HaydutlarChat active=etkinBilesen;
         if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){
-          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz",
-            "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,fOk?"":"AUTO_BACKUP_FAILED",fMsg);
+          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,cancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
+            "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,cancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
         }});
         if(fOk&&p.getBoolean("enabled",false)){
           p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
