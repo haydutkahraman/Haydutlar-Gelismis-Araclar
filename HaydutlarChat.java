@@ -3926,7 +3926,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(hashes.length()==0)hashes.put("tumVeri",hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8"))));
     return hashes;
   }
-  private void otomatikVeriWALKurtar(){otomatikVeriWALKurtar(c);}
+  private void otomatikVeriWALKurtar(){otomatikVeriWALKurtar(context);}
   private static boolean otomatikVeriWALKurtar(Context c){
     boolean recoveryOk=true;
     SharedPreferences recoveryPrefs=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
