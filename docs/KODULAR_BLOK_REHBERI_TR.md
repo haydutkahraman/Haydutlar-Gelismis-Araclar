@@ -26,7 +26,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
-| `AgIstatistikleriniOku` | Yok | Olay/sonuç üzerinden | Ağ istatistiklerini tek seferde okur. AgIstatistikleriHazir olayındaki tüm trafik değerleri otomatik olarak B/KB/MB/GB/TB/PB/EB birimli metin olarak verilir; ayrıca biçimlendirme bloğu gerekmez. Son ölçüm bilgisi tam tarih-saat ve saniye/dakika/saat/gün cinsinden geçen süreyi içerir. |
+| `AgIstatistikleriniOku` | Yok | Olay/sonuç üzerinden | Ağ istatistiklerini tek seferde okur. AgIstatistikleriHazir olayındaki tüm trafik değerleri otomatik olarak B/KB/MB/GB/TB/PB/EB birimli metin olarak verilir; ayrıca biçimlendirme bloğu gerekmez. Arka plan takibi açıksa son zamanlanmış ölçümün tam tarih-saatini ve üzerinden geçen saniye/dakika/saat/gün süresini gösterir; okuma bloğu bu yaşı sıfırlamaz. Takip kapalıysa blok sayaçları anlık ölçer. |
 | `ArkaPlanAgTakibiniBaslat` | int aralikSaniye | Olay/sonuç üzerinden | Uygulama ekranı kapalıyken ağ trafiği sayacını ön plan hizmeti ve periyodik sistem işiyle izlemeye çalışır. Android pil ve arka plan kuralları ölçümleri erteleyebilir; kesin zaman garantisi yoktur. Ölçüm aralığı saniye cinsindendir. |
 | `ArkaPlanAgTakibiniDurdur` | Yok | Olay/sonuç üzerinden | Arka plan ağ trafiği hizmetini durdurur ve otomatik yeniden başlamayı kapatır. |
 
