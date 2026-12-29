@@ -4633,6 +4633,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(intent==null||!AUTO_BACKUP_ALARM_ACTION.equals(intent.getAction()))return;
       otomatikYedekAlarmiIptalEt(c);
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(Build.VERSION.SDK_INT==29){
+        p.edit().putString("lastKnownStatus","Android10Desteklenmiyor")
+          .putString("lastErrorCode","ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED").commit();return;
+      }
       if(!p.getBoolean("enabled",false))return;
       if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return;
       if(Build.VERSION.SDK_INT>=31){
@@ -4658,6 +4662,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||
           "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(action)))return;
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(Build.VERSION.SDK_INT==29){
+        android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(c);
+        p.edit().putString("lastKnownStatus","Android10Desteklenmiyor")
+          .putString("lastErrorCode","ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED").commit();return;
+      }
       if(!p.getBoolean("enabled",false))return;
       if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return;
       if(Build.VERSION.SDK_INT>=31){
@@ -4696,6 +4706,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static boolean otomatikYedekIsiniPlanla(Context c,int dakika){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(Build.VERSION.SDK_INT==29){
+        android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(c);
+        p.edit().putString("lastKnownStatus","Android10Desteklenmiyor")
+          .putString("lastErrorCode","ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED").commit();
+        return false;
+      }
       long now=System.currentTimeMillis(),missed=p.getLong("nextScheduledAt",0L);
       if(p.getBoolean("enabled",false)&&missed>0L&&missed<now-60000L){
         String period=p.getString("activePeriodId","");
