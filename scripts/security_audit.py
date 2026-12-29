@@ -106,6 +106,9 @@ require('if(!changed){\n        check.put("kayitBazliFarklar"' in source,
 require('putInt("lastOperationProgress",progress)' in source and
         "otomatikVeriGuncellemeSonucunuGonder" in source,
         "Automatic data update must report persisted progress checkpoints.")
+require("private static boolean otomatikVeriWALKurtar(Context c)" in source and
+        "otomatikVeriWALKurtar(c)" in source and "dataRecoveryBlocked" in source,
+        "Scheduled backup service must replay the durable WAL before reading the cached snapshot.")
 # Local-only backup boundary: Firebase REST helpers must not enter the compiled AIX class.
 for cloud_symbol in ("firebaseIstek(", "FirebaseJSONYedekle(", "FirebaseJSONYukle(",
                      "FirebaseVerisiniMetinOlarakGetir", "FirebaseVerisiniMetinOlarakGonder"):
