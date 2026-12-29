@@ -7948,7 +7948,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
         String hash=refs.getString(i);
         if(!hash.matches("[A-F0-9]{64}"))throw new IOException("HCA manifest parca ozeti gecersiz");
         String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,manifest.optString("keyId",""))),1024L*1024L);
-        byte[] part=otomatikChunkAc(context,enc,this);
+        byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))
             throw new IOException("HCA parcasi butunluk kontrolunden gecemedi: "+hash);
