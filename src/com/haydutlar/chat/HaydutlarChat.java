@@ -5938,6 +5938,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
       if(!otomatikArtimliZinciriDogrula(context,m))return "";
+      if("record".equals(m.optString("deltaMode")))return otomatikArtimliTamSnapshotGetir(context,manifestYolu);
       JSONArray refs=m.getJSONArray("chunks");int chunkSize=m.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=m.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return "";
       File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
@@ -5994,6 +5995,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String manifestText=dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L);
       JSONObject manifest=new JSONObject(manifestText);
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return false;
+      if("record".equals(manifest.optString("deltaMode")))manifest=otomatikTamSnapshotManifestHazirla(manifestYolu);
       if(!otomatikArtimliZinciriDogrula(context,manifest))return false;
       JSONArray refs=manifest.getJSONArray("chunks");
       int chunkSize=manifest.optInt("chunkSize",0);
