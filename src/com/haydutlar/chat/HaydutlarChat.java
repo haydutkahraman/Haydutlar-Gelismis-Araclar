@@ -4454,8 +4454,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       long now=System.currentTimeMillis(),missed=p.getLong("nextScheduledAt",0L);
       if(p.getBoolean("enabled",false)&&missed>0L&&missed<now-60000L){
-        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+1).putBoolean("catchUpPending",true).commit();
-        return otomatikYedekIsiniPlanlaAt(c,now+60000L);
+        String period=p.getString("activePeriodId","");
+        JSONObject missedResult=otomatikGecmisGorevleriIsle(c,missed,now,period);
+        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missedResult.optInt("kuyrukSayisi",0))
+          .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedResult.optInt("basarisizSayisi",0))
+          .putBoolean("catchUpPending",false).putString("lastMissedQueueSummary",missedResult.toString())
+          .remove("nextScheduledAt").commit();
       }
       long next=otomatikSonrakiCalisma(c,now);
       if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
@@ -4522,12 +4526,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
       if(!backupDir.exists()&&!backupDir.mkdirs())return false;
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite())return false;
-      boolean wasEnabled=p.getBoolean("enabled",false);
-      if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
-          .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())return false;
+      boolean wasEnabled=p.getBoolean("enabled",false);String previousPeriod=p.getString("activePeriodId","");
+      SharedPreferences.Editor enableEdit=p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
+        .putString("lastKnownStatus","Etkin").putString("lastErrorCode","");
+      if(!wasEnabled)enableEdit.putString("activePeriodId",UUID.randomUUID().toString())
+        .putLong("workPeriodStartedAt",System.currentTimeMillis()).remove("stoppedAt").remove("nextScheduledAt");
+      if(!enableEdit.commit())return false;
       if(otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
-      p.edit().putBoolean("enabled",wasEnabled).putString("lastKnownStatus","ZamanlamaBasarisiz")
-        .putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
+      p.edit().putBoolean("enabled",wasEnabled).putString("activePeriodId",previousPeriod)
+        .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
       if(!wasEnabled){android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);}
       return false;
     }catch(Exception e){
@@ -5078,6 +5085,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false,created=false,cancelled=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         long plannedAt=p.getLong("nextScheduledAt",now);
         long delayMs=Math.max(0L,now-plannedAt);
+        long bootTime=now-android.os.SystemClock.elapsedRealtime();
+        if(plannedAt>0L&&plannedAt<bootTime-60000L){
+          try{
+            JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
+            p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false)
+              .putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missed.optInt("kuyrukSayisi",0))
+              .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missed.optInt("basarisizSayisi",0))
+              .putString("lastOperationStatus","GecmisVeriYok")
+              .putString("lastErrorCode","HISTORICAL_SNAPSHOT_UNAVAILABLE")
+              .putString("lastError",missed.optString("mesaj","Geçmiş snapshot bulunamadı."))
+              .putLong("lastOperationFinishedAt",now).commit();
+            otomatikYedekBildirimGoster(c,74113,"Kaçırılan yedekler tamamlanamadı",missed.optString("mesaj","Geçmiş veriler bulunamadı."));
+            if(p.getBoolean("enabled",false))otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+          }catch(Exception missedError){
+            p.edit().putString("lastErrorCode","MISSED_QUEUE_PROCESSING_FAILED")
+              .putString("lastError",missedError.getMessage()==null?"Kaçırılan görev kuyruğu işlenemedi":missedError.getMessage()).commit();
+          }
+          jobFinished(params,false);return;
+        }
         p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("currentFile","OtomatikYedekleme.txt")
           .putLong("lastProgressAt",now).putLong("lastPlannedBackupAt",plannedAt)
           .putLong("lastActualBackupStartAt",now)
