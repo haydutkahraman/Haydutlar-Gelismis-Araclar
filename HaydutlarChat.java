@@ -3482,6 +3482,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(raw.length!=32){Arrays.fill(raw,(byte)0);throw new SecurityException("Yedek anahtari uzunlugu gecersiz");}
     return raw;
   }
+  private static String otomatikChunkDosyaAdi(String hash,String keyId){
+    return hash+(keyId==null||keyId.length()==0?"":"_"+keyId)+".chunk";
+  }
   private static String otomatikChunkSifrele(Context c,String keyId,byte[] plain)throws Exception{
     String id=keyId==null||keyId.length()==0?otomatikYedekAnahtarKimligi(c,true):keyId;
     byte[] key=otomatikYedekAnahtariGetir(c,id,false),encrypted=null;
@@ -3673,14 +3676,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       throw new IOException("Yedek dogrulama baglami saklanamadi");
   }
   private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path)throws Exception{
+    return txtDogrulamaBaglamindanIcerikGetir(c,path,null);
+  }
+  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path,String suppliedPassword)throws Exception{
     SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     long now=System.currentTimeMillis();
+    if(path==null||path.trim().length()==0)throw new SecurityException("Yedek dosya yolu bos");
     if(now>p.getLong("validatedTxtExpiresAt",0L))throw new SecurityException("Yedek dogrulama suresi doldu");
     String expectedPath=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
     if(!expectedPath.equals(p.getString("validatedTxtPathHash","")))throw new SecurityException("Dogrulama baska bir dosyaya ait");
     String current=txtYedekDosyaParmakizi(c,path);
     if(!current.equals(p.getString("validatedTxtFingerprint","")))throw new SecurityException("Yedek dogrulamadan sonra degisti");
     String password=txtYerelCoz(c,p.getString("validatedTxtPasswordBlob",null));
+    if(suppliedPassword!=null){
+      byte[] expected=password.getBytes("UTF-8"),provided=suppliedPassword.getBytes("UTF-8");
+      try{
+        if(!MessageDigest.isEqual(expected,provided))throw new SecurityException("Verilen parola 20 numarali blokta dogrulanan parola ile ayni degil");
+      }finally{Arrays.fill(expected,(byte)0);Arrays.fill(provided,(byte)0);}
+    }
     return txtYedekCoz(c,path,password);
   }
 
@@ -4170,7 +4183,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       // Güvenlik: Bu blok kendi başına parola doğrulamaz. Önce 20 numaralı blok
       // aynı dosya için başarılı olmalı; yol, dosya parmak izi ve süre yeniden denetlenir.
-      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
+      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu,parola));
     }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
@@ -5265,7 +5278,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             byte[] part=Arrays.copyOf(buffer,len);
             try{
               String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));
-              File cf=new File(root,hash+".chunk");
+              File cf=new File(root,otomatikChunkDosyaAdi(hash,keyId));
               boolean valid=false;
               if(cf.isFile()){
                 byte[] recovered=null;
@@ -5361,7 +5374,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           for(int i=0;i<refs.length();i++){
             String hash=refs.getString(i);
             if(!hash.matches("[A-F0-9]{64}"))return false;
-            kullanilan.add(hash);
+            kullanilan.add(otomatikChunkDosyaAdi(hash,manifest.optString("keyId","")));
           }
         }
       }
@@ -5369,9 +5382,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(chunks==null)return false;
       for(File file:chunks){
         String name=file.getName();
-        if(name.matches("[A-F0-9]{64}\\.chunk")){
-          String hash=name.substring(0,64);
-          if(!kullanilan.contains(hash)&&file.isFile()&&!file.delete())
+        if(name.endsWith(".chunk")){
+          if(!kullanilan.contains(name)&&file.isFile()&&!file.delete())
             android.util.Log.w("HaydutlarChat","Yetim HCA parcasi silinemedi: "+name);
         }else if(name.endsWith(".tmp")&&simdi-file.lastModified()>24L*60L*60L*1000L){
           file.delete();
@@ -5420,7 +5432,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{
             if(!sha256Hex(part).equals(hash))throw new IOException("Tasınabilir HCA parca dogrulamasi degisti");
             String enc=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
-            File cf=new File(root,hash+".chunk");
+            File cf=new File(root,otomatikChunkDosyaAdi(hash,manifest.optString("keyId","")));
             if(!cf.exists())yeniHcaParcalari.add(cf);
             dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
           }finally{Arrays.fill(part,(byte)0);}
@@ -5443,7 +5455,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       MessageDigest geriKurOzeti=MessageDigest.getInstance("SHA-256");
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
-        String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,m.optString("keyId",""))),1024L*1024L);
         byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
@@ -5515,7 +5527,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);
         if(!hash.matches("[A-F0-9]{64}"))throw new IOException("HCA manifest parca ozeti gecersiz");
-        String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,manifest.optString("keyId",""))),1024L*1024L);
         byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))
@@ -5645,7 +5657,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           digest.update(part);
           if(seen.add(hash)){
             String encrypted=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
-            dosyayiAtomikYaz(new File(stageRoot,hash+".chunk"),encrypted.getBytes("UTF-8"));
+            dosyayiAtomikYaz(new File(stageRoot,otomatikChunkDosyaAdi(hash,manifest.optString("keyId",""))),encrypted.getBytes("UTF-8"));
           }
         }finally{Arrays.fill(part,(byte)0);Arrays.fill(hashBytes,(byte)0);}
       }
