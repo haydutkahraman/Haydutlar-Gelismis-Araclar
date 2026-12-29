@@ -4597,8 +4597,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONObject missedResult=otomatikGecmisGorevleriIsle(c,missed,now,period);
         p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missedResult.optInt("yeniGorevSayisi",0))
           .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedResult.optInt("yeniBasarisizSayisi",0))
-          .putBoolean("catchUpPending",false).putString("lastMissedQueueSummary",missedResult.toString())
+          .putBoolean("catchUpPending",true).putString("lastMissedQueueSummary",missedResult.toString())
           .remove("nextScheduledAt").commit();
+        // Eski snapshot yoksa tarihsel yedek uydurma; mevcut veriyi simdi ayri yedekle.
+        return otomatikYedekIsiniPlanlaAt(c,now+1000L);
       }
       long next=otomatikSonrakiCalisma(c,now);
       if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(c);return true;}
