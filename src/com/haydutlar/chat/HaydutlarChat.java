@@ -6781,7 +6781,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       cipher.updateAAD(HCA3_AAD.getBytes("UTF-8"));
       temp=File.createTempFile("hca3_portable_"," .hca".trim(),context.getCacheDir());
       header=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(temp)));
-      header.write(HCA4_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
+      header.write(HCA3_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
       CipherOutputStream encrypted=new CipherOutputStream(header,cipher);
       GZIPOutputStream gzip=new GZIPOutputStream(encrypted);
       data=new DataOutputStream(gzip);
@@ -7026,10 +7026,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
       cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
       cipher.updateAAD(HCA4_AAD.getBytes("UTF-8"));
-      temp=File.createTempFile("hca3_lock_"," .hca".trim(),context.getCacheDir());
+      temp=File.createTempFile("hca4_lock_"," .hca".trim(),context.getCacheDir());
       rawOut=new FileOutputStream(temp,false);
       header=new DataOutputStream(new BufferedOutputStream(rawOut));
-      header.write(HCA3_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
+      header.write(HCA4_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
       final DataOutputStream keepOpen=header;
       java.io.OutputStream nonClosing=new java.io.FilterOutputStream(keepOpen){
         @Override public void close() throws IOException { flush(); }
