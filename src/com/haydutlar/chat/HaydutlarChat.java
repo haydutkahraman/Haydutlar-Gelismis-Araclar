@@ -3802,14 +3802,45 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String current=txtYedekOnbellekGetir(c);
     if(current==null||current.length()==0)throw new IOException("Geri donus noktasi icin mevcut uygulama verisi yok");
     String password=txtYedekParolasiniGetir(c);long now=System.currentTimeMillis();
-    String path=txtYedekOlustur(c,current,password),id=UUID.randomUUID().toString();
+    String sourcePath=txtYedekOlustur(c,current,password),id=UUID.randomUUID().toString();
+    File source=new File(sourcePath),backupRoot=otomatikYedeklemeKlasoru(c);
+    File rollbackDir=new File(backupRoot,".rollback");
+    File target=new File(rollbackDir,"geri_donus_"+now+"_"+id.replace("-","")+".txt");
     try{
-      otomatikTamamlananYedegiKaydet(c,id,path,now,"geri_donus");
+      if(!rollbackDir.isDirectory()&&!rollbackDir.mkdirs())throw new IOException("Geri donus noktasi klasoru olusturulamadi");
+      if(!source.isFile()||source.length()<=0)throw new IOException("Geri donus TXT dosyasi olusturulamadi");
+      MessageDigest sourceDigest=MessageDigest.getInstance("SHA-256");
+      InputStream in=new BufferedInputStream(new FileInputStream(source));
+      FileOutputStream out=new FileOutputStream(target);
+      byte[] buffer=new byte[32768];int n;
+      try{while((n=in.read(buffer))!=-1){sourceDigest.update(buffer,0,n);out.write(buffer,0,n);}out.flush();out.getFD().sync();}
+      finally{Arrays.fill(buffer,(byte)0);in.close();out.close();}
+      String sourceHash=hexDizisi(sourceDigest.digest());
+      MessageDigest targetDigest=MessageDigest.getInstance("SHA-256");
+      InputStream verify=new BufferedInputStream(new FileInputStream(target));byte[] verifyBuffer=new byte[32768];
+      try{while((n=verify.read(verifyBuffer))!=-1)targetDigest.update(verifyBuffer,0,n);}
+      finally{Arrays.fill(verifyBuffer,(byte)0);verify.close();}
+      String targetHash=hexDizisi(targetDigest.digest());
+      if(!sourceHash.equals(targetHash)||source.length()!=target.length())
+        throw new IOException("Geri donus noktasi kopya butunluk kontrolu basarisiz");
+      File catalog=new File(rollbackDir,"geri_donus_noktalari.json");
+      JSONArray entries=catalog.isFile()?new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L)):new JSONArray();
+      JSONObject item=new JSONObject();item.put("yedeklemeID",id);item.put("yedeklemeTuru","geri_donus");
+      item.put("dosyaYolu",target.getAbsolutePath());item.put("dosyaAdi",target.getName());
+      item.put("olusturulmaZamani",now);item.put("dosyaBoyutu",target.length());
+      item.put("sha256",targetHash);item.put("durum","Tamamlandi");entries.put(item);
+      if(entries.length()>1000)entries.remove(0);
+      dosyayiAtomikYaz(catalog,entries.toString().getBytes("UTF-8"));
       if(!c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-        .putString("lastRollbackBackupId",id).putString("lastRollbackPath",path).putLong("lastRollbackAt",now).commit())
-        throw new IOException("Geri donus noktasi kaydi tamamlanamadi");
-      return path;
-    }catch(Exception e){File f=new File(path);if(f.exists())f.delete();throw e;}
+        .putString("lastRollbackBackupId",id).putString("lastRollbackPath",target.getAbsolutePath())
+        .putLong("lastRollbackAt",now).commit())
+        throw new IOException("Geri donus noktasi metaverisi kaydedilemedi");
+      if(source.exists()&&!source.delete())android.util.Log.w("HaydutlarChat","Gecici geri donus dosyasi silinemedi");
+      return target.getAbsolutePath();
+    }catch(Exception e){
+      if(target.exists())target.delete();
+      throw e;
+    }
   }
 
   private static JSONObject otomatikSonTamamlananKaydiGetir(Context c)throws Exception{
@@ -7239,7 +7270,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       catch(Exception ignored){}
       SharedPreferences statusPrefs=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt&&validatedTxtPassword.length()>0);
-      out.put("geriDonusNoktasiHazir",statusPrefs.getLong("lastRollbackAt",0L)>0);
+      String rollbackPath=statusPrefs.getString("lastRollbackPath","");
+      File rollbackFile=rollbackPath.length()>0?new File(rollbackPath):null;
+      out.put("geriDonusNoktasiHazir",rollbackFile!=null&&rollbackFile.isFile()&&rollbackFile.length()>0);
       out.put("geriDonusNoktasiOlusturulabilir",rollbackReady);
       out.put("uygulamaVerisineDokunuldu",false);
       out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
@@ -7416,10 +7449,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Yerel parola ile doğrulanmış TXT yedeğinin açılmış veri metnini verir; veriyi otomatik olarak başka bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
     try{
+      String restored;
       if(genelYedekDogrulamaBaglamiGecerliMi(context,dosyaYolu))
-        return firebaseMetniniNormalizeEt(OtomatikYedeklemeIceriginiGetir(dosyaYolu));
-      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
-    }catch(Exception e){return "";}
+        restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeIceriginiGetir(dosyaYolu));
+      else restored=firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
+      if(restored==null||restored.length()==0)return "";
+      // İçerik uygulama/Kodular tarafına verilmeden önce mevcut verinin ayrı geri dönüş noktası oluşturulur.
+      otomatikGeriDonusNoktasiOlustur(context);
+      return restored;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Geri yukleme oncesi geri donus noktasi olusturulamadi",e);return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
     try{
