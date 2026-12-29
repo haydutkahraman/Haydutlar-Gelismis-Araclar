@@ -5999,7 +5999,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
       if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1")||raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")){
         String password="";try{password=txtYedekParolasiniGetir(context);}catch(Exception noLocalPassword){}
-        return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,password));
+        try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,password));}
+        catch(Exception passwordOrKeyError){
+          // TXT v2 yedekleri HKEY ile geri yüklenen cihaz anahtarından da açılabilir.
+          // TXT v1 biçiminde KEY_ID bulunmadığından eski parola zorunludur.
+          if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-2"))
+            return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,""));
+          throw passwordOrKeyError;
+        }
       }
       JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
@@ -6996,7 +7003,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           validatedTxtPassword=txtYerelCoz(context,validationPrefs.getString("validatedTxtPasswordBlob",null));
         }catch(Exception noPreviousValidation){
           try{validatedTxtPassword=txtYedekParolasiniGetir(context);}catch(Exception noLocalPassword){validatedTxtPassword="";}
-          plain=txtYedekCoz(context,dosyaYolu,validatedTxtPassword);
+          try{plain=txtYedekCoz(context,dosyaYolu,validatedTxtPassword);}
+          catch(Exception passwordOrKeyError){
+            if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")){
+              // HKEY kurtarma anahtarı mevcutsa eski TXT v2 dosyası eski parola olmadan açılabilir.
+              validatedTxtPassword="";
+              plain=txtYedekCoz(context,dosyaYolu,"");
+            }else throw passwordOrKeyError;
+          }
         }
       }else plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
       if(plain==null||plain.length()==0)throw new IOException("Yedek icerigi okunamadi");
