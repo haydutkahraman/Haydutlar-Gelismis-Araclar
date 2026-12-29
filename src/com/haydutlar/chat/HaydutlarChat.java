@@ -3676,14 +3676,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       throw new IOException("Yedek dogrulama baglami saklanamadi");
   }
   private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path)throws Exception{
+    return txtDogrulamaBaglamindanIcerikGetir(c,path,null);
+  }
+  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path,String suppliedPassword)throws Exception{
     SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     long now=System.currentTimeMillis();
+    if(path==null||path.trim().length()==0)throw new SecurityException("Yedek dosya yolu bos");
     if(now>p.getLong("validatedTxtExpiresAt",0L))throw new SecurityException("Yedek dogrulama suresi doldu");
     String expectedPath=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
     if(!expectedPath.equals(p.getString("validatedTxtPathHash","")))throw new SecurityException("Dogrulama baska bir dosyaya ait");
     String current=txtYedekDosyaParmakizi(c,path);
     if(!current.equals(p.getString("validatedTxtFingerprint","")))throw new SecurityException("Yedek dogrulamadan sonra degisti");
     String password=txtYerelCoz(c,p.getString("validatedTxtPasswordBlob",null));
+    if(suppliedPassword!=null){
+      byte[] expected=password.getBytes("UTF-8"),provided=suppliedPassword.getBytes("UTF-8");
+      try{
+        if(!MessageDigest.isEqual(expected,provided))throw new SecurityException("Verilen parola 20 numarali blokta dogrulanan parola ile ayni degil");
+      }finally{Arrays.fill(expected,(byte)0);Arrays.fill(provided,(byte)0);}
+    }
     return txtYedekCoz(c,path,password);
   }
 
@@ -4173,7 +4183,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       // Güvenlik: Bu blok kendi başına parola doğrulamaz. Önce 20 numaralı blok
       // aynı dosya için başarılı olmalı; yol, dosya parmak izi ve süre yeniden denetlenir.
-      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
+      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu,parola));
     }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
