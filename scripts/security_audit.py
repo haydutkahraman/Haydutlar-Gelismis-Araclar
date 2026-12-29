@@ -92,6 +92,20 @@ require("64L*1024L*1024L" in source and "100L*1024L*1024L" in source,
 require("ipJsonOku" in source and "ipKonumunuIste" in source,
         "IP lookup opt-in and bounded JSON reader are missing.")
 
+# Automatic backups must use the exact user-approved shared folder, never app-private storage.
+require('Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler' in source,
+        "Fixed shared automatic-backup path is missing.")
+require("Environment.isExternalStorageManager()" in source and
+        "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in source,
+        "Android 11+ all-files access gate/settings handoff is missing.")
+require("android.permission.MANAGE_EXTERNAL_STORAGE" in source and
+        "android.permission.MANAGE_EXTERNAL_STORAGE" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8"),
+        "MANAGE_EXTERNAL_STORAGE declaration is missing.")
+require("new File(context.getFilesDir(),\"haydutlar_auto_backups\"" not in source and
+        "new File(c.getFilesDir(),\"haydutlar_auto_backups\"" not in source and
+        "haydutlar_auto_chunks\"" not in source and "haydutlar_auto_snapshots\"" not in source,
+        "Automatic backup data still points to app-private backup directories.")
+
 # Local-only backup boundary: Firebase REST helpers must not enter the compiled AIX class.
 for cloud_symbol in ("firebaseIstek(", "FirebaseJSONYedekle(", "FirebaseJSONYukle(",
                      "FirebaseVerisiniMetinOlarakGetir", "FirebaseVerisiniMetinOlarakGonder"):
