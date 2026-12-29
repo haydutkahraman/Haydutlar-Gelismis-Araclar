@@ -122,6 +122,14 @@ require("yeniParcalar" in source and "parcalarKalici" in source,
         "HCA3 binary import rollback tracking is missing.")
 
 # Password/KDF hygiene and versioned backward compatibility.
+require("AUTO_BACKUP_SHARED_FOLDER" in source and "otomatikOrtakYedekDizini" in source,
+        "Automatic backup output must use the fixed shared folder, not app-private filesDir.")
+require("Environment.isExternalStorageManager()" in source and "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in source,
+        "Android 11+ all-files special access flow is missing.")
+require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source,
+        "Android 12+ exact-alarm access check/request is missing.")
+require("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED" in source,
+        "Android 10 must fail closed rather than silently use another folder.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
@@ -189,7 +197,8 @@ try:
     for p in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
               "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "android.permission.RECEIVE_BOOT_COMPLETED",
-              "android.permission.WRITE_EXTERNAL_STORAGE"):
+              "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE",
+              "android.permission.SCHEDULE_EXACT_ALARM"):
         require(p in perms, "Manifest permission missing: " + p)
     require(perms.get("android.permission.WRITE_EXTERNAL_STORAGE") is not None and
             perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "28",
@@ -205,11 +214,14 @@ try:
 
     permission_fragment = (ROOT / "AndroidManifest-permissions.xml").read_text(encoding="utf-8")
     require('android.permission.WRITE_EXTERNAL_STORAGE' in permission_fragment and
-            'android:maxSdkVersion="28"' in permission_fragment,
+            'android:maxSdkVersion="28"' in permission_fragment and
+            'android.permission.MANAGE_EXTERNAL_STORAGE' in permission_fragment and
+            'android.permission.SCHEDULE_EXACT_ALARM' in permission_fragment,
             "Rush permission fragment must limit WRITE_EXTERNAL_STORAGE to API 28.")
 
     require(PATCH_AIX_MANIFEST_PATH.is_file(), "Packaged AAR manifest patcher is missing.")
-    for marker in ("android.permission.WRITE_EXTERNAL_STORAGE", "maxSdkVersion",
+    for marker in ("android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE",
+                   "android.permission.SCHEDULE_EXACT_ALARM", "maxSdkVersion",
                    "@xml/com_haydutlar_chat_data_extraction_rules",
                    "allowBackup", "usesCleartextTraffic", "fullBackupContent", "--verify"):
         require(marker in patcher, "Packaged AAR manifest patcher is missing required guard: " + marker)
