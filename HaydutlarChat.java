@@ -4609,7 +4609,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       else if(Build.VERSION.SDK_INT>=19)am.setExact(AlarmManager.RTC_WAKEUP,when,pi);
       else am.set(AlarmManager.RTC_WAKEUP,when,pi);
       if(saveTime&&!c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE)
-          .edit().putLong("nextScheduledAt",when).commit())return false;
+          .edit().putLong("nextScheduledAt",when).commit()){
+        am.cancel(pi);
+        return false;
+      }
       return true;
     }catch(SecurityException denied){
       android.util.Log.e("HaydutlarChat","Kesin alarm erisimi yok",denied);return false;
