@@ -12,7 +12,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 122
+EXPECTED_FUNCTIONS = 121
 EXPECTED_EVENTS = 20
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
@@ -63,6 +63,10 @@ if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != 
     fail(f"source function count/uniqueness mismatch: {len(source_functions)}")
 if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
+if "public void KonumuGetir() { konumuGetir(true); }" not in source:
+    fail("KonumuGetir must start both device and IP location lookups")
+if "public void KonumVeIPKonumunuGetir(" in source:
+    fail("obsolete second location-start block is still exposed")
 
 with zipfile.ZipFile(aix_path) as aix:
     if aix.testzip():
