@@ -4712,6 +4712,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
     String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
+    boolean activationCommitted=false;
     try{
       if(p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
       if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))throw new IOException("Yedekleme parolası veya veri önbelleği hazır değil");
@@ -4732,6 +4733,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putLong("resumedAt",now).remove("stoppedAt").remove("nextScheduledAt")
           .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())
         throw new IOException("Yeni çalışma dönemi kaydedilemedi");
+      activationCommitted=true;
       if(!otomatikYedekIsiniPlanla(context,interval)){
         p.edit().putBoolean("enabled",false).putString("activePeriodId",oldPeriod)
           .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
@@ -4754,7 +4756,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         summary.put("durum","Basarisiz");summary.put("kuyrukSayisi",0);
         summary.put("tamamlananSayisi",0);summary.put("basarisizSayisi",0);
         summary.put("mesaj",e.getMessage()==null?"Otomatik yedekleme devam ettirilemedi":e.getMessage());
-        summary.put("basarili",false);p.edit().putBoolean("enabled",scheduleWasEnabled)
+        summary.put("basarili",false);p.edit().putBoolean("enabled",activationCommitted?false:scheduleWasEnabled)
           .putString("resumeLastResult",summary.toString()).putString("lastKnownStatus","DevamEttirilemedi")
           .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
       }catch(Exception ignored){}
