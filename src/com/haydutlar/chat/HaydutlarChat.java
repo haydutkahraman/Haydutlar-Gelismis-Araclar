@@ -3845,13 +3845,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
       {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
     String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
-    JSONArray categoryDeltas=new JSONArray();long addTotal=0,updateTotal=0,deleteTotal=0,sameTotal=0;
+    JSONArray categoryDeltas=new JSONArray();long addTotal=0,updateTotal=0,deleteTotal=0,sameTotal=0;boolean allSix=true;
     for(int i=0;i<aliases.length;i++){
       Object newValue=null,oldValue=null;boolean hasNew=false,hasOld=false;
       for(int j=0;j<aliases[i].length;j++){
         if(!hasNew&&now.has(aliases[i][j])){newValue=now.get(aliases[i][j]);hasNew=true;}
         if(!hasOld&&before.has(aliases[i][j])){oldValue=before.get(aliases[i][j]);hasOld=true;}
       }
+      if(!hasNew||!hasOld)allSix=false;
       if(!hasNew)continue;
       String kind=newValue instanceof JSONArray?"array":(newValue instanceof JSONObject?"object":"scalar");
       JSONObject newMap=otomatikDetayKayitHaritasi(newValue,kind);
@@ -3884,7 +3885,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     delta.put("format","HAYDUTLAR-RECORD-DELTA-1");delta.put("version",1);
     delta.put("anaYedeklemeID",baseId);delta.put("oncekiArtimliYedeklemeID",previousId);
     delta.put("zincirIndeksi",chainIndex);delta.put("kategoriDegisiklikleri",categoryDeltas);
-    delta.put("rootMeta",newMeta);delta.put("ustVeriDegisti",metaChanged);
+    delta.put("rootMeta",newMeta);delta.put("ustVeriDegisti",metaChanged);delta.put("kategorilerTam",allSix);
     delta.put("eklenenKayitSayisi",addTotal);delta.put("degisenKayitSayisi",updateTotal);
     delta.put("silinenKayitSayisi",deleteTotal);delta.put("degismeyenKayitSayisi",sameTotal);
     delta.put("degisiklikVar",addTotal+updateTotal+deleteTotal>0||metaChanged);
@@ -5793,6 +5794,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         if(previousSnapshot==null||previousSnapshot.length()==0)throw new IOException("Onceki yedek snapshot'i dogrulanamadi");
         JSONObject recordDelta=otomatikKayitDeltaOlustur(icerik,previousSnapshot,baseBackupId,previousId,chainIndex);
+        if(!recordDelta.optBoolean("kategorilerTam",false))throw new IOException("Altı veri kategorisinin tamamı kaynak ve temel yedekte bulunmuyor");
         if(!recordDelta.optBoolean("degisiklikVar",false))return "";
         String deltaText=recordDelta.toString();
         FileOutputStream deltaOut=new FileOutputStream(kaynak,false);
