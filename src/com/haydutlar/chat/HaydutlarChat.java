@@ -3883,6 +3883,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }else map.put("__tekKayit__",value);
     return map;
   }
+  private static void otomatikYedekVerisiKategorileriniDogrula(String veri)throws Exception{
+    JSONObject root=otomatikJsonNesnesiniCoz(veri);
+    String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+    String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+    for(int i=0;i<aliases.length;i++){
+      Object value=null;boolean found=false;
+      for(String alias:aliases[i])if(root.has(alias)){value=root.get(alias);found=true;break;}
+      if(!found)throw new IOException("Otomatik yedek verisinde zorunlu kategori eksik: "+labels[i]);
+      if(!(value instanceof JSONObject)&&!(value instanceof JSONArray))
+        throw new IOException("Otomatik yedek kategorisi nesne veya liste olmalı: "+labels[i]);
+    }
+  }
   private static JSONArray otomatikKayitDegisiklikleriniUret(Context c,String oldText,String newText)throws Exception{
     JSONObject oldRoot=oldText==null||oldText.length()==0?new JSONObject():otomatikJsonNesnesiniCoz(oldText),newRoot=otomatikJsonNesnesiniCoz(newText);
     String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
@@ -6015,7 +6028,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
         if(!p.contains("txtPasswordBlob"))return false;
         otomatikVeriWALKurtar();
-        String v=firebaseMetniniNormalizeEt(veri==null?"":veri);bytes=v.getBytes("UTF-8");
+        String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
+        otomatikYedekVerisiKategorileriniDogrula(v);
+        bytes=v.getBytes("UTF-8");
         if(bytes.length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
         String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(bytes));
         if(hash.equals(p.getString("lastInputHash","")))return false;
@@ -6638,6 +6653,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     synchronized(hcaIslemKilidi){
     try{
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
+      otomatikYedekVerisiKategorileriniDogrula(v);
       JSONObject current=otomatikKategoriHashleri(v);
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       JSONObject previous=new JSONObject(p.getString("categoryHashes","{}"));
