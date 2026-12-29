@@ -4670,7 +4670,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       HashSet<String> seenHistoryIds=new HashSet<String>();
       for(int i=0;i<all.length();i++){
         JSONObject item=new JSONObject(all.getJSONObject(i).toString());
-        String path=item.optString("dosyaYolu",""),historyId=item.optString("islemID",item.optString("yedeklemeID",""));
+        String path=item.optString("dosyaYolu",""),historyId=item.optString("islemID","");
+        if(historyId.length()==0)historyId=item.optString("yedeklemeID","");
         if(historyId.length()==0)historyId="catalog-"+path+"-"+item.optLong("olusturulmaZamani",0L);
         if(!seenHistoryIds.add(historyId))continue;
         String existingBackupId=item.optString("yedeklemeID","");
