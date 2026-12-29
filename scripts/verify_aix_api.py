@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 120
-EXPECTED_EVENTS = 20
+EXPECTED_EVENTS = 18
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -63,6 +63,10 @@ if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != 
     fail(f"source function count/uniqueness mismatch: {len(source_functions)}")
 if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
+if "public void ResimSecildi(int adet," not in source or "YailList dosyaYollari" not in source or "YailList kaynakUriListesi" not in source:
+    fail("unified ResimSecildi event must expose selection count and aligned per-image lists")
+if "public void ResimlerSecildi(" in source or "public void ResimBilgisi(" in source:
+    fail("legacy separate image-result events must not be exposed as Designer blocks")
 if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 if "public void KonumVeIPKonumunuGetir(" in source:
