@@ -25,6 +25,12 @@
     <service android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi"
         android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     <receiver android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekAlarmAlicisi" android:exported="false" />
+    <receiver android:name="com.haydutlar.chat.HaydutlarChat$OtomatikYedekBaslatmaAlicisi" android:enabled="true" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
     <receiver android:name="com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi" android:exported="false">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
     </receiver>
