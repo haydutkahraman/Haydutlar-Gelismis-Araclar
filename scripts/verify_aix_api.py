@@ -12,7 +12,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 121
+EXPECTED_FUNCTIONS = 120
 EXPECTED_EVENTS = 20
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
@@ -67,6 +67,14 @@ if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 if "public void KonumVeIPKonumunuGetir(" in source:
     fail("obsolete second location-start block is still exposed")
+if "public String VeriBicimlendir(" in source:
+    fail("separate public data-formatting block must remain hidden")
+if "private static String agBaytMetniniBicimlendir(long bayt)" not in source:
+    fail("internal automatic byte formatter is missing")
+if 'String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt' not in source:
+    fail("network statistics event must expose preformatted text values")
+if 'saniye + " saniye once"' not in source or 'd MMMM yyyy, HH:mm' not in source:
+    fail("network measurement age/date-time formatting is incomplete")
 
 with zipfile.ZipFile(aix_path) as aix:
     if aix.testzip():
