@@ -3853,8 +3853,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       else{
         comparableCount++;JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
         long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
-        while(it.hasNext()){String key=it.next();if(!cm.has(key))add++;else if(bm.optString(key).equals(cm.optString(key)))same++;else change++;}
-        it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))del++;
+        while(it.hasNext()){String key=it.next();if(!cm.has(key))del++;else if(bm.optString(key).equals(cm.optString(key)))same++;else change++;}
+        it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))add++;
         item.put("durum","Karsilastirildi");item.put("eklenen",add);item.put("degisen",change);
         item.put("silinen",del);item.put("degismeyen",same);
         addTotal+=add;changeTotal+=change;deleteTotal+=del;sameTotal+=same;
@@ -5551,6 +5551,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           JSONObject change=new JSONObject();change.put("kategori",category);
           change.put("degisiklikTuru",old.length()==0?"IlkKayit":"Degisti");
           change.put("oncekiHash",old);change.put("yeniHash",now);changes.put(change);
+        }
+      }
+      // A category that existed in the previous snapshot but is absent now is a deletion,
+      // not an unchanged category. Record it so category removal triggers the update path.
+      it=previous.keys();
+      while(it.hasNext()){
+        String category=it.next();
+        if(!current.has(category)){
+          JSONObject change=new JSONObject();change.put("kategori",category);
+          change.put("degisiklikTuru","KategoriSilindi");
+          change.put("oncekiHash",previous.optString(category,""));change.put("yeniHash","");
+          changes.put(change);
         }
       }
       boolean changed=changes.length()>0||!p.contains("lastInputHash");
