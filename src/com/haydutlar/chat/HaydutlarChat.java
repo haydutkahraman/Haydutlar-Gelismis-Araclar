@@ -4494,6 +4494,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(am!=null)am.cancel(otomatikYedekAlarmBeklentisi(c));}
     catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek alarmi iptal edilemedi",e);}
   }
+  private static boolean otomatikYedekAlarmiKayitliMi(Context c){
+    try{
+      Intent alarm=new Intent(c,OtomatikYedekAlarmAlicisi.class);alarm.setAction(AUTO_BACKUP_ALARM_ACTION);
+      int flags=PendingIntent.FLAG_NO_CREATE|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
+      PendingIntent pi=PendingIntent.getBroadcast(c,74110,alarm,flags);
+      if(pi==null)return false;pi.cancel();return true;
+    }catch(Exception e){return false;}
+  }
   private static boolean otomatikYedekAlarmiKur(Context c,long when,boolean saveTime){
     try{
       if(when<=0L)return false;
@@ -5113,8 +5121,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       stuckWait=stuck?Math.max(0L,now-lastProgress):0L;
       stuckReason=stuck?"Son ilerleme zamanindan beri kayit guncellenmedi":(otoDurumBoolean(snap,"jobTemporarilyPaused",false)?"Android gorevi gecici duraklatti":"Takili gorev yok");
       requiredBytes=otoDurumSayisi(snap,"estimatedRequiredBytes",-1L);
-      File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
-      File storageProbe=backupDir.exists()?backupDir:context.getFilesDir();
+      File backupDir=null;
+      try{backupDir=otomatikOrtakYedekDizini(context);}catch(Exception storageAccessError){
+        if(errorCode.length()==0)errorCode=storageAccessError.getMessage()==null?"SHARED_FOLDER_UNAVAILABLE":storageAccessError.getMessage();
+      }
+      File storageProbe=backupDir!=null?backupDir:Environment.getExternalStorageDirectory();
       freeBytes=storageProbe.getUsableSpace();
       if(freeBytes<0L)freeBytes=-1L;
       String catalogText="";
@@ -5160,24 +5171,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       keyStatus=keyId.length()==0?"Mevcut degil":(keyAccessible?"Erisilebilir":"Erisilemiyor");
       JSONObject keyRing=new JSONObject(otoDurumMetni(snap,"backupDataKeyRing","{}"));
       keyRecoverable=keyId.length()>0&&keyRing.has(keyId)&&keyAccessible;
-      File recoveryFile=new File(backupDir,"Haydutlar-Anahtar-Yedegi.hkey");
-      recoveryPath=recoveryFile.isFile()?recoveryFile.getAbsolutePath():"";
-      recoveryStatus=recoveryFile.isFile()&&recoveryFile.length()>0?"Hazir":(otoDurumSayisi(snap,"lastHkeyExportAt",0L)>0L?"Kayitli ancak dosya bulunamadi":"Mevcut degil");
-      boolean jobScheduled=false;
-      if(Build.VERSION.SDK_INT>=21){
-        android.app.job.JobScheduler scheduler=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if(scheduler!=null){for(android.app.job.JobInfo info:scheduler.getAllPendingJobs())if(info.getId()==74110){jobScheduled=true;break;}}
-      }
-      backgroundStatus=jobScheduled?"Android zamanlanmis gorev kayitli":(enabled?"Android gorevi kayitli degil":"Devre disi");
+      File recoveryFile=backupDir==null?null:new File(backupDir,"Haydutlar-Anahtar-Yedegi.hkey");
+      recoveryPath=recoveryFile!=null&&recoveryFile.isFile()?recoveryFile.getAbsolutePath():"";
+      recoveryStatus=recoveryFile!=null&&recoveryFile.isFile()&&recoveryFile.length()>0?"Hazir":(otoDurumSayisi(snap,"lastHkeyExportAt",0L)>0L?"Kayitli ancak dosya bulunamadi":"Mevcut degil");
+      boolean alarmScheduled=otomatikYedekAlarmiKayitliMi(context);
+      boolean exactAlarmPermission=Build.VERSION.SDK_INT<31;
+      if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);exactAlarmPermission=am!=null&&am.canScheduleExactAlarms();}
       boolean notificationPermission=Build.VERSION.SDK_INT<33||
         context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-      android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
-      boolean batteryExempt=Build.VERSION.SDK_INT<23||(power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName()));
-      boolean folderAccessible=backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite();
+      boolean allFilesAccess=Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
+      boolean folderAccessible=backupDir!=null&&backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite();
+      backgroundStatus=alarmScheduled?"Kesin alarm kayitli":(enabled?"Kesin alarm kayitli degil":"Devre disi");
       permissionsSummary="Bildirim izni: "+(notificationPermission?"Açık":"Kapalı")
-        +"; Arka plan görevi: "+(jobScheduled?"Planlı":"Planlı değil")
-        +"; Zamanlanmış görev desteği: "+(Build.VERSION.SDK_INT>=21?"Var":"Yok")
-        +"; Pil kısıtlaması muafiyeti: "+(batteryExempt?"Var":"Yok")
+        +"; Tüm dosyalara erişim: "+(allFilesAccess?"Açık":"Kapalı")
+        +"; Kesin alarm erişimi: "+(exactAlarmPermission?"Açık":"Kapalı")
+        +"; Kesin alarm: "+(alarmScheduled?"Planlı":"Planlı değil")
         +"; Yedekleme klasörü: "+(folderAccessible?"Erişilebilir":"Erişilemiyor");
       lastError=lastError.length()==0?"":lastError;
       generalStatus=running?"Devam ediyor":(enabled?"Etkin":"Duraklatildi");
