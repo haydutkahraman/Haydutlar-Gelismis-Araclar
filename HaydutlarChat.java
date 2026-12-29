@@ -3454,6 +3454,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
     if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
     byte[] compressed=gzipBytes(plain),salt=new byte[16],iv=new byte[12];
+    File outputDirectory=otomatikYedeklemeKlasoru(c);
+    long requiredBytes=compressed.length+((compressed.length+18L+2L)/3L)+262144L;
+    long availableBytes=outputDirectory.getUsableSpace();
+    if(availableBytes<requiredBytes){Arrays.fill(plain,(byte)0);Arrays.fill(compressed,(byte)0);
+      throw new IOException("Yetersiz depolama alanı. Gerekli yaklaşık bayt: "+requiredBytes+", kullanılabilir bayt: "+availableBytes);}
     SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(iv);
     String saltB64=android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP);
     String ivB64=android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP);
@@ -3466,7 +3471,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       encrypted=cp.doFinal(compressed);
     }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
     try{
-      File dir=otomatikYedeklemeKlasoru(c);
+      File dir=outputDirectory;
       if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
       String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
       File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
