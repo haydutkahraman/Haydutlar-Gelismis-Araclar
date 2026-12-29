@@ -67,7 +67,7 @@ if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 if "public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" not in source:
     fail("backup history must expose page and page-size parameters")
-if "Collections.sort(entries,new Comparator<JSONObject>()" not in source:
+if "otomatikGecmisKayitlariniSirala(entries)" not in source:
     fail("backup history sorting is missing")
 if 'out.put("mevcutSayfa",1)' in source or 'out.put("toplamSayfa",1)' in source:
     fail("backup history has hard-coded pagination values")
