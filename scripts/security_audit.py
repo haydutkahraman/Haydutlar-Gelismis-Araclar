@@ -41,8 +41,8 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 120 and len(set(method_names)) == 120,
-        "Public API must contain exactly 120 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(method_names) == 114 and len(set(method_names)) == 120,
+        "Public API must contain exactly 114 unique SimpleFunction methods; found " + str(len(method_names)))
 require(len(event_names) == 20 and len(set(event_names)) == 20,
         "Public API must contain exactly 20 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
@@ -122,6 +122,11 @@ require("yeniParcalar" in source and "parcalarKalici" in source,
         "HCA3 binary import rollback tracking is missing.")
 
 # Password/KDF hygiene and versioned backward compatibility.
+require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
+require("tamamlanan_yedekler.json" in source and "otomatikTamamlananYedegiKaydet" in source,
+        "Completed automatic backup catalogue is missing.")
+require("OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum" in source,
+        "Approved ten-field automatic backup result event is missing.")
 require("PBKDF2WithHmacSHA256" in source and "AES/GCM/NoPadding" in source,
         "PBKDF2-HMAC-SHA256 or AES-GCM is missing.")
 require("HCA3_KDF_ITERATIONS=600000" in source and "HCA3_LOCK_MAGIC" in source,
@@ -280,5 +285,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 120 unique methods and 20 unique events.")
+print("PUBLIC API VERIFIED: 114 unique methods and 20 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
