@@ -4645,7 +4645,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return alias;
     }catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Anahtar kök adına ait mevcut sürümlü cihaz AES anahtar takma adını verir; Android 5.0-5.1'de uygulama özel alanındaki yazılım anahtarı da desteklenir.")
+  @SimpleFunction(description="Anahtar malzemesini değil takma adını verir: anahtar kök adına ait mevcut sürümlü cihaz AES anahtarının güvenli Keystore takma adını döndürür; Android 5.0-5.1'de uygulama özel alanındaki yazılım anahtarı da desteklenir.")
   public String GuncelAnahtarSurumunuGetir(String anahtarKokAdi) {
     try{
       String root=guvenliEtiket(anahtarKokAdi);
