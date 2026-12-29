@@ -4372,6 +4372,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek bildirimi gosterilemedi",e);}
   }
 
+  private static int otomatikIsoHaftaGunu(Calendar value){int day=value.get(Calendar.DAY_OF_WEEK);return day==Calendar.SUNDAY?7:day-1;}
   private static long otomatikSonrakiCalisma(Context c,long after){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -4393,10 +4394,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int tries=0;tries<370;tries++){
         if("haftalik".equals(type)||"haftalık".equals(type)){
           if(weekdays!=null&&weekdays.length()>0){
-            boolean match=false;for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==candidate.get(Calendar.DAY_OF_WEEK))match=true;
+            boolean match=false;for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate))match=true;
             if(!match)candidate.add(Calendar.DAY_OF_MONTH,1);
             else if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
-          }else if(candidate.get(Calendar.DAY_OF_WEEK)!=p.getInt("weekday",Calendar.MONDAY))candidate.add(Calendar.DAY_OF_MONTH,1);
+          }else if(otomatikIsoHaftaGunu(candidate)!=p.getInt("weekday",1))candidate.add(Calendar.DAY_OF_MONTH,1);
         }else if("aylik".equals(type)||"aylık".equals(type)){
           // Ayi gunu mevcut ayda gecmisse sonraki aya ilerle; olmayan gunu ayin son gunune sabitle.
           int day=Math.max(1,Math.min(31,monthDay));
@@ -4625,7 +4626,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           boolean match=false;
           if(weekdays!=null&&weekdays.length()>0){
             for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==candidate.get(Calendar.DAY_OF_WEEK))match=true;
-          }else match=candidate.get(Calendar.DAY_OF_WEEK)==p.getInt("weekday",Calendar.MONDAY);
+          }else match=otomatikIsoHaftaGunu(candidate)==p.getInt("weekday",1);
           if(!match){candidate.add(Calendar.DAY_OF_MONTH,1);continue;}
         }
         long value=candidate.getTimeInMillis();
@@ -5243,7 +5244,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable(){public void run(){
         Context c=getApplicationContext();SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
         Calendar localNow=Calendar.getInstance();
-        if(p.getBoolean("enabled",false)&&p.getInt("backupMinuteOfDay",120)==120&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
+        int scheduledMinute=p.getInt("backupMinuteOfDay",120);
+        if(p.getBoolean("enabled",false)&&scheduledMinute>=120&&scheduledMinute<180&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
           Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
           otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
         }
