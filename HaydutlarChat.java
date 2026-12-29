@@ -4941,6 +4941,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       if(!p.contains("txtPasswordBlob")||!p.getBoolean("txtCacheReady",false))return false;
       String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)return false;
+      otomatikYedekVerisiKategorileriniDogrula(snapshot);
       txtYedekParolasiniGetir(context);
       int minute=p.getInt("backupMinuteOfDay",120);if(minute<0||minute>1439)return false;
       String type=p.getString("scheduleType","gunluk");
@@ -5225,6 +5226,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(interrupted==null&&p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
       if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))throw new IOException("Yedekleme parolası veya veri önbelleği hazır değil");
       String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)throw new IOException("Yedeklenecek güncel veri bulunamadı");
+      otomatikYedekVerisiKategorileriniDogrula(snapshot);
       String password=txtYedekParolasiniGetir(context);if(password==null||password.length()<12)throw new IOException("Yedekleme parolası doğrulanamadı");
       String keyId=otomatikYedekAnahtarKimligi(context,false);if(keyId==null||keyId.length()==0)throw new IOException("Şifreleme anahtarı erişilebilir değil");
       byte[] keyProbe=otomatikYedekAnahtariGetir(context,keyId,false);
@@ -7636,6 +7638,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
       File kaynak=null;
       try{
         String icerik=veri==null?"":veri;
+        otomatikYedekVerisiKategorileriniDogrula(icerik);
         int chunk=Math.max(16384,Math.min(262144,parcaBoyutu));
         File root=otomatikYedeklemeAltKlasoru(context,".chunks");
         if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
