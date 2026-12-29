@@ -5456,8 +5456,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject keyRing=new JSONObject(otoDurumMetni(snap,"backupDataKeyRing","{}"));
       File recoveryFile=new File(backupDir,"Haydutlar-Anahtar-Yedegi.hkey");
       recoveryPath=recoveryFile.isFile()?recoveryFile.getAbsolutePath():"";
-      recoveryStatus=recoveryFile.isFile()&&recoveryFile.length()>0?"Hazir":(otoDurumSayisi(snap,"lastHkeyExportAt",0L)>0L?"Kayitli ancak dosya bulunamadi":"Mevcut degil");
-      keyRecoverable=keyId.length()>0&&keyRing.has(keyId)&&keyAccessible&&recoveryFile.isFile()&&recoveryFile.length()>0;
+      boolean hkeyStructureValid=false,hkeyContainsCurrentKey=false;
+      if(recoveryFile.isFile()&&recoveryFile.length()>0){
+        try{
+          String[] hkeyLines=dosyaOkuStatik(recoveryFile,1024L*1024L).split("\\r?\\n");
+          if(hkeyLines.length==12&&"HAYDUTLAR-HKEY-2".equals(hkeyLines[0])&&
+             "2".equals(txtAlan(hkeyLines,"KEY_VERSION="))&&
+             "PBKDF2-HMAC-SHA256".equals(txtAlan(hkeyLines,"KDF="))&&
+             "AES-256-GCM".equals(txtAlan(hkeyLines,"CIPHER="))&&
+             "600000".equals(txtAlan(hkeyLines,"ITERATIONS="))){
+            int keyCount=Integer.parseInt(txtAlan(hkeyLines,"KEY_COUNT="));
+            hkeyContainsCurrentKey=keyId.length()>0&&keyId.equals(txtAlan(hkeyLines,"CURRENT_KEY_ID="));
+            hkeyStructureValid=keyCount>=1&&keyCount<=100&&hkeyContainsCurrentKey&&
+              txtAlan(hkeyLines,"DATA=").length()>0;
+          }
+        }catch(Exception malformedHkey){hkeyStructureValid=false;hkeyContainsCurrentKey=false;}
+      }
+      recoveryStatus=hkeyStructureValid?"Biçim doğrulandı; parola ile içerik doğrulaması gerekir":
+        (recoveryFile.isFile()?"Bozuk veya uyumsuz":(otoDurumSayisi(snap,"lastHkeyExportAt",0L)>0L?"Kayitli ancak dosya bulunamadi":"Mevcut degil"));
+      keyRecoverable=keyId.length()>0&&keyRing.has(keyId)&&keyAccessible&&hkeyStructureValid&&hkeyContainsCurrentKey;
       boolean jobScheduled=false;
       if(Build.VERSION.SDK_INT>=21){
         android.app.job.JobScheduler scheduler=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
