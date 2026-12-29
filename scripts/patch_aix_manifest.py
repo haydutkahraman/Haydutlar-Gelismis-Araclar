@@ -58,6 +58,10 @@ def validate_manifest(data, aar_names, info_data):
                  if x.get(ANDROID + "name") == "android.permission.MANAGE_EXTERNAL_STORAGE"]
     if len(all_files) != 1:
         fail("MANAGE_EXTERNAL_STORAGE must be declared exactly once")
+    exact = [x for x in root.findall("uses-permission")
+             if x.get(ANDROID + "name") == "android.permission.SCHEDULE_EXACT_ALARM"]
+    if len(exact) != 1:
+        fail("SCHEDULE_EXACT_ALARM must be declared exactly once")
     app = root.find("application")
     if app is None:
         fail("application element missing")
@@ -75,6 +79,8 @@ def validate_manifest(data, aar_names, info_data):
         fail("WRITE_EXTERNAL_STORAGE missing from component build metadata")
     if "android.permission.MANAGE_EXTERNAL_STORAGE" not in declared:
         fail("MANAGE_EXTERNAL_STORAGE missing from component build metadata")
+    if "android.permission.SCHEDULE_EXACT_ALARM" not in declared:
+        fail("SCHEDULE_EXACT_ALARM missing from component build metadata")
 
 
 def patch_manifest(data):
@@ -102,6 +108,15 @@ def patch_manifest(data):
         root.insert(0, node)
     elif len(all_files) > 1:
         for duplicate in all_files[1:]:
+            root.remove(duplicate)
+    exact = [x for x in root.findall("uses-permission")
+             if x.get(ANDROID + "name") == "android.permission.SCHEDULE_EXACT_ALARM"]
+    if not exact:
+        node = ET.Element("uses-permission")
+        node.set(ANDROID + "name", "android.permission.SCHEDULE_EXACT_ALARM")
+        root.insert(0, node)
+    elif len(exact) > 1:
+        for duplicate in exact[1:]:
             root.remove(duplicate)
     app = root.find("application")
     if app is None:
