@@ -107,6 +107,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return target;
   }
 
+  // Kurulum etkinlestirilmeden once sabit hedefe gercek yazma/okuma/silme testi yap.
+  private static void otomatikOrtakKlasorErisiminiDogrula(File directory)throws IOException{
+    File probe=null;
+    byte[] expected=("HAYDUTLAR-WRITE-TEST-"+UUID.randomUUID().toString()).getBytes("UTF-8");
+    try{
+      probe=File.createTempFile("hca_access_",".tmp",directory);
+      FileOutputStream out=new FileOutputStream(probe,false);
+      try{out.write(expected);out.flush();out.getFD().sync();}finally{out.close();}
+      ByteArrayOutputStream read=new ByteArrayOutputStream();
+      InputStream in=new FileInputStream(probe);
+      try{kopyalaSinirli(in,read,4096L);}finally{in.close();}
+      if(!MessageDigest.isEqual(expected,read.toByteArray()))
+        throw new IOException("Sabit yedek klasoru yazma/okuma dogrulamasi basarisiz");
+    }catch(IOException e){throw e;}
+    catch(Exception e){throw new IOException("Sabit yedek klasoru erisim testi basarisiz",e);}
+    finally{
+      Arrays.fill(expected,(byte)0);
+      if(probe!=null&&probe.exists()&&!probe.delete())
+        android.util.Log.w("HaydutlarChat","Gecici yedek klasoru erisim test dosyasi silinemedi: "+probe.getName());
+    }
+  }
+
   private void otomatikYedeklemeAyarEkraniniAc(Intent intent,int asama){
     try{
       otomatikYedekAyarAsamasi=asama;
@@ -197,7 +219,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       haydutlarYerelKlasoru(context,"İndirilen Dosyalar","Resimler");
       haydutlarYerelKlasoru(context,"İndirilen Dosyalar","Videolar");
       haydutlarYerelKlasoru(context,"İndirilen Dosyalar","Diğer Dosyalar");
-      haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
       haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Manuel Yedekler");
       haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Yedek Geçmişi");
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik klasorler olusturulamadi",e); }
@@ -214,6 +235,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if (auto.getBoolean("enabled", false) && auto.getBoolean("txtCacheReady",false) && auto.contains("txtPasswordBlob")) {
       otomatikYedekIsiniPlanla(context, auto.getInt("interval", 60));
     }
+    // Arka planda tamamlanan/yarida kesilen islemlerin O2 sonuc kuyrugunu
+    // ekran bilesenleri ve olay dinleyicileri kurulduktan sonra teslim et.
+    form.runOnUiThread(new Runnable(){public void run(){
+      otomatikKesintiOlayiniGonder();
+      otomatikGecmisGorevOlaylariniGonder();
+    }});
   }
 
   private static String agBaglantiTuru(Context context) {
@@ -4732,6 +4759,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           (p.getInt("interval",0)<15||p.getInt("interval",0)>525600))return false;
       File backupDir=otomatikOrtakYedekDizini(context);
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite())return false;
+      otomatikOrtakKlasorErisiminiDogrula(backupDir);
       boolean wasEnabled=p.getBoolean("enabled",false);String previousPeriod=p.getString("activePeriodId","");
       SharedPreferences.Editor enableEdit=p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
         .putString("lastKnownStatus","Etkin").putString("lastErrorCode","");
@@ -5982,9 +6010,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File backupDir=otomatikOrtakYedekDizini(context);
       File packageFile=new File(backupDir,"Haydutlar-Anahtar-Yedegi.hkey");
       dosyayiAtomikYaz(packageFile,packageText.getBytes("UTF-8"));
-      p.edit().putString("lastHkeyKeyId",currentId).putInt("lastHkeyKeyCount",keys.length())
+      String writtenPackage=dosyaOkuStatik(packageFile,2L*1024L*1024L);
+      if(!packageText.equals(writtenPackage))throw new IOException("HKEY dosyasi yazim sonrasi dogrulamadan gecemedi");
+      if(!p.edit().putString("lastHkeyKeyId",currentId).putInt("lastHkeyKeyCount",keys.length())
         .putString("lastHkeyExportPath",packageFile.getAbsolutePath())
-        .putLong("lastHkeyExportAt",System.currentTimeMillis()).commit();
+        .putLong("lastHkeyExportAt",System.currentTimeMillis()).commit())
+        throw new IOException("HKEY disari aktarma kaydi kaydedilemedi");
       return packageFile.getAbsolutePath();
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek anahtar paketi olusturulamadi",e);return "";}
     finally{if(payloadBytes!=null)Arrays.fill(payloadBytes,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
