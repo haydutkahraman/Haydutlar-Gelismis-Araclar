@@ -4848,7 +4848,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     }
   }
+  private void otomatikBekleyenO2SonuclariniGonder(){
+    SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    try{
+      JSONArray queue=new JSONArray(p.getString("pendingO2Results","[]"));int sent=0;
+      while(queue.length()>0&&sent<100){
+        JSONObject item=queue.getJSONObject(0);
+        OtomatikYedeklemeSonucu(item.optBoolean("basarili",false),item.optString("islemID",""),
+          item.optString("yedeklemeID",""),item.optString("durum","Basarisiz"),item.optString("yedeklemeTuru","tam"),
+          item.optString("dosyaAdi",""),item.optString("dosyaYolu",""),item.optString("dosyaURI",""),
+          item.optLong("dosyaBoyutu",0L),item.optInt("islenenKayitSayisi",0),item.optInt("ilerlemeYuzdesi",0),
+          item.optLong("baslamaZamani",0L),item.optLong("bitisZamani",0L),item.optLong("sureMs",0L),
+          item.optString("butunlukDurumu",""),item.optString("anahtarKimligi",""),
+          item.optString("hataKodu",""),item.optString("mesaj",""));
+        queue.remove(0);p.edit().putString("pendingO2Results",queue.toString()).commit();sent++;
+      }
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen O2 sonuc olaylari gonderilemedi",e);}
+  }
   private void otomatikGecmisGorevOlaylariniGonder(){
+    otomatikBekleyenO2SonuclariniGonder();
     try{
       File queueFile=new File(context.getFilesDir(),"haydutlar_auto_backups/missed_tasks.json");
       if(!queueFile.isFile())return;
@@ -5318,13 +5336,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String fKeyIdentity=keyIdentity;
         final String fUri=fPath.length()==0?"":android.net.Uri.fromFile(new File(fPath)).toString();
         final HaydutlarChat active=etkinBilesen;
-        if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){
+        if(active!=null&&active.form!=null)active.form.runOnUiThread(new Runnable(){public void run(){
           active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,
             fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
             "tam",fPath.length()==0?"":new File(fPath).getName(),fPath,fUri,fSize,fRecords,
             fOk?100:0,fNow,fFinished,fDuration,fIntegrity,fKeyIdentity,
             fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
         }});
+        else{
+          try{
+            JSONObject pending=new JSONObject();pending.put("basarili",fOk);pending.put("islemID",fOperationId);
+            pending.put("yedeklemeID",fBackupId);pending.put("durum",fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"));
+            pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":new File(fPath).getName());
+            pending.put("dosyaYolu",fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
+            pending.put("islenenKayitSayisi",fRecords);pending.put("ilerlemeYuzdesi",fOk?100:0);
+            pending.put("baslamaZamani",fNow);pending.put("bitisZamani",fFinished);pending.put("sureMs",fDuration);
+            pending.put("butunlukDurumu",fIntegrity);pending.put("anahtarKimligi",fKeyIdentity);
+            pending.put("hataKodu",fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"));pending.put("mesaj",fMsg);
+            JSONArray pendingQueue=new JSONArray(p.getString("pendingO2Results","[]"));pendingQueue.put(pending);
+            while(pendingQueue.length()>1000)pendingQueue.remove(0);
+            p.edit().putString("pendingO2Results",pendingQueue.toString()).commit();
+          }catch(Exception pendingError){android.util.Log.e("HaydutlarChat","O2 sonucu kalici kuyruga yazilamadi",pendingError);}
+        }
         if(fOk&&p.getBoolean("enabled",false)){
           p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
           otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
