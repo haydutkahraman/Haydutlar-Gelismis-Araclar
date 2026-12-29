@@ -4666,22 +4666,35 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if("Tamamlandi".equals(status)){completed++;continue;}
       if("Basarisiz".equals(status)){failed++;continue;}
       task.put("denemeSayisi",task.optInt("denemeSayisi",0)+1);
+      File snapshotRoot=new File(c.getFilesDir(),"haydutlar_auto_snapshots");
+      String taskId=task.optString("taskID","");
       String snapshotPath=task.optString("snapshotYolu","");
-      if(snapshotPath.length()==0){
-        File snapshots=new File(c.getFilesDir(),"haydutlar_auto_snapshots");
-        snapshotPath=new File(snapshots,task.optString("taskID","")+".txt").getAbsolutePath();
-      }
-      File snapshot=new File(snapshotPath);
-      if(!snapshot.isFile()||!snapshot.canRead()||snapshot.length()==0L){
+      if(snapshotPath.length()==0)snapshotPath=new File(snapshotRoot,taskId+".txt").getAbsolutePath();
+      File snapshot=new File(snapshotPath).getCanonicalFile();
+      String snapshotRootPath=snapshotRoot.getCanonicalPath()+File.separator;
+      if(!snapshot.getPath().startsWith(snapshotRootPath)||!snapshot.getName().equals(taskId+".txt")){
+        task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_INVALID_PATH");
+        task.put("mesaj","Geçmiş snapshot yolu görev kimliğiyle eşleşmedi; dosya kullanılmadı.");
+        task.put("sonucZamani",System.currentTimeMillis());failed++;
+      }else if(!snapshot.isFile()||!snapshot.canRead()||snapshot.length()==0L){
         task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_UNAVAILABLE");
         task.put("mesaj","Hedef zamana ait gerçek geçmiş veri görüntüsü bulunamadı; güncel veri geçmiş tarihli yedek olarak kullanılmadı.");
         task.put("sonucZamani",System.currentTimeMillis());failed++;
       }else{
         String outputPath="";
         try{
+          File snapshotMetaFile=new File(snapshotRoot,taskId+".meta.json");
+          if(!snapshotMetaFile.isFile())throw new IOException("Geçmiş snapshot metadata kaydı bulunamadı");
+          JSONObject snapshotMeta=new JSONObject(dosyaOkuStatik(snapshotMetaFile,65536L));
+          if(!taskId.equals(snapshotMeta.optString("taskID",""))||
+             !task.optString("calismaDonemiID","").equals(snapshotMeta.optString("calismaDonemiID",""))||
+             task.optLong("hedefYedeklemeZamani",0L)!=snapshotMeta.optLong("hedefYedeklemeZamani",-1L))
+            throw new IOException("Geçmiş snapshot görev veya hedef zaman bilgisiyle eşleşmiyor");
           if(password.length()==0)password=txtYedekParolasiniGetir(c);
           String plain=txtYedekCoz(c,snapshot.getAbsolutePath(),password);
           if(plain==null||plain.length()==0)throw new IOException("Geçmiş veri görüntüsü boş veya doğrulanamadı");
+          String snapshotHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
+          if(!snapshotHash.equals(snapshotMeta.optString("sha256","")))throw new IOException("Geçmiş snapshot SHA-256 doğrulaması başarısız");
           outputPath=txtYedekOlustur(c,plain,password);
           String backupId=UUID.randomUUID().toString();long created=System.currentTimeMillis();
           otomatikTamamlananYedegiKaydet(c,backupId,outputPath,created,"tam",
@@ -4720,6 +4733,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)throw new IOException("Yedeklenecek güncel veri bulunamadı");
       String password=txtYedekParolasiniGetir(context);if(password==null||password.length()<12)throw new IOException("Yedekleme parolası doğrulanamadı");
       String keyId=otomatikYedekAnahtarKimligi(context,false);if(keyId==null||keyId.length()==0)throw new IOException("Şifreleme anahtarı erişilebilir değil");
+      byte[] keyProbe=otomatikYedekAnahtariGetir(context,keyId,false);
+      try{if(keyProbe==null||keyProbe.length<32)throw new IOException("Şifreleme anahtarı doğrulanamadı");}
+      finally{if(keyProbe!=null)Arrays.fill(keyProbe,(byte)0);}
       File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
       if(!backupDir.exists()&&!backupDir.mkdirs())throw new IOException("Sabit otomatik yedekleme klasörü oluşturulamadı");
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite()||backupDir.getUsableSpace()<1024L*1024L)
