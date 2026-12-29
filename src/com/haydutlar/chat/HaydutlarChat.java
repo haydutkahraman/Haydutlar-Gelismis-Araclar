@@ -6104,7 +6104,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       in=dosyaYolundanAkisAc(context,kaynakYolu);if(in==null)throw new IOException("Kaynak dosya açılamadı");
       byte[] scan=new byte[32768];int n;
       while((n=in.read(scan))!=-1){sourceSize+=n;if(sourceSize>64L*1024L*1024L)throw new IOException("Kaynak dosya 64 MB sınırını aşıyor");sourceDigest.update(scan,0,n);}
-      in.close();in=null;String sourceHash=hexDizisi(sourceDigest.digest());
+      in.close();in=null;Arrays.fill(scan,(byte)0);String sourceHash=hexDizisi(sourceDigest.digest());
       String keyId=otomatikYedekAnahtarKimligi(context,true);
       checkpointDir=new File(context.getFilesDir(),"haydutlar_compress_file_"+sourceHash.substring(0,24)+"_"+requested.toLowerCase(Locale.US)+"_"+level);
       if(!checkpointDir.exists()&&!checkpointDir.mkdirs())throw new IOException("Sıkıştırma kontrol noktası klasörü oluşturulamadı");
@@ -6124,7 +6124,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           JSONObject saved=new JSONObject(dosyaOkuSinirli(chunkFile,2L*1024L*1024L));
           if(partHash.equals(saved.optString("sha256",""))&&saved.optLong("originalSize",-1L)==len&&
               keyId.equals(saved.optString("keyId",""))){
-            byte[] savedCompressed=otomatikChunkAc(context,saved.getString("stored"));
+            String savedCipherText=saved.getString("stored");
+            if(!savedCipherText.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Checkpoint anahtar kimliği uyuşmuyor");
+            byte[] savedCompressed=otomatikChunkAc(context,savedCipherText);
+            if(savedCompressed.length!=saved.optLong("compressedSize",-1L))throw new IOException("Checkpoint sıkıştırılmış boyutu uyuşmuyor");
             byte[] restored=otoSikistirmaAc(saved.optString("algorithm",""),savedCompressed,len);
             try{reused=restored.length==len&&sha256Hex(restored).equals(partHash);if(reused)record=saved;}
             finally{Arrays.fill(savedCompressed,(byte)0);Arrays.fill(restored,(byte)0);}
@@ -6205,7 +6208,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       report.put("orijinalBoyutBayt",sourceSize);report.put("sikistirilmisBoyutBayt",finalSize);
       report.put("tasarrufBayt",Math.max(0L,sourceSize-finalSize));
       report.put("tasarrufYuzdesi",sourceSize==0?0.0:Math.max(0.0,(sourceSize-finalSize)*100.0/sourceSize));
-      report.put("sha256",sourceHash);report.put("yedeklemeID",metadata.getString("yedeklemeID"));
+      report.put("sha256",sourceHash);report.put("yedeklemeID",metadata.getString("yedeklemeID"));report.put("anahtarKimligi",keyId);
       report.put("parcaSayisi",chunkMeta.length());report.put("sureMs",Math.max(0L,duration-System.currentTimeMillis()+0L));
       report.put("kategoriOzeti",categories);report.put("tamamlandi",true);report.put("hataKodu","");
       context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
@@ -6259,6 +6262,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Şifreli parça anahtar kimliği manifest ile uyuşmuyor");
         compressed=otomatikChunkAc(context,stored);
         long rawSize=meta.optLong("originalSize",-1L);if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
+        if(compressed.length!=meta.optLong("compressedSize",-1L))throw new IOException("Sıkıştırılmış parça boyutu manifest ile uyuşmuyor");
         part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
         String actual=sha256Hex(part);
         if(part.length!=rawSize||!actual.equals(meta.optString("sha256","")))throw new IOException("Açılan parça SHA-256 doğrulaması başarısız");
@@ -6278,7 +6282,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyayiAtomikKopyala(temp,target,70L*1024L*1024L);
       JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",target.getAbsolutePath());
       result.put("acilanVeriBoyutu",restoredTotal);result.put("sha256",actualHash);
-      result.put("ilerlemeYuzdesi",100);result.put("tamamlandi",true);result.put("butunlukDurumu","Dogrulandi");
+      result.put("ilerlemeYuzdesi",100);result.put("tamamlandi",true);result.put("butunlukDurumu","Dogrulandi");result.put("anahtarKimligi",keyId);
       result.put("yedeklemeID",manifest.optJSONObject("metadata")==null?"":manifest.getJSONObject("metadata").optString("yedeklemeID",""));
       result.put("kategoriOzeti",manifest.optJSONObject("metadata")==null?new JSONArray():manifest.getJSONObject("metadata").optJSONArray("kategoriler"));
       return result.toString();
