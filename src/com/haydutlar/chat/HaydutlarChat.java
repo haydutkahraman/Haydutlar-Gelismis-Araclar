@@ -4077,7 +4077,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean running=p.getBoolean("backupRunning",false);
       int interval=p.getInt("interval",0);
       long lastChange=p.getLong("lastChangeAt",0L),lastSuccess=p.getLong("lastTime",0L);
-      long next=enabled&&interval>0?(lastSuccess>0?lastSuccess:now)+interval*60L*1000L:0L;
+      long next=enabled?otomatikSonrakiCalisma(context,now):0L;
       long usable=context.getFilesDir().getUsableSpace();
       boolean job=false;
       if(Build.VERSION.SDK_INT>=21){
