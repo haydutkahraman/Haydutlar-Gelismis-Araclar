@@ -5836,6 +5836,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       byte[] manifestBytes=manifest.toString().getBytes("UTF-8");
       if(manifestBytes.length>4L*1024L*1024L)throw new IOException("Sıkıştırma manifesti boyut sınırını aşıyor");
       temp=File.createTempFile("hdcmp_"," .tmp".trim(),context.getCacheDir());
+      if(temp.getUsableSpace()<compressedTotal+1024L*1024L)throw new IOException("Nihai sıkıştırma dosyası için depolama alanı yetersiz");
       rawOut=new FileOutputStream(temp,false);out=new DataOutputStream(new BufferedOutputStream(rawOut));
       out.write(OTO_COMPRESSED_FILE_MAGIC.getBytes("US-ASCII"));out.writeInt(manifestBytes.length);out.write(manifestBytes);
       out.writeInt(chunkFiles.size());
@@ -5846,10 +5847,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         finally{Arrays.fill(stored,(byte)0);}
       }
       out.flush();rawOut.getFD().sync();out.close();out=null;rawOut=null;Arrays.fill(manifestBytes,(byte)0);
-      String verifiedPath=otoSikistirmaDosyasiniAc(temp.getAbsolutePath());
-      if(verifiedPath.length()==0)throw new IOException("Geçici sıkıştırılmış dosya doğrulanamadı");
-      File verified=new File(verifiedPath);if(verified.exists()&&!verified.delete())android.util.Log.w("HaydutlarChat","Geçici doğrulama dosyası silinemedi");
+      JSONObject verification=new JSONObject(otoSikistirmaDosyasiniAc(temp.getAbsolutePath()));
+      if(!verification.optBoolean("basarili",false))throw new IOException("Geçici sıkıştırılmış dosya doğrulanamadı");
+      File verified=new File(verification.optString("dosyaYolu",""));if(verified.isFile()&&!verified.delete())android.util.Log.w("HaydutlarChat","Geçici doğrulama dosyası silinemedi");
       File outputDir=haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+      if(outputDir.getUsableSpace()<temp.length()+1024L*1024L)throw new IOException("Nihai yedek için hedef depolama alanı yetersiz");
       File target=new File(outputDir,"sikistirilmis_"+UUID.randomUUID().toString()+".hcz");
       dosyayiAtomikKopyala(temp,target,100L*1024L*1024L);
       otoSikistirmaGeciciTemizle(checkpointDir);checkpointDir=null;
@@ -5898,6 +5900,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         keyId.length()==0||count<0||count>4096||count!=chunks.length()||count!=manifest.optInt("chunkCount",-1))
         throw new IOException("Sıkıştırılmış dosya başlık alanları geçersiz");
       File outputDir=haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+      if(outputDir.getUsableSpace()<expectedSize+1024L*1024L||context.getCacheDir().getUsableSpace()<expectedSize+1024L*1024L)
+        throw new IOException("Açma işlemi için yeterli geçici/hedef depolama alanı yok");
       temp=File.createTempFile("hcz_restore_"," .tmp".trim(),context.getCacheDir());
       out=new FileOutputStream(temp,false);MessageDigest digest=MessageDigest.getInstance("SHA-256");
       long restoredTotal=0L;buffer=new byte[32768];
@@ -5906,7 +5910,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         int storedLength=in.readInt();long expectedStored=meta.optLong("storedSize",-1L);
         if(storedLength<=0||storedLength>1024*1024||storedLength!=expectedStored)throw new IOException("Şifreli parça boyutu geçersiz");
         storedBytes=new byte[storedLength];in.readFully(storedBytes);
-        String stored=new String(storedBytes,"UTF-8");compressed=otomatikChunkAc(context,stored);
+        String stored=new String(storedBytes,"UTF-8");
+        if(!stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Şifreli parça anahtar kimliği manifest ile uyuşmuyor");
+        compressed=otomatikChunkAc(context,stored);
         long rawSize=meta.optLong("originalSize",-1L);if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
         part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
         String actual=sha256Hex(part);
