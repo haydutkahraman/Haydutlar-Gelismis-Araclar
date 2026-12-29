@@ -149,7 +149,7 @@ require("otomatikOrtakKlasorErisiminiDogrula(backupDir)" in source and "HAYDUTLA
         "Setup must perform a real write/read test in the fixed shared folder before enabling backups.")
 require("String writtenPackage=dosyaOkuStatik(packageFile" in source and "HKEY dosyasi yazim sonrasi dogrulamadan gecemedi" in source,
         "HKEY export must be read back and verified after writing.")
-require("form.runOnUiThread(new Runnable(){public void run(){" in source and
+require("new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){" in source and
         "otomatikKesintiOlayiniGonder();" in source and "otomatikGecmisGorevOlaylariniGonder();" in source,
         "Pending O2 and missed-task results must be delivered automatically after app startup.")
 require('haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler")' not in source,
