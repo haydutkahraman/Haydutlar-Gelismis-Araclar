@@ -5625,8 +5625,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static byte[] zstdBytes(byte[] in)throws IOException{return zstdBytes(in,3);}
   private static byte[] zstdBytes(byte[] in,int level)throws IOException{
-    try{return com.github.luben.zstd.Zstd.compress(in,Math.max(1,Math.min(9,level)));}
-    catch(LinkageError e){throw new IOException("Zstandard native codec kullanilamiyor",e);}
+    ByteArrayOutputStream out=new ByteArrayOutputStream();
+    com.github.luben.zstd.ZstdOutputStream z=new com.github.luben.zstd.ZstdOutputStream(out);
+    try{z.setLevel(Math.max(1,Math.min(9,level)));z.write(in);z.flush();}
+    finally{z.close();}
+    return out.toByteArray();
   }
   private static byte[] unzstdBytes(byte[] in,long limit)throws IOException{
     com.github.luben.zstd.ZstdInputStream z=new com.github.luben.zstd.ZstdInputStream(new ByteArrayInputStream(in));
@@ -5807,6 +5810,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if("AUTO".equals(requested)||"ZSTD".equals(requested))try{
             zstd=zstdBytes(part,sikistirmaSeviyesi);if(compressed==null||zstd.length<compressed.length){compressed=zstd;chosenAlgorithm="ZSTD";}
           }catch(Exception zstdError){if(compressed==null)throw zstdError;}
+          if("ZSTD".equals(chosenAlgorithm)){String algorithm="ZSTD";chosenAlgorithm=algorithm;}
           if(compressed==null)throw new IOException("Sikistirma sonucu uretilemedi");
           chunkRecord=new JSONObject();chunkRecord.put("index",chunkIndex);chunkRecord.put("algorithm",chosenAlgorithm);
           chunkRecord.put("originalSize",part.length);chunkRecord.put("compressedSize",compressed.length);
