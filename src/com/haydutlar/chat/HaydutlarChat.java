@@ -5052,25 +5052,38 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Otomatik yedekleme verisinin AES-256 anahtarını parola korumalı HKEY kurtarma paketine dönüştürür. Paket başka cihazda anahtarı geri kurmak için kullanılır.")
   public String AnahtarYedeklemePaketiOlustur(String anahtarAdi,String kurtarmaParolasi) {
-    byte[] raw=null,key=null,salt=new byte[16],iv=null,encrypted=null;
+    byte[] payloadBytes=null,key=null,salt=new byte[16],iv=null,encrypted=null;
     try{
       if(kurtarmaParolasi==null||kurtarmaParolasi.length()<12||kurtarmaParolasi.length()>256)return "";
       String label=anahtarAdi==null||anahtarAdi.trim().length()==0?"otomatik_yedekleme":guvenliEtiket(anahtarAdi.trim());
-      String keyId=otomatikYedekAnahtarKimligi(context,true);
-      raw=otomatikYedekAnahtariGetir(context,keyId,false);
-      rastgele.nextBytes(salt);key=parolaKdfSha256(kurtarmaParolasi,salt,600000,256);
+      otomatikYedekAnahtarKimligi(context,true);
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      JSONObject protectedRing=new JSONObject(p.getString("backupDataKeyRing","{}"));
+      JSONArray keys=new JSONArray();Iterator<String> ids=protectedRing.keys();
+      while(ids.hasNext()){
+        String id=ids.next();byte[] raw=otomatikYedekAnahtariGetir(context,id,false);
+        try{keys.put(new JSONObject().put("keyId",id).put("key",android.util.Base64.encodeToString(raw,2)));}
+        finally{Arrays.fill(raw,(byte)0);}
+      }
+      String currentId=p.getString("backupDataKeyId","");
+      if(keys.length()==0||keys.length()>100||currentId.length()==0)return "";
+      JSONObject payload=new JSONObject();payload.put("format","HAYDUTLAR-HKEY-KEYRING-1");
+      payload.put("version",1);payload.put("currentKeyId",currentId);payload.put("keys",keys);
+      payloadBytes=payload.toString().getBytes("UTF-8");
+      new SecureRandom().nextBytes(salt);key=parolaKdfSha256(kurtarmaParolasi,salt,600000,256);
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=cp.getIV();
-      cp.updateAAD(("HAYDUTLAR-HKEY-1|"+keyId+"|1|AES-256-GCM|PBKDF2-HMAC-SHA256|600000").getBytes("UTF-8"));
-      encrypted=cp.doFinal(raw);
-      String packageText="HAYDUTLAR-HKEY-1\nFILENAME=Haydutlar-Anahtar-Yedegi.hkey\nNAME="+label+
-        "\nKEY_ID="+keyId+"\nKEY_VERSION=1\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS=600000"+
-        "\nCIPHER=AES-256-GCM\nSALT="+android.util.Base64.encodeToString(salt,2)+
-        "\nIV="+android.util.Base64.encodeToString(iv,2)+"\nDATA="+android.util.Base64.encodeToString(encrypted,2);
-      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-        .putString("lastHkeyKeyId",keyId).putLong("lastHkeyExportAt",System.currentTimeMillis()).commit();
+      cp.updateAAD("HAYDUTLAR-HKEY-2|2|AES-256-GCM|PBKDF2-HMAC-SHA256|600000".getBytes("UTF-8"));
+      encrypted=cp.doFinal(payloadBytes);
+      String packageText="HAYDUTLAR-HKEY-2\nFILENAME=Haydutlar-Anahtar-Yedegi.hkey\nNAME="+label+
+        "\nKEY_VERSION=2\nKEY_COUNT="+keys.length()+"\nCURRENT_KEY_ID="+currentId+
+        "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS=600000\nCIPHER=AES-256-GCM"+
+        "\nSALT="+android.util.Base64.encodeToString(salt,2)+"\nIV="+android.util.Base64.encodeToString(iv,2)+
+        "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
+      p.edit().putString("lastHkeyKeyId",currentId).putInt("lastHkeyKeyCount",keys.length())
+        .putLong("lastHkeyExportAt",System.currentTimeMillis()).commit();
       return packageText;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek anahtar paketi olusturulamadi",e);return "";}
-    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
+    finally{if(payloadBytes!=null)Arrays.fill(payloadBytes,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
       Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
   @SimpleFunction(description="HKEY kurtarma paketini doğrular ve otomatik yedekleme anahtarını cihazın korumalı yerel anahtar kasasına ekler; eski anahtar sürümlerini silmez.")
