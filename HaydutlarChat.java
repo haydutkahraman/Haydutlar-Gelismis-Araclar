@@ -6527,7 +6527,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject verification=new JSONObject(otoSikistirmaDosyasiniAc(temp.getAbsolutePath()));
       if(!verification.optBoolean("basarili",false))throw new IOException("Geçici sıkıştırılmış dosya doğrulanamadı");
       File verified=new File(verification.optString("dosyaYolu",""));if(verified.isFile()&&!verified.delete())android.util.Log.w("HaydutlarChat","Geçici doğrulama dosyası silinemedi");
-      File outputDir=haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+      File outputDir=otomatikOrtakYedekDizini(context);
       if(outputDir.getUsableSpace()<temp.length()+1024L*1024L)throw new IOException("Nihai yedek için hedef depolama alanı yetersiz");
       File target=new File(outputDir,"sikistirilmis_"+UUID.randomUUID().toString()+".hcz");
       dosyayiAtomikKopyala(temp,target,100L*1024L*1024L);
@@ -6576,7 +6576,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int count=in.readInt();if(expectedSize<0||expectedSize>64L*1024L*1024L||expectedHash.length()!=64||
         keyId.length()==0||count<0||count>4096||count!=chunks.length()||count!=manifest.optInt("chunkCount",-1))
         throw new IOException("Sıkıştırılmış dosya başlık alanları geçersiz");
-      File outputDir=haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+      File outputDir=otomatikOrtakYedekDizini(context);
       if(outputDir.getUsableSpace()<expectedSize+1024L*1024L||context.getCacheDir().getUsableSpace()<expectedSize+1024L*1024L)
         throw new IOException("Açma işlemi için yeterli geçici/hedef depolama alanı yok");
       temp=File.createTempFile("hcz_restore_"," .tmp".trim(),context.getCacheDir());
