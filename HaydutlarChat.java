@@ -1301,10 +1301,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               OrtakMedyaKopyasi k=kopyalar.get(n);String kaynakUri=kaynakUriler.get(n);
               yollar.add(k.konum);uriler.add(kaynakUri);
               MedyaSecildi(secimTuru,k.ad,k.konum,kaynakUri);
-              if("Resimler".equals(secimTuru))ResimSecildi(k.konum,kaynakUri);
             }
-            if("Resimler".equals(secimTuru)&&!yollar.isEmpty())
-              ResimlerSecildi(android.text.TextUtils.join("\n",yollar),android.text.TextUtils.join("\n",uriler),yollar.size());
           }});
         }catch(final Exception e){
           for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
@@ -1321,11 +1318,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(clip.getItemCount()>20){
         IslemSonucu("ResimSec",false,"Tek seferde en fazla 20 resim secilebilir.");return;
       }
-      for(int n=0;n<clip.getItemCount();n++)secimler.add(clip.getItemAt(n).getUri());
+      for(int n=0;n<clip.getItemCount();n++){
+        Uri secilen=clip.getItemAt(n).getUri();
+        if(secilen!=null)secimler.add(secilen);
+      }
     }else if(veri.getData()!=null)secimler.add(veri.getData());
-    if(secimler.isEmpty())return;
+    if(secimler.isEmpty()){
+      IslemSonucu("ResimSec",false,"Resim secimi tamamlandi ancak secilen resim URI'si alinamadi.");return;
+    }
+    final int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    for(Uri uri:secimler){
+      if("content".equalsIgnoreCase(uri.getScheme())&&(izinBayraklari&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+        try{context.getContentResolver().takePersistableUriPermission(uri,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+        catch(Exception e){android.util.Log.w("HaydutlarChat","Resim icin kalici URI izni alinamadi; mevcut secim izniyle devam ediliyor",e);}
+      }
+    }
     new Thread(new Runnable(){public void run(){
       final ArrayList<String> yollar=new ArrayList<String>(),uriler=new ArrayList<String>(),adlar=new ArrayList<String>();
+      final ArrayList<ResimBilgiKaydi> bilgiler=new ArrayList<ResimBilgiKaydi>();
       long toplamResimBayti=0L;
       try{
         for(Uri uri:secimler){
@@ -1335,16 +1345,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             throw new IOException("Toplam secilen resim boyutu 100 MB sinirini asti");
           }
           toplamResimBayti+=kopya.boyut;
-          yollar.add(kopya.konum);uriler.add(uri.toString());adlar.add(ortakResimAdiniGetir(uri));
+          String ad=ortakResimAdiniGetir(uri);
+          yollar.add(kopya.konum);uriler.add(uri.toString());adlar.add(ad);
+          bilgiler.add(resimBilgileriniOku(uri,kopya.konum,ad,kopya.boyut));
         }
         form.runOnUiThread(new Runnable(){public void run(){
-          for(int n=0;n<yollar.size();n++){
-            MedyaSecildi("Resimler",adlar.get(n),yollar.get(n),uriler.get(n));
-            ResimSecildi(yollar.get(n),uriler.get(n));
+          ArrayList<Object> yolListesi=new ArrayList<Object>();
+          ArrayList<Object> uriListesi=new ArrayList<Object>();
+          ArrayList<Object> adListesi=new ArrayList<Object>();
+          ArrayList<Object> mimeListesi=new ArrayList<Object>();
+          ArrayList<Object> boyutBaytListesi=new ArrayList<Object>();
+          ArrayList<Object> boyutMetinListesi=new ArrayList<Object>();
+          ArrayList<Object> tarihListesi=new ArrayList<Object>();
+          ArrayList<Object> tarihSaatListesi=new ArrayList<Object>();
+          ArrayList<Object> zamanDamgasiListesi=new ArrayList<Object>();
+          ArrayList<Object> tarihKaynakListesi=new ArrayList<Object>();
+          for(int n=0;n<bilgiler.size();n++){
+            ResimBilgiKaydi b=bilgiler.get(n);
+            yolListesi.add(b.dosyaYolu);uriListesi.add(b.kaynakUri);adListesi.add(b.dosyaAdi);
+            mimeListesi.add(b.mimeTuru);boyutBaytListesi.add(Long.valueOf(b.boyutBayt));
+            boyutMetinListesi.add(b.boyutMetni);tarihListesi.add(b.tarih);
+            tarihSaatListesi.add(b.tarihSaat);zamanDamgasiListesi.add(Long.valueOf(b.zamanDamgasi));
+            tarihKaynakListesi.add(b.tarihKaynagi);
           }
-          ResimlerSecildi(android.text.TextUtils.join("\n",yollar),android.text.TextUtils.join("\n",uriler),yollar.size());
+          ResimSecildi(bilgiler.size(),
+            com.google.appinventor.components.runtime.util.YailList.makeList(yolListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(uriListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(adListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(mimeListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(boyutBaytListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(boyutMetinListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(tarihListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(tarihSaatListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(zamanDamgasiListesi),
+            com.google.appinventor.components.runtime.util.YailList.makeList(tarihKaynakListesi));
         }});
-        for(int n=0;n<yollar.size();n++)resimBilgisiniBildir(uriler.get(n),yollar.get(n));
       }catch(final Exception e){
         for(String yol:yollar)ortakResimKonumunuSil(yol);
         android.util.Log.e("HaydutlarChat","Resim secimi tamamlanamadi",e);
@@ -1356,76 +1391,92 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }}).start();
   }
 
-  @SimpleEvent(description = "Ortak depolamaya kaydedilen resim konumlarını (dosya yolu veya content URI) ve kaynak URI değerlerini satır satır verir.")
-  public void ResimlerSecildi(String dosyaYollari, String uriListesi, int adet) {
-    EventDispatcher.dispatchEvent(this, "ResimlerSecildi", dosyaYollari, uriListesi, adet);
+  private static final class ResimBilgiKaydi{
+    final String dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutMetni,tarih,tarihSaat,tarihKaynagi;
+    final long boyutBayt,zamanDamgasi;
+    ResimBilgiKaydi(String yol,String uri,String ad,String mime,long boyut,String boyutYazisi,
+        String tarihYazisi,String tarihSaatYazisi,long zaman,String kaynak){
+      dosyaYolu=yol;kaynakUri=uri;dosyaAdi=ad;mimeTuru=mime;boyutBayt=boyut;
+      boyutMetni=boyutYazisi;tarih=tarihYazisi;tarihSaat=tarihSaatYazisi;
+      zamanDamgasi=zaman;tarihKaynagi=kaynak;
+    }
   }
 
-  @SimpleEvent(description = "Tek bir seçilen resmin ortak depolama konumunu (dosya yolu veya content URI) ve kaynak URI değerini verir.")
-  public void ResimSecildi(String dosyaYolu, String uri) {
-    EventDispatcher.dispatchEvent(this, "ResimSecildi", dosyaYolu, uri);
-  }
-
-  private void resimBilgisiniBildir(String uriMetni, String yol) {
-    long boyut = -1, tarih = 0;
-    String kaynak = "Bilinmiyor";
-    Uri u = Uri.parse(uriMetni);
-    Cursor boyutCursor = null;
-    try {
-      boyutCursor = context.getContentResolver().query(
-          u, new String[]{OpenableColumns.SIZE}, null, null, null);
-      if (boyutCursor != null && boyutCursor.moveToFirst()) {
-        int si = boyutCursor.getColumnIndex(OpenableColumns.SIZE);
-        if (si >= 0 && !boyutCursor.isNull(si)) boyut = boyutCursor.getLong(si);
+  private ResimBilgiKaydi resimBilgileriniOku(Uri kaynakUri,String dosyaYolu,String dosyaAdi,long kopyalananBoyut){
+    long boyut=kopyalananBoyut,tarih=0L;
+    String mime=context.getContentResolver().getType(kaynakUri);
+    if(mime==null||mime.length()==0)mime="image/*";
+    String tarihKaynagi="Kopyalama tarihi (orijinal tarih saglanmadi)";
+    Cursor c=null;
+    try{
+      c=context.getContentResolver().query(kaynakUri,
+        new String[]{OpenableColumns.SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED},null,null,null);
+      if(c!=null&&c.moveToFirst()){
+        int si=c.getColumnIndex(OpenableColumns.SIZE);
+        if(si>=0&&!c.isNull(si)){long v=c.getLong(si);if(v>=0)boyut=v;}
+        int ti=c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+        if(ti>=0&&!c.isNull(ti)){long v=c.getLong(ti);if(v>0){tarih=v;tarihKaynagi="Orijinal dosyanin son degistirilme tarihi";}}
       }
-    } catch (Exception ignored) {
-    } finally {
-      try { if (boyutCursor != null) boyutCursor.close(); } catch (Exception ignored) {}
-    }
-
-    Cursor tarihCursor = null;
-    try {
-      tarihCursor = context.getContentResolver().query(
-          u, new String[]{DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
-      if (tarihCursor != null && tarihCursor.moveToFirst()) {
-        int ti = tarihCursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
-        if (ti >= 0 && !tarihCursor.isNull(ti)) tarih = tarihCursor.getLong(ti);
-      }
-    } catch (Exception ignored) {
-    } finally {
-      try { if (tarihCursor != null) tarihCursor.close(); } catch (Exception ignored) {}
-    }
-
-    Uri kayitUri=Uri.parse(yol);
-    if(boyut<0&&"content".equalsIgnoreCase(kayitUri.getScheme())){
-      Cursor kayitBoyut=null;
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Resim metadata bilgisi okunamadi",e);}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    if(tarih<=0L){
+      Cursor media=null;
       try{
-        kayitBoyut=context.getContentResolver().query(kayitUri,new String[]{OpenableColumns.SIZE},null,null,null);
-        if(kayitBoyut!=null&&kayitBoyut.moveToFirst()){
-          int ix=kayitBoyut.getColumnIndex(OpenableColumns.SIZE);
-          if(ix>=0&&!kayitBoyut.isNull(ix))boyut=kayitBoyut.getLong(ix);
+        media=context.getContentResolver().query(kaynakUri,
+          new String[]{MediaStore.MediaColumns.DATE_MODIFIED},null,null,null);
+        if(media!=null&&media.moveToFirst()){
+          int ti=media.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
+          if(ti>=0&&!media.isNull(ti)){
+            long v=media.getLong(ti);
+            if(v>0L){tarih=v<100000000000L?v*1000L:v;tarihKaynagi="Medya kaydinin son degistirilme tarihi";}
+          }
         }
-      }catch(Exception ignored){}finally{if(kayitBoyut!=null)kayitBoyut.close();}
+      }catch(Exception e){android.util.Log.w("HaydutlarChat","Medya tarihi okunamadi",e);}
+      finally{if(media!=null)try{media.close();}catch(Exception ignored){}}
     }
-    File yerelDosya=new File("file".equalsIgnoreCase(kayitUri.getScheme())?kayitUri.getPath():yol);
-    if(boyut<0&&yerelDosya.isFile())boyut=yerelDosya.length();
-    if(tarih==0){
-      tarih=yerelDosya.lastModified();
-      if(tarih<=0)tarih=System.currentTimeMillis();
-      kaynak="Kopyalama tarihi (orijinal tarih saglanmadi)";
-    }else kaynak="Belge son degistirilme tarihi";
-    final long boyutSon = boyut;
-    final String boyutMetni = boyut < 0 ? "Bilinmiyor" : agBaytMetniniBicimlendir(boyut);
-    final String tarihSaatSon = tarih > 0 ? new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new Date(tarih)) : "Bilinmiyor";
-    final String kaynakSon = kaynak;
-    form.runOnUiThread(new Runnable() { public void run() {
-      ResimBilgisi(yol, boyutSon, boyutMetni, tarihSaatSon, kaynakSon);
-    }});
+    if(tarih<=0L){
+      Uri kayitUri=Uri.parse(dosyaYolu);
+      if("content".equalsIgnoreCase(kayitUri.getScheme())){
+        Cursor kayit=null;
+        try{
+          kayit=context.getContentResolver().query(kayitUri,
+            new String[]{MediaStore.MediaColumns.DATE_MODIFIED},null,null,null);
+          if(kayit!=null&&kayit.moveToFirst()){
+            int ti=kayit.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
+            if(ti>=0&&!kayit.isNull(ti)){
+              long v=kayit.getLong(ti);
+              if(v>0L){tarih=v<100000000000L?v*1000L:v;tarihKaynagi="Kaydedilen resmin tarihi";}
+            }
+          }
+        }catch(Exception ignored){}finally{if(kayit!=null)try{kayit.close();}catch(Exception ignored){}}
+      }else{
+        File f=new File("file".equalsIgnoreCase(kayitUri.getScheme())?kayitUri.getPath():dosyaYolu);
+        if(f.isFile()&&f.lastModified()>0L){tarih=f.lastModified();tarihKaynagi="Kaydedilen resmin dosya tarihi";}
+      }
+    }
+    if(tarih<=0L)tarih=System.currentTimeMillis();
+    java.util.Locale yerel=java.util.Locale.getDefault();
+    String tarihYazisi=new java.text.SimpleDateFormat("dd.MM.yyyy",yerel).format(new Date(tarih));
+    String tarihSaatYazisi=new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss",yerel).format(new Date(tarih));
+    return new ResimBilgiKaydi(dosyaYolu,kaynakUri.toString(),dosyaAdi,mime,boyut,
+      agBaytMetniniBicimlendir(boyut),tarihYazisi,tarihSaatYazisi,tarih,tarihKaynagi);
   }
 
-  @SimpleEvent(description = "Seçilen resmin dosya boyutunu ve belge/kopyalama tarihinden elde edilen yerel saat bilgisini HH:mm metniyle verir; çekim saati garanti edilmez.")
-  public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi) {
-    EventDispatcher.dispatchEvent(this, "ResimBilgisi", dosyaYolu, boyutBayt, boyutMetni, tarihSaat, tarihKaynagi);
+  @SimpleEvent(description = "Resim seçimi tamamlandığında tek veya çoklu seçilen tüm resimlerin bilgilerini aynı olayda listeler halinde verir. Her listedeki aynı sıra numarası aynı resme aittir; tek resimde listeler bir, çoklu seçimde seçilen resim sayısı kadar öğe içerir. Boyut Bayt cinsindendir; tarih ve tarih-saat cihazın yerel biçiminde verilir.")
+  public void ResimSecildi(int adet,
+      com.google.appinventor.components.runtime.util.YailList dosyaYollari,
+      com.google.appinventor.components.runtime.util.YailList kaynakUriListesi,
+      com.google.appinventor.components.runtime.util.YailList dosyaAdlari,
+      com.google.appinventor.components.runtime.util.YailList mimeTurleri,
+      com.google.appinventor.components.runtime.util.YailList boyutBaytListesi,
+      com.google.appinventor.components.runtime.util.YailList boyutMetinleri,
+      com.google.appinventor.components.runtime.util.YailList tarihler,
+      com.google.appinventor.components.runtime.util.YailList tarihSaatler,
+      com.google.appinventor.components.runtime.util.YailList zamanDamgalari,
+      com.google.appinventor.components.runtime.util.YailList tarihKaynaklari) {
+    EventDispatcher.dispatchEvent(this,"ResimSecildi",adet,dosyaYollari,kaynakUriListesi,
+      dosyaAdlari,mimeTurleri,boyutBaytListesi,boyutMetinleri,tarihler,tarihSaatler,
+      zamanDamgalari,tarihKaynaklari);
   }
 
   private static int parolaKarakterSayisi(String parola){
