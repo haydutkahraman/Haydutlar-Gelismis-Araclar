@@ -134,7 +134,7 @@ require("public void OtomatikYedeklemeDurumunuGetir()" in source and
 require("public void OtomatikYedeklemeDurumuHazir(" in source and
         'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeDurumuHazir"' in source,
         "Automatic backup status snapshot event is missing.")
-require('public String OtomatikYedekVerisiniSikistir(String veri,String algoritma,int sikistirmaSeviyesi)' in source,
+require('public String OtomatikYedekVerisiniSikistir(String kaynakYoluVeyaVeri,String algoritma,int sikistirmaSeviyesi)' in source,
         "Compression block must expose algorithm and compression-level selection.")
 require('"HAYDUTLAR-COMPRESS-CHECKPOINT-1"' in source and 'envelope.put("version",3)' in source,
         "Chunked resumable compression metadata/checkpoint format is missing.")
