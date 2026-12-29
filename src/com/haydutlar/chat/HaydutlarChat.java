@@ -5206,12 +5206,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<keys.length;i++){
         Object value=null;for(int k=0;k<keys[i].length;k++)if(root.has(keys[i][k])){value=root.get(keys[i][k]);break;}
         JSONObject item=new JSONObject();item.put("kategori",labels[i]);
-        if(value==null){item.put("kayitSayisi",-1);item.put("durum","Mevcut degil");}
+        if(value==null){item.put("kayitSayisi",-1);item.put("durum","Mevcut degil");item.put("veriBoyutuBayt",-1);}
         else{
           int count=value instanceof JSONArray?((JSONArray)value).length():(value instanceof JSONObject?((JSONObject)value).length():1);
           item.put("kayitSayisi",count);item.put("durum","Okundu");total+=count;
+          // Kategori boyutunu tahmin etmek yerine, snapshot içindeki gerçek JSON
+          // temsilinin UTF-8 bayt uzunluğunu ölç.
+          item.put("veriBoyutuBayt,value.toString().getBytes("UTF-8").length);
         }
-        item.put("bekleyenKayitSayisi",0);item.put("basarisizKayitSayisi",0);item.put("veriBoyutuBayt",-1);
+        // WAL tek bir atomik snapshot taşıdığı için kategori başına kuyruk/hata
+        // sayısı bilinmiyorsa 0 uydurma; -1 bilinmiyor anlamına gelir.
+        item.put("bekleyenKayitSayisi",-1);item.put("basarisizKayitSayisi",-1);
         item.put("sonGuncellemeZamani",p.getLong("lastChangeAt",0L));categories.put(item);
       }
       out.put("basarili",true);out.put("ozetID",UUID.randomUUID().toString());
