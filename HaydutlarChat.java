@@ -3640,7 +3640,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
     }finally{Arrays.fill(key,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
-  private byte[] otomatikChunkAc(Context c,String stored)throws Exception{
+  private static byte[] otomatikChunkAc(Context c,String stored)throws Exception{
     if(stored!=null&&stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2")){
       String[] lines=stored.split("\\n");String id=txtAlan(lines,"KEY_ID=");
       byte[] iv=android.util.Base64.decode(txtAlan(lines,"IV="),2);
