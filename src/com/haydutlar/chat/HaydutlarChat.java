@@ -3896,6 +3896,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     c.set(Calendar.HOUR_OF_DAY,endOfDay?23:0);c.set(Calendar.MINUTE,endOfDay?59:0);
     c.set(Calendar.SECOND,endOfDay?59:0);c.set(Calendar.MILLISECOND,endOfDay?999:0);return c.getTimeInMillis();
   }
+
+  private static void otomatikYedekBildirimGoster(Context c,int id,String title,String message){
+    try{
+      if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+      NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(manager==null)return;
+      String channel="haydutlar_auto_backup";
+      if(Build.VERSION.SDK_INT>=26&&manager.getNotificationChannel(channel)==null){
+        NotificationChannel ch=new NotificationChannel(channel,"Otomatik yedekleme",NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription("Otomatik yedekleme başlangıç, tamamlanma ve hata bildirimleri");manager.createNotificationChannel(ch);
+      }
+      Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
+      int icon=c.getApplicationInfo().icon;if(icon==0)icon=android.R.drawable.stat_sys_download_done;
+      Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+      int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
+      builder.setSmallIcon(icon).setContentTitle(title).setContentText(message)
+        .setStyle(new Notification.BigTextStyle().bigText(message)).setAutoCancel(true);
+      if(launch!=null)builder.setContentIntent(PendingIntent.getActivity(c,id,launch,flags));
+      manager.notify(id,builder.build());
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek bildirimi gosterilemedi",e);}
+  }
+
   private static long otomatikSonrakiCalisma(Context c,long after){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -3974,7 +3995,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static boolean otomatikYedekIsiniPlanla(Context c,int dakika){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      long next=otomatikSonrakiCalisma(c,System.currentTimeMillis());
+      long now=System.currentTimeMillis(),missed=p.getLong("nextScheduledAt",0L);
+      if(p.getBoolean("enabled",false)&&missed>0L&&missed<now-60000L){
+        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+1).putBoolean("catchUpPending",true).commit();
+        return otomatikYedekIsiniPlanlaAt(c,now+60000L);
+      }
+      long next=otomatikSonrakiCalisma(c,now);
       if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
       return otomatikYedekIsiniPlanlaAt(c,next);
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
@@ -4218,6 +4244,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false,created=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("lastOperationId",operationId)
           .putString("lastOperationStatus","Basladi").putLong("operationStartedAt",now).commit();
+        otomatikYedekBildirimGoster(c,74110,"Otomatik yedekleme başladı","Yerel otomatik yedekleme işlemi başlatıldı.");
         try{
           if(!p.getBoolean("enabled",false))throw new IllegalStateException("TXT yedekleme etkin degil");
           String plain=txtYedekOnbellekGetir(c),password=txtYedekParolasiniGetir(c);
@@ -4236,6 +4263,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastOperationStatus",ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz")
           .putString("lastErrorCode",ok?"": "AUTO_BACKUP_FAILED")
           .putString("lastError",ok?"":msg).putLong("lastOperationFinishedAt",System.currentTimeMillis()).commit();
+        otomatikYedekBildirimGoster(c,74111,ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız",
+          ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg);
         txtGecmisiEkle(c,now,ok,msg,created?path:"");
         final boolean fOk=ok;final boolean fCreated=created;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
@@ -4245,7 +4274,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz",
             "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,fOk?"":"AUTO_BACKUP_FAILED",fMsg);
         }});
-        if(fOk&&p.getBoolean("enabled",false))otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+        if(fOk&&p.getBoolean("enabled",false)){
+          p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
+          otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+        }
         jobFinished(params,!fOk);
       }},"Haydutlar-TXT-Yedek").start();return true;
     }
