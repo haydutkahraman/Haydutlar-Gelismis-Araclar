@@ -3,9 +3,9 @@
 Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur. Eski AIA veya başka geliştirme dallarından alınmış blok adlarını içermez.
 
 - Designer sürümü: **7**
-- Fonksiyon: **121**
+- Fonksiyon: **120**
 - Olay: **20**
-- Toplam blok: **141**
+- Toplam blok: **140**
 - Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
 - Yerel yedekleme: Firebase/bulut yedekleme API'si yoktur.
 - Hava efektleri: yalnızca Android `View`/`Canvas`; HTML/WebViewer hava bloğu yoktur.
@@ -26,11 +26,13 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
-| `AgIstatistikleriniOku` | Yok | Olay/sonuç üzerinden | Ağ istatistiklerini tek seferde okur ve tüm bağlantı, toplam, Wi-Fi, mobil, günlük ve aylık değerleri AgIstatistikleriHazir olayında verir. |
+| `AgIstatistikleriniOku` | Yok | Olay/sonuç üzerinden | Ağ istatistiklerini tek seferde okur. AgIstatistikleriHazir olayındaki tüm trafik değerleri otomatik olarak B/KB/MB/GB/TB/PB/EB birimli metin olarak verilir; ayrıca biçimlendirme bloğu gerekmez. Son ölçüm bilgisi tam tarih-saat ve saniye/dakika/saat/gün cinsinden geçen süreyi içerir. |
 | `ArkaPlanAgTakibiniBaslat` | int aralikSaniye | Olay/sonuç üzerinden | Uygulama ekranı kapalıyken ağ trafiği sayacını ön plan hizmeti ve periyodik sistem işiyle izlemeye çalışır. Android pil ve arka plan kuralları ölçümleri erteleyebilir; kesin zaman garantisi yoktur. Ölçüm aralığı saniye cinsindendir. |
 | `ArkaPlanAgTakibiniDurdur` | Yok | Olay/sonuç üzerinden | Arka plan ağ trafiği hizmetini durdurur ve otomatik yeniden başlamayı kapatır. |
 
-### Zaman ve biçimlendirme (5)
+Ağ istatistikleri olayındaki 22 trafik değeri artık ham sayı değil, birimi eklenmiş metindir (ör. `75.15 MB`, `446 B`). Bu nedenle eski sayısal işlemler yerine metin bileşenlerine bağlanmalıdır. `VeriBicimlendir` adlı ayrı bir blok artık yok.
+
+### Zaman ve biçimlendirme (4)
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
@@ -38,7 +40,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 | `KalanSureyiHesapla` | String hedefSaat | Metin | Verilen saate kalan süreyi normal metin olarak verir. Saat HH:mm veya HH:mm:ss biçiminde girilir. Saat geçmişse sonraki günü hesaplar. |
 | `IkiMesajArasiSureyiHesapla` | String ilkSaat, String ikinciSaat | Metin | İki mesajın HH:mm veya HH:mm:ss saatleri arasındaki süreyi normal metin olarak verir. İkinci saat ilk saatten küçükse gece yarısı sonrası kabul edilir. |
 | `SaatBilgisiniGetir` | Yok | Metin | Cihazdaki güncel yerel saati HH:mm biçiminde normal metin olarak verir. |
-| `VeriBicimlendir` | long bayt | Metin | Bayt değerini B, KB, MB, GB, TB, PB veya EB birimlerinden biriyle okunabilir metne dönüştürür. AgIstatistikleriHazir olayındaki toplam, Wi-Fi, mobil, günlük veya aylık bayt çıkışlarından birini bağlayın. |
+
 
 ### Diğer (7)
 
@@ -207,7 +209,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 
 | Olay | Parametreler | Açıklama |
 |---|---|---|
-| `AgIstatistikleriHazir` | String baglantiTuru, long toplamDonemGonderilenBayt, long toplamDonemAlinanBayt, long toplamDonemTrafikBayt, long wifiGonderilenBayt, long wifiAlinanBayt, long mobilGonderilenBayt, long mobilAlinanBayt, long gunlukGonderilenBayt, long gunlukAlinanBayt, long gunlukToplamTrafikBayt, long gunlukWifiGonderilenBayt, long gunlukWifiAlinanBayt, long gunlukMobilGonderilenBayt, long gunlukMobilAlinanBayt, long aylikGonderilenBayt, long aylikAlinanBayt, long aylikToplamTrafikBayt, long aylikWifiGonderilenBayt, long aylikWifiAlinanBayt, long aylikMobilGonderilenBayt, long aylikMobilAlinanBayt, String sonOlcumBilgisi | Bu uygulamanın UID ağ trafiğini verir; cihazdaki diğer uygulamalar dahil değildir. Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır. |
+| `AgIstatistikleriHazir` | String baglantiTuru, String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt, String toplamDonemTrafikBayt, String wifiGonderilenBayt, String wifiAlinanBayt, String mobilGonderilenBayt, String mobilAlinanBayt, String gunlukGonderilenBayt, String gunlukAlinanBayt, String gunlukToplamTrafikBayt, String gunlukWifiGonderilenBayt, String gunlukWifiAlinanBayt, String gunlukMobilGonderilenBayt, String gunlukMobilAlinanBayt, String aylikGonderilenBayt, String aylikAlinanBayt, String aylikToplamTrafikBayt, String aylikWifiGonderilenBayt, String aylikWifiAlinanBayt, String aylikMobilGonderilenBayt, String aylikMobilAlinanBayt, String sonOlcumBilgisi | Bu uygulamanın UID ağ trafiğini birimiyle birlikte okunabilir metin olarak verir; cihazdaki diğer uygulamalar dahil değildir. Tüm trafik alanları otomatik olarak B, KB, MB, GB, TB, PB veya EB biçiminde sunulur. Son ölçüm bilgisi tam tarih-saat ve geçen süreyi içerir. Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır. |
 | `IslemSonucu` | String islem, boolean basarili, String mesaj | Komut bloğu olarak çalıştırılan işlemin adını, başarısını ve sonuç mesajını bildirir. |
 | `YedeklemeKlasoruSecildi` | boolean basarili, String mesaj | Otomatik yedekleme klasörü seçimi ve kalıcı izin sonucu. |
 | `OrtakDepolamaSonucu` | boolean basarili, String mesaj | Ortak depolama izni ve klasör hazırlık sonucunu bildirir. |
