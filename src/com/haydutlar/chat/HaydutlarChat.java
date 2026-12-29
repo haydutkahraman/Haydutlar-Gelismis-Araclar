@@ -3929,6 +3929,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private void otomatikVeriWALKurtar(){otomatikVeriWALKurtar(c);}
   private static boolean otomatikVeriWALKurtar(Context c){
     boolean recoveryOk=true;
+    SharedPreferences recoveryPrefs=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(recoveryPrefs.getBoolean("dataRecoveryBlocked",false))return false;
     synchronized(hcaIslemKilidi){
       try{
         File legacy=otomatikVeriWALDosyasi(c);
@@ -3976,10 +3978,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         otomatikWALSayaclariniYenile(c);
       }catch(Exception e){
         recoveryOk=false;
-        try{c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-          .putString("lastDataRecoveryErrorCode","DATA_WAL_RECOVERY_FAILED")
-          .putString("lastDataRecoveryError","Otomatik veri WAL kurtarmasi tamamlanamadi").commit();}catch(Exception ignored){}
         android.util.Log.e("HaydutlarChat","Otomatik veri WAL kurtarma ertelendi",e);
+      }
+      if(!recoveryOk){
+        recoveryPrefs.edit().putBoolean("dataRecoveryBlocked",true).putBoolean("dataRecoveryWarning",true)
+          .putString("lastDataRecoveryErrorCode","DATA_WAL_RECOVERY_FAILED")
+          .putString("lastDataRecoveryError","Otomatik veri WAL kurtarmasi tamamlanamadi").commit();
       }
     }
     return recoveryOk;
@@ -5263,6 +5267,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       progress=running?Math.max(0,Math.min(100,otoDurumTamsayi(snap,"progress",0))):0;
       lastErrorCode=otoDurumMetni(snap,"lastErrorCode","");
       lastError=otoDurumMetni(snap,"lastError","");
+      if(otoDurumBoolean(snap,"dataRecoveryWarning",false)||otoDurumBoolean(snap,"dataRecoveryBlocked",false)){
+        String recoveryCode=otoDurumMetni(snap,"lastDataRecoveryErrorCode","DATA_WAL_RECOVERY_FAILED");
+        String recoveryMessage=otoDurumMetni(snap,"lastDataRecoveryError","Bekleyen veri gunlugu kurtarilamadi; son saglam snapshot kullaniliyor.");
+        if(lastErrorCode.length()==0)lastErrorCode=recoveryCode;
+        if(lastError.length()==0)lastError=recoveryMessage;
+      }
       lastChange=otoDurumSayisi(snap,"lastChangeAt",0L);
       lastUpdate=otoDurumSayisi(snap,"dataUpdatedAt",0L);
       lastSuccess=otoDurumSayisi(snap,"lastTime",0L);
@@ -5955,7 +5965,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!p.edit().putString("lastInputHash",hash).putString("categoryHashes",categoryHashes.toString())
           .putLong("lastChangeAt",created).putLong("dataUpdatedAt",System.currentTimeMillis())
           .putString("lastOperationStatus","Tamamlandi").putString("lastOperationId",operationId)
-          .putInt("lastOperationProcessedCount",processed).putInt("lastOperationProgress",100).putString("lastErrorCode","").commit())
+          .putInt("lastOperationProcessedCount",processed).putInt("lastOperationProgress",100).putString("lastErrorCode","")
+          .putBoolean("dataRecoveryBlocked",false).putBoolean("dataRecoveryWarning",false)
+          .putString("lastDataRecoveryErrorCode","").putString("lastDataRecoveryError","").commit())
           throw new IOException("Otomatik veri snapshot metaverisi kaydedilemedi");
         entry.put("durum","TAMAMLANDI");entry.put("tamamlanmaZamani",System.currentTimeMillis());
         dosyayiAtomikYaz(wal,entry.toString().getBytes("UTF-8"));otomatikWALSayaclariniYenile(context);
