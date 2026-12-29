@@ -140,7 +140,10 @@ with zipfile.ZipFile(aix_path) as aix:
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
         "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.SCHEDULE_EXACT_ALARM",
     }
     if not required_permissions.issubset(set(build_info.get("permissions", []))):
         fail("component_build_infos.json is missing one or more declared permissions")
@@ -231,8 +234,20 @@ with zipfile.ZipFile(aix_path) as aix:
             ),
             None,
         )
-        if write_permission is None or write_permission.get(NS + "maxSdkVersion") != "28":
-            fail("AAR WRITE_EXTERNAL_STORAGE permission is not capped at API 28")
+        if write_permission is None or write_permission.get(NS + "maxSdkVersion") != "29":
+            fail("AAR WRITE_EXTERNAL_STORAGE permission is not capped at API 29")
+        read_permission = next(
+            (permission for permission in manifest.findall("uses-permission")
+             if permission.get(NS + "name") == "android.permission.READ_EXTERNAL_STORAGE"), None)
+        if read_permission is None or read_permission.get(NS + "maxSdkVersion") != "32":
+            fail("AAR READ_EXTERNAL_STORAGE permission is not capped at API 32")
+        if not any(permission.get(NS + "name") == "android.permission.MANAGE_EXTERNAL_STORAGE"
+                   for permission in manifest.findall("uses-permission")):
+            fail("AAR MANAGE_EXTERNAL_STORAGE permission is missing")
+        if not any(permission.get(NS + "name") == "android.permission.SCHEDULE_EXACT_ALARM"
+                   for permission in manifest.findall("uses-permission")):
+            fail("AAR SCHEDULE_EXACT_ALARM permission is missing")
+
         if "res/xml/com_haydutlar_chat_data_extraction_rules.xml" not in aar.namelist():
             fail("AAR data extraction rules resource is missing")
         rules = ET.fromstring(aar.read("res/xml/com_haydutlar_chat_data_extraction_rules.xml"))
