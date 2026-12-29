@@ -5,7 +5,7 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 ## Güncel paket kapsamı
 
 - Güncel AIX sürümü: v7
-- Blok sayısı: 122 fonksiyon ve 20 olay
+- Blok sayısı: 121 fonksiyon ve 20 olay
 - Android minimum sürümü: 5.0 (API 21)\n- Hava efektleri: yerel Android Canvas çizimi; HTML/WebView yolu yok
 - Bileşen: `com.haydutlar.chat.HaydutlarChat`
 - Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
@@ -37,7 +37,7 @@ Android 5.0–5.1 (API 21–22) üzerinde AES anahtarı artık düz metin olarak
 
 ### IP konumu ve gizlilik
 
-`KonumVeIPKonumunuGetir` içindeki IP konumu sorgusu yalnızca kullanıcı `ipKonumunuIste=true` verdiğinde çalışır. Genel IP adresi HTTPS üzerinden önce `ipapi.co` servisine gönderilir. İstek hata verirse veya IP, ülke, şehir, bölge, posta kodu, servis sağlayıcı ya da saat dilimi alanlarından biri eksik kalırsa `ipwho.is` yedek sağlayıcı olarak sorgulanır; mevcut alanlar korunur ve yalnızca eksikler tamamlanır. Her iki servis de başarısız olursa hata açıkça sonuç olayında bildirilir. IP sorgusu GPS/cihaz konumu değildir; VPN, proxy, servis politikaları veya eksik coğrafi veri sonucu etkileyebilir.
+`KonumuGetir` tek çağrıda hem cihazın son bilinen konumunu hem de genel IP adresine göre yaklaşık konumu sorgular. Cihaz konumu ve IP konumu birbirinden bağımsız sonuç/hata alanlarıyla `KonumVeIPKonumSonucu` olayında bildirilir. Genel IP adresi HTTPS üzerinden önce `ipapi.co` servisine gönderilir. İstek hata verirse veya IP, ülke, şehir, bölge, posta kodu, servis sağlayıcı ya da saat dilimi alanlarından biri eksik kalırsa `ipwho.is` yedek sağlayıcı olarak sorgulanır; mevcut alanlar korunur ve yalnızca eksikler tamamlanır. Her iki servis de başarısız olursa hata açıkça sonuç olayında bildirilir. IP sorgusu GPS/cihaz konumu değildir; VPN, proxy, servis politikaları veya eksik coğrafi veri sonucu etkileyebilir.
 
 ### Taşınabilir HCA yedekleri
 
