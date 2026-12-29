@@ -80,6 +80,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final java.util.HashMap<Integer,String> medyaIstekleri = new java.util.HashMap<Integer,String>();
   private static volatile HaydutlarChat etkinBilesen;
   private static final Object hcaIslemKilidi = new Object();
+  private final java.util.concurrent.ExecutorService otomatikVeriGuncellemeExecutor =
+    java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory(){
+      public Thread newThread(Runnable task){Thread t=new Thread(task,"Haydutlar-Otomatik-Veri");t.setDaemon(true);return t;}
+    });
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
   private static final String AUTO_BACKUP_SHARED_FOLDER = "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler";
@@ -5867,21 +5871,44 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
+  private void otomatikVeriGuncellemeSonucunuGonder(final boolean basarili,final String islemID,
+      final String durum,final int islenen,final int bekleyen,final int basarisiz,final int ilerleme,
+      final String hataKodu,final String mesaj){
+    try{form.runOnUiThread(new Runnable(){public void run(){
+      OtomatikYedeklemeVeriGuncellemeSonucu(basarili,islemID,durum,islenen,bekleyen,basarisiz,ilerleme,hataKodu,mesaj);
+    }});}catch(Exception e){android.util.Log.w("HaydutlarChat","Veri guncelleme sonucu UI olayina aktarilamadi",e);}
+  }
+
   private boolean OtomatikYedeklemeVerisiniGuncelleSonuc(String veri) {
     synchronized(hcaIslemKilidi){
     synchronized(hcaIslemKilidi){
-      File wal=null;byte[] bytes=null;
+      File wal=null;byte[] bytes=null;String operationId=UUID.randomUUID().toString();int progress=0,processed=0;
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       try{
-        SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-        if(!p.contains("txtPasswordBlob"))return false;
+        if(!p.contains("txtPasswordBlob")){
+          p.edit().putString("lastOperationId",operationId).putString("lastOperationStatus","KurulumGerekli")
+            .putString("lastErrorCode","BACKUP_PASSWORD_NOT_SET").putInt("lastOperationProgress",0).commit();
+          otomatikVeriGuncellemeSonucunuGonder(false,operationId,"KurulumGerekli",0,p.getInt("pendingCount",0),
+            p.getInt("failedCount",0),0,"BACKUP_PASSWORD_NOT_SET","Otomatik yedekleme parolasi hazir degil.");
+          return false;
+        }
         otomatikVeriWALKurtar();
         String v=firebaseMetniniNormalizeEt(veri==null?"":veri);bytes=v.getBytes("UTF-8");
-        if(bytes.length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+        if(bytes.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("DATA_SIZE_LIMIT_EXCEEDED");
         String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(bytes));
-        if(hash.equals(p.getString("lastInputHash","")))return false;
+        if(hash.equals(p.getString("lastInputHash",""))){
+          p.edit().putString("lastOperationId",operationId).putString("lastOperationStatus","DegisiklikYok")
+            .putInt("lastOperationProcessedCount",0).putInt("lastOperationProgress",100).putString("lastErrorCode","").commit();
+          otomatikVeriGuncellemeSonucunuGonder(true,operationId,"DegisiklikYok",0,p.getInt("pendingCount",0),
+            p.getInt("failedCount",0),100,"","Veri degismedi; mevcut otomatik yedek snapshot'i korundu.");
+          return true;
+        }
         String oldSnapshot="";try{oldSnapshot=txtYedekOnbellekGetir(context);}catch(Exception ignored){}
-        JSONArray changes=otomatikKayitDegisiklikleriniUret(context,oldSnapshot,v);
-        JSONObject categoryHashes=otomatikKategoriHashleri(v);String operationId=UUID.randomUUID().toString();long created=System.currentTimeMillis();
+        JSONArray changes=otomatikKayitDegisiklikleriniUret(context,oldSnapshot,v);processed=changes.length();
+        JSONObject categoryHashes=otomatikKategoriHashleri(v);long created=System.currentTimeMillis();
+        progress=25;
+        otomatikVeriGuncellemeSonucunuGonder(false,operationId,"Calisiyor",processed,p.getInt("pendingCount",0),
+          p.getInt("failedCount",0),progress,"","Altı veri kategorisi karşılaştırıldı.");
         JSONObject entry=new JSONObject();entry.put("format","HAYDUTLAR-AUTO-DATA-WAL-2");entry.put("version",2);
         entry.put("operationId",operationId);entry.put("durum","BEKLIYOR");entry.put("createdAt",created);
         entry.put("payloadHash",hash);entry.put("payloadBoyutu",bytes.length);entry.put("kategoriHashleri",categoryHashes);
@@ -5889,22 +5916,38 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         entry.put("kategoriBekleyen",otomatikWALKategorileri(changes));entry.put("payloadEnc",txtYerelSifrele(context,v));
         File queue=otomatikVeriKuyrukDizini(context);wal=new File(queue,String.format(Locale.US,"%013d_%s.wal",created,operationId));
         dosyayiAtomikYaz(wal,entry.toString().getBytes("UTF-8"));
+        progress=55;
+        p.edit().putString("lastOperationId",operationId).putString("lastOperationStatus","Kuyrukta")
+          .putInt("lastOperationProcessedCount",processed).putInt("lastOperationProgress",progress).commit();
+        otomatikVeriGuncellemeSonucunuGonder(false,operationId,"Calisiyor",processed,p.getInt("pendingCount",0),
+          p.getInt("failedCount",0),progress,"","Sifreli degisiklik gunlugu kalici depoya yazildi.");
         if(!p.edit().putString("lastOperationId",operationId).putString("lastOperationStatus","Kuyrukta").commit())
           throw new IOException("WAL kuyruk metaverisi kaydedilemedi");
         otomatikWALSayaclariniYenile(context);
         if(!txtYedekOnbellegeYaz(v))throw new IOException("Otomatik veri snapshot'i yazilamadi");
+        progress=85;
+        p.edit().putInt("lastOperationProgress",progress).commit();
+        otomatikVeriGuncellemeSonucunuGonder(false,operationId,"Calisiyor",processed,p.getInt("pendingCount",0),
+          p.getInt("failedCount",0),progress,"","Sifreli veri snapshot'i yazildi ve dogrulaniyor.");
         if(!p.edit().putString("lastInputHash",hash).putString("categoryHashes",categoryHashes.toString())
           .putLong("lastChangeAt",created).putLong("dataUpdatedAt",System.currentTimeMillis())
-          .putString("lastOperationStatus","Tamamlandi").putString("lastOperationId",operationId).commit())
+          .putString("lastOperationStatus","Tamamlandi").putString("lastOperationId",operationId)
+          .putInt("lastOperationProcessedCount",processed).putInt("lastOperationProgress",100).putString("lastErrorCode","").commit())
           throw new IOException("Otomatik veri snapshot metaverisi kaydedilemedi");
         entry.put("durum","TAMAMLANDI");entry.put("tamamlanmaZamani",System.currentTimeMillis());
         dosyayiAtomikYaz(wal,entry.toString().getBytes("UTF-8"));otomatikWALSayaclariniYenile(context);
+        otomatikVeriGuncellemeSonucunuGonder(true,operationId,"Tamamlandi",processed,p.getInt("pendingCount",0),
+          p.getInt("failedCount",0),100,"","Otomatik veri guncellemesi tamamlandi ve WAL kaydi dogrulandi.");
         return true;
       }catch(Exception e){
-        try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-          .putString("lastOperationStatus","Hata").putString("lastErrorCode","DATA_UPDATE_FAILED")
-          .putString("lastError","Otomatik veri guncellemesi tamamlanamadi").commit();}catch(Exception ignored){}
+        String code="DATA_UPDATE_FAILED";
+        if(e.getMessage()!=null&&e.getMessage().contains("DATA_SIZE_LIMIT_EXCEEDED"))code="DATA_SIZE_LIMIT_EXCEEDED";
+        try{p.edit().putString("lastOperationId",operationId).putString("lastOperationStatus","Hata")
+          .putInt("lastOperationProcessedCount",processed).putInt("lastOperationProgress",progress)
+          .putString("lastErrorCode",code).putString("lastError","Otomatik veri guncellemesi tamamlanamadi").commit();}catch(Exception ignored){}
         try{otomatikWALSayaclariniYenile(context);}catch(Exception ignored){}
+        otomatikVeriGuncellemeSonucunuGonder(false,operationId,"Hata",processed,p.getInt("pendingCount",0),
+          p.getInt("failedCount",0),progress,code,"Otomatik veri guncellemesi tamamlanamadi.");
         android.util.Log.e("HaydutlarChat","Otomatik veri guncelleme basarisiz",e);return false;
       }finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);}
     }
@@ -5912,10 +5955,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller.")
-  public void OtomatikYedeklemeVerisiniGuncelle(String veri) {
-    boolean sonuc = OtomatikYedeklemeVerisiniGuncelleSonuc(veri);
-    IslemSonucu("OtomatikYedeklemeVerisiniGuncelle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+  @SimpleEvent(description="Arka plandaki otomatik veri güncellemesinin ilerleme ve sonuç bilgisini bildirir.")
+  public void OtomatikYedeklemeVeriGuncellemeSonucu(boolean basarili,String islemID,String durum,
+      int islenenKayitSayisi,int bekleyenKayitSayisi,int basarisizKayitSayisi,int ilerlemeYuzdesi,
+      String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeriGuncellemeSonucu",basarili,islemID,durum,
+      islenenKayitSayisi,bekleyenKayitSayisi,basarisizKayitSayisi,ilerlemeYuzdesi,hataKodu,mesaj);
+  }
+
+  @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü tek iş parçacıklı arka plan kuyruğunda şifreli yerel önbelleğe günceller.")
+  public void OtomatikYedeklemeVerisiniGuncelle(final String veri) {
+    try{
+      otomatikVeriGuncellemeExecutor.execute(new Runnable(){public void run(){
+        boolean sonuc=OtomatikYedeklemeVerisiniGuncelleSonuc(veri);
+        final boolean ok=sonuc;
+        try{form.runOnUiThread(new Runnable(){public void run(){
+          IslemSonucu("OtomatikYedeklemeVerisiniGuncelle",ok,
+            ok?"Otomatik veri guncellemesi tamamlandi.":"Otomatik veri guncellemesi basarisiz.");
+        }});}catch(Exception e){android.util.Log.w("HaydutlarChat","Veri guncelleme genel sonucu gonderilemedi",e);}
+      }});
+    }catch(Exception e){IslemSonucu("OtomatikYedeklemeVerisiniGuncelle",false,"Arka plan veri kuyrugu baslatilamadi.");}
   }
 
   @SimpleFunction(description="Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu.")
@@ -6430,7 +6489,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject check=new JSONObject();check.put("islemID",UUID.randomUUID().toString());
       check.put("kontrolZamani",System.currentTimeMillis());check.put("degisiklikVar",changed);
       check.put("kategoriDegisiklikleri",changes);
-      try{if(p.contains("lastInputHash"))check.put("kayitBazliFarklar",otomatikJsonKarsilastir(v,txtYedekOnbellekGetir(context)));
+      try{if(p.contains("lastInputHash"))check.put("kayitBazliFarklar",otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v));
         else check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
       catch(Exception diffError){check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
       check.put("durum",changed?"DegisiklikBulundu":"DegisiklikYok");
@@ -6439,18 +6498,57 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         return p.edit().putString("lastChangeCheck",check.toString()).commit();
       }
       boolean updated=OtomatikYedeklemeVerisiniGuncelleSonuc(v);
-      check.put("durum",updated?"KuyrugaAlindi":"GuncellemeBasarisiz");
-      check.put("basarili",updated);p.edit().putString("lastChangeCheck",check.toString()).commit();
+      check.put("durum",updated?"GuncellemeTamamlandi":"GuncellemeBasarisiz");
+      check.put("basarili",updated);
+      check.put("kuyrugaEklenenSayisi",updated?context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE)
+        .getInt("lastOperationProcessedCount",0):0);
+      SharedPreferences.Editor resultEdit=p.edit().putString("lastChangeCheck",check.toString());
+      resultEdit.commit();
       return updated;
     }catch(Exception e){return false;}
   
     }
   }
 
-  @SimpleFunction(description="Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder.")
-  public void OtomatikYedeklemeDegisiklikVarsaGuncelle(String veri) {
-    boolean sonuc = OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri);
-    IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle", sonuc, sonuc ? "Değişiklik kontrolü tamamlandı; değişiklik yoksa veri yazılmadı." : "Değişiklik kontrolü veya veri güncellemesi başarısız oldu.");
+  @SimpleEvent(description="Altı veri kategorisindeki değişiklik kontrolünün sonucunu ve 10. bloğa aktarılan kayıt sayılarını bildirir.")
+  public void OtomatikYedeklemeDegisiklikKontrolSonucu(boolean basarili,boolean degisiklikVar,String islemID,
+      int yeniKayitSayisi,int degisenKayitSayisi,int silinenKayitSayisi,int kuyrugaEklenenSayisi,
+      int bekleyenKayitSayisi,int basarisizKayitSayisi,String durum,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeDegisiklikKontrolSonucu",basarili,degisiklikVar,islemID,
+      yeniKayitSayisi,degisenKayitSayisi,silinenKayitSayisi,kuyrugaEklenenSayisi,bekleyenKayitSayisi,
+      basarisizKayitSayisi,durum,hataKodu,mesaj);
+  }
+
+  @SimpleFunction(description="Altı veri kategorisindeki değişiklikleri arka plan kuyruğunda denetler ve yalnızca değişen kayıtları 10. bloğun yerel WAL altyapısına aktarır.")
+  public void OtomatikYedeklemeDegisiklikVarsaGuncelle(final String veri) {
+    try{
+      otomatikVeriGuncellemeExecutor.execute(new Runnable(){public void run(){
+        boolean sonuc=OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri);
+        SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        JSONObject check=new JSONObject();
+        try{check=new JSONObject(p.getString("lastChangeCheck","{}"));}catch(Exception ignored){}
+        JSONObject diff=check.optJSONObject("kayitBazliFarklar");
+        boolean comparable=diff!=null&&diff.optBoolean("karsilastirilabilir",false);
+        int yeni=comparable?diff.optInt("eklenenKayitSayisi",-1):-1;
+        int degisen=comparable?diff.optInt("degisenKayitSayisi",-1):-1;
+        int silinen=comparable?diff.optInt("silinenKayitSayisi",-1):-1;
+        boolean changed=check.optBoolean("degisiklikVar",false);
+        int queued=changed?p.getInt("lastOperationProcessedCount",0):0;
+        int pending=p.getInt("pendingCount",0),failed=p.getInt("failedCount",0);
+        String status=check.optString("durum",sonuc?"Tamamlandi":"Hata");
+        String error=sonuc?"":p.getString("lastErrorCode","CHANGE_CHECK_FAILED");
+        String message=sonuc?(changed?"Değişiklikler denetlendi ve yerel güncelleme tamamlandı.":"Değişiklik bulunmadı; veri deposu değiştirilmedi.")
+          :p.getString("lastError","Değişiklik kontrolü veya yerel güncelleme başarısız oldu.");
+        final boolean ok=sonuc,hasChanges=changed;final String id=check.optString("islemID","");
+        final int newCount=yeni,changedCount=degisen,deletedCount=silinen,queuedCount=queued,pendingCount=pending,failedCount=failed;
+        final String finalStatus=status,finalError=error,finalMessage=message;
+        try{form.runOnUiThread(new Runnable(){public void run(){
+          OtomatikYedeklemeDegisiklikKontrolSonucu(ok,hasChanges,id,newCount,changedCount,deletedCount,
+            queuedCount,pendingCount,failedCount,finalStatus,finalError,finalMessage);
+          IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle",ok,finalMessage);
+        }});}catch(Exception e){android.util.Log.w("HaydutlarChat","Degisiklik kontrol sonucu UI olayina aktarilamadi",e);}
+      }});
+    }catch(Exception e){IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle",false,"Arka plan degisiklik kuyrugu baslatilamadi.");}
   }
   // V3 chunk envelope: bounded per-part buffers, authenticated by SHA-256 and resumable checkpoint metadata.
   private static int otoSikistirmaDilimSonu(String input,int start,int size){
@@ -7195,7 +7293,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         out.put("kategoriOzeti",new JSONArray());out.put("hataKodu","DATA_SUMMARY_UNAVAILABLE");
         out.put("mesaj","Veri onbellegi okunamadi veya JSON kategorileri taninamadi");}catch(Exception ignored){}
     }
+    try{
+      JSONArray categories=out.optJSONArray("kategoriOzeti");
+      OtomatikYedeklemeVeriOzetiHazir(out.optBoolean("basarili",false),out.optString("ozetID",""),
+        out.optString("veriSurumu","Bilinmiyor"),out.optLong("toplamKayitSayisi",-1L),
+        out.optLong("toplamVeriBoyutu",-1L),out.optInt("bekleyenKayitSayisi",-1),
+        out.optInt("basarisizKayitSayisi",-1),categories==null?"[]":categories.toString(),
+        out.optLong("olusturulmaZamani",System.currentTimeMillis()),out.optString("hataKodu",""),
+        out.optString("mesaj",""));
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Veri ozeti olayi gonderilemedi",e);}
     return out.toString();
+  }
+
+  @SimpleEvent(description="Otomatik yedekleme deposundaki altı veri kategorisinin salt okunur özetini bildirir.")
+  public void OtomatikYedeklemeVeriOzetiHazir(boolean basarili,String ozetID,String veriSurumu,
+      long toplamKayitSayisi,long toplamVeriBoyutu,int bekleyenKayitSayisi,int basarisizKayitSayisi,
+      String kategoriOzeti,long olusturulmaZamani,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeriOzetiHazir",basarili,ozetID,veriSurumu,
+      toplamKayitSayisi,toplamVeriBoyutu,bekleyenKayitSayisi,basarisizKayitSayisi,kategoriOzeti,
+      olusturulmaZamani,hataKodu,mesaj);
   }
 
 
