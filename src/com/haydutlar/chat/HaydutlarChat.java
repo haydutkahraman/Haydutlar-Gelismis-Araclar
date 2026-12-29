@@ -120,12 +120,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private static String agBaglantiTuru(Context context) {
-    try{
-      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      long next=otomatikSonrakiCalisma(c,System.currentTimeMillis());
-      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
-      return otomatikYedekIsiniPlanlaAt(c,next);
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
+    try {
+      android.net.ConnectivityManager cm = (android.net.ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+      if (Build.VERSION.SDK_INT >= 23) {
+        android.net.Network n = cm.getActiveNetwork();
+        android.net.NetworkCapabilities c = n == null ? null : cm.getNetworkCapabilities(n);
+        if (c == null) return "bilinmiyor";
+        if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) return "wifi";
+        if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "mobil";
+        return "diger";
+      }
+      android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+      if (ni == null || !ni.isConnected()) return "bilinmiyor";
+      return ni.getType() == android.net.ConnectivityManager.TYPE_WIFI ? "wifi" :
+          (ni.getType() == android.net.ConnectivityManager.TYPE_MOBILE ? "mobil" : "diger");
+    } catch (Exception e) { return "bilinmiyor"; }
   }
 
   private static String agGunAnahtari() {
@@ -3760,15 +3769,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static boolean otomatikYedekIsiniPlanla(Context c,int dakika){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      if("aylik".equals(p.getString("scheduleType",""))||"aylık".equals(p.getString("scheduleType","")))
-        return otomatikYedekAylikIsiPlanla(c,p.getLong("lastTime",System.currentTimeMillis()));
-      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-      if(js==null)return false;
-      android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
-      long ms=Math.max(15,Math.min(525600,dakika))*60L*1000L;
-      android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true).setPeriodic(ms).build();
-      return js.schedule(info)==android.app.job.JobScheduler.RESULT_SUCCESS;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek planlanamadi",e);return false;}
+      long next=otomatikSonrakiCalisma(c,System.currentTimeMillis());
+      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
+      return otomatikYedekIsiniPlanlaAt(c,next);
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
   private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika){
     try{
