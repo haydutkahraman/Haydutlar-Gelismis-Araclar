@@ -4621,6 +4621,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(js!=null)js.cancel(74110);
     return otomatikYedekAlarmiKur(c,when,true);
   }
+  private static boolean otomatikYedekEskiZamanlamayiGeriKur(Context c,long oldNext){
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(!p.getBoolean("enabled",false))return true;
+    if(oldNext>System.currentTimeMillis()+1000L)return otomatikYedekIsiniPlanlaAt(c,oldNext);
+    return otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+  }
   /** Kesin alarm tetiklenince agir dosya islemini JobService'e devreder. */
   public static class OtomatikYedekAlarmAlicisi extends BroadcastReceiver{
     @Override public void onReceive(Context c,Intent intent){
@@ -4713,7 +4719,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int oldMinute=p.getInt("backupMinuteOfDay",120);long oldNext=p.getLong("nextScheduledAt",0L);
       if(!p.edit().putInt("backupMinuteOfDay",saatDakika).remove("nextScheduledAt").commit())return false;
       if(p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))){
-        p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext).commit();return false;
+        p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext).commit();
+        otomatikYedekEskiZamanlamayiGeriKur(context,oldNext);return false;
       }
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek saati kaydedilemedi",e);return false;}
@@ -4778,7 +4785,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
       p.edit().putBoolean("enabled",wasEnabled).putString("activePeriodId",previousPeriod)
         .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
-      if(!wasEnabled){android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(context);}
+      if(wasEnabled)otomatikYedekEskiZamanlamayiGeriKur(context,p.getLong("nextScheduledAt",0L));
+      else{android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(context);}
       return false;
     }catch(Exception e){
       p.edit().putString("lastErrorCode","SCHEDULE_START_FAILED").putString("lastKnownStatus","Baslatilamadi").commit();
@@ -6350,6 +6358,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).remove("nextScheduledAt").commit())return false;
       if(!p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
       p.edit().putString("scheduleType",oldType).putString("calendarConfig",oldConfig).putLong("nextScheduledAt",oldNext).commit();
+      otomatikYedekEskiZamanlamayiGeriKur(context,oldNext);
       return false;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
