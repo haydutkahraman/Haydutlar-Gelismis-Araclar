@@ -3510,6 +3510,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,stored),android.util.Base64.DEFAULT);
   }
 
+
+  private static JSONObject otomatikTamamlananKaydiIDGetir(Context c,String id)throws Exception{
+    if(id==null||id.length()==0)return null;
+    File catalog=otomatikTamamlananKatalogDosyasi(c);if(!catalog.isFile())return null;
+    JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+    for(int i=0;i<records.length();i++){
+      JSONObject item=records.getJSONObject(i);
+      if(id.equals(item.optString("yedeklemeID",""))){
+        File f=new File(item.optString("dosyaYolu",""));
+        if(!f.isFile()||!f.canRead()||f.length()==0)throw new IOException("Zincirdeki yedek dosyasi eksik veya erisilemiyor: "+id);
+        return item;
+      }
+    }
+    return null;
+  }
+  private static boolean otomatikArtimliZinciriDogrula(Context c,JSONObject target)throws Exception{
+    if(target.optBoolean("portableStandalone",false)||!target.has("anaYedeklemeID"))return true;
+    String baseId=target.optString("anaYedeklemeID","");
+    JSONObject base=otomatikTamamlananKaydiIDGetir(c,baseId);
+    if(base==null||!"tam".equals(base.optString("yedeklemeTuru","")))return false;
+    String previous=target.optString("oncekiArtimliYedeklemeID","");
+    int expected=target.optInt("zincirIndeksi",1)-1;
+    HashSet<String> visited=new HashSet<String>();
+    while(previous.length()>0){
+      if(!visited.add(previous)||visited.size()>1000)return false;
+      JSONObject record=otomatikTamamlananKaydiIDGetir(c,previous);
+      if(record==null||!"artimli".equals(record.optString("yedeklemeTuru","")))return false;
+      JSONObject manifest=new JSONObject(dosyaOkuStatik(new File(record.getString("dosyaYolu")),90L*1024L*1024L));
+      if(!baseId.equals(manifest.optString("anaYedeklemeID",""))||manifest.optInt("zincirIndeksi",-1)!=expected)return false;
+      previous=manifest.optString("oncekiArtimliYedeklemeID","");
+      expected--;
+    }
+    return expected==0;
+  }
+
   private static JSONObject otomatikSonKaydiTureGore(Context c,String type)throws Exception{
     File catalog=otomatikTamamlananKatalogDosyasi(c);if(!catalog.isFile())return null;
     JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
@@ -3517,7 +3552,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject item=records.getJSONObject(i);
       if(!type.equals(item.optString("yedeklemeTuru","")))continue;
       File file=new File(item.optString("dosyaYolu",""));
-      if(file.isFile()&&file.canRead()&&file.length()>0)return item;
+      if(!file.isFile()||!file.canRead()||file.length()==0)
+        throw new IOException("Son "+type+" yedegi eksik veya erisilemiyor; zincir atlanmadi");
+      return item;
     }
     return null;
   }
@@ -5506,7 +5543,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       JSONObject m=new JSONObject(dosyaYolundanMetinOku(context,manifestYolu,90L*1024L*1024L));
       if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
-        JSONObject manifest=new JSONObject(m.getString("manifest"));JSONArray packed=m.getJSONArray("chunks");
+        JSONObject manifest=new JSONObject(m.getString("manifest"));manifest.put("portableStandalone",true);JSONArray packed=m.getJSONArray("chunks");
         if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version")!=1||
             packed.length()>4096)return "";
         JSONArray refs=manifest.getJSONArray("chunks");
@@ -5553,6 +5590,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }finally{mf.delete();}
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
+      if(!otomatikArtimliZinciriDogrula(context,m))return "";
       JSONArray refs=m.getJSONArray("chunks");int chunkSize=m.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=m.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return "";
       File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
@@ -5739,7 +5777,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int manifestLen=in.readInt();
       if(manifestLen<2||manifestLen>4*1024*1024)return "";
       manifestBytes=new byte[manifestLen];in.readFully(manifestBytes);
-      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));
+      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));manifest.put("portableStandalone",true);manifestBytes=manifest.toString().getBytes("UTF-8");
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return "";
       JSONArray refs=manifest.getJSONArray("chunks");int chunkSize=manifest.optInt("chunkSize",0);
       int count=in.readInt();
