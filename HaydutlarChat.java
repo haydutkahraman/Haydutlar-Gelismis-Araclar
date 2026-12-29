@@ -3909,7 +3909,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean saved=p.edit().putString("lastInputHash",hash).putInt("backupMinuteOfDay",aralikDakika)
         .putLong("dataUpdatedAt",System.currentTimeMillis()).commit();
       if(!saved)return false;
-      return !p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
+      if(p.getBoolean("enabled",false)){
+        int interval=p.getInt("interval",1440);
+        if(!otomatikYedekIsiniPlanla(context,interval))return false;
+      }
+      return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek saati kaydedilemedi",e);return false;}
   }
     @SimpleFunction(description="Güçlü, rastgele otomatik yedekleme parolası üretir ve korumalı yerel kasaya kaydeder. Üretilen parola yalnızca OtomatikYedeklemeParolasiHazirlandi olayında verilir.")
