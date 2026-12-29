@@ -5479,7 +5479,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else{
               p.edit().putInt("progress",45).putLong("lastProgressAt",System.currentTimeMillis()).commit();
               path=txtYedekOlustur(c,plain,password);
-              p.edit().putInt("progress",85).putLong("lastProgressAt",System.currentTimeMillis()).commit();
               if(!p.getBoolean("enabled",false)){
                 File unregistered=new File(path);if(unregistered.exists())unregistered.delete();
                 path="";cancelled=true;msg="Yedek dosyasi kataloglanmadan once guvenli sekilde durduruldu";
