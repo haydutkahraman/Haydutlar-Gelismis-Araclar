@@ -4453,12 +4453,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return otomatikYedekIsiniPlanlaAt(c,next);
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
-  private boolean OtomatikYedeklemeZamanlaSonuc(int aralikDakika){
+  private boolean OtomatikYedeklemeZamanlaSonuc(int saatDakika){
     try{
-      if(aralikDakika<0||aralikDakika>1439)return false;
+      if(saatDakika<0||saatDakika>1439)return false;
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       int oldMinute=p.getInt("backupMinuteOfDay",120);long oldNext=p.getLong("nextScheduledAt",0L);
-      if(!p.edit().putInt("backupMinuteOfDay",aralikDakika).remove("nextScheduledAt").commit())return false;
+      if(!p.edit().putInt("backupMinuteOfDay",saatDakika).remove("nextScheduledAt").commit())return false;
       if(p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))){
         p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext).commit();return false;
       }
@@ -4493,9 +4493,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeParolasiHazirlandi",basarili,parola,mesaj);
   }
   @SimpleFunction(description="Günlük yedekleme saatini gün içi dakika değeriyle ayarlar (00:00=0, 02:00=120, 23:59=1439). Tekrarlama türü 06 numaralı takvim bloğunda belirlenir.")
-  public void OtomatikYedeklemeZamanla(int aralikDakika){
-    boolean sonuc=OtomatikYedeklemeZamanlaSonuc(aralikDakika);
-    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali; parola ve veri onbellegini kontrol edin.");
+  public void OtomatikYedeklemeZamanla(int saatDakika){
+    boolean sonuc=OtomatikYedeklemeZamanlaSonuc(saatDakika);
+    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -4529,7 +4529,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Daha önce belirlenen saat ve takvime göre yerel otomatik yedekleme sistemini başlatır. Veri, tekrar türü ve tarih ayarlarını değiştirmez.")
   public void OtomatikYedeklemeSisteminiBaslat(){
     boolean ok=OtomatikYedeklemeSisteminiBaslatSonuc();
-    IslemSonucu("OtomatikYedeklemeSisteminiBaslat",ok,ok?"Yerel TXT otomatik yedekleme kullanici takvimine gore planlandi.":"Klasor iznini ve yedekleme parolasini kontrol edin; siklik 15 dakika ile 365 gun arasinda olmali.");
+    IslemSonucu("OtomatikYedeklemeSisteminiBaslat",ok,ok?"Otomatik yedekleme sistemi kaydedilmis takvime gore etkinlestirildi.":"Yedekleme parolasi, veri kaynagi, sabit klasor ve takvim ayarlarini kontrol edin.");
   }
 
   private boolean OtomatikYedeklemeyiDurdurSonuc(){
@@ -4545,7 +4545,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return true;
     }catch(Exception e){return false;}
   }
-  @SimpleFunction(description="TXT otomatik yedekleme görevini duraklatır; oluşturulmuş dosyalar ve geçmiş korunur.")
+  @SimpleFunction(description="Otomatik yedekleme görevini güvenli biçimde durdurur; takvim ayarları ve tamamlanmış yedekler korunur.")
   public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -4560,8 +4560,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(js!=null)js.cancel(74110);
     return false;
   }
-  @SimpleFunction(description="Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir.")
-  public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
+  @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
+  public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"Otomatik yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
   private static String otoDurumMetni(java.util.Map<String,?> values,String key,String fallback){
     Object value=values.get(key);return value==null?fallback:String.valueOf(value);
   }
@@ -5956,10 +5956,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   @SimpleFunction(description="Dosya yolu veya URI verildiğinde GZIP/Zstandard ile şifreli, akış tabanlı ve parçalı HCA sıkıştırma dosyası üretir; SHA-256, altı kategori metaverisi, rapor ve kalıcı checkpoint içerir. Eski metin/Base64 girdileri geriye dönük desteklenir.")
-  public String OtomatikYedekVerisiniSikistir(String veri,String algoritma,int sikistirmaSeviyesi){
-    if(veri!=null&&(veri.startsWith("content://")||veri.startsWith("file://")||new File(veri).isFile()))
-      return otoSikistirmaDosyaOlustur(veri,algoritma,sikistirmaSeviyesi);
-    long started=System.currentTimeMillis();String input=veri==null?"":veri;
+  public String OtomatikYedekVerisiniSikistir(String kaynakYoluVeyaVeri,String algoritma,int sikistirmaSeviyesi){
+    if(kaynakYoluVeyaVeri!=null&&(kaynakYoluVeyaVeri.startsWith("content://")||kaynakYoluVeyaVeri.startsWith("file://")||new File(kaynakYoluVeyaVeri).isFile()))
+      return otoSikistirmaDosyaOlustur(kaynakYoluVeyaVeri,algoritma,sikistirmaSeviyesi);
+    long started=System.currentTimeMillis();String input=kaynakYoluVeyaVeri==null?"":kaynakYoluVeyaVeri;
     byte[] part=null,gzip=null,zstd=null,compressed=null,encodedEnvelope=null;File checkpointDir=null;
     try{
       String requested=algoritma==null?"AUTO":algoritma.trim().toUpperCase(Locale.US);
@@ -5969,7 +5969,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long originalSize=0L;
       for(int pos=0;pos<input.length();){int end=otoSikistirmaDilimSonu(input,pos,chunkChars);
         part=input.substring(pos,end).getBytes("UTF-8");originalSize+=part.length;
-        if(originalSize>64L*1024L*1024L)throw new IOException("Sikistirilacak veri 64 MB sinirini asiyor");
+        if(originalSize>64L*1024L*1024L)throw new IOException("Sikistirilacak kaynakYoluVeyaVeri 64 MB sinirini asiyor");
         inputDigest.update(part);Arrays.fill(part,(byte)0);part=null;pos=end;}
       String inputHash=hexDizisi(inputDigest.digest());
       String safeAlg=requested.toLowerCase(Locale.US);
@@ -6065,13 +6065,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
   @SimpleFunction(description="Dosya yolu/URI verildiğinde şifreli parçaları akışla çözer, GZIP/Zstandard verisini geçici dosyaya açar ve boyut ile SHA-256 bütünlüğünü doğrular. Eski Base64 zarfları da desteklenir.")
-  public String OtomatikYedekVerisiniAc(String base64){
-    if(base64!=null&&(base64.startsWith("content://")||base64.startsWith("file://")||new File(base64).isFile()))
-      return otoSikistirmaDosyasiniAc(base64);
+  public String OtomatikYedekVerisiniAc(String kaynakYoluVeyaBase64){
+    if(kaynakYoluVeyaBase64!=null&&(kaynakYoluVeyaBase64.startsWith("content://")||kaynakYoluVeyaBase64.startsWith("file://")||new File(kaynakYoluVeyaBase64).isFile()))
+      return otoSikistirmaDosyasiniAc(kaynakYoluVeyaBase64);
     byte[] encoded=null,compressed=null,raw=null;
     try{
-      if(base64==null||base64.length()>120L*1024L*1024L)return "";
-      encoded=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);
+      if(kaynakYoluVeyaBase64==null||kaynakYoluVeyaBase64.length()>120L*1024L*1024L)return "";
+      encoded=android.util.Base64.decode(kaynakYoluVeyaBase64,android.util.Base64.DEFAULT);
       if(encoded.length>0&&encoded[0]=='{'){
         JSONObject envelope=new JSONObject(new String(encoded,"UTF-8"));
         if(!"HAYDUTLAR-COMPRESSED-1".equals(envelope.optString("format")))return "";
