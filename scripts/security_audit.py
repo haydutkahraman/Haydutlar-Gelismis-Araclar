@@ -130,6 +130,20 @@ require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_
         "Android 12+ exact-alarm access check/request is missing.")
 require("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED" in source,
         "Android 10 must fail closed rather than silently use another folder.")
+require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in source,
+        "Automatic backup must be triggered by an exact AlarmManager alarm.")
+require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
+        "Exact-alarm and reboot/time-change receivers are missing.")
+require("ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
+        "Exact-alarm permission changes must trigger alarm restoration.")
+require("catchUpPending\",true" in source and "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source,
+        "Missed historical tasks must be recorded separately before a current-data catch-up backup.")
+require("final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt(\"progress\",0)))" in source
+        and "fProgress,fNow,fFinished" in source,
+        "O2 failure/cancellation must report the actual last progress percentage.")
+require("File backupDir=otomatikOrtakYedekDizini(context);" in source
+        and "File dir=otomatikOrtakYedekDizini(c);" in source,
+        "Automatic TXT and HKEY files must use the fixed shared folder.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
@@ -236,6 +250,11 @@ try:
     receivers = app.findall("receiver") if app is not None else []
     require(any(x.get(ns + "name") == "com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi"
                 for x in receivers), "Boot receiver missing from manifest.")
+    receiver_names = {x.get(ns + "name", "") for x in receivers}
+    require("com.haydutlar.chat.HaydutlarChat$OtomatikYedekAlarmAlicisi" in receiver_names,
+            "Exact AlarmManager receiver missing from manifest.")
+    require("com.haydutlar.chat.HaydutlarChat$OtomatikYedekBaslatmaAlicisi" in receiver_names,
+            "Backup reboot/time/permission receiver missing from manifest.")
     service = next((x for x in services if x.get(ns + "name", "").endswith("$AgTakipServisi")), None)
     require(service is not None and service.get(ns + "foregroundServiceType") == "specialUse",
             "Android 14+ specialUse service type missing.")
