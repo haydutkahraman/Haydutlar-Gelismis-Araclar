@@ -4165,12 +4165,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return out.toString();
   }
     private String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
-    @SimpleFunction(description="Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir.")
+    @SimpleFunction(description="20 numaralı TXT parola doğrulama bloğunun aynı dosya için oluşturduğu, süresi dolmamış doğrulama bağlamını kullanarak içeriği verir. Doğrudan parola kabul edip doğrulama adımını atlamaz.")
   public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
     try{
-      String plain=firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,parola));
-      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,UUID.randomUUID().toString());
-      return plain;
+      // Güvenlik: Bu blok kendi başına parola doğrulamaz. Önce 20 numaralı blok
+      // aynı dosya için başarılı olmalı; yol, dosya parmak izi ve süre yeniden denetlenir.
+      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
     }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
