@@ -3982,7 +3982,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir.")
   public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
-  @SimpleFunction(description="Otomatik TXT yedekleme durumunu etkin, duraklatıldı veya tanımlanmadı olarak verir.")
+  @SimpleFunction(description="Otomatik yedekleme sisteminin tutarlı durum anlık görüntüsünü verir; ayarları değiştirmez.")
   public String OtomatikYedeklemeDurumunuGetir(){
     final long now=System.currentTimeMillis();
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -4040,7 +4040,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){try{out.put("basarili",false);out.put("hataKodu","STATUS_READ_FAILED");out.put("mesaj","Durum snapshot'i okunamadi");}catch(Exception ignored){}}
     return out.toString();
   }
-  @SimpleFunction(description="TXT otomatik yedekleme geçmişini sekmeyle ayrılmış düz metin satırları olarak verir.")
+  @SimpleFunction(description="Tamamlanmış yedekleri ve başarısız/iptal işlemleri kronolojik geçmiş olarak verir.")
   public String OtomatikYedeklemeGecmisiGetir(){
     JSONObject out=new JSONObject();JSONArray rows=new JSONArray();
     try{
@@ -4807,7 +4807,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{return new String(gunzipBytes(android.util.Base64.decode(base64,android.util.Base64.DEFAULT),64L*1024L*1024L),"UTF-8");}
     catch(Exception e){return "";}
   }
-  @SimpleFunction(description="İki şifreli TXT yedeğini yerel yedekleme parolasıyla açar ve içeriklerinin SHA-256 özetlerini karşılaştırır; yalnızca metin sonucu verir.")
+  @SimpleFunction(description="İki şifreli yedeği altı veri kategorisi ve kayıt kimlikleri üzerinden karşılaştırır; içerik verisini dışarı çıkarmaz.")
   public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
     JSONObject out=new JSONObject();
     try{
@@ -4833,7 +4833,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     return out.toString();
   }
-  @SimpleFunction(description="Şifreli TXT yedeğinin sürüm, oluşturulma zamanı ve boyut bilgilerini düz metin olarak verir; içeriği geri yüklemez.")
+  @SimpleFunction(description="Şifreli TXT yedeğini doğrular, altı kategori için geri yükleme farklarını ve risk özetini verir; uygulama verisini değiştirmez.")
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
     JSONObject out=new JSONObject();
     try{
@@ -5055,7 +5055,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc = OtomatikYedegiDisariAktarSonuc(kaynakYolu, hedefYol);
     IslemSonucu("OtomatikYedegiDisariAktar", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
-    @SimpleFunction(description="Yeni otomatik yedekleme sisteminin son veri SHA-256 özetini verir.")
+    @SimpleFunction(description="Altı veri kategorisinin sayımını, boyutunu ve güncellik bilgisini içeren veri özetini verir.")
   public String OtomatikYedeklemeVeriOzetiniGetir(){
     JSONObject out=new JSONObject();
     try{
@@ -5099,7 +5099,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
       
   // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
-  @SimpleFunction(description="Veriyi SHA-256 parçalarına ayirip yalnızca yeni parçaları şifreli saklar; manifest yolu döndürür.")
+  @SimpleFunction(description="Veriyi SHA-256 parçalarına ayırır, tekrar kullanılan parçaları yeniden yazmadan tamamlanmış anlık görüntü manifestini ve zincir bağlarını kaydeder.")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
     synchronized(hcaIslemKilidi){
       File kaynak=null;
