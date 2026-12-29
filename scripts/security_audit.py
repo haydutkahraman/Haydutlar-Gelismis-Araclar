@@ -144,6 +144,8 @@ require("am.cancel(pi);" in source and ".putLong(\"nextScheduledAt\",when).commi
         "A scheduled alarm must be cancelled if its target timestamp cannot be persisted.")
 require("retryCount<3" in source and "AUTO_BACKUP_RETRIES_EXHAUSTED" in source,
         "Automatic backup retries must be bounded and advance the calendar after repeated failures.")
+require('putInt(\"retryCount\",0)' in source,
+        "The retry counter must reset after an exhausted scheduled occurrence.")
 require("plannedAt>0L&&plannedAt<bootTime-60000L" in source and "if(recalculate&&(next<=0L||next>now))" in source,
         "Delayed jobs and clock changes must preserve overdue tasks for missed-task processing.")
 require("otomatikYedekAlarmiIptalEt(c);return false;" in source,
