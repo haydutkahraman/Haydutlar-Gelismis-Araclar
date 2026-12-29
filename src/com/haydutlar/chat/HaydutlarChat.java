@@ -3793,7 +3793,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
     String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
     JSONObject result=new JSONObject();JSONArray categories=new JSONArray();
-    long addTotal=0,changeTotal=0,deleteTotal=0,sameTotal=0;boolean comparable=false;
+    long addTotal=0,changeTotal=0,deleteTotal=0,sameTotal=0;int comparableCount=0;
     for(int i=0;i<aliases.length;i++){
       Object b=null,c=null;boolean hb=false,hc=false;
       for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
@@ -3801,7 +3801,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject item=new JSONObject();item.put("kategori",labels[i]);
       if(!hb||!hc){item.put("durum","Karsilastirilamadi");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);}
       else{
-        comparable=true;JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
+        comparableCount++;JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
         long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
         while(it.hasNext()){String key=it.next();if(!cm.has(key))add++;else if(bm.optString(key).equals(cm.optString(key)))same++;else change++;}
         it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))del++;
@@ -3811,7 +3811,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       categories.put(item);
     }
-    result.put("karsilastirilabilir",comparable);result.put("kategoriFarklari",categories);
+    result.put("karsilastirilabilir",comparableCount==6);result.put("karsilastirilanKategoriSayisi",comparableCount);result.put("kategoriFarklari",categories);
     result.put("eklenenKayitSayisi",addTotal);result.put("degisenKayitSayisi",changeTotal);
     result.put("silinenKayitSayisi",deleteTotal);result.put("degismeyenKayitSayisi",sameTotal);
     return result;
