@@ -4621,6 +4621,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(js!=null)js.cancel(74110);
     return otomatikYedekAlarmiKur(c,when,true);
   }
+  private static boolean otomatikYedekEskiZamanlamayiGeriKur(Context c,long oldNext){
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(!p.getBoolean("enabled",false))return true;
+    if(oldNext>System.currentTimeMillis()+1000L)return otomatikYedekIsiniPlanlaAt(c,oldNext);
+    return otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+  }
   /** Kesin alarm tetiklenince agir dosya islemini JobService'e devreder. */
   public static class OtomatikYedekAlarmAlicisi extends BroadcastReceiver{
     @Override public void onReceive(Context c,Intent intent){
@@ -4713,7 +4719,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int oldMinute=p.getInt("backupMinuteOfDay",120);long oldNext=p.getLong("nextScheduledAt",0L);
       if(!p.edit().putInt("backupMinuteOfDay",saatDakika).remove("nextScheduledAt").commit())return false;
       if(p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))){
-        p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext).commit();return false;
+        p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext).commit();
+        otomatikYedekEskiZamanlamayiGeriKur(context,oldNext);return false;
       }
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek saati kaydedilemedi",e);return false;}
@@ -4778,7 +4785,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
       p.edit().putBoolean("enabled",wasEnabled).putString("activePeriodId",previousPeriod)
         .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
-      if(!wasEnabled){android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(context);}
+      if(wasEnabled)otomatikYedekEskiZamanlamayiGeriKur(context,p.getLong("nextScheduledAt",0L));
+      else{android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(context);}
       return false;
     }catch(Exception e){
       p.edit().putString("lastErrorCode","SCHEDULE_START_FAILED").putString("lastKnownStatus","Baslatilamadi").commit();
@@ -5042,7 +5050,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
     String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
-    boolean activationCommitted=false;
+    long previousNext=p.getLong("nextScheduledAt",0L);
     try{
       JSONObject interrupted=otomatikKesilenIslemiKurtar(context,now,now-android.os.SystemClock.elapsedRealtime());
       if(interrupted==null&&p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
@@ -5056,7 +5064,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File backupDir=otomatikOrtakYedekDizini(context);
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite()||backupDir.getUsableSpace()<1024L*1024L)
         throw new IOException("Sabit otomatik yedekleme klasörü erişilemiyor veya depolama alanı yetersiz");
-      int interval=p.getInt("interval",1440);long firstTarget=p.getLong("nextScheduledAt",0L);
+      int interval=p.getInt("interval",1440);long firstTarget=previousNext;
       if(oldPeriod.length()==0)oldPeriod="legacy-"+UUID.randomUUID().toString();
       JSONObject queue=otomatikGecmisGorevleriIsle(context,firstTarget,now,oldPeriod);
       String newPeriod=UUID.randomUUID().toString();
@@ -5066,7 +5074,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putLong("resumedAt",now).remove("stoppedAt").remove("nextScheduledAt")
           .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())
         throw new IOException("Yeni çalışma dönemi kaydedilemedi");
-      activationCommitted=true;
       if(!otomatikYedekIsiniPlanla(context,interval)){
         p.edit().putBoolean("enabled",false).putString("activePeriodId",oldPeriod)
           .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
@@ -5090,9 +5097,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         summary.put("durum","Basarisiz");summary.put("kuyrukSayisi",0);
         summary.put("tamamlananSayisi",0);summary.put("basarisizSayisi",0);
         summary.put("mesaj",e.getMessage()==null?"Otomatik yedekleme devam ettirilemedi":e.getMessage());
-        summary.put("basarili",false);p.edit().putBoolean("enabled",activationCommitted?false:scheduleWasEnabled)
+        summary.put("basarili",false);p.edit().putBoolean("enabled",scheduleWasEnabled)
+          .putString("activePeriodId",oldPeriod).putLong("nextScheduledAt",previousNext)
           .putString("resumeLastResult",summary.toString()).putString("lastKnownStatus","DevamEttirilemedi")
           .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
+        if(scheduleWasEnabled)otomatikYedekEskiZamanlamayiGeriKur(context,previousNext);
+        else{android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+          if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(context);}
       }catch(Exception ignored){}
       android.util.Log.e("HaydutlarChat","Otomatik yedekleme guvenli devam ettirilemedi",e);return false;
     }
@@ -6350,6 +6361,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).remove("nextScheduledAt").commit())return false;
       if(!p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
       p.edit().putString("scheduleType",oldType).putString("calendarConfig",oldConfig).putLong("nextScheduledAt",oldNext).commit();
+      otomatikYedekEskiZamanlamayiGeriKur(context,oldNext);
       return false;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
