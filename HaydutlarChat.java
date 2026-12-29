@@ -5690,6 +5690,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
         int recordCount=0;try{recordCount=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(c));}catch(Exception ignored){}
         final int fRecords=recordCount;
+        final String fBackupType=fPath.endsWith(".hca")?"artimli":"tam";
         final String fIntegrity=fCreated?"Dogrulandi":(fOk?"Uygulanmadi":(fCancelled?"Iptal":"Basarisiz"));
         String keyIdentity="";try{keyIdentity=otomatikYedekAnahtarKimligi(c,false);}catch(Exception ignored){}
         final String fKeyIdentity=keyIdentity;
@@ -5698,7 +5699,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(active!=null&&active.form!=null)active.form.runOnUiThread(new Runnable(){public void run(){
           active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,
             fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
-            "tam",fPath.length()==0?"":new File(fPath).getName(),fPath,fUri,fSize,fRecords,
+            fBackupType,fPath.length()==0?"":new File(fPath).getName(),fPath,fUri,fSize,fRecords,
             fOk?100:0,fNow,fFinished,fDuration,fIntegrity,fKeyIdentity,
             fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
         }});
@@ -5706,7 +5707,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{
             JSONObject pending=new JSONObject();pending.put("basarili",fOk);pending.put("islemID",fOperationId);
             pending.put("yedeklemeID",fBackupId);pending.put("durum",fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"));
-            pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":new File(fPath).getName());
+            pending.put("yedeklemeTuru",fBackupType);pending.put("dosyaAdi",fPath.length()==0?"":new File(fPath).getName());
             pending.put("dosyaYolu",fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
             pending.put("islenenKayitSayisi",fRecords);pending.put("ilerlemeYuzdesi",fOk?100:0);
             pending.put("baslamaZamani",fNow);pending.put("bitisZamani",fFinished);pending.put("sureMs",fDuration);
