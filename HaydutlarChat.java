@@ -3522,6 +3522,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       meta.put("sha256",hash);meta.put("fileName",targetFile.getName());meta.put("fileSize",targetFile.length());
       dosyayiAtomikYaz(new File(root,taskId+".meta.json"),meta.toString().getBytes("UTF-8"));
       if(previous.exists())previous.delete();
+    }catch(Exception snapshotError){
+      if(previous.exists()){
+        if(targetFile.exists())targetFile.delete();
+        if(!previous.renameTo(targetFile))android.util.Log.e("HaydutlarChat","Önceki tarihsel snapshot geri alınamadı.",snapshotError);
+      }else if(targetFile.exists()&&!new File(root,taskId+".meta.json").isFile())targetFile.delete();
+      throw snapshotError;
     }finally{
       if(encryptedSource.exists())encryptedSource.delete();
       if(temp.exists())temp.delete();
