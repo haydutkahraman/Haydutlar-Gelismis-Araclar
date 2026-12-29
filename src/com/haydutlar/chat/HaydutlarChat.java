@@ -4619,7 +4619,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String paketMetni=paket==null?"":paket.trim();
       if(paketMetni.startsWith("HAYDUTLAR-HKEY-1")){
         String[] lines=paketMetni.split("\\r?\\n");
-        if(lines.length!=10||!"1".equals(txtAlan(lines,"KEY_VERSION="))||
+        if(lines.length!=11||!"1".equals(txtAlan(lines,"KEY_VERSION="))||
           !"PBKDF2-HMAC-SHA256".equals(txtAlan(lines,"KDF="))||
           !"AES-256-GCM".equals(txtAlan(lines,"CIPHER="))||!"600000".equals(txtAlan(lines,"ITERATIONS=")))return "";
         String keyId=txtAlan(lines,"KEY_ID=");if(!keyId.matches("[A-Fa-f0-9-]{16,64}"))return "";
@@ -5235,6 +5235,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONObject baseRecord=otomatikSonKaydiTureGore(context,"tam");
         if(baseRecord==null)throw new IOException("Once basarili bir tam otomatik yedek olusturulmalidir");
         String backupId=UUID.randomUUID().toString(),operationId=UUID.randomUUID().toString();
+        String keyId=otomatikYedekAnahtarKimligi(context,true);
         String baseBackupId=baseRecord.optString("yedeklemeID","");
         JSONObject previousRecord=otomatikSonKaydiTureGore(context,"artimli");
         String previousId="",previousPath="";int chainIndex=1;
@@ -5268,17 +5269,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
                 byte[] recovered=null;
                 try{
                   String existing=dosyaOkuSinirli(cf,1024L*1024L);
-                  recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,existing),android.util.Base64.DEFAULT);
+                  recovered=otomatikChunkAc(context,existing);
                   valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
                 }catch(Exception bozuk){valid=false;}
                 finally{if(recovered!=null)Arrays.fill(recovered,(byte)0);}
               }
               if(!valid){
-                String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP));
+                String enc=otomatikChunkSifrele(context,keyId,part);
                 byte[] encoded=enc.getBytes("UTF-8");
                 try{dosyayiAtomikYaz(cf,encoded);}finally{Arrays.fill(encoded,(byte)0);}
                 String check=dosyaOkuSinirli(cf,1024L*1024L);
-                byte[] recovered=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,check),android.util.Base64.DEFAULT);
+                byte[] recovered=otomatikChunkAc(context,check);
                 try{if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))throw new IOException("HCA parcasi yeniden olusturulamadi: "+hash);}
                 finally{Arrays.fill(recovered,(byte)0);}
               }
@@ -5298,6 +5299,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         m.put("totalBytes",total);m.put("chunkCount",count);m.put("chunks",refs);
         m.put("contentHash",hexDizisi(icerikOzeti.digest()));
         m.put("yedeklemeID",backupId);m.put("islemID",operationId);
+        m.put("keyVersion",2);m.put("keyId",keyId);
         m.put("anaYedeklemeID",baseBackupId);m.put("oncekiArtimliYedeklemeID",previousId);
         m.put("oncekiArtimliManifestYolu",previousPath);m.put("zincirIndeksi",chainIndex);
         m.put("eklenenParcaHashleri",addedChunks);m.put("silinenParcaHashleri",removedChunks);
@@ -5415,7 +5417,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           byte[] part=android.util.Base64.decode(item.getString("data"),2);
           try{
             if(!sha256Hex(part).equals(hash))throw new IOException("Tasınabilir HCA parca dogrulamasi degisti");
-            String enc=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
+            String enc=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
             File cf=new File(root,hash+".chunk");
             if(!cf.exists())yeniHcaParcalari.add(cf);
             dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
@@ -5440,7 +5442,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
         String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
-        byte[] part=android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,enc),2);
+        byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
           if(all.size()+part.length>64L*1024L*1024L)return "";
@@ -5512,15 +5514,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         String hash=refs.getString(i);
         if(!hash.matches("[A-F0-9]{64}"))throw new IOException("HCA manifest parca ozeti gecersiz");
         String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
-        String encoded=aesCoz(AUTO_BACKUP_ALIAS,enc);
-        byte[] part=android.util.Base64.decode(encoded,2);
+        byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))
             throw new IOException("HCA parcasi butunluk kontrolunden gecemedi: "+hash);
           total+=part.length;if(total>48L*1024L*1024L)throw new IOException("Tasinabilir HCA ham veri siniri 48 MB");
           digest.update(part);
           data.write(hash.getBytes("US-ASCII"));data.writeInt(part.length);data.write(part);
-        }finally{Arrays.fill(part,(byte)0);encoded=null;enc=null;}
+        }finally{Arrays.fill(part,(byte)0);enc=null;}
       }
       if(total!=manifest.optLong("totalBytes",-1))throw new IOException("HCA toplam veri boyutu manifest ile uyusmuyor");
       String expected=manifest.optString("contentHash","");
@@ -5641,7 +5642,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           total+=len;if(total>48L*1024L*1024L)throw new IOException("HCA2 toplam veri siniri asildi");
           digest.update(part);
           if(seen.add(hash)){
-            String encrypted=aesSifrele(AUTO_BACKUP_ALIAS,android.util.Base64.encodeToString(part,2));
+            String encrypted=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
             dosyayiAtomikYaz(new File(stageRoot,hash+".chunk"),encrypted.getBytes("UTF-8"));
           }
         }finally{Arrays.fill(part,(byte)0);Arrays.fill(hashBytes,(byte)0);}
