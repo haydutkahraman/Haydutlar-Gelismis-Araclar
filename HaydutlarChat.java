@@ -2894,11 +2894,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description = "Konum izni isteğinin sonucunu bildirir.")
   public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
 
-  @SimpleFunction(description = "Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez.")
-  public void KonumuGetir() { konumuGetir(false); }
-
-  @SimpleFunction(description = "Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden önce ipapi.co servisine gönderilir; hata veya eksik alan varsa ipwho.is yedek sağlayıcı olarak kullanılır ve alanlar birleştirilir. Bu GPS konumu değildir.")
-  public void KonumVeIPKonumunuGetir(boolean ipKonumunuIste) { konumuGetir(ipKonumunuIste); }
+  @SimpleFunction(description = "Cihazın son bilinen konumunu ve genel IP adresine göre yaklaşık konumu tek çağrıda sorgular. Cihaz ve IP sonuçları ile hata bilgileri KonumVeIPKonumSonucu olayında ayrı ayrı bildirilir.")
+  public void KonumuGetir() { konumuGetir(true); }
 
   private void konumuGetir(final boolean ipKonumunuIste) {
     final boolean izinVar = Build.VERSION.SDK_INT < 23 ||
