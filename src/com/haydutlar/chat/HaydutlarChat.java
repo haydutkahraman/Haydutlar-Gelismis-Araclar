@@ -4081,7 +4081,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String snapshot=otomatikArtimliTamSnapshotGetir(context,sourceManifestPath);
     int chunk=Math.max(16384,Math.min(262144,source.optInt("chunkSize",65536)));
     String keyId=otomatikYedekAnahtarKimligi(context,true);
-    File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())throw new IOException("Parca klasoru olusturulamadi");
+    File root=otomatikYedeklemeAltKlasoru(context,".chunks");if(!root.exists()&&!root.mkdirs())throw new IOException("Parca klasoru olusturulamadi");
     byte[] all=snapshot.getBytes("UTF-8");JSONArray refs=new JSONArray();MessageDigest digest=MessageDigest.getInstance("SHA-256");
     try{
       for(int off=0;off<all.length;off+=chunk){
@@ -5177,7 +5177,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         item.put("durum","geri_donus".equals(item.optString("yedeklemeTuru",""))?"GeriDonusNoktasi":"Tamamlandi");
         entries.add(item);successful++;
       }
-      File legacyLog=new File(context.getFilesDir(),"haydutlar_auto_backups/yedek_gecmisi.txt");
+      File legacyLog=new File(otomatikYedeklemeKlasoru(context),"yedek_gecmisi.txt");
       if(legacyLog.isFile()&&legacyLog.length()<=1024L*1024L){
         String[] logLines=dosyaOkuStatik(legacyLog,1024L*1024L).split("\\n");
         for(int logIndex=0;logIndex<logLines.length;logIndex++){
@@ -6941,7 +6941,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       try{
         String icerik=veri==null?"":veri;
         int chunk=Math.max(16384,Math.min(262144,parcaBoyutu));
-        File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+        File root=otomatikYedeklemeAltKlasoru(context,".chunks");
         if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
         File backups=otomatikYedeklemeKlasoru(context);
         if(!backups.exists()&&!backups.mkdirs())throw new IOException("HCA manifest klasoru olusturulamadi");
@@ -7167,7 +7167,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         String beklenenIcerikOzeti=manifest.optString("contentHash","");
         if(beklenenIcerikOzeti.length()>0&&!beklenenIcerikOzeti.equals(hexDizisi(paketOzeti.digest())))return "";
         // Ikinci gecis: ancak tum parcalar dogrulandiktan sonra yerel sifreli parcala.
-        File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())return "";
+        File root=otomatikYedeklemeAltKlasoru(context,".chunks");if(!root.exists()&&!root.mkdirs())return "";
         for(int i=0;i<packed.length();i++){
           JSONObject item=packed.getJSONObject(i);String hash=item.getString("hash");
           byte[] part=android.util.Base64.decode(item.getString("data"),2);
@@ -7194,7 +7194,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if("record".equals(m.optString("deltaMode")))return otomatikArtimliTamSnapshotGetir(context,manifestYolu);
       JSONArray refs=m.getJSONArray("chunks");int chunkSize=m.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=m.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return "";
-      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      File root=otomatikYedeklemeAltKlasoru(context,".chunks");
       MessageDigest geriKurOzeti=MessageDigest.getInstance("SHA-256");
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
@@ -7265,7 +7265,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return false;
       manifestBytes=manifest.toString().getBytes("UTF-8");
       if(manifestBytes.length>4*1024*1024)return false;
-      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      File root=otomatikYedeklemeAltKlasoru(context,".chunks");
       rastgele.nextBytes(salt);rastgele.nextBytes(iv);key=parolaKdfSha256(parola,salt,HCA3_KDF_ITERATIONS,256);
       Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
       cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
@@ -7475,7 +7475,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(total!=manifest.optLong("totalBytes",-1))throw new IOException("HCA2 toplam boyut manifest ile uyusmuyor");
       String expected=manifest.optString("contentHash","");
       if(expected.length()>0&&!expected.equals(hexDizisi(digest.digest())))throw new IOException("HCA2 toplam SHA-256 dogrulamasi basarisiz");
-      File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
+      File root=otomatikYedeklemeAltKlasoru(context,".chunks");
       if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
       File[] staged=stageRoot.listFiles();if(staged==null||staged.length!=seen.size())throw new IOException("HCA2 gecici parcalar eksik");
       for(File file:staged){
