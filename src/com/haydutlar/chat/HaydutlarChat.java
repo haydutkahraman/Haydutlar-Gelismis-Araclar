@@ -4532,18 +4532,86 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir.")
   public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
   @SimpleFunction(description="Otomatik yedekleme sisteminin tutarlı durum anlık görüntüsünü verir; ayarları değiştirmez.")
-  public String OtomatikYedeklemeDurumunuGetir()b=>{
- const old=`      out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));`;
- const neu=`      out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));
+  public String OtomatikYedeklemeDurumunuGetir(){
+    final long now=System.currentTimeMillis();
+    SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    JSONObject out=new JSONObject();
+    try{
+      boolean ready=p.getBoolean("txtCacheReady",false)&&p.contains("txtPasswordBlob");
+      boolean enabled=p.getBoolean("enabled",false);
+      boolean running=p.getBoolean("backupRunning",false);
+      int interval=p.getInt("interval",0);
+      long lastChange=p.getLong("lastChangeAt",0L),lastSuccess=p.getLong("lastTime",0L);
+      long next=enabled?otomatikSonrakiCalisma(context,now):0L;
+      long usable=context.getFilesDir().getUsableSpace();
+      boolean job=false;
+      if(Build.VERSION.SDK_INT>=21){
+        android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(js!=null){for(android.app.job.JobInfo info:js.getAllPendingJobs())if(info.getId()==74110){job=true;break;}}
+      }
+      String keyStatus="Bilinmiyor",keyId="";
+      try{txtYedekParolasiniGetir(context);}catch(Exception ex){}
+      try{keyId=otomatikYedekAnahtarKimligi(context,false);keyStatus=keyId.length()>0?"Erisilebilir":"Anahtar bulunamadi";}
+      catch(Exception ex){keyStatus="Erisilemiyor";}
+      out.put("durum",!ready?"Tanimlanmadi":(enabled?"Etkin":"Duraklatildi"));
+      out.put("etkin",enabled);out.put("yedeklemeDevamEdiyor",running);
+      out.put("bekleyenYedekSayisi",p.getInt("pendingCount",0));
+      out.put("basarisizYedekSayisi",p.getInt("failedCount",0));
+      out.put("sonrakiYedeklemeZamani",p.getLong("nextScheduledAt",next));
+      out.put("sonBasariliYedeklemeZamani",lastSuccess);
+      out.put("kacirilanYedeklemeSayisi",p.getInt("missedBackupCount",0));
+      out.put("telafiYedegiBekliyor",p.getBoolean("catchUpPending",false));
+      out.put("durdurmaIstegi",p.getBoolean("stopRequested",false));
+      out.put("sonDegisiklikZamani",lastChange);
+      out.put("sonGuncellemeZamani",p.getLong("dataUpdatedAt",0L));
+      out.put("durumSorgulamaZamani",now);
+      out.put("veriGuncelligi",lastChange==0L?"Bilinmiyor":(now-lastChange<24L*60L*60L*1000L?"Guncel":"Eski"));
+      out.put("sonKayitliDurum",p.getString("lastKnownStatus","Bilinmiyor"));
+      out.put("canliDurum","Canli kontrol yapildi");
+      out.put("sonCanliKontrolZamani",now);
+      out.put("depolamaDurumu",usable<0?"Bilinmiyor":(usable<50L*1024L*1024L?"Yetersiz olabilir":"Uygun"));
+      out.put("kullanilabilirDepolamaBayt",usable);
+      out.put("anahtarDurumu",keyStatus);out.put("anahtarKimligi",keyId);
+      out.put("anahtarSurumu",p.getInt("backupDataKeyVersion",0));
+      out.put("parolaDurumu",ready?"Kayitli":"Kayitli degil");
+      out.put("kurtarmaPaketiDurumu",p.getLong("lastHkeyExportAt",0L)>0?"Disari aktarildi":"Henuz olusturulmadi");
+      out.put("sonKurtarmaPaketiZamani",p.getLong("lastHkeyExportAt",0L));
+      out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));
       out.put("kurtarmaPaketindekiAnahtarSayisi",p.getInt("lastHkeyKeyCount",0));
       out.put("sonKurtarmaPaketiIceriAktarmaZamani",p.getLong("lastHkeyImportAt",0L));
       out.put("geriDonusNoktasiDurumu",p.getLong("lastRollbackAt",0L)>0?"Hazir":"Hazir degil");
       out.put("geriDonusNoktasiZamani",p.getLong("lastRollbackAt",0L));
       out.put("geriDonusNoktasiYolu",p.getString("lastRollbackPath",""));
-      out.put("geriDonusNoktasiID",p.getString("lastRollbackBackupId",""));`;
- if(!b.includes(old))throw new Error("status rollback output anchor missing");
- return b.replace(old,neu);
-}
+      out.put("geriDonusNoktasiID",p.getString("lastRollbackBackupId",""));
+      out.put("tekrarDenemeSayisi",p.getInt("retryCount",0));
+      out.put("gorevKilidi",running);out.put("gorevBaslamaZamani",p.getLong("operationStartedAt",0L));
+      out.put("tahminiGerekliDepolamaBayt",p.getLong("estimatedRequiredBytes",-1L));
+      out.put("tahminiDepolamaDurumu",p.contains("estimatedRequiredBytes")?"Hesaplandi":"Bilinmiyor");
+      out.put("zamanlamaDurumu",job?"Kayitli":(enabled?"Kayitli degil":"Devre disi"));
+      out.put("zamanlamaTuru",p.getString("scheduleType","aralik"));
+      out.put("aralikDakika",interval);
+      out.put("sonHata",p.getString("lastError",""));
+      out.put("sonHataKodu",p.getString("lastErrorCode",""));
+      out.put("sonIslemDurumu",p.getString("lastOperationStatus","Bilinmiyor"));
+      out.put("sonIslemID",p.getString("lastOperationId",""));
+      out.put("ilerlemeYuzdesi",running?p.getInt("progress",0):0);
+      out.put("islenenDosya",running?p.getString("currentFile",""):"");
+      out.put("sonDogrulamaZamani",p.getLong("lastIntegrityAt",0L));
+      out.put("sonDogrulamaSonucu",p.getString("lastIntegrityResult","Bilinmiyor"));
+      out.put("dogrulananYedekID",p.getString("lastVerifiedBackupId",""));
+      out.put("dogrulamaHataKodu",p.getString("lastIntegrityError",""));
+      out.put("izinler",new JSONObject().put("bildirim",Build.VERSION.SDK_INT<33?"Uygulanamaz":"Android ayarlarindan kontrol edilmeli")
+        .put("arkaPlan",job?"Planli":"Planli degil").put("depolama","Uygulama ici alan")
+        .put("pilOptimizasyonuDisinda",Build.VERSION.SDK_INT<23?"Uygulanamaz":
+          (((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE))!=null&&
+          ((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(context.getPackageName()))));
+      out.put("geriYuklemeDurumu",p.getString("restoreStatus","Bilinmiyor"));
+      out.put("sonrakiIslem",enabled?"Zamanlanmis otomatik yedek":"Kullanici baslatmasi bekleniyor");
+      out.put("snapshotID",UUID.randomUUID().toString());
+      out.put("basarili",true);
+    }catch(Exception e){try{out.put("basarili",false);out.put("hataKodu","STATUS_READ_FAILED");out.put("mesaj","Durum snapshot'i okunamadi");}catch(Exception ignored){}}
+    return out.toString();
+  }
   @SimpleFunction(description="Tamamlanmış yedekleri ve başarısız/iptal işlemleri kronolojik geçmiş olarak verir.")
   public String OtomatikYedeklemeGecmisiGetir(){
     JSONObject out=new JSONObject();JSONArray rows=new JSONArray();
