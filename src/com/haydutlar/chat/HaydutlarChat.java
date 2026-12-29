@@ -4547,6 +4547,149 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Otomatik yedekleme görevini güvenli biçimde durdurur; takvim ayarları ve tamamlanmış yedekler korunur.")
   public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
+  private static long otomatikTarihselSonrakiCalisma(Context c,long after){
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      String type=p.getString("scheduleType","gunluk");int minute=p.getInt("backupMinuteOfDay",120);
+      if(minute<0||minute>1439)return 0L;
+      JSONObject cfg=new JSONObject(p.getString("calendarConfig","{}"));
+      long start=otomatikTakvimTarihleriniCoz(cfg.optString("baslangicTarihi",""),false);
+      long end=otomatikTakvimTarihleriniCoz(cfg.optString("bitisTarihi",""),true);
+      if("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type)){
+        int interval=Math.max(15,Math.min(525600,p.getInt("interval",1440)));
+        long next=after+interval*60L*1000L;return end>0&&next>end?0L:next;
+      }
+      Calendar candidate=Calendar.getInstance();candidate.setTimeInMillis(after);
+      candidate.set(Calendar.HOUR_OF_DAY,minute/60);candidate.set(Calendar.MINUTE,minute%60);
+      candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      if(candidate.getTimeInMillis()<=after)candidate.add(Calendar.DAY_OF_MONTH,1);
+      if(start>0&&candidate.getTimeInMillis()<start){
+        candidate.setTimeInMillis(start);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      }
+      JSONArray weekdays=cfg.optJSONArray("haftaninGunleri");
+      int monthDay=Math.max(1,Math.min(31,cfg.optInt("ayinGunu",p.getInt("monthAnchorDay",1))));
+      for(int tries=0;tries<4000;tries++){
+        if("aylik".equals(type)||"aylık".equals(type)){
+          candidate.set(Calendar.DAY_OF_MONTH,Math.min(monthDay,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          if(candidate.getTimeInMillis()<=after){
+            candidate.add(Calendar.MONTH,1);
+            candidate.set(Calendar.DAY_OF_MONTH,Math.min(monthDay,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          }
+        }else if("haftalik".equals(type)||"haftalık".equals(type)){
+          boolean match=false;
+          if(weekdays!=null&&weekdays.length()>0){
+            for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==candidate.get(Calendar.DAY_OF_WEEK))match=true;
+          }else match=candidate.get(Calendar.DAY_OF_WEEK)==p.getInt("weekday",Calendar.MONDAY);
+          if(!match){candidate.add(Calendar.DAY_OF_MONTH,1);continue;}
+        }
+        long value=candidate.getTimeInMillis();
+        if((start==0L||value>=start)&&(end==0L||value<=end)&&value>after)return value;
+        if(end>0L&&value>end)return 0L;
+        candidate.add(Calendar.DAY_OF_MONTH,1);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      }
+      return 0L;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Tarihsel yedek gorevleri hesaplanamadi",e);return 0L;}
+  }
+  private static File otomatikGecmisGorevKuyruguDosyasi(Context c)throws IOException{
+    File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("Gecmis gorev kuyruk klasoru olusturulamadi");
+    return new File(dir,"missed_tasks.json");
+  }
+  private static JSONObject otomatikGecmisGorevKuyruguOku(Context c)throws Exception{
+    File file=otomatikGecmisGorevKuyruguDosyasi(c);
+    if(!file.isFile())return new JSONObject().put("format","HAYDUTLAR-MISSED-TASKS-1").put("tasks",new JSONArray());
+    return new JSONObject(dosyaOkuStatik(file,8L*1024L*1024L));
+  }
+  private static void otomatikGecmisGorevKuyruguYaz(Context c,JSONObject root)throws Exception{
+    File file=otomatikGecmisGorevKuyruguDosyasi(c);byte[] data=root.toString().getBytes("UTF-8");
+    android.util.AtomicFile atomic=new android.util.AtomicFile(file);FileOutputStream out=null;
+    try{out=atomic.startWrite();out.write(data);out.flush();out.getFD().sync();atomic.finishWrite(out);out=null;}
+    catch(Exception e){if(out!=null)atomic.failWrite(out);throw e;}
+    finally{Arrays.fill(data,(byte)0);}
+  }
+  private static JSONObject otomatikGecmisGorevleriIsle(Context c,long ilkHedefZamani,long simdi,String periodId)throws Exception{
+    if(periodId==null||periodId.length()==0)periodId="legacy-"+UUID.randomUUID().toString();
+    JSONObject root=otomatikGecmisGorevKuyruguOku(c);JSONArray stored=root.optJSONArray("tasks");
+    if(stored==null)stored=new JSONArray();
+    ArrayList<JSONObject> tasks=new ArrayList<JSONObject>();HashSet<String> ids=new HashSet<String>();
+    for(int i=0;i<stored.length();i++){JSONObject task=stored.getJSONObject(i);tasks.add(task);ids.add(task.optString("taskID",""));}
+    HashSet<String> completedIds=new HashSet<String>();
+    File catalog=otomatikTamamlananKatalogDosyasi(c);
+    if(catalog.isFile()){
+      JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+      for(int i=0;i<records.length();i++){String id=records.getJSONObject(i).optString("gorevID","");if(id.length()>0)completedIds.add(id);}
+    }
+    int generated=0;long target=ilkHedefZamani;
+    while(target>0L&&target<=simdi&&generated<1000){
+      String taskId=UUID.nameUUIDFromBytes((periodId+"|"+target).getBytes("UTF-8")).toString();
+      if(!ids.contains(taskId)){
+        JSONObject task=new JSONObject();task.put("taskID",taskId);task.put("calismaDonemiID",periodId);
+        task.put("hedefYedeklemeZamani",target);task.put("kuyrugaEklemeZamani",simdi);
+        task.put("durum",completedIds.contains(taskId)?"Tamamlandi":"Bekliyor");
+        task.put("denemeSayisi",0);task.put("gercekOlusturulmaZamani",0L);
+        task.put("yedeklemeID","");task.put("dosyaYolu","");task.put("hataKodu","");tasks.add(task);ids.add(taskId);
+      }
+      long next=otomatikTarihselSonrakiCalisma(c,target+1000L);
+      if(next<=target)break;target=next;generated++;
+    }
+    Collections.sort(tasks,new Comparator<JSONObject>(){public int compare(JSONObject a,JSONObject b){
+      long x=a.optLong("hedefYedeklemeZamani",0L),y=b.optLong("hedefYedeklemeZamani",0L);
+      if(x<y)return -1;if(x>y)return 1;return a.optString("taskID","").compareTo(b.optString("taskID",""));
+    }});
+    int queueCount=0,completed=0,failed=0;
+    String password="";
+    for(JSONObject task:tasks){
+      if(!periodId.equals(task.optString("calismaDonemiID","")))continue;
+      queueCount++;
+      String status=task.optString("durum","Bekliyor");
+      if("Tamamlandi".equals(status)){completed++;continue;}
+      if("Basarisiz".equals(status)){failed++;continue;}
+      task.put("denemeSayisi",task.optInt("denemeSayisi",0)+1);
+      String snapshotPath=task.optString("snapshotYolu","");
+      if(snapshotPath.length()==0){
+        File snapshots=new File(c.getFilesDir(),"haydutlar_auto_snapshots");
+        snapshotPath=new File(snapshots,task.optString("taskID","")+".txt").getAbsolutePath();
+      }
+      File snapshot=new File(snapshotPath);
+      if(!snapshot.isFile()||!snapshot.canRead()||snapshot.length()==0L){
+        task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_UNAVAILABLE");
+        task.put("mesaj","Hedef zamana ait gerçek geçmiş veri görüntüsü bulunamadı; güncel veri geçmiş tarihli yedek olarak kullanılmadı.");
+        task.put("sonucZamani",System.currentTimeMillis());failed++;
+      }else{
+        String outputPath="";
+        try{
+          if(password.length()==0)password=txtYedekParolasiniGetir(c);
+          String plain=txtYedekCoz(c,snapshot.getAbsolutePath(),password);
+          if(plain==null||plain.length()==0)throw new IOException("Geçmiş veri görüntüsü boş veya doğrulanamadı");
+          outputPath=txtYedekOlustur(c,plain,password);
+          String backupId=UUID.randomUUID().toString();long created=System.currentTimeMillis();
+          otomatikTamamlananYedegiKaydet(c,backupId,outputPath,created,"tam",
+            periodId,task.optLong("hedefYedeklemeZamani",0L),task.optString("taskID",""));
+          task.put("durum","Tamamlandi");task.put("yedeklemeID",backupId);
+          task.put("dosyaYolu",outputPath);task.put("gercekOlusturulmaZamani",created);
+          task.put("butunlukDurumu","Dogrulandi");task.put("hataKodu","");task.put("mesaj","Geçmiş snapshot doğrulandı ve ayrı dosya olarak oluşturuldu.");
+          completed++;
+        }catch(Exception snapshotError){
+          if(outputPath.length()>0){File partial=new File(outputPath);if(partial.exists())partial.delete();}
+          task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_INVALID");
+          task.put("mesaj","Geçmiş snapshot açılamadı veya doğrulanamadı; yedek oluşturulmadı.");
+          task.put("sonucZamani",System.currentTimeMillis());failed++;
+        }
+      }
+      root.put("tasks",new JSONArray(tasks));root.put("updatedAt",System.currentTimeMillis());
+      otomatikGecmisGorevKuyruguYaz(c,root);
+    }
+    root.put("tasks",new JSONArray(tasks));root.put("updatedAt",System.currentTimeMillis());
+    root.put("sonIslenenDonemID",periodId);otomatikGecmisGorevKuyruguYaz(c,root);
+    JSONObject result=new JSONObject();result.put("calismaDonemiID",periodId);
+    result.put("kuyrukSayisi",queueCount);result.put("tamamlananSayisi",completed);
+    result.put("basarisizSayisi",failed);result.put("durum",failed>0?"GecmisVeriYok":"Etkin");
+    result.put("mesaj",failed>0?"Kuyruktaki geçmiş tarihler için gerçek snapshot bulunmayan görevler başarısız olarak kaydedildi.":"Kaçırılmış görev kuyruğu kontrol edildi.");
+    return result;
+  }
+
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
