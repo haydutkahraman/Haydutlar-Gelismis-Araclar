@@ -5659,6 +5659,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String manifestText=dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L);
       JSONObject manifest=new JSONObject(manifestText);
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return false;
+      if(!otomatikArtimliZinciriDogrula(context,manifest))return false;
       JSONArray refs=manifest.getJSONArray("chunks");
       int chunkSize=manifest.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return false;
