@@ -104,6 +104,9 @@ require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_
 require("otomatikTarihselSnapshotKaydet" in source and "HAYDUTLAR-AUTO-SNAPSHOT-TASK-1" in source and
         "nextScheduledAt" in source,
         "Scheduled historical snapshot capture is missing.")
+require("HAYDUTLAR-TXT-BACKUP-2" in source and "KEY_ID=" in source and
+        "HAYDUTLAR-TXT-BACKUP-1" in source and "otomatikYedekAnahtariGetir(c,keyId,false)" in source,
+        "TXT v2 password/HKEY dual recovery or legacy TXT v1 read compatibility is missing.")
 require("otomatikVeriGuncellemesiniArkaPlanaAl" in source and
         "Haydutlar-Otomatik-Veri-Guncelle" in source,
         "Automatic backup data updates are not dispatched to a background worker.")
