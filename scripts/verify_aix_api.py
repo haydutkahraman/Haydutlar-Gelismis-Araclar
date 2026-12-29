@@ -75,6 +75,8 @@ if 'String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt' not in sourc
     fail("network statistics event must expose preformatted text values")
 if 'saniye + " saniye once"' not in source or 'd MMMM yyyy, HH:mm' not in source:
     fail("network measurement age/date-time formatting is incomplete")
+if 'if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();' not in source:
+    fail("manual reads must preserve background measurement age when tracking is enabled")
 
 with zipfile.ZipFile(aix_path) as aix:
     if aix.testzip():
