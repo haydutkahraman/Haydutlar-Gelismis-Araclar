@@ -4010,6 +4010,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }finally{Arrays.fill(all,(byte)0);}
   }
 
+
+  private static String yedekDosyaHamParmakizi(Context c,String path)throws Exception{
+    byte[] data=dosyaYolundanBaytOku(c,path,110L*1024L*1024L);
+    try{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(data));}
+    finally{Arrays.fill(data,(byte)0);}
+  }
+  private static void genelYedekDogrulamaBaglaminiKaydet(Context c,String path,String previewId)throws Exception{
+    String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
+    String fingerprint=yedekDosyaHamParmakizi(c,path);SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(!p.edit().putString("validatedTxtPathHash",pathHash).putString("validatedTxtFingerprint",fingerprint)
+      .putString("validatedTxtPreviewId",previewId==null?"":previewId).putString("validatedTxtType","GENEL")
+      .putLong("validatedTxtAt",System.currentTimeMillis()).putLong("validatedTxtExpiresAt",System.currentTimeMillis()+15L*60L*1000L)
+      .remove("validatedTxtPasswordBlob").commit())throw new IOException("Yedek dogrulama baglami saklanamadi");
+  }
+  private static boolean genelYedekDogrulamaBaglamiGecerliMi(Context c,String path)throws Exception{
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(!"GENEL".equals(p.getString("validatedTxtType",""))||System.currentTimeMillis()>p.getLong("validatedTxtExpiresAt",0L))return false;
+    String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
+    if(!pathHash.equals(p.getString("validatedTxtPathHash","")))return false;
+    return yedekDosyaHamParmakizi(c,path).equals(p.getString("validatedTxtFingerprint",""));
+  }
+
   private static String txtYedekDosyaParmakizi(Context c,String path)throws Exception{
     if(path==null||path.trim().length()==0)throw new IOException("Yedek dosya yolu bos");
     String canonical=path.trim();
@@ -4943,13 +4965,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu.")
   public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
     try{
+      if(hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
       String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
       if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1"))
         return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));
-      JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,70L*1024L*1024L));
+      JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
       if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
-      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
+      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))
+        return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
       return "";
     }catch(Exception e){return "";}
   }
@@ -5436,13 +5460,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
     JSONObject out=new JSONObject();
     try{
-      String password=txtYedekParolasiniGetir(context);
-      String plain=txtYedekCoz(context,dosyaYolu,password);
-      String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
-      String created=txtAlan(raw.split("\\n"),"CREATED=");
-      String previewId=UUID.randomUUID().toString();
-      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
-      JSONObject data=otomatikJsonNesnesiniCoz(plain);
+      boolean txt=false;String raw="";
+      if(!hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)){
+        raw=txtYedekDosyaMetniniOku(context,dosyaYolu);txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1");
+      }
+      String plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
+      if(plain==null||plain.length()==0)throw new IOException("Yedek icerigi okunamadi");
+      String previewId=UUID.randomUUID().toString();long createdAt=0L;
+      if(txt){
+        String password=txtYedekParolasiniGetir(context);
+        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
+        try{createdAt=Long.parseLong(txtAlan(raw.split("\\n"),"CREATED="));}catch(Exception ignored){}
+      }else{
+        genelYedekDogrulamaBaglaminiKaydet(context,dosyaYolu,previewId);
+        try{JSONObject manifest=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));createdAt=manifest.optLong("timestamp",0L);}catch(Exception ignored){}
+      }
+      JSONObject data=new JSONObject(plain);
       JSONObject currentDiff=null;
       try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
       String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
@@ -5457,21 +5490,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         categories.put(item);
       }
       out.put("gecerli",true);out.put("basarili",true);out.put("onizlemeID",previewId);
-      out.put("yedeklemeID",previewId);out.put("format","HAYDUTLAR-TXT-BACKUP-1");out.put("formatSurumu",1);
-      out.put("olusturulmaZamani",Long.parseLong(created));out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
+      out.put("yedeklemeID",previewId);out.put("format",txt?"HAYDUTLAR-TXT-BACKUP-1":"HAYDUTLAR-HCA-DELTA-1");
+      out.put("formatSurumu",1);out.put("olusturulmaZamani",createdAt);
+      out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
       out.put("toplamKayitSayisi",total);out.put("kategoriOzeti",categories);
       out.put("karsilastirma",currentDiff==null?new JSONObject():currentDiff);
       out.put("eklenecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("eklenenKayitSayisi",-1));
       out.put("degistirilecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("degisenKayitSayisi",-1));
       out.put("silinecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("silinenKayitSayisi",-1));
-      out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",true);
+      out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt);
       out.put("geriDonusNoktasiHazir",false);out.put("uygulamaVerisineDokunuldu",false);
       out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
       out.put("mesaj","Onizleme ve dosya dogrulamasi tamamlandi; geri yukleme uygulanmadi");
     }catch(Exception e){
       try{out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
         out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","RESTORE_PREVIEW_FAILED");
-        out.put("mesaj","Parola yanlis, dosya bozuk veya format uyumsuz");}catch(Exception ignored){}
+        out.put("mesaj","Parola yanlis, dosya bozuk, zincir eksik veya format uyumsuz");}catch(Exception ignored){}
     }
     return out.toString();
   }
@@ -5639,8 +5673,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Yerel parola ile doğrulanmış TXT yedeğinin açılmış veri metnini verir; veriyi otomatik olarak başka bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
-    try{return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));}
-    catch(Exception e){return "";}
+    try{
+      if(genelYedekDogrulamaBaglamiGecerliMi(context,dosyaYolu))
+        return firebaseMetniniNormalizeEt(OtomatikYedeklemeIceriginiGetir(dosyaYolu));
+      return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
+    }catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
     try{
