@@ -50,6 +50,11 @@ def validate_manifest(data, aar_names, info_data):
         fail("nested AAR AndroidManifest.xml is invalid: " + str(exc))
     if root.tag != "manifest" or root.get("package") != "com.haydutlar.chat":
         fail("nested AAR manifest package/root mismatch")
+    permission_names = {x.get(ANDROID + "name") for x in root.findall("uses-permission")}
+    if "android.permission.MANAGE_EXTERNAL_STORAGE" not in permission_names:
+        fail("MANAGE_EXTERNAL_STORAGE missing from nested AAR manifest")
+    if "android.permission.SCHEDULE_EXACT_ALARM" not in permission_names:
+        fail("SCHEDULE_EXACT_ALARM missing from nested AAR manifest")
     perms = [x for x in root.findall("uses-permission")
              if x.get(ANDROID + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"]
     if len(perms) != 1 or perms[0].get(ANDROID + "maxSdkVersion") != "28":
@@ -67,8 +72,9 @@ def validate_manifest(data, aar_names, info_data):
     except Exception as exc:
         fail("component build metadata is invalid: " + str(exc))
     declared = {p for i in infos if isinstance(i, dict) for p in i.get("permissions", [])}
-    if "android.permission.WRITE_EXTERNAL_STORAGE" not in declared:
-        fail("WRITE_EXTERNAL_STORAGE missing from component build metadata")
+    for permission in ("android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.SCHEDULE_EXACT_ALARM"):
+        if permission not in declared:
+            fail(permission + " missing from component build metadata")
 
 
 def patch_manifest(data):
@@ -78,6 +84,11 @@ def patch_manifest(data):
         fail("source AAR manifest is invalid: " + str(exc))
     if root.tag != "manifest" or root.get("package") != "com.haydutlar.chat":
         fail("refusing to patch an unexpected AAR manifest")
+    for permission in ("android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.SCHEDULE_EXACT_ALARM"):
+        if not any(x.get(ANDROID + "name") == permission for x in root.findall("uses-permission")):
+            node = ET.Element("uses-permission")
+            node.set(ANDROID + "name", permission)
+            root.insert(0, node)
     perms = [x for x in root.findall("uses-permission")
              if x.get(ANDROID + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"]
     if not perms:
