@@ -5788,10 +5788,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
         File backups=new File(context.getFilesDir(),"haydutlar_auto_backups");
         if(!backups.exists()&&!backups.mkdirs())throw new IOException("HCA manifest klasoru olusturulamadi");
-        kaynak=File.createTempFile("hca_input_",".tmp",context.getCacheDir());
-        java.io.Writer writer=new java.io.BufferedWriter(new java.io.OutputStreamWriter(new FileOutputStream(kaynak),"UTF-8"));
-        try{writer.write(icerik);}finally{writer.close();}
-        if(kaynak.length()>64L*1024L*1024L)throw new IOException("HCA yedek verisi 64 MB sinirini asiyor");
+        kaynak=File.createTempFile("hca_delta_",".tmp",context.getCacheDir());
         JSONObject baseRecord=otomatikSonKaydiTureGore(context,"tam");
         if(baseRecord==null)throw new IOException("Once basarili bir tam otomatik yedek olusturulmalidir");
         String backupId=UUID.randomUUID().toString(),operationId=UUID.randomUUID().toString();
