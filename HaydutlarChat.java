@@ -3510,6 +3510,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return android.util.Base64.decode(aesCoz(AUTO_BACKUP_ALIAS,stored),android.util.Base64.DEFAULT);
   }
 
+
+  private static JSONObject otomatikTamamlananKaydiIDGetir(Context c,String id)throws Exception{
+    if(id==null||id.length()==0)return null;
+    File catalog=otomatikTamamlananKatalogDosyasi(c);if(!catalog.isFile())return null;
+    JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+    for(int i=0;i<records.length();i++){
+      JSONObject item=records.getJSONObject(i);
+      if(id.equals(item.optString("yedeklemeID",""))){
+        File f=new File(item.optString("dosyaYolu",""));
+        if(!f.isFile()||!f.canRead()||f.length()==0)throw new IOException("Zincirdeki yedek dosyasi eksik veya erisilemiyor: "+id);
+        return item;
+      }
+    }
+    return null;
+  }
+  private static boolean otomatikArtimliZinciriDogrula(Context c,JSONObject target)throws Exception{
+    if(target.optBoolean("portableStandalone",false)||!target.has("anaYedeklemeID"))return true;
+    String baseId=target.optString("anaYedeklemeID","");
+    JSONObject base=otomatikTamamlananKaydiIDGetir(c,baseId);
+    if(base==null||!"tam".equals(base.optString("yedeklemeTuru","")))return false;
+    String previous=target.optString("oncekiArtimliYedeklemeID","");
+    int expected=target.optInt("zincirIndeksi",1)-1;
+    HashSet<String> visited=new HashSet<String>();
+    while(previous.length()>0){
+      if(!visited.add(previous)||visited.size()>1000)return false;
+      JSONObject record=otomatikTamamlananKaydiIDGetir(c,previous);
+      if(record==null||!"artimli".equals(record.optString("yedeklemeTuru","")))return false;
+      JSONObject manifest=new JSONObject(dosyaOkuStatik(new File(record.getString("dosyaYolu")),90L*1024L*1024L));
+      if(!baseId.equals(manifest.optString("anaYedeklemeID",""))||manifest.optInt("zincirIndeksi",-1)!=expected)return false;
+      previous=manifest.optString("oncekiArtimliYedeklemeID","");
+      expected--;
+    }
+    return expected==0;
+  }
+
   private static JSONObject otomatikSonKaydiTureGore(Context c,String type)throws Exception{
     File catalog=otomatikTamamlananKatalogDosyasi(c);if(!catalog.isFile())return null;
     JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
@@ -3517,7 +3552,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONObject item=records.getJSONObject(i);
       if(!type.equals(item.optString("yedeklemeTuru","")))continue;
       File file=new File(item.optString("dosyaYolu",""));
-      if(file.isFile()&&file.canRead()&&file.length()>0)return item;
+      if(!file.isFile()||!file.canRead()||file.length()==0)
+        throw new IOException("Son "+type+" yedegi eksik veya erisilemiyor; zincir atlanmadi");
+      return item;
     }
     return null;
   }
@@ -5359,6 +5396,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONObject previousRecord=otomatikSonKaydiTureGore(context,"artimli");
         String previousId="",previousPath="";int chainIndex=1;
         HashSet<String> previousHashes=new HashSet<String>();
+        String previousSnapshot;
         if(previousRecord!=null){
           previousId=previousRecord.optString("yedeklemeID","");
           previousPath=previousRecord.optString("dosyaYolu","");
@@ -5369,7 +5407,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if(oldRefs==null)throw new IOException("Onceki artimli yedek manifesti bozuk");
           for(int z=0;z<oldRefs.length();z++)previousHashes.add(oldRefs.getString(z));
           chainIndex=previousManifest.optInt("zincirIndeksi",0)+1;
+          previousSnapshot=OtomatikYedeklemeArtimliYedegiGeriKurDahili(previousPath);
+        }else{
+          previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
         }
+        if(previousSnapshot==null||previousSnapshot.length()==0)throw new IOException("Onceki yedek snapshot'i dogrulanamadi");
+        JSONObject recordDiff=otomatikJsonKarsilastir(icerik,previousSnapshot);
+        if(!recordDiff.optBoolean("karsilastirilabilir",false))throw new IOException("Altı veri kategorisi kayit bazinda karsilastirilamadi");
         JSONArray refs=new JSONArray();int count=0;long total=0;
         MessageDigest icerikOzeti=MessageDigest.getInstance("SHA-256");
         InputStream in=new BufferedInputStream(new FileInputStream(kaynak));
@@ -5423,8 +5467,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         m.put("oncekiArtimliManifestYolu",previousPath);m.put("zincirIndeksi",chainIndex);
         m.put("eklenenParcaHashleri",addedChunks);m.put("silinenParcaHashleri",removedChunks);
         m.put("degismeyenParcaSayisi",unchangedChunks);
+        m.put("eklenenKayitSayisi",recordDiff.optLong("eklenenKayitSayisi",-1));
+        m.put("degisenKayitSayisi",recordDiff.optLong("degisenKayitSayisi",-1));
+        m.put("silinenKayitSayisi",recordDiff.optLong("silinenKayitSayisi",-1));
+        m.put("degismeyenKayitSayisi",recordDiff.optLong("degismeyenKayitSayisi",-1));
+        m.put("kategoriFarklari",recordDiff.optJSONArray("kategoriFarklari"));
         m.put("zincirDurumu",previousId.length()==0?"Baslangic":"Bagli");
-        m.put("artimYontemi","SHA256-parca-dedup-tam-snapshot");
+        m.put("artimYontemi","SHA256-parca-dedup-tam-snapshot-with-record-diff-index");
         File temp=File.createTempFile("hca_manifest_",".tmp",backups);
         File mf=new File(backups,"artimli_"+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().replace("-","")+".hca");
         try{
@@ -5506,7 +5555,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       JSONObject m=new JSONObject(dosyaYolundanMetinOku(context,manifestYolu,90L*1024L*1024L));
       if("HAYDUTLAR-HCA-PORTABLE-1".equals(m.optString("format"))){
-        JSONObject manifest=new JSONObject(m.getString("manifest"));JSONArray packed=m.getJSONArray("chunks");
+        JSONObject manifest=new JSONObject(m.getString("manifest"));manifest.put("portableStandalone",true);JSONArray packed=m.getJSONArray("chunks");
         if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version")!=1||
             packed.length()>4096)return "";
         JSONArray refs=manifest.getJSONArray("chunks");
@@ -5553,6 +5602,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }finally{mf.delete();}
       }
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(m.optString("format"))||m.optInt("version")!=1)return "";
+      if(!otomatikArtimliZinciriDogrula(context,m))return "";
       JSONArray refs=m.getJSONArray("chunks");int chunkSize=m.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=m.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return "";
       File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");
@@ -5609,6 +5659,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String manifestText=dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L);
       JSONObject manifest=new JSONObject(manifestText);
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return false;
+      if(!otomatikArtimliZinciriDogrula(context,manifest))return false;
       JSONArray refs=manifest.getJSONArray("chunks");
       int chunkSize=manifest.optInt("chunkSize",0);
       if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)return false;
@@ -5739,7 +5790,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int manifestLen=in.readInt();
       if(manifestLen<2||manifestLen>4*1024*1024)return "";
       manifestBytes=new byte[manifestLen];in.readFully(manifestBytes);
-      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));
+      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));manifest.put("portableStandalone",true);manifestBytes=manifest.toString().getBytes("UTF-8");
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return "";
       JSONArray refs=manifest.getJSONArray("chunks");int chunkSize=manifest.optInt("chunkSize",0);
       int count=in.readInt();
