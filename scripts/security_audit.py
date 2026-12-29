@@ -43,7 +43,7 @@ method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 require(len(method_names) == 114 and len(set(method_names)) == 114,
         "Public API must contain exactly 114 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 22 and len(set(event_names)) == 22,
+require(len(event_names) == 24 and len(set(event_names)) == 24,
         "Public API must contain exactly 24 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
@@ -434,5 +434,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 114 unique methods and 22 unique events.")
+print("PUBLIC API VERIFIED: 114 unique methods and 24 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
