@@ -4883,6 +4883,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private boolean OtomatikYedeklemeVerisiniGuncelleSonuc(String veri) {
     synchronized(hcaIslemKilidi){
+    synchronized(hcaIslemKilidi){
       File wal=null;byte[] bytes=null;
       try{
         SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -4920,6 +4921,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{otomatikWALSayaclariniYenile(context);}catch(Exception ignored){}
         android.util.Log.e("HaydutlarChat","Otomatik veri guncelleme basarisiz",e);return false;
       }finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);}
+    }
+  
     }
   }
 
@@ -5377,6 +5380,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
   private boolean OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(String veri){
+    synchronized(hcaIslemKilidi){
     try{
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
       JSONObject current=otomatikKategoriHashleri(v);
@@ -5407,6 +5411,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       check.put("basarili",updated);p.edit().putString("lastChangeCheck",check.toString()).commit();
       return updated;
     }catch(Exception e){return false;}
+  
+    }
   }
 
   @SimpleFunction(description="Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder.")
