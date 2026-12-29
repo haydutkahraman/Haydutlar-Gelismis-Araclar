@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28]
+    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28, feature/otomatik-yedekleme-tam-uygulama-2026-12-29]
     paths: ['src/**', 'res/**', 'images/**', 'assets/**', 'rush.yml', '.github/workflows/aix.yml', '.github/workflows/build-aix.yml', 'HaydutlarChat.java', 'HaydutlarGelismisAraclar.java', 'AndroidManifest-permissions.xml', 'README.md', 'docs/**', 'scripts/**']
   workflow_dispatch:
 permissions:
@@ -98,7 +98,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=120: raise SystemExit(f"Kaynakta 120 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=114: raise SystemExit(f"Kaynakta 114 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -106,7 +106,7 @@ jobs:
                   raise SystemExit("Kaynak/AIX olay farki: kaynakta eksik="+str(sorted(source_events-metadata_events))+"; AIX'te eksik="+str(sorted(metadata_events-source_events)))
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
-              required_time=["GecenSureyiHesapla","KalanSureyiHesapla","IkiMesajArasiSureyiHesapla","SaatBilgisiniGetir","AgIstatistikleriniOku","OtomatikYedeklemeZamanla","OtomatikYedeklemeDurumunuGetir","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonZamaniniGetir","OtomatikYedeklemeSonDegisiklikZamani"]
+              required_time=["GecenSureyiHesapla","KalanSureyiHesapla","IkiMesajArasiSureyiHesapla","SaatBilgisiniGetir","AgIstatistikleriniOku","OtomatikYedeklemeZamanla","OtomatikYedeklemeDurumunuGetir","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonDosyaYolunuGetir","OtomatikYedeklemeVeriOzetiniGetir"]
               missing_time=set(required_time)-all_methods
               if missing_time: raise SystemExit("Eksik yeni durum-zaman veya korunmus zaman blogu: "+", ".join(sorted(missing_time)))
               removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz","UnixZamanDamgasiniMilisaniyeYap","UnixZamanDamgasiniTarihSaatYap","TarihSaattenUnixZamanDamgasiYap","VarsayilanSaatDiliminiGetir","SaatDilimiGecerliMi"]
@@ -164,7 +164,7 @@ jobs:
                   if marker not in source: raise SystemExit("Yerel hava Canvas/tema uygulamasi eksik: "+marker)
               if "HavaEfektiDegisti" not in all_events: raise SystemExit("HavaEfektiDegisti olayi eksik")
               if "HavaEfektiHTMLGetir" in all_methods: raise SystemExit("HTML/WebViewer hava blogu AIX'te kaldi")
-              required_folder_blocks=["HaydutlarKlasorKonumunuGetir","YedeklemeKlasorunuSec"]
+              required_folder_blocks=["HaydutlarKlasorKonumunuGetir"]
               missing_folder=set(required_folder_blocks)-all_methods
               if missing_folder: raise SystemExit("Haydutlar Chat ortak klasor sistemi eksik: "+", ".join(sorted(missing_folder)))
               for marker in ["haydutlarYerelKlasoru(context","Haydutlar Yedekleme","İndirilen Dosyalar","Otomatik Yedekler","Arşivler","Diğer Dosyalar","haydutlarDosyaOlustur"]:
@@ -180,10 +180,10 @@ jobs:
                   raise SystemExit("Kullaniciya acik blok parametresinde dahili veri bicimi ifadesi bulundu")
               for marker in ["firebaseMetniniNormalizeEt(txtYedekCoz","dosyaOkuSinirli(guvenliDosya(goreliYol)"]:
                   if marker not in source: raise SystemExit("Kullaniciya acik cikis metin donusumu eksik: "+marker)
-              required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeSisteminiBaslat","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeDogrula","OtomatikYedeklemeGecmisiGetir"]
+              required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeSisteminiBaslat","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonDosyaYolunuGetir"]
               missing_txt=set(required_txt_backup)-all_methods
               if missing_txt: raise SystemExit("TXT yedekleme bloklari eksik: "+", ".join(sorted(missing_txt)))
-              for marker in ["HAYDUTLAR-TXT-BACKUP-1","PBKDF2-HMAC-SHA256","AES-256-GCM","txtYedekOnbellekGetir(c)","yedek_gecmisi.txt","txtYedekDosyaMetniniOku","content://","Otomatik Yedekler","OtomatikYedeklemeSisteminiBaslatSonuc"]:
+              for marker in ["HAYDUTLAR-TXT-BACKUP-1","PBKDF2-HMAC-SHA256","AES-256-GCM","txtYedekOnbellekGetir(c)","yedek_gecmisi.txt","txtYedekDosyaMetniniOku","content://","tamamlanan_yedekler.json","OtomatikYedeklemeSisteminiBaslatSonuc"]:
                   if marker not in source: raise SystemExit("TXT yedekleme guvenlik/format parcasi eksik: "+marker)
               if 'getString("history","[]")' in source: raise SystemExit("Otomatik yedekleme gecmisi JSON olarak saklaniyor")
               removed_nfc_blocks=["NFCDestegiVarMi","NFCHCEDestegiVarMi","NFCEtkinMi","NFCEslesmeHazirla","NFCOkuyucuModunuBaslat","NFCOkuyucuModunuDurdur","NFCGuvenlikOnayla","NFCEslesmeParmakIziniGetir","NFCGuvenliVeriyiSifrele","NFCGuvenliVeriyiCoz"]
@@ -233,7 +233,7 @@ jobs:
                   raise SystemExit("Guvenli uygulama oturumlarinda kullanilan genel cihaz parmak izi korunmadi")
               for name in ["OtomatikYedeklemeTasinabilirArtimliPaketiOlustur","OtomatikYedeklemeGeriYuklemeIceriginiGetir"]:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
-              for marker in ["YedeklemeKlasorunuSec","takePersistableUriPermission","zipYerelKlasor","Uygulama Dosyalari/","HCA parcasi yeniden olusturulamadi","dosyayiAtomikYaz","txtYedekDosyaBoyutunuGetir","ECGenParameterSpec"]:
+              for marker in ["tamamlanan_yedekler.json","otomatikTamamlananYedegiKaydet","takePersistableUriPermission","zipYerelKlasor","Uygulama Dosyalari/","HCA parcasi yeniden olusturulamadi","dosyayiAtomikYaz","txtYedekDosyaBoyutunuGetir","ECGenParameterSpec"]:
                   if marker not in source: raise SystemExit("A-Z duzeltme denetimi eksik: "+marker)
               for marker in ["baglantiTuruAyni","long gunDeltaTx = deltaTx","private OrtakResimKopyasi resmiOrtakKlasoreKopyala(Uri kaynak)","Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.","Yerel anahtar veya Android ID tabanlı sabit bir kimlik özeti",".haydut_indir_","out.getFD().sync()","yeniUriKaydedildi","Haydutlar Chat/Resimler/","kopyalaSinirli(in,out,20L*1024L*1024L)","toplamResimBayti+kopya.boyut>100L*1024L*1024L","parolaKarakterSayisi(parola) < 12","agBaytMetniniBicimlendir(giden)","anahtar malzemesini değil takma adını verir","packed.length()>4096","toplamPaketBayt!=manifest.optLong","Ilk gecis: butun paket parcalarini dogrula","Rehber okunamadi:","Android 5.0-5.1 cihazlarda AES anahtarları Android Keystore RSA-2048 anahtarıyla sarılır","art arda iki ölçümde bağlantı türü aynıysa","Android 5.0+ cihazlarda yerel AES-256-GCM anahtarını hazırlar","parolaKarakterSayisi(parola) > 48","zipArsivYolunuDogrula(ad)","normalizeYollar.add(collision)","Mevcut dosya 128 MB geri alma sinirini",
               "geriAlmaBasarisiz=true","kurtarma snapshot'i korunuyor","yazmaHatasi.addSuppressed","if(paket!=null&&paket.exists())paket.delete()","parolaKarakterSayisi(parola)","Profil resmi guvenli sekilde kaydedilemedi","avatar_","eski dosya kurtarma kopyasi korunuyor","dosyaYolundanYolaKopyala(context,kaynakYolu,hedefYol,TXT_YEDEK_MAKS_DOSYA_BAYT)","Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi","Kaynak aktarim sirasinda degisti veya eksik kopyalandi","dosyayiAtomikYaz(history,historyText.toString()","TXT onbellek kurtarma kopyasi korunuyor","dosyayiAtomikYaz(target,body.getBytes"]:
@@ -267,7 +267,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 114 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
