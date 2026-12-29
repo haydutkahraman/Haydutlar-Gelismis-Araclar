@@ -265,6 +265,8 @@ jobs:
                   if marker not in source: raise SystemExit("04/05/06 blok imzasi tasarimla uyusmuyor: "+marker)
               for marker in ["HCA4_LOCK_MAGIC","hca4KilitliPaketiAc","CipherInputStream","GZIPInputStream"]:
                   if marker not in source: raise SystemExit("HCA4 akisli kilitleme/acma altyapisi eksik: "+marker)
+              for marker in ["OTO_COMPRESSED_FILE_MAGIC","otoSikistirmaDosyaOlustur","otoSikistirmaDosyasiniAc","HAYDUTLAR-COMPRESSED-FILE-1","HAYDUTLAR-AUTO-CHUNK-2","compressionFileRestoreProgress"]:
+                  if marker not in source: raise SystemExit("23/24 akisli sifreli sikistirma/geri acma altyapisi eksik: "+marker)
               if "dosyaYolundanBaytOku(context,kaynakYolu,70L*1024L*1024L)" in source:
                   raise SystemExit("Genel yedek kilitleme kaynak dosyasini tamamen RAM'e yuklememeli")
               for marker in ["new android.util.AtomicFile(hedef)","atomic.startWrite()","atomic.finishWrite(out)","atomic.failWrite(out)"]:
