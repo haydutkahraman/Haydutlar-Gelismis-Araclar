@@ -4582,12 +4582,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(bytes));
       if(hash.equals(p.getString("lastInputHash","")))return false;
       JSONObject categoryHashes=otomatikKategoriHashleri(v);
+      JSONObject recordDiff=new JSONObject();
+      try{if(p.contains("lastInputHash"))recordDiff=otomatikJsonKarsilastir(v,txtYedekOnbellekGetir(context));
+        else recordDiff.put("karsilastirilabilir",false);}
+      catch(Exception diffError){recordDiff.put("karsilastirilabilir",false);}
       JSONObject entry=new JSONObject();
       String operationId=UUID.randomUUID().toString();
       entry.put("format","HAYDUTLAR-AUTO-DATA-WAL-1");entry.put("version",1);
       entry.put("operationId",operationId);entry.put("durum","BEKLIYOR");
       entry.put("createdAt",System.currentTimeMillis());entry.put("payloadHash",hash);
       entry.put("payloadBoyutu",bytes.length);entry.put("kategoriHashleri",categoryHashes);
+      entry.put("kayitBazliFarklar",recordDiff);
       entry.put("payloadEnc",txtYerelSifrele(context,v));
       wal=otomatikVeriWALDosyasi(context);
       dosyayiAtomikYaz(wal,entry.toString().getBytes("UTF-8"));
@@ -5016,7 +5021,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean changed=changes.length()>0||!p.contains("lastInputHash");
       JSONObject check=new JSONObject();check.put("islemID",UUID.randomUUID().toString());
       check.put("kontrolZamani",System.currentTimeMillis());check.put("degisiklikVar",changed);
-      check.put("kategoriDegisiklikleri",changes);check.put("durum",changed?"DegisiklikBulundu":"DegisiklikYok");
+      check.put("kategoriDegisiklikleri",changes);
+      try{if(p.contains("lastInputHash"))check.put("kayitBazliFarklar",otomatikJsonKarsilastir(v,txtYedekOnbellekGetir(context)));
+        else check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
+      catch(Exception diffError){check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
+      check.put("durum",changed?"DegisiklikBulundu":"DegisiklikYok");
       if(!changed){p.edit().putString("lastChangeCheck",check.toString()).commit();return false;}
       boolean updated=OtomatikYedeklemeVerisiniGuncelleSonuc(v);
       check.put("durum",updated?"KuyrugaAlindi":"GuncellemeBasarisiz");
