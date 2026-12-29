@@ -4667,9 +4667,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray all=catalog.isFile()?new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L)):new JSONArray();
       ArrayList<JSONObject> entries=new ArrayList<JSONObject>();
       int successful=0,missing=0,failed=0,cancelled=0;
+      HashSet<String> seenHistoryIds=new HashSet<String>();
       for(int i=0;i<all.length();i++){
         JSONObject item=new JSONObject(all.getJSONObject(i).toString());
-        String path=item.optString("dosyaYolu","");File f=new File(path);
+        String path=item.optString("dosyaYolu",""),historyId=item.optString("islemID",item.optString("yedeklemeID",""));
+        if(historyId.length()==0)historyId="catalog-"+path+"-"+item.optLong("olusturulmaZamani",0L);
+        if(!seenHistoryIds.add(historyId))continue;
+        String existingBackupId=item.optString("yedeklemeID","");
+        if(existingBackupId.length()==0)item.put("yedeklemeID",historyId);
+        File f=new File(path);
         boolean exists=f.isFile()&&f.length()>0;
         item.put("dosyaMevcut",exists);item.put("dosyaErisilebilir",exists&&f.canRead());
         if(!exists){item.put("butunlukDurumu","Dosya bulunamadi");missing++;}
@@ -4679,13 +4685,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File legacyLog=new File(context.getFilesDir(),"haydutlar_auto_backups/yedek_gecmisi.txt");
       if(legacyLog.isFile()&&legacyLog.length()<=1024L*1024L){
         String[] logLines=dosyaOkuStatik(legacyLog,1024L*1024L).split("\\n");
-        for(String line:logLines){
+        for(int logIndex=0;logIndex<logLines.length;logIndex++){
+          String line=logLines[logIndex];
           String[] cols=line.split("\\t",5);if(cols.length<2)continue;
           String status=cols[1].trim();
           if(!"BASARISIZ".equals(status)&&!"IPTAL".equals(status)&&!"CANCELLED".equals(status))continue;
           JSONObject item=new JSONObject();long timestamp=0L;
           try{timestamp=Long.parseLong(cols[0]);}catch(Exception ignored){}
-          item.put("islemID","legacy-"+timestamp+"-"+(cols.length>2?cols[2]:""));
+          String legacyId="legacy-"+timestamp+"-"+logIndex+"-"+
+            hexDizisi(MessageDigest.getInstance("SHA-256").digest(line.getBytes("UTF-8")));
+          if(!seenHistoryIds.add(legacyId))continue;
+          item.put("islemID",legacyId);
           item.put("yedeklemeID","");item.put("durum","BASARISIZ".equals(status)?"Basarisiz":"IptalEdildi");
           item.put("olusturulmaZamani",timestamp);item.put("dosyaAdi",cols.length>2?cols[2]:"");
           long size=-1L;try{if(cols.length>3)size=Long.parseLong(cols[3]);}catch(Exception ignored){}
