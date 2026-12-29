@@ -101,6 +101,17 @@ require("Environment.isExternalStorageManager()" in source and
 require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source and
         "setExactAndAllowWhileIdle" in source and "class OtomatikYedekAlarmAlicisi" in source,
         "Exact-alarm permission gate or alarm-to-job receiver is missing.")
+require("otomatikTarihselSnapshotKaydet" in source and "HAYDUTLAR-AUTO-SNAPSHOT-TASK-1" in source and
+        "nextScheduledAt" in source,
+        "Scheduled historical snapshot capture is missing.")
+require("otomatikVeriGuncellemesiniArkaPlanaAl" in source and
+        "Haydutlar-Otomatik-Veri-Guncelle" in source,
+        "Automatic backup data updates are not dispatched to a background worker.")
+require("long requiredBytes=compressed.length" in source and "getUsableSpace()" in source,
+        "TXT backup storage preflight check is missing.")
+require("scheduledMinute>=120&&scheduledMinute<180" in source,
+        "02:xx foreground deferral must cover all minute settings in the 02:00 hour.")
+
 require("android.permission.MANAGE_EXTERNAL_STORAGE" in source and
         "android.permission.MANAGE_EXTERNAL_STORAGE" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8"),
         "MANAGE_EXTERNAL_STORAGE declaration is missing.")
