@@ -240,6 +240,9 @@ if ICON_ASSET_PATH.is_file():
 # Automatic backup history must implement real bounded pagination.
 require("public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" in source,
         "Backup history block must accept page and page-size parameters.")
+require("HashSet<String> seenHistoryIds" in source and
+        "MessageDigest.getInstance(\"SHA-256\").digest(line.getBytes(\"UTF-8\"))" in source,
+        "Backup history must deduplicate IDs and create stable unique legacy operation IDs.")
 require("otomatikGecmisKayitlariniSirala(entries)" in source and
         "out.put(\"toplamSayfa\",totalPages)" in source and
         "out.put(\"sonrakiSayfaVar\",currentPage<totalPages)" in source,
