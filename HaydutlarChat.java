@@ -4654,7 +4654,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long now=System.currentTimeMillis(),next=p.getLong("nextScheduledAt",0L);
       boolean recalculate=Intent.ACTION_TIME_CHANGED.equals(action)||
         Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
-      if(recalculate){p.edit().remove("nextScheduledAt").commit();next=0L;}
+      // Eski hedef zaten gecmisse silme: JobService bunu kacirilmis gorev olarak
+      // kaydedip bugunun verisiyle ayri bir catch-up yedegi olusturacak.
+      if(recalculate&&(next<=0L||next>now)){p.edit().remove("nextScheduledAt").commit();next=0L;}
       if(next<=0L)next=otomatikSonrakiCalisma(c,now);
       if(next<=0L)return;
       long bootTime=now-android.os.SystemClock.elapsedRealtime();
@@ -5490,7 +5492,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(interrupted==null){jobFinished(params,true);return;}
           }
         }
-        if(plannedAt>0L&&plannedAt<bootTime-60000L){
+        if(plannedAt>0L&&plannedAt<now-60000L){
           try{
             JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
             p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",true)
