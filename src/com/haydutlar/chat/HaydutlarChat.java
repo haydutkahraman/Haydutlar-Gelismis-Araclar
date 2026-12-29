@@ -4783,13 +4783,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29){
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=28){
       if(context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED||
          context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
         try{
           form.askPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE,new PermissionResultHandler(){
             public void HandlePermissionResponse(String permission,boolean granted){
-              if(granted&&Build.VERSION.SDK_INT<=29&&context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+              if(granted&&Build.VERSION.SDK_INT<=28&&context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
                 form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
                   public void HandlePermissionResponse(String p,boolean writeGranted){
                     IslemSonucu("OtomatikYedeklemeDepolamaIzni",writeGranted,writeGranted?"Ortak depolama izinleri verildi; başlatma bloğunu yeniden çalıştırın.":"Ortak depolama yazma izni verilmedi.");
