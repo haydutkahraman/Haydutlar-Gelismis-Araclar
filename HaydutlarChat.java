@@ -6730,12 +6730,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         else try{JSONObject header=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));detectedFormat=header.optString("format","Bilinmiyor");}catch(Exception ignored){}
       }else detectedFormat=hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC)?"HCA3-LOCK":
         (hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)?"HCA2-LOCK":"HCA2-PLAIN");
-      String plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
+      String plain="",validatedTxtPassword="";
+      if(txt){
+        SharedPreferences validationPrefs=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        try{
+          plain=txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu);
+          validatedTxtPassword=txtYerelCoz(context,validationPrefs.getString("validatedTxtPasswordBlob",null));
+        }catch(Exception noPreviousValidation){
+          validatedTxtPassword=txtYedekParolasiniGetir(context);
+          plain=txtYedekCoz(context,dosyaYolu,validatedTxtPassword);
+        }
+      }else plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
       if(plain==null||plain.length()==0)throw new IOException("Yedek icerigi okunamadi");
       String previewId=UUID.randomUUID().toString();long createdAt=0L;
       if(txt){
-        String password=txtYedekParolasiniGetir(context);
-        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
+        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,validatedTxtPassword,previewId);
         try{createdAt=Long.parseLong(txtAlan(raw.split("\\n"),"CREATED="));}catch(Exception ignored){}
       }else{
         genelYedekDogrulamaBaglaminiKaydet(context,dosyaYolu,previewId);
