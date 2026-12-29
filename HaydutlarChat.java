@@ -6344,8 +6344,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
       if(current)c.updateAAD(hcaLock2Aad(android.util.Base64.encodeToString(salt,2),android.util.Base64.encodeToString(iv,2)).getBytes("UTF-8"));
       compressed=c.doFinal(encrypted);plain=gunzipBytes(compressed,70L*1024L*1024L);
-      JSONObject check=new JSONObject(new String(plain,"UTF-8"));String fmt=check.optString("format");
-      if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))return false;
+      boolean recognized=false;
+      if(plain.length>=8){
+        String magic=new String(plain,0,8,"US-ASCII");
+        if(HCA2_LOCK_MAGIC.equals(magic)||HCA3_LOCK_MAGIC.equals(magic)||HCA2_PLAIN_MAGIC.equals(magic))recognized=true;
+      }
+      String prefix=new String(plain,0,Math.min(32,plain.length),"UTF-8");
+      if(prefix.startsWith("HAYDUTLAR-TXT-BACKUP-1")||prefix.startsWith("HAYDUTLAR-HKEY-1")||
+        prefix.startsWith("HAYDUTLAR-HKEY-2"))recognized=true;
+      if(!recognized){
+        try{
+          JSONObject check=new JSONObject(new String(plain,"UTF-8"));String fmt=check.optString("format");
+          recognized="HAYDUTLAR-AUTO-1".equals(fmt)||"HAYDUTLAR-HCA-DELTA-1".equals(fmt)||
+            "HAYDUTLAR-HCA-PORTABLE-1".equals(fmt)||"HAYDUTLAR-HCA-LOCK-1".equals(fmt)||
+            "HAYDUTLAR-HCA-LOCK-2".equals(fmt);
+        }catch(Exception ignored){}
+      }
+      if(!recognized)return false;
       otomatikGuvenliDosyaYaz(context,hedefYol,plain,70L*1024L*1024L);return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA yedek kilidi acilamadi",e);return false;}
     finally{if(plain!=null)Arrays.fill(plain,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
