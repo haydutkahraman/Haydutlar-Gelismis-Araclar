@@ -139,6 +139,10 @@ require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in s
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
 require("retryCount<3" in source and "AUTO_BACKUP_RETRIES_EXHAUSTED" in source,
         "Automatic backup retries must be bounded and advance the calendar after repeated failures.")
+require("plannedAt>0L&&plannedAt<now-60000L" in source and "if(recalculate&&(next<=0L||next>now))" in source,
+        "Delayed jobs and clock changes must preserve overdue tasks for missed-task processing.")
+require("weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate)" in source,
+        "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
         "Exact-alarm and reboot/time-change receivers are missing.")
 require("SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
@@ -303,9 +307,7 @@ rush_config = (ROOT / "rush.yml").read_text(encoding="utf-8")
 require("assets:" not in rush_config,
         "Designer icon must not be declared as a runtime component asset in Rush metadata.")
 if ICON_PATH.is_file():
-    require(ICON_PATH.read_bytes().startswith(b"\x89PNG\r\require("plannedAt<now-60000L" in source and "if(recalculate&&(next<=0L||next>now))" in source,
-        "Delayed jobs and clock changes must preserve overdue tasks for missed-task processing.")
-n\x1a\n"), "Extension icon is not PNG.")
+    require(ICON_PATH.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n"), "Extension icon is not PNG.")
 if ICON_ASSET_PATH.is_file():
     require(ICON_ASSET_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Packaged extension icon asset is not PNG.")
 
