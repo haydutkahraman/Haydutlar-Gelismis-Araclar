@@ -3639,6 +3639,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return targetFile.getAbsolutePath();
   }
 
+  private static String otomatikYedeklemeKimliginiYolundanGetir(Context c,String path){
+    try{
+      if(path==null||path.length()==0)return "";
+      File backupDir=new File(Environment.getExternalStorageDirectory(),
+        "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler");
+      File catalog=new File(backupDir,"tamamlanan_yedekler.json");
+      if(!catalog.isFile())return "";
+      String target=new File(path).getCanonicalPath();
+      JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+      for(int i=records.length()-1;i>=0;i--){
+        JSONObject item=records.getJSONObject(i);
+        String stored=item.optString("dosyaYolu","");
+        if(stored.length()>0&&target.equals(new File(stored).getCanonicalPath()))
+          return item.optString("yedeklemeID","");
+      }
+    }catch(Exception ignored){}
+    return "";
+  }
   private static File otomatikTamamlananKatalogDosyasi(Context c)throws IOException{
     File directory=otomatikYedeklemeKlasoru(c);
     if(!directory.exists()&&!directory.mkdirs())throw new IOException("Otomatik yedek klasoru olusturulamadi");
@@ -6218,6 +6236,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
       }
       if(plain==null||plain.length()==0)throw new IOException("Yedek içeriği boş veya doğrulanamadı.");
+      if(backupId.length()==0)backupId=otomatikYedeklemeKimliginiYolundanGetir(context,dosyaYolu);
       JSONObject data=otomatikJsonNesnesiniCoz(plain);
       String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
         {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
