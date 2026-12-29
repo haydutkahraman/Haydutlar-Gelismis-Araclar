@@ -3479,10 +3479,37 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nKEY_ID="+keyId+
       "\nSALT="+saltB64+"\nWRAP_IV="+wrapIvB64+"\nWRAPPED_KEY="+wrappedKeyB64+"\nIV="+ivB64;
   }
-    private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
+    private static long otomatikYedeklemeGerekliDepolamaBayt(String snapshot,int copies)throws Exception{
+    long bytes=(snapshot==null?"":snapshot).getBytes("UTF-8").length;
+    long overhead=2L*1024L*1024L;int safeCopies=Math.max(1,Math.min(2,copies));
+    if(bytes>(Long.MAX_VALUE-overhead)/safeCopies)return Long.MAX_VALUE;
+    return bytes*safeCopies+overhead;
+  }
+  private static void otomatikYedeklemeDepolamasiniDogrula(Context c,String snapshot,int copies,boolean checkCache)throws Exception{
+    long bytes=(snapshot==null?"":snapshot).getBytes("UTF-8").length;
+    if(bytes>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Otomatik yedek verisi 64 MB sınırını aşıyor.");
+    File dir=otomatikYedeklemeKlasoru(c);
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("Sabit otomatik yedekleme klasörü oluşturulamadı.");
+    if(!dir.isDirectory()||!dir.canRead()||!dir.canWrite())throw new IOException("Sabit otomatik yedekleme klasörüne erişilemiyor.");
+    long required=otomatikYedeklemeGerekliDepolamaBayt(snapshot,copies);
+    long free=dir.getUsableSpace();
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    p.edit().putLong("estimatedRequiredBytes",required).putLong("lastAvailableBytes",free)
+      .putString("storageStatus",free>=required?"Yeterli":"Yetersiz").commit();
+    if(free<required)throw new IOException("Ortak depolama alanı yetersiz. Gerekli yaklaşık bayt: "+required+", kullanılabilir bayt: "+free);
+    if(checkCache){
+      long cacheNeed=bytes+1024L*1024L,cacheFree=c.getCacheDir().getUsableSpace();
+      if(cacheFree<cacheNeed){
+        p.edit().putString("storageStatus","Dahili geçici alan yetersiz").commit();
+        throw new IOException("Artımlı işlem için dahili geçici depolama alanı yetersiz.");
+      }
+    }
+  }
+  private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
     return txtYedekOlustur(c,veri,parola,false);
   }
   private static String txtYedekOlustur(Context c,String veri,String parola,boolean scheduled)throws Exception{
+    otomatikYedeklemeDepolamasiniDogrula(c,veri,1,false);
     byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
     if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
     byte[] compressed=gzipBytes(plain),salt=new byte[16],wrapIv=new byte[12],iv=new byte[12];
@@ -3824,6 +3851,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String current=txtYedekOnbellekGetir(c);
     if(current==null||current.length()==0)throw new IOException("Geri donus noktasi icin mevcut uygulama verisi yok");
     String password=txtYedekParolasiniGetir(c);long now=System.currentTimeMillis();
+    otomatikYedeklemeDepolamasiniDogrula(c,current,2,false);
     String sourcePath=txtYedekOlustur(c,current,password),id=UUID.randomUUID().toString();
     File source=new File(sourcePath),backupRoot=otomatikYedeklemeKlasoru(c);
     File rollbackDir=new File(backupRoot,".rollback");
@@ -4953,6 +4981,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File backupDir=otomatikYedeklemeKlasoru(context);
       if(!backupDir.exists()&&!backupDir.mkdirs())return false;
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite())return false;
+      otomatikYedeklemeDepolamasiniDogrula(context,snapshot,1,true);
       boolean wasEnabled=p.getBoolean("enabled",false);String previousPeriod=p.getString("activePeriodId","");
       SharedPreferences.Editor enableEdit=p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
         .putString("lastKnownStatus","Etkin").putString("lastErrorCode","");
@@ -5234,8 +5263,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       finally{if(keyProbe!=null)Arrays.fill(keyProbe,(byte)0);}
       File backupDir=otomatikYedeklemeKlasoru(context);
       if(!backupDir.exists()&&!backupDir.mkdirs())throw new IOException("Sabit otomatik yedekleme klasörü oluşturulamadı");
-      if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite()||backupDir.getUsableSpace()<1024L*1024L)
-        throw new IOException("Sabit otomatik yedekleme klasörü erişilemiyor veya depolama alanı yetersiz");
+      if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite())
+        throw new IOException("Sabit otomatik yedekleme klasörü erişilemiyor");
+      otomatikYedeklemeDepolamasiniDogrula(context,snapshot,1,true);
       int interval=p.getInt("interval",1440);long firstTarget=p.getLong("nextScheduledAt",0L);
       if(oldPeriod.length()==0)oldPeriod="legacy-"+UUID.randomUUID().toString();
       JSONObject queue=otomatikGecmisGorevleriIsle(context,firstTarget,now,oldPeriod);
@@ -7639,6 +7669,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
       try{
         String icerik=veri==null?"":veri;
         otomatikYedekVerisiKategorileriniDogrula(icerik);
+        otomatikYedeklemeDepolamasiniDogrula(context,icerik,1,true);
         int chunk=Math.max(16384,Math.min(262144,parcaBoyutu));
         File root=otomatikYedeklemeAltKlasoru(context,".chunks");
         if(!root.exists()&&!root.mkdirs())throw new IOException("HCA parca klasoru olusturulamadi");
