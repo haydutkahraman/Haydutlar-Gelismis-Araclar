@@ -5607,7 +5607,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
           otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
         }
-        jobFinished(params,!fOk&&!fCancelled);
+        // Kalici hata durumunda JobScheduler sonsuz tekrar yapmasin:
+        // en fazla uc deneme, sonra bir sonraki takvim gorevine gec.
+        int retryCount=p.getInt("retryCount",0);
+        boolean retry=!fOk&&!fCancelled&&p.getBoolean("enabled",false)&&retryCount<3;
+        if(!fOk&&!fCancelled&&p.getBoolean("enabled",false)&&!retry){
+          p.edit().remove("nextScheduledAt").putString("lastErrorCode","AUTO_BACKUP_RETRIES_EXHAUSTED")
+            .putString("lastKnownStatus","YenidenDenemeLimitiAsildi").commit();
+          otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+        }
+        jobFinished(params,retry);
       }},"Haydutlar-TXT-Yedek").start();return true;
     }
     @Override public boolean onStopJob(JobParameters params){return true;}
