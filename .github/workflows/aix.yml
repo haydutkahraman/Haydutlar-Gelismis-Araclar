@@ -215,7 +215,7 @@ jobs:
               missing=required_permissions-set(info.get("permissions", []))
               if missing: raise SystemExit("Eksik izinler: "+", ".join(sorted(missing)))
               declarations="\n".join(info.get("activities", []))
-              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$AgTakipBaslatmaAlicisi"]
+              required_components=["HaydutlarChat$AgTakipServisi","HaydutlarChat$AgTakipZamanlanmisIs","HaydutlarChat$OtomatikYedekServisi","HaydutlarChat$AgTakipBaslatmaAlicisi","HaydutlarChat$OtomatikYedekAlarmAlicisi","HaydutlarChat$OtomatikYedekBaslatmaAlicisi"]
               missing=[x for x in required_components if x not in declarations]
               if missing: raise SystemExit("Eksik manifest bilesenleri: "+", ".join(missing))
               if "HaydutlarChat$ArkaPlanGorevServisi" in declarations or "HaydutlarChat$ArkaPlanGorevBaslatmaAlicisi" in declarations:
