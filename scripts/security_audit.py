@@ -143,6 +143,10 @@ require("plannedAt>0L&&plannedAt<now-60000L" in source and "if(recalculate&&(nex
         "Delayed jobs and clock changes must preserve overdue tasks for missed-task processing.")
 require("otomatikYedekAlarmiIptalEt(c);return false;" in source,
         "An expired/invalid calendar must not be reported as successfully scheduled.")
+require("otomatikYedekEskiZamanlamayiGeriKur" in source and
+        "otomatikYedekEskiZamanlamayiGeriKur(context,oldNext)" in source and
+        "otomatikYedekEskiZamanlamayiGeriKur(context,previousNext)" in source,
+        "Failed schedule changes and resume operations must restore the previous alarm.")
 require("weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate)" in source,
         "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
