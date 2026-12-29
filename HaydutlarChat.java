@@ -3491,22 +3491,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // Her veri güncellemesinde şifreli, zaman damgalı bir geçmiş görüntüsü saklanır.
   // Kaçırılmış görevler yalnızca hedef zamandan önce yakalanmış gerçek görüntüyü kullanır.
   private static void otomatikTarihselSnapshotKaydet(Context c,String plain,long capturedAt)throws Exception{
-    if(plain==null||plain.length()==0||capturedAt<=0L)throw new IOException("Geçmiş snapshot verisi geçersiz.");
+    if(plain==null||plain.length()==0||capturedAt<=0L)return;
+    SharedPreferences prefs=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    long target=prefs.getLong("nextScheduledAt",0L);
+    String period=prefs.getString("activePeriodId","");
+    if(target<=capturedAt||period.length()==0)return;
+    String taskId=UUID.nameUUIDFromBytes((period+"|"+target).getBytes("UTF-8")).toString();
     File root=otomatikYedeklemeAltKlasoru(c,".snapshots");
+    File targetFile=new File(root,taskId+".txt").getCanonicalFile();
+    if(!targetFile.getParentFile().equals(root))throw new IOException("Geçmiş snapshot hedef yolu geçersiz.");
     String password=txtYedekParolasiniGetir(c);
     String hash=sha256Hex(plain.getBytes("UTF-8"));
-    String id=UUID.randomUUID().toString().replace("-","");
     File encryptedSource=new File(txtYedekOlustur(c,plain,password));
-    File snapshot=new File(root,"snapshot_"+capturedAt+"_"+id+".txt");
-    if(!encryptedSource.isFile()||!encryptedSource.renameTo(snapshot)){
-      if(encryptedSource.isFile())encryptedSource.delete();
-      throw new IOException("Şifreli geçmiş snapshot dosyası kalıcı klasöre taşınamadı.");
+    File temp=new File(root,taskId+".tmp");
+    File previous=new File(root,taskId+".previous");
+    try{
+      InputStream in=new FileInputStream(encryptedSource);FileOutputStream out=new FileOutputStream(temp,false);
+      byte[] buffer=new byte[32768];int n;
+      try{while((n=in.read(buffer))!=-1)out.write(buffer,0,n);out.flush();out.getFD().sync();}
+      finally{Arrays.fill(buffer,(byte)0);try{in.close();}finally{out.close();}}
+      if(previous.exists()&&!previous.delete())throw new IOException("Önceki snapshot geçici dosyası temizlenemedi.");
+      if(targetFile.exists()&&!targetFile.renameTo(previous))throw new IOException("Önceki snapshot güvenli yedek kopyasına alınamadı.");
+      if(!temp.renameTo(targetFile)){
+        if(previous.exists())previous.renameTo(targetFile);
+        throw new IOException("Yeni tarihsel snapshot atomik olarak etkinleştirilemedi.");
+      }
+      JSONObject meta=new JSONObject();meta.put("format","HAYDUTLAR-AUTO-SNAPSHOT-TASK-1");
+      meta.put("taskID",taskId);meta.put("calismaDonemiID",period);
+      meta.put("hedefYedeklemeZamani",target);meta.put("capturedAt",capturedAt);
+      meta.put("sha256",hash);meta.put("fileName",targetFile.getName());meta.put("fileSize",targetFile.length());
+      dosyayiAtomikYaz(new File(root,taskId+".meta.json"),meta.toString().getBytes("UTF-8"));
+      if(previous.exists())previous.delete();
+    }finally{
+      if(encryptedSource.exists())encryptedSource.delete();
+      if(temp.exists())temp.delete();
     }
-    JSONObject meta=new JSONObject();
-    meta.put("format","HAYDUTLAR-AUTO-SNAPSHOT-1");meta.put("capturedAt",capturedAt);
-    meta.put("sha256",hash);meta.put("fileName",snapshot.getName());meta.put("fileSize",snapshot.length());
-    File metaFile=new File(root,snapshot.getName()+".meta.json");
-    dosyayiAtomikYaz(metaFile,meta.toString().getBytes("UTF-8"));
   }
   private static String otomatikTarihselSnapshotSec(Context c,String taskId,String periodId,long target)throws Exception{
     if(taskId==null||!taskId.matches("[A-Fa-f0-9-]{16,64}")||target<=0L)return "";
@@ -4599,7 +4618,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       long next=otomatikSonrakiCalisma(c,now);
       if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
-      return otomatikYedekIsiniPlanlaAt(c,next);
+      boolean planned=otomatikYedekIsiniPlanlaAt(c,next);
+      if(planned&&p.getBoolean("txtCacheReady",false)){
+        try{otomatikTarihselSnapshotKaydet(c,txtYedekOnbellekGetir(c),System.currentTimeMillis());}
+        catch(Exception snapshotError){p.edit().putString("lastSnapshotError","Tarihsel snapshot kaydedilemedi: "+snapshotError.getMessage()).commit();
+          android.util.Log.e("HaydutlarChat","Tarihsel snapshot kaydedilemedi",snapshotError);}
+      }
+      return planned;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
   private boolean OtomatikYedeklemeZamanlaSonuc(int saatDakika){
@@ -4682,7 +4707,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!p.contains("txtPasswordBlob")||!p.getBoolean("txtCacheReady",false))return false;
       String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)return false;
       txtYedekParolasiniGetir(context);
-      otomatikTarihselSnapshotKaydet(context,snapshot,System.currentTimeMillis());
       int minute=p.getInt("backupMinuteOfDay",120);if(minute<0||minute>1439)return false;
       String type=p.getString("scheduleType","gunluk");
       if(!"gunluk".equals(type)&&!"günlük".equals(type)&&!"haftalik".equals(type)&&
@@ -4879,10 +4903,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File snapshotRoot=otomatikYedeklemeAltKlasoru(c,".snapshots");
       String taskId=task.optString("taskID","");
       String snapshotPath=task.optString("snapshotYolu","");
-      if(snapshotPath.length()==0){
-        snapshotPath=otomatikTarihselSnapshotSec(c,taskId,task.optString("calismaDonemiID",periodId),task.optLong("hedefYedeklemeZamani",0L));
-        if(snapshotPath.length()>0)task.put("snapshotYolu",snapshotPath);
-      }
       if(snapshotPath.length()==0)snapshotPath=new File(snapshotRoot,taskId+".txt").getAbsolutePath();
       File snapshot=new File(snapshotPath).getCanonicalFile();
       String snapshotRootPath=snapshotRoot.getCanonicalPath()+File.separator;
