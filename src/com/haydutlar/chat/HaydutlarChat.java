@@ -4702,7 +4702,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         return otomatikYedekIsiniPlanlaAt(c,now+1000L);
       }
       long next=otomatikSonrakiCalisma(c,now);
-      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(c);return true;}
+      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(c);return false;}
       return otomatikYedekIsiniPlanlaAt(c,next);
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
