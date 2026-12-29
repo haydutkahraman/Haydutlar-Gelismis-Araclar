@@ -6564,7 +6564,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       rastgele.nextBytes(salt);rastgele.nextBytes(iv);key=parolaKdfSha256(parola,salt,HCA3_KDF_ITERATIONS,256);
       Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
       cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
-      cipher.updateAAD(HCA4_AAD.getBytes("UTF-8"));
+      cipher.updateAAD(HCA3_AAD.getBytes("UTF-8"));
       temp=File.createTempFile("hca3_portable_"," .hca".trim(),context.getCacheDir());
       header=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(temp)));
       header.write(HCA4_LOCK_MAGIC.getBytes("US-ASCII"));header.write(salt);header.write(iv);header.flush();
@@ -6811,7 +6811,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       key=parolaKdfSha256(parola,salt,HCA3_KDF_ITERATIONS,256);
       Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
       cipher.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
-      cipher.updateAAD(HCA3_AAD.getBytes("UTF-8"));
+      cipher.updateAAD(HCA4_AAD.getBytes("UTF-8"));
       temp=File.createTempFile("hca3_lock_"," .hca".trim(),context.getCacheDir());
       rawOut=new FileOutputStream(temp,false);
       header=new DataOutputStream(new BufferedOutputStream(rawOut));
