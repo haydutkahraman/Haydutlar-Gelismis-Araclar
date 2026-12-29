@@ -3943,10 +3943,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
           }else if(candidate.get(Calendar.DAY_OF_WEEK)!=p.getInt("weekday",Calendar.MONDAY))candidate.add(Calendar.DAY_OF_MONTH,1);
         }else if("aylik".equals(type)||"aylık".equals(type)){
-          int max=candidate.getActualMaximum(Calendar.DAY_OF_MONTH);
           int day=Math.max(1,Math.min(31,monthDay));
-          if(candidate.get(Calendar.DAY_OF_MONTH)!=Math.min(day,max)){
-            candidate.add(Calendar.MONTH,1);candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          if(!candidate.after(base)){
+            candidate.add(Calendar.MONTH,1);
+            candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
           }
         }else if("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type)){
           int interval=Math.max(15,Math.min(525600,p.getInt("interval",1440)));
@@ -4134,8 +4135,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if(js!=null){for(android.app.job.JobInfo info:js.getAllPendingJobs())if(info.getId()==74110){job=true;break;}}
       }
-      String keyStatus="Bilinmiyor";
-      try{txtYedekParolasiniGetir(context);keyStatus="Erisilebilir";}catch(Exception ex){keyStatus="Erisilemiyor";}
+      String keyStatus="Bilinmiyor",keyId="";
+      try{txtYedekParolasiniGetir(context);}catch(Exception ex){}
+      try{keyId=otomatikYedekAnahtarKimligi(context,false);keyStatus=keyId.length()>0?"Erisilebilir":"Anahtar bulunamadi";}
+      catch(Exception ex){keyStatus="Erisilemiyor";}
       out.put("durum",!ready?"Tanimlanmadi":(enabled?"Etkin":"Duraklatildi"));
       out.put("etkin",enabled);out.put("yedeklemeDevamEdiyor",running);
       out.put("bekleyenYedekSayisi",p.getInt("pendingCount",0));
@@ -4154,7 +4157,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("sonCanliKontrolZamani",now);
       out.put("depolamaDurumu",usable<0?"Bilinmiyor":(usable<50L*1024L*1024L?"Yetersiz olabilir":"Uygun"));
       out.put("kullanilabilirDepolamaBayt",usable);
-      out.put("anahtarDurumu",keyStatus);
+      out.put("anahtarDurumu",keyStatus);out.put("anahtarKimligi",keyId);
+      out.put("anahtarSurumu",p.getInt("backupDataKeyVersion",0));
+      out.put("parolaDurumu",ready?"Kayitli":"Kayitli degil");
+      out.put("kurtarmaPaketiDurumu",p.getLong("lastHkeyExportAt",0L)>0?"Disari aktarildi":"Henuz olusturulmadi");
+      out.put("sonKurtarmaPaketiZamani",p.getLong("lastHkeyExportAt",0L));
+      out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));
+      out.put("tekrarDenemeSayisi",p.getInt("retryCount",0));
+      out.put("gorevKilidi",running);out.put("gorevBaslamaZamani",p.getLong("operationStartedAt",0L));
+      out.put("tahminiGerekliDepolamaBayt",p.getLong("estimatedRequiredBytes",-1L));
+      out.put("tahminiDepolamaDurumu",p.contains("estimatedRequiredBytes")?"Hesaplandi":"Bilinmiyor");
       out.put("zamanlamaDurumu",job?"Kayitli":(enabled?"Kayitli degil":"Devre disi"));
       out.put("zamanlamaTuru",p.getString("scheduleType","aralik"));
       out.put("aralikDakika",interval);
@@ -4169,7 +4181,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("dogrulananYedekID",p.getString("lastVerifiedBackupId",""));
       out.put("dogrulamaHataKodu",p.getString("lastIntegrityError",""));
       out.put("izinler",new JSONObject().put("bildirim",Build.VERSION.SDK_INT<33?"Uygulanamaz":"Android ayarlarindan kontrol edilmeli")
-        .put("arkaPlan",job?"Planli":"Planli degil").put("depolama","Uygulama ici alan"));
+        .put("arkaPlan",job?"Planli":"Planli degil").put("depolama","Uygulama ici alan")
+        .put("pilOptimizasyonuDisinda",Build.VERSION.SDK_INT<23?"Uygulanamaz":
+          (((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE))!=null&&
+          ((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(context.getPackageName()))));
       out.put("geriYuklemeDurumu",p.getString("restoreStatus","Bilinmiyor"));
       out.put("sonrakiIslem",enabled?"Zamanlanmis otomatik yedek":"Kullanici baslatmasi bekleniyor");
       out.put("snapshotID",UUID.randomUUID().toString());
@@ -4295,11 +4310,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           }
         }catch(Exception e){msg="TXT yedekleme basarisiz: "+e.getMessage();}
         String operationStatus=cancelled?"Durduruldu":(ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz");
-        p.edit().putBoolean("backupRunning",false).putInt("progress",ok?100:0)
+        SharedPreferences.Editor operationEdit=p.edit().putBoolean("backupRunning",false).putInt("progress",ok?100:0)
           .putString("lastOperationStatus",operationStatus)
           .putString("lastErrorCode",cancelled?"USER_STOPPED":(ok?"":"AUTO_BACKUP_FAILED"))
           .putString("lastError",cancelled?"":(ok?"":msg)).putBoolean("stopRequested",false)
-          .putLong("lastOperationFinishedAt",System.currentTimeMillis()).commit();
+          .putLong("lastOperationFinishedAt",System.currentTimeMillis());
+        if(ok)operationEdit.putInt("retryCount",0);else if(!cancelled)operationEdit.putInt("retryCount",p.getInt("retryCount",0)+1);
+        if(created)operationEdit.putLong("lastIntegrityAt",System.currentTimeMillis()).putString("lastIntegrityResult","Dogrulandi")
+          .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","");
+        operationEdit.commit();
         otomatikYedekBildirimGoster(c,cancelled?74112:74111,
           cancelled?"Otomatik yedekleme durduruldu":(ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız"),
           cancelled?msg:(ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg));
@@ -4690,10 +4709,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=cp.getIV();
       cp.updateAAD(("HAYDUTLAR-HKEY-1|"+keyId+"|1|AES-256-GCM|PBKDF2-HMAC-SHA256|600000").getBytes("UTF-8"));
       encrypted=cp.doFinal(raw);
-      return "HAYDUTLAR-HKEY-1\nFILENAME=Haydutlar-Anahtar-Yedegi.hkey\nNAME="+label+
+      String packageText="HAYDUTLAR-HKEY-1\nFILENAME=Haydutlar-Anahtar-Yedegi.hkey\nNAME="+label+
         "\nKEY_ID="+keyId+"\nKEY_VERSION=1\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS=600000"+
         "\nCIPHER=AES-256-GCM\nSALT="+android.util.Base64.encodeToString(salt,2)+
         "\nIV="+android.util.Base64.encodeToString(iv,2)+"\nDATA="+android.util.Base64.encodeToString(encrypted,2);
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .putString("lastHkeyKeyId",keyId).putLong("lastHkeyExportAt",System.currentTimeMillis()).commit();
+      return packageText;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek anahtar paketi olusturulamadi",e);return "";}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
       Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
