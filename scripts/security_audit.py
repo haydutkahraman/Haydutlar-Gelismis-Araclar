@@ -249,9 +249,9 @@ require('out.put("mevcutSayfa",1)' not in source and
         "Backup history still contains hard-coded pagination values.")
 
 # Real Android Zstandard support is a packaged native AAR, not a label-only fallback.
-require("com.github.luben:zstd-jni:1.6.0-3@aar" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
-        "Android Zstandard AAR dependency is missing.")
-require("com.github.luben:zstd-jni: shared" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
+require("zstd-jni.aar" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
+        "Local Android Zstandard AAR dependency is missing.")
+require("zstd-jni.aar: shared" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
         "Zstandard JNI classes must retain original names for native linking.")
 require("com.github.luben.zstd.ZstdOutputStream" in source and
         "com.github.luben.zstd.ZstdInputStream" in source,
