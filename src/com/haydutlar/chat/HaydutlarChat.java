@@ -4282,19 +4282,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           cancelled?"Otomatik yedekleme durduruldu":(ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız"),
           cancelled?msg:(ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg));
         txtGecmisiEkle(c,now,ok,msg,created?path:"");
-        final boolean fOk=ok;final boolean fCreated=created;final String fMsg=msg;final String fPath=path;
+        final boolean fOk=ok;final boolean fCreated=created;final boolean fCancelled=cancelled;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
         final HaydutlarChat active=etkinBilesen;
         if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){
-          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,cancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
-            "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,cancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
+          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
+            "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
         }});
         if(fOk&&p.getBoolean("enabled",false)){
           p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
           otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
         }
-        jobFinished(params,!fOk);
+        jobFinished(params,!fOk&&!fCancelled);
       }},"Haydutlar-TXT-Yedek").start();return true;
     }
     @Override public boolean onStopJob(JobParameters params){return true;}
