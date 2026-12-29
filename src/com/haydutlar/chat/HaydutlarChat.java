@@ -5463,8 +5463,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("eklenecekKayitSayisi",currentComparable?currentDiff.optLong("eklenenKayitSayisi",-1):-1);
       out.put("degistirilecekKayitSayisi",currentComparable?currentDiff.optLong("degisenKayitSayisi",-1):-1);
       out.put("silinecekKayitSayisi",currentComparable?currentDiff.optLong("silinenKayitSayisi",-1):-1);
+      boolean rollbackReady=false;
+      try{rollbackReady=txtYedekOnbellekGetir(context).length()>0;txtYedekParolasiniGetir(context);}
+      catch(Exception ignored){}
+      SharedPreferences statusPrefs=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt);
-      out.put("geriDonusNoktasiHazir",false);out.put("uygulamaVerisineDokunuldu",false);
+      out.put("geriDonusNoktasiHazir",statusPrefs.getLong("lastRollbackAt",0L)>0);
+      out.put("geriDonusNoktasiOlusturulabilir",rollbackReady);
+      out.put("uygulamaVerisineDokunuldu",false);
       out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
       out.put("mesaj","Onizleme ve dosya dogrulamasi tamamlandi; geri yukleme uygulanmadi");
     }catch(Exception e){
