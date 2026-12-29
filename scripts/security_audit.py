@@ -57,6 +57,8 @@ require("String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt" in sour
         "Network statistics event must expose formatted text fields.")
 require('saniye + " saniye once"' in source and 'd MMMM yyyy, HH:mm' in source,
         "Network measurement relative seconds or full Turkish date/time is missing.")
+require('if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();' in source,
+        "Manual network-stat reads must preserve the age of the latest background sample.")
 
 # Reject high-risk APIs and TLS bypasses in both Java sources.
 for forbidden, label in [
