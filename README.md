@@ -58,3 +58,21 @@ Gerçek cihazlarda ayrıca test edilmesi gereken başlıca alanlar:
 - Yeniden başlatma sonrası zamanlanmış işler ve pil optimizasyonu.
 
 CI başarısı veya statik kod kontrolü, bu cihaz testlerinin yerine geçmez. Gerçek cihaz testi yapılmadan tüm Android sürümlerinde hatasız çalışma iddia edilmemelidir.
+
+### Otomatik yedekleme: ortak klasör ve Android izinleri
+
+Otomatik yedekler şu sabit ortak klasöre yazılır:
+
+`/storage/emulated/0/Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler/`
+
+Otomatik yedekleme başlatılırken uzantı Android sürümüne göre gerekli izin akışını açar:
+
+- Android 6–10: Eski Android depolama okuma/yazma çalışma zamanı izinleri.
+- Android 11 ve üzeri: Uygulamaya özel **Tüm dosyalara erişim** ayarı (`MANAGE_EXTERNAL_STORAGE`). Bu, Android sistem ayarlarında kullanıcı tarafından etkinleştirilmelidir.
+- Android 12 ve üzeri: **Kesin alarmlar** özel erişimi (`SCHEDULE_EXACT_ALARM`). Kullanıcı sistem ayarında izin vermezse JobScheduler yedek zamanlaması yedek mekanizma olarak kalır; tam saat garantisi verilmez.
+- Android 13 ve üzeri: Başlama/tamamlanma/başarısızlık bildirimleri için `POST_NOTIFICATIONS`. Bildirim izni verilmemesi yedekleme verisinin yazılmasını engellemez, yalnızca bildirimleri etkiler.
+- Yeniden başlatma sonrası görevleri yeniden kurmak için `RECEIVE_BOOT_COMPLETED`.
+
+Zamanlanmış yedekleme, ilk başarılı yedeklemede tam TXT oluşturur; sonraki değişiklikli çalışmalarda artımlı HCA fark yedeğine geçer. Tam ve artımlı yazma akışları parça kontrol noktalarında durdurma isteğini denetler. Durdurulan, tamamlanmamış işlem başarı kataloğuna eklenmez.
+
+**Cihaz testi gereklidir:** CI derlemesi ve statik kontroller Android'in izin ekranını, gerçek ortak klasöre yazmayı, kesin alarm davranışını veya gerçek yedekten geri yüklemeyi kanıtlamaz. Bu akışlar desteklenen Android sürümlerinde gerçek cihazda ayrıca doğrulanmalıdır.
