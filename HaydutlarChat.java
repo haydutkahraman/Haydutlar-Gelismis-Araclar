@@ -53,7 +53,7 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; IP konumunda önce ipapi.co, hata veya eksik alanlarda ipwho.is yedek sağlayıcı olarak kullanılır.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE")
+@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE,android.permission.MANAGE_EXTERNAL_STORAGE,android.permission.SCHEDULE_EXACT_ALARM")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
@@ -80,6 +80,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static final Object hcaIslemKilidi = new Object();
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
+  private static final String AUTO_BACKUP_SHARED_FOLDER = "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler";
+
+  // Kullaniciya acik otomatik yedek dosyalari yalnizca sabit ortak klasore yazilir.
+  // Dahili onbellek, kuyruk, snapshot ve kataloglar uygulama-ozel alanda kalir.
+  private static File otomatikOrtakYedekDizini(Context c) throws IOException {
+    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
+      throw new IOException("ALL_FILES_ACCESS_REQUIRED");
+    if (Build.VERSION.SDK_INT == 29)
+      throw new IOException("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED");
+    if (Build.VERSION.SDK_INT < 29 &&
+        c.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+      throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
+    File base = Environment.getExternalStorageDirectory();
+    File target = new File(base, AUTO_BACKUP_SHARED_FOLDER);
+    String basePath = base.getCanonicalPath();
+    String targetPath = target.getCanonicalPath();
+    if (!targetPath.startsWith(basePath + File.separator))
+      throw new SecurityException("Otomatik yedek klasoru ortak depolama kokunun disina cikiyor");
+    if (!target.exists() && !target.mkdirs())
+      throw new IOException("Sabit ortak otomatik yedek klasoru olusturulamadi");
+    if (!target.isDirectory() || !target.canRead() || !target.canWrite())
+      throw new IOException("Sabit ortak otomatik yedek klasorune erisilemiyor");
+    return target;
+  }
+
+  // Android 11+ tum dosyalara erisim ve Android 12+ kesin alarm erisimi ayri
+  // sistem ekranlaridir; izinler her baslatmada yeniden dogrulanir.
+  private boolean otomatikYedeklemeOzelIzinleriniKontrolEtVeAyarAc() {
+    try {
+      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+        Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:" + context.getPackageName()));
+        form.startActivity(i);
+        IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
+            "Otomatik yedekler icin Tum Dosyalara Erisim iznini sistem ayarlarindan verin; sonra baslatma blogunu yeniden calistirin.");
+        return false;
+      }
+      if (Build.VERSION.SDK_INT == 29) {
+        IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
+            "Android 10'da sabit ortak klasore guvenli dogrudan erisim bu surumde desteklenmiyor. Baska klasore sessizce yazilmayacak.");
+        return false;
+      }
+      if (Build.VERSION.SDK_INT >= 31) {
+        android.app.AlarmManager am = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null || !am.canScheduleExactAlarms()) {
+          Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+              Uri.parse("package:" + context.getPackageName()));
+          form.startActivity(i);
+          IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
+              "Kesin alarm erisimini sistem ayarlarindan verin; sonra baslatma blogunu yeniden calistirin.");
+          return false;
+        }
+      }
+      return true;
+    } catch (Exception e) {
+      IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
+          "Ozel Android izin ekrani acilamadi: " + e.getMessage());
+      return false;
+    }
+  }
+
 
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
@@ -3418,8 +3479,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       encrypted=cp.doFinal(compressed);
     }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
     try{
-      File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
-      if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
+      File dir=otomatikOrtakYedekDizini(c);
       String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
       File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
       String body="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
@@ -4527,8 +4587,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           !"ozel".equals(type)&&!"özel".equals(type)&&!"aralik".equals(type))return false;
       if(("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type))&&
           (p.getInt("interval",0)<15||p.getInt("interval",0)>525600))return false;
-      File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
-      if(!backupDir.exists()&&!backupDir.mkdirs())return false;
+      File backupDir=otomatikOrtakYedekDizini(context);
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite())return false;
       boolean wasEnabled=p.getBoolean("enabled",false);String previousPeriod=p.getString("activePeriodId","");
       SharedPreferences.Editor enableEdit=p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
@@ -4549,6 +4608,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Daha önce belirlenen saat ve takvime göre yerel otomatik yedekleme sistemini başlatır. Veri, tekrar türü ve tarih ayarlarını değiştirmez.")
   public void OtomatikYedeklemeSisteminiBaslat(){
+    if(!otomatikYedeklemeOzelIzinleriniKontrolEtVeAyarAc())return;
     boolean ok=OtomatikYedeklemeSisteminiBaslatSonuc();
     IslemSonucu("OtomatikYedeklemeSisteminiBaslat",ok,ok?"Otomatik yedekleme sistemi kaydedilmis takvime gore etkinlestirildi.":"Yedekleme parolasi, veri kaynagi, sabit klasor ve takvim ayarlarini kontrol edin.");
   }
@@ -5764,8 +5824,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS=600000\nCIPHER=AES-256-GCM"+
         "\nSALT="+android.util.Base64.encodeToString(salt,2)+"\nIV="+android.util.Base64.encodeToString(iv,2)+
         "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
-      File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
-      if(!backupDir.exists()&&!backupDir.mkdirs())throw new IOException("Otomatik yedek klasoru olusturulamadi");
+      File backupDir=otomatikOrtakYedekDizini(context);
       File packageFile=new File(backupDir,"Haydutlar-Anahtar-Yedegi.hkey");
       dosyayiAtomikYaz(packageFile,packageText.getBytes("UTF-8"));
       p.edit().putString("lastHkeyKeyId",currentId).putInt("lastHkeyKeyCount",keys.length())
