@@ -5742,8 +5742,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
         }
         if(previousSnapshot==null||previousSnapshot.length()==0)throw new IOException("Onceki yedek snapshot'i dogrulanamadi");
-        JSONObject recordDiff=otomatikJsonKarsilastir(icerik,previousSnapshot);
-        if(!recordDiff.optBoolean("karsilastirilabilir",false))throw new IOException("Altı veri kategorisi kayit bazinda karsilastirilamadi");
+        JSONObject recordDelta=otomatikKayitDeltaOlustur(icerik,previousSnapshot,baseBackupId,previousId,chainIndex);
+        if(!recordDelta.optBoolean("degisiklikVar",false))return "";
+        String deltaText=recordDelta.toString();
+        FileOutputStream deltaOut=new FileOutputStream(kaynak,false);
+        try{deltaOut.write(deltaText.getBytes("UTF-8"));deltaOut.flush();deltaOut.getFD().sync();}finally{deltaOut.close();}
+        if(kaynak.length()>64L*1024L*1024L)throw new IOException("Artimli fark verisi 64 MB sinirini asiyor");
         JSONArray refs=new JSONArray();int count=0;long total=0;
         MessageDigest icerikOzeti=MessageDigest.getInstance("SHA-256");
         InputStream in=new BufferedInputStream(new FileInputStream(kaynak));
@@ -5797,13 +5801,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         m.put("oncekiArtimliManifestYolu",previousPath);m.put("zincirIndeksi",chainIndex);
         m.put("eklenenParcaHashleri",addedChunks);m.put("silinenParcaHashleri",removedChunks);
         m.put("degismeyenParcaSayisi",unchangedChunks);
-        m.put("eklenenKayitSayisi",recordDiff.optLong("eklenenKayitSayisi",-1));
-        m.put("degisenKayitSayisi",recordDiff.optLong("degisenKayitSayisi",-1));
-        m.put("silinenKayitSayisi",recordDiff.optLong("silinenKayitSayisi",-1));
-        m.put("degismeyenKayitSayisi",recordDiff.optLong("degismeyenKayitSayisi",-1));
-        m.put("kategoriFarklari",recordDiff.optJSONArray("kategoriFarklari"));
+        m.put("deltaMode","record");
+        m.put("eklenenKayitSayisi",recordDelta.optLong("eklenenKayitSayisi",-1));
+        m.put("degisenKayitSayisi",recordDelta.optLong("degisenKayitSayisi",-1));
+        m.put("silinenKayitSayisi",recordDelta.optLong("silinenKayitSayisi",-1));
+        m.put("degismeyenKayitSayisi",recordDelta.optLong("degismeyenKayitSayisi",-1));
+        m.put("kategoriFarklari",recordDelta.optJSONArray("kategoriDegisiklikleri"));
         m.put("zincirDurumu",previousId.length()==0?"Baslangic":"Bagli");
-        m.put("artimYontemi","SHA256-parca-dedup-tam-snapshot-with-record-diff-index");
+        m.put("artimYontemi","record-level-delta");
         File temp=File.createTempFile("hca_manifest_",".tmp",backups);
         File mf=new File(backups,"artimli_"+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().replace("-","")+".hca");
         try{
