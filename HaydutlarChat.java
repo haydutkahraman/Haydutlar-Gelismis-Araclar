@@ -908,26 +908,38 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     OrtakMedyaKopyasi(String k,String a,long b){konum=k;ad=a;boyut=b;}
   }
   private String secilenMedyaAdiniGetir(Uri kaynak){
-     String ad="";Cursor c=null;
-     try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
-       if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(ix>=0&&!c.isNull(ix))ad=c.getString(ix);}
-     }catch(Exception e){android.util.Log.w("HaydutlarChat","Medya saglayicisi dosya adini sorgulamayi desteklemiyor; URI yedegi kullanilacak",e);}
-     finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
-     if(ad==null||ad.trim().length()==0){try{String son=Uri.decode(kaynak.getLastPathSegment());if(son!=null)ad=son;}catch(Exception ignored){}}
+     String ad="";
+     Cursor c=null;
+     try{
+       c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
+       if(c!=null&&c.moveToFirst()){
+         int ix=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+         if(ix>=0&&!c.isNull(ix))ad=c.getString(ix);
+       }
+     }catch(Exception e){
+       android.util.Log.w("HaydutlarChat","Medya saglayicisi dosya adini sorgulamayi desteklemiyor; URI yedegi kullanilacak",e);
+     }finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+     if(ad==null||ad.trim().length()==0){
+       try{String son=Uri.decode(kaynak.getLastPathSegment());if(son!=null)ad=son;}catch(Exception ignored){}
+     }
      if(ad==null||ad.trim().length()==0)ad="medya_"+System.currentTimeMillis();
      StringBuilder temiz=new StringBuilder();
      for(int i=0;i<ad.length();i++){char ch=ad.charAt(i);temiz.append(Character.isISOControl(ch)?'_':ch);}
-     ad=temiz.toString().replace('/','_').replace('\\','_').replace(':','_').replace('*','_').replace('?','_')
-       .replace('"','_').replace('<','_').replace('>','_').replace('|','_').trim();
+     ad=temiz.toString().replace('/','_').replace('\\','_').replace(':','_')
+       .replace('*','_').replace('?','_').replace('"','_').replace('<','_')
+       .replace('>','_').replace('|','_').trim();
      if(ad.length()==0||".".equals(ad)||"..".equals(ad))ad="medya_"+System.currentTimeMillis();
      return ad;
    }
    private String secilenMedyaMimeTurunuGetir(Uri kaynak,String ad){
      String mime=null;
-     try{mime=context.getContentResolver().getType(kaynak);}catch(Exception e){android.util.Log.w("HaydutlarChat","Medya MIME turu URI saglayicisindan alinamadi",e);}
+     try{mime=context.getContentResolver().getType(kaynak);}catch(Exception e){
+       android.util.Log.w("HaydutlarChat","Medya MIME turu URI saglayicisindan alinamadi",e);
+     }
      if(mime==null||mime.trim().length()==0){
        String uzanti=android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad);
-       if(uzanti!=null&&uzanti.length()>0)mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(uzanti.toLowerCase(Locale.ROOT));
+       if(uzanti!=null&&uzanti.length()>0)
+         mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(uzanti.toLowerCase(Locale.ROOT));
      }
      return mime==null||mime.trim().length()==0?"application/octet-stream":mime;
    }
