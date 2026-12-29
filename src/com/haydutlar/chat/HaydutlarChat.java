@@ -3659,7 +3659,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(record instanceof JSONObject){JSONObject row=(JSONObject)record;
           String[] idKeys={"id","uid","key","kimlik","ID","userId","contactId","messageId","profileId","mediaId"};
           for(String k:idKeys)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}}
-        if(id.length()==0)id="@index:"+i;String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
+        if(id.length()==0){String canonical=otomatikJsonKanonik(record);id="@hash:"+hexDizisi(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes("UTF-8")));}String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
         map.put(key,record);
       }
     }else map.put("__tekKayit__",value);
