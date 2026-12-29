@@ -4799,13 +4799,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez.")
   public String OtomatikYedekVerisiniSikistir(String veri){
-    try{return android.util.Base64.encodeToString(gzipBytes((veri==null?"":veri).getBytes("UTF-8")),android.util.Base64.NO_WRAP);}
-    catch(Exception e){return "";}
+    byte[] raw=null,compressed=null,envelopeBytes=null;
+    try{
+      raw=(veri==null?"":veri).getBytes("UTF-8");
+      if(raw.length>64L*1024L*1024L)return "";
+      compressed=gzipBytes(raw);
+      JSONObject envelope=new JSONObject();envelope.put("format","HAYDUTLAR-COMPRESSED-1");
+      envelope.put("version",1);envelope.put("algorithm","GZIP");
+      envelope.put("originalSize",raw.length);envelope.put("compressedSize",compressed.length);
+      envelope.put("sha256",hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw)));
+      envelope.put("data",android.util.Base64.encodeToString(compressed,android.util.Base64.NO_WRAP));
+      envelopeBytes=envelope.toString().getBytes("UTF-8");
+      return android.util.Base64.encodeToString(envelopeBytes,android.util.Base64.NO_WRAP);
+    }catch(Exception e){return "";}
+    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(compressed!=null)Arrays.fill(compressed,(byte)0);
+      if(envelopeBytes!=null)Arrays.fill(envelopeBytes,(byte)0);}
   }
   @SimpleFunction(description="GZIP sıkıştırmalı yedek verisini Base64 girdisinden açar; açılan veri en fazla 64 MB.")
   public String OtomatikYedekVerisiniAc(String base64){
-    try{return new String(gunzipBytes(android.util.Base64.decode(base64,android.util.Base64.DEFAULT),64L*1024L*1024L),"UTF-8");}
-    catch(Exception e){return "";}
+    byte[] encoded=null,compressed=null,raw=null;
+    try{
+      if(base64==null||base64.length()>120L*1024L*1024L)return "";
+      encoded=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);
+      if(encoded.length>0&&encoded[0]=='{'){
+        JSONObject envelope=new JSONObject(new String(encoded,"UTF-8"));
+        if(!"HAYDUTLAR-COMPRESSED-1".equals(envelope.optString("format"))||envelope.optInt("version",-1)!=1)return "";
+        String algorithm=envelope.optString("algorithm","");
+        if(!"GZIP".equals(algorithm))return "";
+        long original=envelope.optLong("originalSize",-1L);
+        long compressedSize=envelope.optLong("compressedSize",-1L);
+        if(original<0||original>64L*1024L*1024L||compressedSize<0||compressedSize>70L*1024L*1024L)return "";
+        compressed=android.util.Base64.decode(envelope.getString("data"),android.util.Base64.DEFAULT);
+        if(compressed.length!=compressedSize)return "";
+        raw=gunzipBytes(compressed,64L*1024L*1024L);
+        if(raw.length!=original)return "";
+        String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw));
+        if(!actual.equals(envelope.optString("sha256","")))return "";
+        return new String(raw,"UTF-8");
+      }
+      raw=gunzipBytes(encoded,64L*1024L*1024L);
+      return new String(raw,"UTF-8");
+    }catch(Exception e){return "";}
+    finally{if(encoded!=null)Arrays.fill(encoded,(byte)0);if(compressed!=null)Arrays.fill(compressed,(byte)0);
+      if(raw!=null)Arrays.fill(raw,(byte)0);}
   }
   @SimpleFunction(description="İki şifreli yedeği altı veri kategorisi ve kayıt kimlikleri üzerinden karşılaştırır; içerik verisini dışarı çıkarmaz.")
   public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
