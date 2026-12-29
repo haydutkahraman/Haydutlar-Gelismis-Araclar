@@ -3541,11 +3541,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64;
   }
   private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
+    return txtYedekOlustur(c,veri,parola,null);
+  }
+  private static String txtYedekOlustur(Context c,String veri,String parola,JSONObject progressTask)throws Exception{
     byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
     if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
     byte[] compressed=gzipBytes(plain),salt=new byte[16],iv=new byte[12];
     SharedPreferences progressStore=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     progressStore.edit().putInt("progress",55).putLong("lastProgressAt",System.currentTimeMillis()).commit();
+    if(progressTask!=null)progressTask.put("ilerlemeYuzdesi",55);
     SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(iv);
     String saltB64=android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP);
     String ivB64=android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP);
@@ -3557,6 +3561,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
       encrypted=cp.doFinal(compressed);
       progressStore.edit().putInt("progress",70).putLong("lastProgressAt",System.currentTimeMillis()).commit();
+      if(progressTask!=null)progressTask.put("ilerlemeYuzdesi",70);
     }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
     try{
       File dir=otomatikOrtakYedekDizini(c);
@@ -3568,9 +3573,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
       dosyayiAtomikYaz(target,body.getBytes("UTF-8"));
       progressStore.edit().putInt("progress",85).putLong("lastProgressAt",System.currentTimeMillis()).commit();
+      if(progressTask!=null)progressTask.put("ilerlemeYuzdesi",85);
       String verified=txtYedekCoz(c,target.getAbsolutePath(),parola);
       if(!veri.equals(verified))throw new IOException("TXT yedek yazim sonrasi dogrulamadan gecemedi");
       progressStore.edit().putInt("progress",95).putLong("lastProgressAt",System.currentTimeMillis()).commit();
+      if(progressTask!=null)progressTask.put("ilerlemeYuzdesi",95);
       return target.getAbsolutePath();
     }finally{
       Arrays.fill(encrypted,(byte)0);Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
@@ -4981,7 +4988,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           String snapshotHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
           if(!snapshotHash.equals(snapshotMeta.optString("sha256","")))throw new IOException("Geçmiş snapshot SHA-256 doğrulaması başarısız");
           task.put("ilerlemeYuzdesi",55);
-          outputPath=txtYedekOlustur(c,plain,password);
+          outputPath=txtYedekOlustur(c,plain,password,task);
           task.put("ilerlemeYuzdesi",90);
           String backupId=UUID.randomUUID().toString();long created=System.currentTimeMillis();
           task.put("ilerlemeYuzdesi",95);
