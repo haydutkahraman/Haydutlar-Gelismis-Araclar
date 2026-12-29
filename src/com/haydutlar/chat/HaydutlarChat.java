@@ -4074,9 +4074,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           entries.add(item);if("BASARISIZ".equals(status))failed++;else cancelled++;
         }
       }
-      Collections.sort(entries,new Comparator<JSONObject>(){
-        public int compare(JSONObject a,JSONObject b){return Long.compare(b.optLong("olusturulmaZamani",0L),a.optLong("olusturulmaZamani",0L));}
-      });
+      for(int i=0;i<entries.size();i++)for(int j=i+1;j<entries.size();j++){
+        if(entries.get(j).optLong("olusturulmaZamani",0L)>entries.get(i).optLong("olusturulmaZamani",0L)){
+          JSONObject swap=entries.get(i);entries.set(i,entries.get(j));entries.set(j,swap);
+        }
+      }
       for(JSONObject item:entries)rows.put(item);
       out.put("basarili",true);out.put("toplamKayitSayisi",entries.size());
       out.put("basariliKayitSayisi",successful-missing);out.put("basarisizKayitSayisi",failed);
