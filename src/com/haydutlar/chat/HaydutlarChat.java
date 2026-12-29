@@ -3895,6 +3895,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!"HAYDUTLAR-RECORD-DELTA-1".equals(delta.optString("format"))||delta.optInt("version")!=1)
       throw new IOException("Artimli kayit farki formati uyumsuz");
     JSONArray categories=delta.getJSONArray("kategoriDegisiklikleri");
+    String[][] aliasGroups={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
     for(int i=0;i<categories.length();i++){
       JSONObject change=categories.getJSONObject(i);String name=change.getString("kategori");
       String kind=change.getString("kayitTipi");Object current=root.has(name)?root.get(name):new JSONObject();
@@ -3920,7 +3922,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         JSONArray rebuilt=new JSONArray();for(JSONObject item:ordered)rebuilt.put(item.get("value"));root.put(name,rebuilt);
       }else{
         if(map.length()>0){Iterator<String> keys=map.keys();root.put(name,map.getJSONObject(keys.next()).get("value"));}
+        else root.remove(name);
       }
+      for(String[] group:aliasGroups)if(group[0].equals(name)){for(int z=1;z<group.length;z++)root.remove(group[z]);break;}
     }
     JSONObject meta=delta.optJSONObject("rootMeta");if(meta!=null){
       String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
