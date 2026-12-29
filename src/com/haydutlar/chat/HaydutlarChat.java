@@ -5093,6 +5093,56 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
       JSONObject j;
       String paketMetni=paket==null?"":paket.trim();
+      if(paketMetni.startsWith("HAYDUTLAR-HKEY-2")){
+        String[] lines=paketMetni.split("\\r?\\n");
+        if(lines.length!=12||!"2".equals(txtAlan(lines,"KEY_VERSION="))||
+          !"PBKDF2-HMAC-SHA256".equals(txtAlan(lines,"KDF="))||
+          !"AES-256-GCM".equals(txtAlan(lines,"CIPHER="))||!"600000".equals(txtAlan(lines,"ITERATIONS=")))return "";
+        int expectedCount=Integer.parseInt(txtAlan(lines,"KEY_COUNT="));
+        if(expectedCount<1||expectedCount>100)return "";
+        byte[] salt=android.util.Base64.decode(txtAlan(lines,"SALT="),2);
+        byte[] iv=android.util.Base64.decode(txtAlan(lines,"IV="),2);
+        byte[] data=android.util.Base64.decode(txtAlan(lines,"DATA="),2);
+        byte[] payload=null;
+        try{
+          if(salt.length!=16||iv.length!=12||data.length<32)return "";
+          parola=kurtarmaParolasi.toCharArray();wrapBytes=pbkdf2HmacSha256(parola,salt,600000,256);
+          Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"),new GCMParameterSpec(128,iv));
+          cp.updateAAD("HAYDUTLAR-HKEY-2|2|AES-256-GCM|PBKDF2-HMAC-SHA256|600000".getBytes("UTF-8"));
+          payload=cp.doFinal(data);JSONObject decoded=new JSONObject(new String(payload,"UTF-8"));
+          if(!"HAYDUTLAR-HKEY-KEYRING-1".equals(decoded.optString("format"))||decoded.optInt("version")!=1)return "";
+          JSONArray keys=decoded.getJSONArray("keys");if(keys.length()!=expectedCount)return "";
+          String currentId=decoded.optString("currentKeyId","");if(!currentId.equals(txtAlan(lines,"CURRENT_KEY_ID=")))return "";
+          SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+          JSONObject ring=new JSONObject(p.getString("backupDataKeyRing","{}"));
+          ArrayList<byte[]> materials=new ArrayList<byte[]>();ArrayList<String> ids=new ArrayList<String>();
+          try{
+            for(int k=0;k<keys.length();k++){
+              JSONObject item=keys.getJSONObject(k);String id=item.getString("keyId");
+              if(!id.matches("[A-Fa-f0-9-]{16,64}"))throw new SecurityException("HKEY anahtar kimligi gecersiz");
+              byte[] material=android.util.Base64.decode(item.getString("key"),2);
+              if(material.length!=32){Arrays.fill(material,(byte)0);throw new SecurityException("HKEY anahtar uzunlugu gecersiz");}
+              if(ring.has(id)){
+                byte[] existing=android.util.Base64.decode(txtYerelCoz(context,ring.getString(id)),2);
+                try{if(!MessageDigest.isEqual(existing,material))throw new SecurityException("HKEY anahtar kimligi cakismasi");}
+                finally{Arrays.fill(existing,(byte)0);}
+              }else{
+                if(ring.length()+materials.size()>=100)throw new IOException("Anahtar arsivi sinirina ulasildi");
+                materials.add(material);ids.add(id);material=null;
+              }
+              if(material!=null)Arrays.fill(material,(byte)0);
+            }
+            for(int k=0;k<materials.size();k++)
+              ring.put(ids.get(k),txtYerelSifrele(context,android.util.Base64.encodeToString(materials.get(k),2)));
+            if(!ring.has(currentId))throw new SecurityException("HKEY etkin anahtari pakette bulunamadi");
+            if(!p.edit().putString("backupDataKeyRing",ring.toString()).putString("backupDataKeyId",currentId)
+              .putInt("backupDataKeyVersion",1).putString("lastHkeyKeyId",currentId)
+              .putInt("lastHkeyKeyCount",keys.length()).putLong("lastHkeyImportAt",System.currentTimeMillis()).commit())
+              throw new IOException("HKEY anahtar arsivi kaydedilemedi");
+            return currentId;
+          }finally{for(byte[] material:materials)Arrays.fill(material,(byte)0);}
+        }finally{Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);Arrays.fill(data,(byte)0);if(payload!=null)Arrays.fill(payload,(byte)0);}
+      }
       if(paketMetni.startsWith("HAYDUTLAR-HKEY-1")){
         String[] lines=paketMetni.split("\\r?\\n");
         if(lines.length!=11||!"1".equals(txtAlan(lines,"KEY_VERSION="))||
