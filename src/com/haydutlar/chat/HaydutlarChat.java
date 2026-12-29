@@ -3817,6 +3817,199 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return result;
   }
 
+
+  private static JSONObject otomatikDetayKayitHaritasi(Object value,String kind)throws Exception{
+    JSONObject map=new JSONObject();
+    if(value instanceof JSONObject){
+      JSONObject obj=(JSONObject)value;Iterator<String> it=obj.keys();int index=0;
+      while(it.hasNext()){String id=it.next();JSONObject item=new JSONObject();item.put("index",index++);item.put("value",obj.get(id));map.put(id,item);}
+    }else if(value instanceof JSONArray){
+      JSONArray arr=(JSONArray)value;
+      for(int i=0;i<arr.length();i++){
+        Object record=arr.get(i);String id="";
+        if(record instanceof JSONObject){
+          JSONObject row=(JSONObject)record;String[] ids={"id","uid","key","kimlik","ID","userId","contactId"};
+          for(String k:ids)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}
+        }
+        if(id.length()==0)id=hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(record).getBytes("UTF-8")));
+        String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
+        JSONObject item=new JSONObject();item.put("index",i);item.put("value",record);map.put(key,item);
+      }
+    }else{
+      JSONObject item=new JSONObject();item.put("index",0);item.put("value",value);map.put("__tekKayit__",item);
+    }
+    return map;
+  }
+  private static JSONObject otomatikKayitDeltaOlustur(String newer,String older,String baseId,String previousId,int chainIndex)throws Exception{
+    JSONObject now=new JSONObject(newer),before=new JSONObject(older),delta=new JSONObject();
+    String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+    String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+    JSONArray categoryDeltas=new JSONArray();long addTotal=0,updateTotal=0,deleteTotal=0,sameTotal=0;
+    for(int i=0;i<aliases.length;i++){
+      Object newValue=null,oldValue=null;boolean hasNew=false,hasOld=false;
+      for(int j=0;j<aliases[i].length;j++){
+        if(!hasNew&&now.has(aliases[i][j])){newValue=now.get(aliases[i][j]);hasNew=true;}
+        if(!hasOld&&before.has(aliases[i][j])){oldValue=before.get(aliases[i][j]);hasOld=true;}
+      }
+      if(!hasNew)continue;
+      String kind=newValue instanceof JSONArray?"array":(newValue instanceof JSONObject?"object":"scalar");
+      JSONObject newMap=otomatikDetayKayitHaritasi(newValue,kind);
+      JSONObject oldMap=hasOld?otomatikDetayKayitHaritasi(oldValue,kind):new JSONObject();
+      JSONArray added=new JSONArray(),updated=new JSONArray(),deleted=new JSONArray();
+      long same=0;
+      Iterator<String> keys=newMap.keys();
+      while(keys.hasNext()){
+        String id=keys.next();JSONObject next=newMap.getJSONObject(id);
+        if(!oldMap.has(id))added.put(new JSONObject().put("id",id).put("index",next.optInt("index",0)).put("value",next.get("value")));
+        else{
+          JSONObject prior=oldMap.getJSONObject(id);
+          if(!String.valueOf(prior.get("value")).equals(String.valueOf(next.get("value"))))
+            updated.put(new JSONObject().put("id",id).put("index",next.optInt("index",0)).put("value",next.get("value")));
+          else same++;
+        }
+      }
+      keys=oldMap.keys();while(keys.hasNext()){String id=keys.next();if(!newMap.has(id))deleted.put(id);}
+      JSONObject category=new JSONObject();category.put("kategori",labels[i]);category.put("kayitTipi",kind);
+      category.put("eklenen",added);category.put("degisen",updated);category.put("silinen",deleted);
+      category.put("degismeyen",same);categoryDeltas.put(category);
+      addTotal+=added.length();updateTotal+=updated.length();deleteTotal+=deleted.length();sameTotal+=same;
+    }
+    JSONObject oldMeta=new JSONObject(),newMeta=new JSONObject();
+    java.util.HashSet<String> known=new java.util.HashSet<String>();
+    for(String[] group:aliases)for(String alias:group)known.add(alias);
+    Iterator<String> it=now.keys();while(it.hasNext()){String k=it.next();if(!known.contains(k))newMeta.put(k,now.get(k));}
+    it=before.keys();while(it.hasNext()){String k=it.next();if(!known.contains(k))oldMeta.put(k,before.get(k));}
+    boolean metaChanged=!newMeta.toString().equals(oldMeta.toString());
+    delta.put("format","HAYDUTLAR-RECORD-DELTA-1");delta.put("version",1);
+    delta.put("anaYedeklemeID",baseId);delta.put("oncekiArtimliYedeklemeID",previousId);
+    delta.put("zincirIndeksi",chainIndex);delta.put("kategoriDegisiklikleri",categoryDeltas);
+    delta.put("rootMeta",newMeta);delta.put("ustVeriDegisti",metaChanged);
+    delta.put("eklenenKayitSayisi",addTotal);delta.put("degisenKayitSayisi",updateTotal);
+    delta.put("silinenKayitSayisi",deleteTotal);delta.put("degismeyenKayitSayisi",sameTotal);
+    delta.put("degisiklikVar",addTotal+updateTotal+deleteTotal>0||metaChanged);
+    return delta;
+  }
+  private static String otomatikKayitDeltaUygula(String snapshot,String deltaText)throws Exception{
+    JSONObject root=new JSONObject(snapshot),delta=new JSONObject(deltaText);
+    if(!"HAYDUTLAR-RECORD-DELTA-1".equals(delta.optString("format"))||delta.optInt("version")!=1)
+      throw new IOException("Artimli kayit farki formati uyumsuz");
+    JSONArray categories=delta.getJSONArray("kategoriDegisiklikleri");
+    for(int i=0;i<categories.length();i++){
+      JSONObject change=categories.getJSONObject(i);String name=change.getString("kategori");
+      String kind=change.getString("kayitTipi");Object current=root.has(name)?root.get(name):new JSONObject();
+      JSONObject map=otomatikDetayKayitHaritasi(current,kind);
+      JSONArray deleted=change.getJSONArray("silinen");
+      for(int j=0;j<deleted.length();j++)map.remove(deleted.getString(j));
+      JSONArray added=change.getJSONArray("eklenen"),updated=change.getJSONArray("degisen");
+      JSONArray[] sets={added,updated};
+      for(JSONArray set:sets)for(int j=0;j<set.length();j++){
+        JSONObject item=set.getJSONObject(j);JSONObject record=new JSONObject();
+        record.put("index",item.optInt("index",0));record.put("value",item.get("value"));map.put(item.getString("id"),record);
+      }
+      if("object".equals(kind)){
+        JSONObject rebuilt=new JSONObject();Iterator<String> keys=map.keys();
+        while(keys.hasNext()){String id=keys.next();rebuilt.put(id,map.getJSONObject(id).get("value"));}
+        root.put(name,rebuilt);
+      }else if("array".equals(kind)){
+        ArrayList<JSONObject> ordered=new ArrayList<JSONObject>();Iterator<String> keys=map.keys();
+        while(keys.hasNext()){JSONObject item=map.getJSONObject(keys.next());ordered.add(item);}
+        for(int a=0;a<ordered.size();a++)for(int b=a+1;b<ordered.size();b++)
+          if(ordered.get(b).optInt("index",0)<ordered.get(a).optInt("index",0)){
+            JSONObject swap=ordered.get(a);ordered.set(a,ordered.get(b));ordered.set(b,swap);}
+        JSONArray rebuilt=new JSONArray();for(JSONObject item:ordered)rebuilt.put(item.get("value"));root.put(name,rebuilt);
+      }else{
+        if(map.length()>0){Iterator<String> keys=map.keys();root.put(name,map.getJSONObject(keys.next()).get("value"));}
+      }
+    }
+    JSONObject meta=delta.optJSONObject("rootMeta");if(meta!=null){
+      String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+        {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+      java.util.HashSet<String> known=new java.util.HashSet<String>();for(String[] group:aliases)for(String a:group)known.add(a);
+      ArrayList<String> remove=new ArrayList<String>();Iterator<String> keys=root.keys();
+      while(keys.hasNext()){String k=keys.next();if(!known.contains(k))remove.add(k);}
+      for(String k:remove)root.remove(k);
+      keys=meta.keys();while(keys.hasNext()){String k=keys.next();root.put(k,meta.get(k));}
+    }
+    return root.toString();
+  }
+  private byte[] otomatikManifestParcaVerisiniGetir(Context c,JSONObject manifest)throws Exception{
+    JSONArray refs=manifest.getJSONArray("chunks");int chunkSize=manifest.optInt("chunkSize",0);
+    if(refs.length()>4096||refs.length()!=manifest.optInt("chunkCount",-1)||chunkSize<16384||chunkSize>262144)
+      throw new IOException("Artimli manifest parca sayisi/boyutu gecersiz");
+    File root=new File(c.getFilesDir(),"haydutlar_auto_chunks");ByteArrayOutputStream all=new ByteArrayOutputStream();
+    MessageDigest digest=MessageDigest.getInstance("SHA-256");long total=0;
+    String keyId=manifest.optString("keyId","");
+    for(int i=0;i<refs.length();i++){
+      String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))throw new IOException("Parca hash'i gecersiz");
+      String stored=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,keyId)),1024L*1024L);
+      byte[] part=otomatikChunkAc(c,stored);
+      try{
+        if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))throw new IOException("Artimli parca dogrulamasi basarisiz");
+        total+=part.length;if(total>64L*1024L*1024L)throw new IOException("Artimli veri boyutu siniri asildi");
+        digest.update(part);all.write(part);
+      }finally{Arrays.fill(part,(byte)0);}
+    }
+    if(total!=manifest.optLong("totalBytes",-1L))throw new IOException("Artimli toplam veri boyutu uyusmuyor");
+    String expected=manifest.optString("contentHash","");
+    if(expected.length()>0&&!expected.equals(hexDizisi(digest.digest())))throw new IOException("Artimli delta SHA-256 dogrulamasi basarisiz");
+    return all.toByteArray();
+  }
+  private String otomatikArtimliTamSnapshotGetir(Context c,String targetPath)throws Exception{
+    JSONObject target=new JSONObject(dosyaYolundanMetinOku(c,targetPath,90L*1024L*1024L));
+    if(!"record".equals(target.optString("deltaMode")))throw new IOException("Hedef artimli yedek kayit-delta biciminde degil");
+    String baseId=target.getString("anaYedeklemeID");
+    JSONObject baseRecord=otomatikTamamlananKaydiIDGetir(c,baseId);
+    if(baseRecord==null||!"tam".equals(baseRecord.optString("yedeklemeTuru","")))throw new IOException("Tam temel yedek bulunamadi");
+    String snapshot=txtYedekCoz(c,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(c));
+    ArrayList<JSONObject> chain=new ArrayList<JSONObject>();JSONObject cursor=target;
+    int expected=target.optInt("zincirIndeksi",-1);String previousId=target.optString("yedeklemeID","");
+    while(true){
+      if(!baseId.equals(cursor.optString("anaYedeklemeID",""))||cursor.optInt("zincirIndeksi",-1)!=expected)
+        throw new IOException("Artimli zincir sira/temel yedek uyusmazligi");
+      chain.add(cursor);
+      String prev=cursor.optString("oncekiArtimliYedeklemeID","");
+      if(prev.length()==0){if(expected!=1)throw new IOException("Artimli zincir baslangici eksik");break;}
+      JSONObject record=otomatikTamamlananKaydiIDGetir(c,prev);
+      if(record==null||!"artimli".equals(record.optString("yedeklemeTuru","")))throw new IOException("Zincir baglantisi bulunamadi");
+      cursor=new JSONObject(dosyaOkuStatik(new File(record.getString("dosyaYolu")),90L*1024L*1024L));
+      if(!prev.equals(cursor.optString("yedeklemeID","")))throw new IOException("Zincir yedekleme kimligi uyusmuyor");
+      expected--;
+    }
+    for(int i=chain.size()-1;i>=0;i--){
+      byte[] deltaBytes=otomatikManifestParcaVerisiniGetir(c,chain.get(i));
+      try{snapshot=otomatikKayitDeltaUygula(snapshot,new String(deltaBytes,"UTF-8"));}
+      finally{Arrays.fill(deltaBytes,(byte)0);}
+    }
+    return snapshot;
+  }
+  private JSONObject otomatikTamSnapshotManifestHazirla(String sourceManifestPath)throws Exception{
+    JSONObject source=new JSONObject(dosyaYolundanMetinOku(context,sourceManifestPath,90L*1024L*1024L));
+    String snapshot=otomatikArtimliTamSnapshotGetir(context,sourceManifestPath);
+    int chunk=Math.max(16384,Math.min(262144,source.optInt("chunkSize",65536)));
+    String keyId=otomatikYedekAnahtarKimligi(context,true);
+    File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())throw new IOException("Parca klasoru olusturulamadi");
+    byte[] all=snapshot.getBytes("UTF-8");JSONArray refs=new JSONArray();MessageDigest digest=MessageDigest.getInstance("SHA-256");
+    try{
+      for(int off=0;off<all.length;off+=chunk){
+        byte[] part=Arrays.copyOfRange(all,off,Math.min(all.length,off+chunk));
+        try{
+          String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,otomatikChunkDosyaAdi(hash,keyId));
+          boolean valid=false;
+          if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L));
+            try{valid=Arrays.equals(old,part);}finally{Arrays.fill(old,(byte)0);}}catch(Exception ignored){}
+          if(!valid){String enc=otomatikChunkSifrele(context,keyId,part);dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));}
+          refs.put(hash);digest.update(part);
+        }finally{Arrays.fill(part,(byte)0);}
+      }
+      JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);
+      m.put("timestamp",System.currentTimeMillis());m.put("chunkSize",chunk);m.put("totalBytes",all.length);
+      m.put("chunkCount",refs.length());m.put("chunks",refs);m.put("contentHash",hexDizisi(digest.digest()));
+      m.put("keyVersion",2);m.put("keyId",keyId);m.put("portableStandalone",true);
+      m.put("artimYontemi","portable-full-snapshot");return m;
+    }finally{Arrays.fill(all,(byte)0);}
+  }
+
   private static String txtYedekDosyaParmakizi(Context c,String path)throws Exception{
     if(path==null||path.trim().length()==0)throw new IOException("Yedek dosya yolu bos");
     String canonical=path.trim();
