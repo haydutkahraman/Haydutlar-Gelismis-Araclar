@@ -262,6 +262,11 @@ require("originalSize" in source and "compressedSize" in source and
         "MessageDigest.isEqual(actual.getBytes(\"US-ASCII\"),expected.getBytes(\"US-ASCII\"))" in source,
         "Compressed backup size and SHA-256 verification are missing.")
 
+require((ROOT / "scripts/ZstdRoundTripTest.java").is_file(),
+        "Zstandard streaming round-trip regression test is missing.")
+require("ZstdRoundTripTest" in workflow and "ZstdRoundTripTest" in build_workflow,
+        "Both AIX workflows must run the Zstandard streaming round-trip test.")
+
 # Native Canvas weather only: no HTML/WebView rendering path.
 require("private class HavaKaplamaView extends View" in source and "@Override protected void onDraw(Canvas c)" in source,
         "Canvas weather renderer missing.")
