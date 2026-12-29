@@ -140,6 +140,8 @@ require("private static long otomatikTarihselSonrakiCalisma" in source and
         "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in source,
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
+require("am.cancel(pi);" in source and ".putLong(\"nextScheduledAt\",when).commit())" in source,
+        "A scheduled alarm must be cancelled if its target timestamp cannot be persisted.")
 require("retryCount<3" in source and "AUTO_BACKUP_RETRIES_EXHAUSTED" in source,
         "Automatic backup retries must be bounded and advance the calendar after repeated failures.")
 require("plannedAt>0L&&plannedAt<now-60000L" in source and "if(recalculate&&(next<=0L||next>now))" in source,
