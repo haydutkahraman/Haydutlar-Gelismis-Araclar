@@ -67,7 +67,7 @@ Otomatik yedekler şu sabit ortak klasöre yazılır:
 
 Otomatik yedekleme başlatılırken uzantı Android sürümüne göre gerekli izin akışını açar:
 
-- Android 6–10: Eski Android depolama okuma/yazma çalışma zamanı izinleri.
+- Android 6–9: Eski Android depolama okuma/yazma çalışma zamanı izinleri. Android 10'da uygulamanın hedef SDK ve scoped-storage uyumluluğuna bağlı olarak sabit ortak yol kısıtlanabilir; Android 11+ özel erişim akışı kullanılır.
 - Android 11 ve üzeri: Uygulamaya özel **Tüm dosyalara erişim** ayarı (`MANAGE_EXTERNAL_STORAGE`). Bu, Android sistem ayarlarında kullanıcı tarafından etkinleştirilmelidir.
 - Android 12 ve üzeri: **Kesin alarmlar** özel erişimi (`SCHEDULE_EXACT_ALARM`). Kullanıcı sistem ayarında izin vermezse JobScheduler yedek zamanlaması yedek mekanizma olarak kalır; tam saat garantisi verilmez.
 - Android 13 ve üzeri: Başlama/tamamlanma/başarısızlık bildirimleri için `POST_NOTIFICATIONS`. Bildirim izni verilmemesi yedekleme verisinin yazılmasını engellemez, yalnızca bildirimleri etkiler.
