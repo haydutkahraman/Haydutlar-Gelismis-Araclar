@@ -7187,9 +7187,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       
   // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
   @SimpleFunction(description="Altı veri kategorisinde yalnızca eklenen, değişen ve silinen kayıtların fark paketini oluşturur; şifreli parçalara yazar ve ana/önceki artımlı yedek zincirine bağlar.")
+    @SimpleFunction(description="Altı veri kategorisindeki farkları şifreli parçalara yazar ve önceki yedek zincirine bağlar; her parçada güvenli durdurma kontrolü yapar.")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
+    return otomatikArtimliYedekOlustur(context,veri,parcaBoyutu,this,false);
+  }
+
+private static String otomatikArtimliYedekOlustur(Context context,String veri,int parcaBoyutu,HaydutlarChat callback,boolean scheduled){
     synchronized(hcaIslemKilidi){
-      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false)&&!scheduled)return "";
       long startedAt=System.currentTimeMillis();String operationId="",backupId="",keyId="";
       File kaynak=null;
       try{
@@ -7241,6 +7246,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         byte[] buffer=new byte[chunk];
         try{
           while(true){
+            if(scheduled){
+              SharedPreferences state=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+              if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))
+                throw new IOException("USER_STOPPED: Kullanıcı isteği parçalı kontrol noktasında uygulandı.");
+            }
             int len=0,n;
             while(len<buffer.length&&(n=in.read(buffer,len,buffer.length-len))!=-1)len+=n;
             if(len==0)break;
@@ -7269,6 +7279,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               }
               icerikOzeti.update(part);
               refs.put(hash);count++;total+=len;
+              if(scheduled){
+                SharedPreferences state=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+                if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))
+                  throw new IOException("USER_STOPPED: Kullanıcı isteği parça yazımından sonra uygulandı.");
+                state.edit().putInt("progress",(int)Math.min(95L,Math.max(1L,(total*95L)/Math.max(1L,kaynak.length()))))
+                  .putLong("lastProgressAt",System.currentTimeMillis()).putString("currentFile","Artimli-yedek-parcasi-"+count).commit();
+              }
             }finally{Arrays.fill(part,(byte)0);}
           }
         }finally{Arrays.fill(buffer,(byte)0);in.close();}
@@ -7299,6 +7316,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         File temp=File.createTempFile("hca_manifest_",".tmp",backups);
         File mf=new File(backups,"artimli_"+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().replace("-","")+".hca");
         try{
+          if(scheduled){SharedPreferences state=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+            if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))throw new IOException("USER_STOPPED: Manifest kaydından önce durduruldu.");}
           FileOutputStream out=new FileOutputStream(temp);
           try{out.write(m.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();}finally{out.close();}
           if(!temp.renameTo(mf))throw new IOException("HCA manifest atomik olarak kaydedilemedi");
@@ -7317,14 +7336,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           Math.max(0L,recordDelta.optLong("degisenKayitSayisi",0L))+
           Math.max(0L,recordDelta.optLong("silinenKayitSayisi",0L));
         int processed=(int)Math.min(Integer.MAX_VALUE,processedLong);
-        OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli",mf.getName(),
+        if(callback!=null)callback.OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli",mf.getName(),
           mf.getAbsolutePath(),"",mf.length(),processed,100,startedAt,finishedAt,Math.max(0L,finishedAt-startedAt),
           "Dogrulandi",keyId,"","Artımlı yedek başarıyla oluşturuldu ve tamamlanan yedek kataloğuna kaydedildi.");
         return mf.getAbsolutePath();
       }catch(Exception e){
         long finishedAt=System.currentTimeMillis();
         if(operationId.length()==0)operationId=UUID.randomUUID().toString();
-        OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli","","","",0L,0,0,
+        if(callback!=null)callback.OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli","","","",0L,0,0,
           startedAt,finishedAt,Math.max(0L,finishedAt-startedAt),"Dogrulanamadi",keyId,
           "INCREMENTAL_BACKUP_FAILED","Artımlı yedek oluşturulamadı; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
         android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";
