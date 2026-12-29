@@ -3490,6 +3490,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
     if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
     byte[] compressed=gzipBytes(plain),salt=new byte[16],iv=new byte[12];
+    SharedPreferences progressStore=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    progressStore.edit().putInt("progress",55).putLong("lastProgressAt",System.currentTimeMillis()).commit();
     SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(iv);
     String saltB64=android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP);
     String ivB64=android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP);
@@ -3500,6 +3502,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
       cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
       encrypted=cp.doFinal(compressed);
+      progressStore.edit().putInt("progress",70).putLong("lastProgressAt",System.currentTimeMillis()).commit();
     }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
     try{
       File dir=otomatikOrtakYedekDizini(c);
@@ -3510,8 +3513,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
         "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
       dosyayiAtomikYaz(target,body.getBytes("UTF-8"));
+      progressStore.edit().putInt("progress",85).putLong("lastProgressAt",System.currentTimeMillis()).commit();
       String verified=txtYedekCoz(c,target.getAbsolutePath(),parola);
       if(!veri.equals(verified))throw new IOException("TXT yedek yazim sonrasi dogrulamadan gecemedi");
+      progressStore.edit().putInt("progress",95).putLong("lastProgressAt",System.currentTimeMillis()).commit();
       return target.getAbsolutePath();
     }finally{
       Arrays.fill(encrypted,(byte)0);Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
@@ -4514,8 +4519,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return PendingIntent.getBroadcast(c,74110,alarm,flags);
   }
   private static void otomatikYedekAlarmiIptalEt(Context c){
-    try{AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(am!=null)am.cancel(otomatikYedekAlarmBeklentisi(c));}
-    catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek alarmi iptal edilemedi",e);}
+    try{
+      AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+      PendingIntent pi=otomatikYedekAlarmBeklentisi(c);
+      if(am!=null)am.cancel(pi);
+      pi.cancel();
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek alarmi iptal edilemedi",e);}
   }
   private static boolean otomatikYedekAlarmiKayitliMi(Context c){
     try{
@@ -4555,6 +4564,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public static class OtomatikYedekAlarmAlicisi extends BroadcastReceiver{
     @Override public void onReceive(Context c,Intent intent){
       if(intent==null||!AUTO_BACKUP_ALARM_ACTION.equals(intent.getAction()))return;
+      otomatikYedekAlarmiIptalEt(c);
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(!p.getBoolean("enabled",false))return;
       if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return;
@@ -5469,7 +5479,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else{
               p.edit().putInt("progress",45).putLong("lastProgressAt",System.currentTimeMillis()).commit();
               path=txtYedekOlustur(c,plain,password);
-              p.edit().putInt("progress",85).putLong("lastProgressAt",System.currentTimeMillis()).commit();
               if(!p.getBoolean("enabled",false)){
                 File unregistered=new File(path);if(unregistered.exists())unregistered.delete();
                 path="";cancelled=true;msg="Yedek dosyasi kataloglanmadan once guvenli sekilde durduruldu";
