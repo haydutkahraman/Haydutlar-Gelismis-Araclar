@@ -6814,6 +6814,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
     synchronized(hcaIslemKilidi){
       if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
+      long startedAt=System.currentTimeMillis();String operationId="",backupId="",keyId="";
       File kaynak=null;
       try{
         String icerik=veri==null?"":veri;
@@ -6825,8 +6826,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         kaynak=File.createTempFile("hca_delta_",".tmp",context.getCacheDir());
         JSONObject baseRecord=otomatikSonKaydiTureGore(context,"tam");
         if(baseRecord==null)throw new IOException("Once basarili bir tam otomatik yedek olusturulmalidir");
-        String backupId=UUID.randomUUID().toString(),operationId=UUID.randomUUID().toString();
-        String keyId=otomatikYedekAnahtarKimligi(context,true);
+        backupId=UUID.randomUUID().toString();operationId=UUID.randomUUID().toString();
+        keyId=otomatikYedekAnahtarKimligi(context,true);
         String baseBackupId=baseRecord.optString("yedeklemeID","");
         JSONObject previousRecord=otomatikSonKaydiTureGore(context,"artimli");
         String previousId="",previousPath="";int chainIndex=1;
@@ -6935,8 +6936,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","")
           .putInt("retryCount",0).commit();
         hcaYetimParcalariTemizle(backups,root);
+        long finishedAt=System.currentTimeMillis();
+        long processedLong=Math.max(0L,recordDelta.optLong("eklenenKayitSayisi",0L))+
+          Math.max(0L,recordDelta.optLong("degisenKayitSayisi",0L))+
+          Math.max(0L,recordDelta.optLong("silinenKayitSayisi",0L));
+        int processed=(int)Math.min(Integer.MAX_VALUE,processedLong);
+        OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli",mf.getName(),
+          mf.getAbsolutePath(),"",mf.length(),processed,100,startedAt,finishedAt,Math.max(0L,finishedAt-startedAt),
+          "Dogrulandi",keyId,"","Artımlı yedek başarıyla oluşturuldu ve tamamlanan yedek kataloğuna kaydedildi.");
         return mf.getAbsolutePath();
-      }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
+      }catch(Exception e){
+        long finishedAt=System.currentTimeMillis();
+        if(operationId.length()==0)operationId=UUID.randomUUID().toString();
+        OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli","","","",0L,0,0,
+          startedAt,finishedAt,Math.max(0L,finishedAt-startedAt),"Dogrulanamadi",keyId,
+          "INCREMENTAL_BACKUP_FAILED","Artımlı yedek oluşturulamadı; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
+        android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";
+      }
       finally{if(kaynak!=null&&kaynak.exists())kaynak.delete();}
     }
   }
