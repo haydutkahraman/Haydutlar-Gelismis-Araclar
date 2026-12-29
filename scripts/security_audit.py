@@ -237,6 +237,31 @@ if ICON_PATH.is_file():
 if ICON_ASSET_PATH.is_file():
     require(ICON_ASSET_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Packaged extension icon asset is not PNG.")
 
+# Automatic backup history must implement real bounded pagination.
+require("public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" in source,
+        "Backup history block must accept page and page-size parameters.")
+require("Collections.sort(entries,new Comparator<JSONObject>()" in source and
+        "out.put(\"toplamSayfa\",totalPages)" in source and
+        "out.put(\"sonrakiSayfaVar\",currentPage<totalPages)" in source,
+        "Backup history must sort and calculate real page boundaries.")
+require('out.put("mevcutSayfa",1)' not in source and
+        'out.put("toplamSayfa",1)' not in source,
+        "Backup history still contains hard-coded pagination values.")
+
+# Real Android Zstandard support is a packaged native AAR, not a label-only fallback.
+require("com.github.luben:zstd-jni:1.6.0-3@aar" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
+        "Android Zstandard AAR dependency is missing.")
+require("com.github.luben:zstd-jni: shared" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
+        "Zstandard JNI classes must retain original names for native linking.")
+require("com.github.luben.zstd.ZstdOutputStream" in source and
+        "com.github.luben.zstd.ZstdInputStream" in source,
+        "Real Zstandard streaming encoder/decoder is missing.")
+require('"ZSTD".equals(algorithm)' in source and 'algorithm="ZSTD"' in source,
+        "Zstandard compression selection or decoding is missing.")
+require("originalSize" in source and "compressedSize" in source and
+        "MessageDigest.isEqual(actual.getBytes(\"US-ASCII\"),expected.getBytes(\"US-ASCII\"))" in source,
+        "Compressed backup size and SHA-256 verification are missing.")
+
 # Native Canvas weather only: no HTML/WebView rendering path.
 require("private class HavaKaplamaView extends View" in source and "@Override protected void onDraw(Canvas c)" in source,
         "Canvas weather renderer missing.")
