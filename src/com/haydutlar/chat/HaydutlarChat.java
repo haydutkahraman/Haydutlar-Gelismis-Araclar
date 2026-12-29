@@ -7473,16 +7473,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Yerel parola ile doğrulanmış TXT yedeğinin açılmış veri metnini verir; veriyi otomatik olarak başka bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
-    try{
-      String restored;
-      if(genelYedekDogrulamaBaglamiGecerliMi(context,dosyaYolu))
-        restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeIceriginiGetir(dosyaYolu));
-      else restored=firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
-      if(restored==null||restored.length()==0)return "";
-      // İçerik uygulama/Kodular tarafına verilmeden önce mevcut verinin ayrı geri dönüş noktası oluşturulur.
-      otomatikGeriDonusNoktasiOlustur(context);
-      return restored;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Geri yukleme oncesi geri donus noktasi olusturulamadi",e);return "";}
+    synchronized(hcaIslemKilidi){
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
+      try{
+        String restored;
+        if(genelYedekDogrulamaBaglamiGecerliMi(context,dosyaYolu))
+          restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeIceriginiGetir(dosyaYolu));
+        else restored=firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
+        if(restored==null||restored.length()==0)return "";
+        // İçerik uygulama/Kodular tarafına verilmeden önce mevcut verinin ayrı geri dönüş noktası oluşturulur.
+        otomatikGeriDonusNoktasiOlustur(context);
+        return restored;
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Geri yukleme oncesi geri donus noktasi olusturulamadi",e);return "";}
+    }
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
     try{
