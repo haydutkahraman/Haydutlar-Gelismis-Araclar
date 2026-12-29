@@ -113,6 +113,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       agZamanliIsiniPlanla(context);
     }
     SharedPreferences auto = context.getSharedPreferences("haydutlar_auto_backup", Context.MODE_PRIVATE);
+    otomatikVeriWALKurtar();
     if (auto.getBoolean("enabled", false) && auto.getBoolean("txtCacheReady",false) && auto.contains("txtPasswordBlob")) {
       otomatikYedekIsiniPlanla(context, auto.getInt("interval", 60));
     }
@@ -3468,6 +3469,47 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     return null;
   }
+
+  private static File otomatikVeriWALDosyasi(Context c)throws IOException{
+    File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("Otomatik veri kuyruk klasoru olusturulamadi");
+    return new File(dir,"veri_guncelleme_wal.json");
+  }
+  private static JSONObject otomatikKategoriHashleri(String raw)throws Exception{
+    JSONObject hashes=new JSONObject();
+    JSONObject root=new JSONObject(raw);
+    String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+    String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+    for(int i=0;i<aliases.length;i++){
+      Object value=null;boolean found=false;
+      for(int j=0;j<aliases[i].length;j++)if(root.has(aliases[i][j])){value=root.get(aliases[i][j]);found=true;break;}
+      if(found){
+        String canonical=value==JSONObject.NULL?"null":String.valueOf(value);
+        hashes.put(names[i],hexDizisi(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes("UTF-8"))));
+      }
+    }
+    if(hashes.length()==0)hashes.put("tumVeri",hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8"))));
+    return hashes;
+  }
+  private void otomatikVeriWALKurtar(){
+    try{
+      File wal=otomatikVeriWALDosyasi(context);if(!wal.isFile())return;
+      JSONObject entry=new JSONObject(dosyaOkuStatik(wal,100L*1024L*1024L));
+      if(!"BEKLIYOR".equals(entry.optString("durum")))return;
+      String payload=txtYerelCoz(context,entry.getString("payloadEnc"));
+      if(!txtYedekOnbellegeYaz(payload))return;
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      p.edit().putString("lastInputHash",entry.getString("payloadHash"))
+        .putString("categoryHashes",entry.getJSONObject("kategoriHashleri").toString())
+        .putLong("lastChangeAt",entry.optLong("createdAt",System.currentTimeMillis()))
+        .putLong("dataUpdatedAt",System.currentTimeMillis()).putInt("pendingCount",0)
+        .putString("lastOperationStatus","Kurtarildi").putString("lastOperationId",entry.optString("operationId",""))
+        .commit();
+      wal.delete();
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik veri WAL kurtarma ertelendi",e);}
+  }
+
   private static long txtYedekDosyaBoyutunuGetir(Context c,String dosyaYolu){
     if(dosyaYolu==null||dosyaYolu.trim().length()==0)return -1L;
     try{
@@ -4068,17 +4110,44 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   private boolean OtomatikYedeklemeVerisiniGuncelleSonuc(String veri) {
-    try {
+    File wal=null;
+    try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob")) return false;
+      if(!p.contains("txtPasswordBlob"))return false;
+      otomatikVeriWALKurtar();
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
-      if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
-      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
+      byte[] bytes=v.getBytes("UTF-8");
+      if(bytes.length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(bytes));
       if(hash.equals(p.getString("lastInputHash","")))return false;
+      JSONObject categoryHashes=otomatikKategoriHashleri(v);
+      JSONObject entry=new JSONObject();
+      String operationId=UUID.randomUUID().toString();
+      entry.put("format","HAYDUTLAR-AUTO-DATA-WAL-1");entry.put("version",1);
+      entry.put("operationId",operationId);entry.put("durum","BEKLIYOR");
+      entry.put("createdAt",System.currentTimeMillis());entry.put("payloadHash",hash);
+      entry.put("payloadBoyutu",bytes.length);entry.put("kategoriHashleri",categoryHashes);
+      entry.put("payloadEnc",txtYerelSifrele(context,v));
+      wal=otomatikVeriWALDosyasi(context);
+      dosyayiAtomikYaz(wal,entry.toString().getBytes("UTF-8"));
+      p.edit().putInt("pendingCount",1).putString("lastOperationId",operationId)
+        .putString("lastOperationStatus","Kuyrukta").commit();
       if(!txtYedekOnbellegeYaz(v))return false;
-      p.edit().putString("lastInputHash",hash).putLong("lastChangeAt",System.currentTimeMillis()).apply();
+      boolean saved=p.edit().putString("lastInputHash",hash)
+        .putString("categoryHashes",categoryHashes.toString())
+        .putLong("lastChangeAt",System.currentTimeMillis()).putLong("dataUpdatedAt",System.currentTimeMillis())
+        .putInt("pendingCount",0).putString("lastOperationStatus","Tamamlandi")
+        .putString("lastOperationId",operationId).commit();
+      if(!saved)return false;
+      if(wal.exists()&&!wal.delete())android.util.Log.w("HaydutlarChat","Tamamlanan WAL temizlenemedi");
+      Arrays.fill(bytes,(byte)0);
       return true;
-    } catch(Exception e) { return false; }
+    }catch(Exception e){
+      try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .putString("lastOperationStatus","Hata").putString("lastErrorCode","DATA_UPDATE_FAILED")
+        .putString("lastError","Otomatik veri guncellemesi tamamlanamadi").commit();}catch(Exception ignored){}
+      android.util.Log.e("HaydutlarChat","Otomatik veri guncelleme basarisiz",e);return false;
+    }
   }
 
   @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller.")
@@ -4432,13 +4501,31 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
   private boolean OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(String veri){
-    try {
+    try{
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
-      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
+      JSONObject current=otomatikKategoriHashleri(v);
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      if(hash.equals(p.getString("lastInputHash",""))) return false;
-      if(!OtomatikYedeklemeVerisiniGuncelleSonuc(v)) return false;
-      p.edit().putString("lastInputHash",hash).putLong("lastChangeAt",System.currentTimeMillis()).apply(); return true;
+      JSONObject previous=new JSONObject(p.getString("categoryHashes","{}"));
+      JSONArray changes=new JSONArray();
+      java.util.Iterator<String> it=current.keys();
+      while(it.hasNext()){
+        String category=it.next();String now=current.optString(category,"");
+        String old=previous.optString(category,"");
+        if(!now.equals(old)){
+          JSONObject change=new JSONObject();change.put("kategori",category);
+          change.put("degisiklikTuru",old.length()==0?"IlkKayit":"Degisti");
+          change.put("oncekiHash",old);change.put("yeniHash",now);changes.put(change);
+        }
+      }
+      boolean changed=changes.length()>0||!p.contains("lastInputHash");
+      JSONObject check=new JSONObject();check.put("islemID",UUID.randomUUID().toString());
+      check.put("kontrolZamani",System.currentTimeMillis());check.put("degisiklikVar",changed);
+      check.put("kategoriDegisiklikleri",changes);check.put("durum",changed?"DegisiklikBulundu":"DegisiklikYok");
+      if(!changed){p.edit().putString("lastChangeCheck",check.toString()).commit();return false;}
+      boolean updated=OtomatikYedeklemeVerisiniGuncelleSonuc(v);
+      check.put("durum",updated?"KuyrugaAlindi":"GuncellemeBasarisiz");
+      check.put("basarili",updated);p.edit().putString("lastChangeCheck",check.toString()).commit();
+      return updated;
     }catch(Exception e){return false;}
   }
 
