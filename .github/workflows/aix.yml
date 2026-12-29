@@ -108,11 +108,15 @@ jobs:
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
               if len(source_methods)!=114: raise SystemExit(f"Kaynakta 114 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=22: raise SystemExit(f"Kaynakta 22 olay bekleniyordu: {len(source_events)}")
+              if len(source_events)!=25: raise SystemExit(f"Kaynakta 25 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
                   raise SystemExit("Kaynak/AIX olay farki: kaynakta eksik="+str(sorted(source_events-metadata_events))+"; AIX'te eksik="+str(sorted(metadata_events-source_events)))
+              for required_event in ("OtomatikYedeklemeVeriGuncellemeSonucu","OtomatikYedeklemeDegisiklikKontrolSonucu","OtomatikYedeklemeVeriOzetiHazir"):
+                  if required_event not in source_events: raise SystemExit("Onayli otomatik yedekleme olayi eksik: "+required_event)
+              if "otomatikVeriGuncellemeExecutor.execute" not in source: raise SystemExit("Otomatik veri guncelleme arka plan kuyrugu eksik")
+              if "otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v)" not in source: raise SystemExit("Degisiklik karsilastirma yonu hatali")
               all_methods={m.get("name") for c in components for m in c.get("methods", [])}
               all_events={e.get("name") for c in components for e in c.get("events", [])}
               required_time=["GecenSureyiHesapla","KalanSureyiHesapla","IkiMesajArasiSureyiHesapla","SaatBilgisiniGetir","AgIstatistikleriniOku","OtomatikYedeklemeZamanla","OtomatikYedeklemeDurumunuGetir","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonDosyaYolunuGetir","OtomatikYedeklemeVeriOzetiniGetir"]
@@ -300,7 +304,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 114 fonksiyon ve 22 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 114 fonksiyon ve 25 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
