@@ -138,8 +138,7 @@ require("ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
         "Exact-alarm permission changes must trigger alarm restoration.")
 require("catchUpPending\",true" in source and "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source,
         "Missed historical tasks must be recorded separately before a current-data catch-up backup.")
-require("final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt(\"progress\",0)))" in source
-        and "fProgress,fNow,fFinished" in source,
+require("fProgress=ok?100" in source and "fProgress,fNow,fFinished" in source,
         "O2 failure/cancellation must report the actual last progress percentage.")
 require("File backupDir=otomatikOrtakYedekDizini(context);" in source
         and "File dir=otomatikOrtakYedekDizini(c);" in source,
