@@ -237,10 +237,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     // Arka planda tamamlanan/yarida kesilen islemlerin O2 sonuc kuyrugunu
     // ekran bilesenleri ve olay dinleyicileri kurulduktan sonra teslim et.
-    form.runOnUiThread(new Runnable(){public void run(){
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){
       otomatikKesintiOlayiniGonder();
       otomatikGecmisGorevOlaylariniGonder();
-    }});
+    }},500L);
   }
 
   private static String agBaglantiTuru(Context context) {
