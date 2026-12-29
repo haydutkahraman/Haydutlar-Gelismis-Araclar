@@ -5454,7 +5454,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       new Thread(new Runnable(){public void run(){
         Context c=getApplicationContext();SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
         Calendar localNow=Calendar.getInstance();
-        if(p.getBoolean("enabled",false)&&p.getInt("backupMinuteOfDay",120)==120&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
+        int scheduledMinute=p.getInt("backupMinuteOfDay",120);
+        if(p.getBoolean("enabled",false)&&scheduledMinute>=120&&scheduledMinute<180&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
           Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
           otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
         }
