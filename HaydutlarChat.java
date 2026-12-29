@@ -3510,6 +3510,43 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik veri WAL kurtarma ertelendi",e);}
   }
 
+
+  private static String txtYedekDosyaParmakizi(Context c,String path)throws Exception{
+    if(path==null||path.trim().length()==0)throw new IOException("Yedek dosya yolu bos");
+    String canonical=path.trim();
+    if(!canonical.startsWith("content://")){
+      Uri u=Uri.parse(canonical);
+      File f="file".equalsIgnoreCase(u.getScheme())?new File(u.getPath()):new File(canonical);
+      canonical=f.getCanonicalPath();
+    }
+    long size=txtYedekDosyaBoyutunuGetir(c,path);
+    if(size<=0)throw new IOException("Yedek dosyasi yok veya bos");
+    String raw=txtYedekDosyaMetniniOku(c,path);
+    String material=canonical+"|"+size+"|"+hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8")));
+    return hexDizisi(MessageDigest.getInstance("SHA-256").digest(material.getBytes("UTF-8")));
+  }
+  private static void txtDogrulamaBaglaminiKaydet(Context c,String path,String password,String previewId)throws Exception{
+    String fingerprint=txtYedekDosyaParmakizi(c,path);
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
+    String passwordBlob=txtYerelSifrele(c,password);
+    if(!p.edit().putString("validatedTxtPathHash",pathHash).putString("validatedTxtFingerprint",fingerprint)
+      .putString("validatedTxtPasswordBlob",passwordBlob).putString("validatedTxtPreviewId",previewId==null?"":previewId)
+      .putLong("validatedTxtAt",System.currentTimeMillis()).putLong("validatedTxtExpiresAt",System.currentTimeMillis()+15L*60L*1000L).commit())
+      throw new IOException("Yedek dogrulama baglami saklanamadi");
+  }
+  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path)throws Exception{
+    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    long now=System.currentTimeMillis();
+    if(now>p.getLong("validatedTxtExpiresAt",0L))throw new SecurityException("Yedek dogrulama suresi doldu");
+    String expectedPath=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
+    if(!expectedPath.equals(p.getString("validatedTxtPathHash","")))throw new SecurityException("Dogrulama baska bir dosyaya ait");
+    String current=txtYedekDosyaParmakizi(c,path);
+    if(!current.equals(p.getString("validatedTxtFingerprint","")))throw new SecurityException("Yedek dogrulamadan sonra degisti");
+    String password=txtYerelCoz(c,p.getString("validatedTxtPasswordBlob",null));
+    return txtYedekCoz(c,path,password);
+  }
+
   private static long txtYedekDosyaBoyutunuGetir(Context c,String dosyaYolu){
     if(dosyaYolu==null||dosyaYolu.trim().length()==0)return -1L;
     try{
@@ -3943,11 +3980,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     private String dosyaOkuSinirli(File f,long max)throws Exception{return dosyaOkuStatik(f,max);}
     @SimpleFunction(description="Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir.")
   public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
-    try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,parola));}catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek acilamadi",e);return "";}
+    try{
+      String plain=txtYedekCoz(context,dosyaYolu,parola);
+      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,UUID.randomUUID().toString());
+      return firebaseMetniniNormalizeEt(plain);
+    }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
   public boolean OtomatikYedeklemeTXTParolaylaDogrula(String dosyaYolu,String parola){
-    try{txtYedekCoz(context,dosyaYolu,parola);return true;}catch(Exception e){return false;}
+    try{
+      String plain=txtYedekCoz(context,dosyaYolu,parola);
+      if(plain==null)return false;
+      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,UUID.randomUUID().toString());
+      return true;
+    }catch(Exception e){
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .remove("validatedTxtPathHash").remove("validatedTxtFingerprint").remove("validatedTxtPasswordBlob")
+        .remove("validatedTxtPreviewId").remove("validatedTxtExpiresAt").commit();
+      return false;
+    }
   }
     @SimpleEvent(description="Bir otomatik yedekleme işleminin tamamlanma, değişiklik olmaması veya hata sonucunu bildirir. Parola ve anahtar bilgisi içermez.")
   public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum,
@@ -4587,7 +4638,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){return false;}
   }
 
-  @SimpleFunction(description="Otomatik yedekleme takvimini günlük, haftalık veya aylık olarak ayarlar. JSON ile haftanın günleri, ayın günü ve başlangıç/bitiş tarihleri belirtilebilir.")
+  @SimpleFunction(description="Otomatik yedekleme takvimini günlük, haftalık veya aylık olarak ayarlar. Ayrıntılı takvim metniyle haftanın günleri, ayın günü ve başlangıç/bitiş tarihleri belirtilebilir.")
   public void OtomatikYedeklemeTakvimiAyarla(String veri,String takvim) {
     boolean sonuc = OtomatikYedeklemeTakvimiAyarlaSonuc(veri, takvim);
     IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
@@ -4649,14 +4700,40 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Şifreli TXT yedeğinin sürüm, oluşturulma zamanı ve boyut bilgilerini düz metin olarak verir; içeriği geri yüklemez.")
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
+    JSONObject out=new JSONObject();
     try{
-      String parola=txtYedekParolasiniGetir(context);
-      String plain=txtYedekCoz(context,dosyaYolu,parola);
+      String password=txtYedekParolasiniGetir(context);
+      String plain=txtYedekCoz(context,dosyaYolu,password);
       String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
       String created=txtAlan(raw.split("\\n"),"CREATED=");
-      return "GECERLI=true\nFORMAT=HAYDUTLAR-TXT-BACKUP-1\nSURUM=1\nOLUSTURULMA="+created+
-        "\nSIFRELI_BOYUT="+txtYedekDosyaBoyutunuGetir(context,dosyaYolu)+"\nACILMIS_KARAKTER="+plain.length();
-    }catch(Exception e){return "GECERLI=false\nHATA=Parola yanlis, dosya bozuk veya format desteklenmiyor";}
+      String previewId=UUID.randomUUID().toString();
+      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
+      JSONObject data=new JSONObject(plain);
+      String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+      String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+      JSONArray categories=new JSONArray();long total=0;
+      for(int i=0;i<names.length;i++){
+        Object value=null;for(int j=0;j<aliases[i].length;j++)if(data.has(aliases[i][j])){value=data.get(aliases[i][j]);break;}
+        JSONObject item=new JSONObject();item.put("kategori",names[i]);
+        if(value==null){item.put("kayitSayisi",-1);item.put("durum","Mevcut degil");}
+        else{int count=value instanceof JSONArray?((JSONArray)value).length():(value instanceof JSONObject?((JSONObject)value).length():1);
+          item.put("kayitSayisi",count);item.put("durum","Dogrulandi");total+=count;}
+        categories.put(item);
+      }
+      out.put("gecerli",true);out.put("basarili",true);out.put("onizlemeID",previewId);
+      out.put("yedeklemeID",previewId);out.put("format","HAYDUTLAR-TXT-BACKUP-1");out.put("formatSurumu",1);
+      out.put("olusturulmaZamani",Long.parseLong(created));out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
+      out.put("toplamKayitSayisi",total);out.put("kategoriOzeti",categories);
+      out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",true);
+      out.put("geriDonusNoktasiHazir",false);out.put("uygulamaVerisineDokunuldu",false);
+      out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
+      out.put("mesaj","Onizleme ve dosya dogrulamasi tamamlandi; geri yukleme uygulanmadi");
+    }catch(Exception e){
+      try{out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
+        out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","RESTORE_PREVIEW_FAILED");
+        out.put("mesaj","Parola yanlis, dosya bozuk veya format uyumsuz");}catch(Exception ignored){}
+    }
+    return out.toString();
   }
   private static boolean isJsonMetin(String s){try{new JSONObject(s);return true;}catch(Exception e){try{new JSONArray(s);return true;}catch(Exception x){return false;}}}
   // Dahili servis yanitlarini blok kullanicisina ham veri bicimini gostermeden okunabilir metne cevirir.
@@ -4822,7 +4899,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Yerel parola ile doğrulanmış TXT yedeğinin açılmış veri metnini verir; veriyi otomatik olarak başka bir yere yazmaz.")
   public String OtomatikYedeklemeGeriYuklemeIceriginiGetir(String dosyaYolu){
-    try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));}catch(Exception e){return "";}
+    try{return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));}
+    catch(Exception e){return "";}
   }
   private boolean OtomatikYedegiDisariAktarSonuc(String kaynakYolu,String hedefYol){
     try{
