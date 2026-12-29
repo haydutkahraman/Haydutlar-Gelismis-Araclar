@@ -269,6 +269,18 @@ jobs:
                   if marker not in source: raise SystemExit("23/24 akisli sifreli sikistirma/geri acma altyapisi eksik: "+marker)
               for marker in ["OtomatikYedeklemeyeDevamEdildi","otomatikGecmisGorevleriIsle","otomatikTarihselSonrakiCalisma","HISTORICAL_SNAPSHOT_UNAVAILABLE","calismaDonemiID","hedefYedeklemeZamani"]:
                   if marker not in source: raise SystemExit("08 kalici kacirilan gorev kuyrugu veya calisma donemi altyapisi eksik: "+marker)
+              if "if(plannedAt>0L&&plannedAt<bootTime-60000L)" not in source:
+                  raise SystemExit("Cihaz kapaliyken kacirilan gorevler guncel veriyle gecmis tarihli yedek olarak olusturulmamali")
+              portable_start=source.index("private boolean hca2TasinabilirPaketOlustur")
+              portable_end=source.index("private boolean hca4KilitliPaketiAc",portable_start)
+              portable=source[portable_start:portable_end]
+              if "header.write(HCA3_LOCK_MAGIC.getBytes(\"US-ASCII\"))" not in portable or "cipher.updateAAD(HCA3_AAD.getBytes(\"UTF-8\"))" not in portable:
+                  raise SystemExit("HCA3 tasinabilir paket basligi/AAD surumleri uyusmuyor")
+              lock_start=source.index("private boolean OtomatikYedeklemeParolaylaKilitleSonuc")
+              lock_end=source.index("@SimpleFunction(description=\"HCA4 akışlı",lock_start)
+              lock=source[lock_start:lock_end]
+              if "header.write(HCA4_LOCK_MAGIC.getBytes(\"US-ASCII\"))" not in lock or "cipher.updateAAD(HCA4_AAD.getBytes(\"UTF-8\"))" not in lock:
+                  raise SystemExit("HCA4 genel dosya kilidi basligi/AAD surumleri uyusmuyor")
               if "dosyaYolundanBaytOku(context,kaynakYolu,70L*1024L*1024L)" in source:
                   raise SystemExit("Genel yedek kilitleme kaynak dosyasini tamamen RAM'e yuklememeli")
               for marker in ["new android.util.AtomicFile(hedef)","atomic.startWrite()","atomic.finishWrite(out)","atomic.failWrite(out)"]:
