@@ -53,7 +53,7 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; IP konumunda önce ipapi.co, hata veya eksik alanlarda ipwho.is yedek sağlayıcı olarak kullanılır.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE,android.permission.MANAGE_EXTERNAL_STORAGE")
+@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE,android.permission.MANAGE_EXTERNAL_STORAGE,android.permission.SCHEDULE_EXACT_ALARM")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
@@ -4532,6 +4532,31 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static long otomatikTakvimTarihleriniCoz(String value,boolean endOfDay){
     try{return otomatikTakvimTarihiniCoz(value,endOfDay);}catch(Exception e){return 0L;}
   }
+  private static PendingIntent otomatikYedekAlarmBekleyenIntent(Context c){
+    Intent alarm=new Intent(c,OtomatikYedekAlarmAlicisi.class);
+    alarm.setAction(c.getPackageName()+".OTOMATIK_YEDEK_ALARMI");
+    int flags=PendingIntent.FLAG_UPDATE_CURRENT;
+    if(Build.VERSION.SDK_INT>=23)flags|=PendingIntent.FLAG_IMMUTABLE;
+    return PendingIntent.getBroadcast(c,74110,alarm,flags);
+  }
+  private static boolean otomatikYedekAlarmKur(Context c,long when){
+    try{
+      AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+      if(am==null)return false;
+      if(Build.VERSION.SDK_INT>=31&&!am.canScheduleExactAlarms())return false;
+      PendingIntent pi=otomatikYedekAlarmBekleyenIntent(c);
+      if(Build.VERSION.SDK_INT>=23)am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pi);
+      else am.setExact(AlarmManager.RTC_WAKEUP,when,pi);
+      return true;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Tam zamanli otomatik yedek alarmi kurulamadi",e);return false;}
+  }
+  private static void otomatikYedekAlarmIptalEt(Context c){
+    try{
+      AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+      PendingIntent pi=otomatikYedekAlarmBekleyenIntent(c);
+      if(am!=null)am.cancel(pi);pi.cancel();
+    }catch(Exception ignored){}
+  }
   private static boolean otomatikYedekIsiniPlanlaAt(Context c,long when){
     try{
       if(when<=System.currentTimeMillis())when=System.currentTimeMillis()+60000L;
@@ -4541,9 +4566,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long delay=Math.max(60000L,when-System.currentTimeMillis());
       android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true)
         .setMinimumLatency(delay).setOverrideDeadline(delay+6L*60L*60L*1000L).build();
-      boolean ok=js.schedule(info)==android.app.job.JobScheduler.RESULT_SUCCESS;
-      if(ok)c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putLong("nextScheduledAt",when).commit();
-      return ok;
+      boolean jobOk=js.schedule(info)==android.app.job.JobScheduler.RESULT_SUCCESS;
+      boolean exactOk=otomatikYedekAlarmKur(c,when);
+      if(jobOk||exactOk)c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .putLong("nextScheduledAt",when).putBoolean("exactAlarmActive",exactOk).commit();
+      return jobOk||exactOk;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek tekil gorev planlanamadi",e);return false;}
   }
   private static boolean otomatikUygulamaOnPlandaMi(Context c){
@@ -4620,6 +4647,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
+    if(Build.VERSION.SDK_INT>=31){
+      try{
+        AlarmManager alarmManager=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
+        if(alarmManager!=null&&!alarmManager.canScheduleExactAlarms()){
+          Intent settings=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            Uri.parse("package:"+context.getPackageName()));
+          settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(settings);return false;
+        }
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Tam zamanli alarm izni ayari acilamadi",e);return false;}
+    }
     if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){
       try{
         Intent settings=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -4690,6 +4727,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!saved)return false;
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js!=null)js.cancel(74110);
+      otomatikYedekAlarmIptalEt(context);
       return true;
     }catch(Exception e){return false;}
   }
@@ -5369,6 +5407,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeyeDevamEdildi",basarili,durum,kuyrukSayisi,tamamlananSayisi,basarisizSayisi,mesaj);
   }
 
+  public static class OtomatikYedekAlarmAlicisi extends BroadcastReceiver{
+    @Override public void onReceive(Context c,Intent intent){
+      if(intent==null||!((c.getPackageName()+".OTOMATIK_YEDEK_ALARMI").equals(intent.getAction())))return;
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(!p.getBoolean("enabled",false))return;
+      try{
+        android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(js==null)return;
+        android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
+        android.app.job.JobInfo immediate=new android.app.job.JobInfo.Builder(74110,cn)
+          .setOverrideDeadline(0L).build();
+        if(js.schedule(immediate)!=android.app.job.JobScheduler.RESULT_SUCCESS)
+          android.util.Log.e("HaydutlarChat","Exact alarm tetiklendi ancak yedek gorevi hemen kuyruga alinamadi.");
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Exact alarm tetikleyicisi yedek gorevini baslatamadi",e);}
+    }
+  }
   public static class OtomatikYedekServisi extends JobService{
     @Override public boolean onStartJob(final JobParameters params){
       new Thread(new Runnable(){public void run(){
