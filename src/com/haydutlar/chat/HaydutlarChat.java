@@ -3833,8 +3833,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyayiAtomikYaz(catalog,entries.toString().getBytes("UTF-8"));
       if(!c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
         .putString("lastRollbackBackupId",id).putString("lastRollbackPath",target.getAbsolutePath())
-        .putLong("lastRollbackAt",now).commit())
+        .putLong("lastRollbackAt",now).commit()){
+        entries.remove(entries.length()-1);
+        dosyayiAtomikYaz(catalog,entries.toString().getBytes("UTF-8"));
         throw new IOException("Geri donus noktasi metaverisi kaydedilemedi");
+      }
       if(source.exists()&&!source.delete())android.util.Log.w("HaydutlarChat","Gecici geri donus dosyasi silinemedi");
       return target.getAbsolutePath();
     }catch(Exception e){
