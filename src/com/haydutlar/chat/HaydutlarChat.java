@@ -4118,8 +4118,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("etkin",enabled);out.put("yedeklemeDevamEdiyor",running);
       out.put("bekleyenYedekSayisi",p.getInt("pendingCount",0));
       out.put("basarisizYedekSayisi",p.getInt("failedCount",0));
-      out.put("sonrakiYedeklemeZamani",next);
+      out.put("sonrakiYedeklemeZamani",p.getLong("nextScheduledAt",next));
       out.put("sonBasariliYedeklemeZamani",lastSuccess);
+      out.put("kacirilanYedeklemeSayisi",p.getInt("missedBackupCount",0));
+      out.put("telafiYedegiBekliyor",p.getBoolean("catchUpPending",false));
+      out.put("durdurmaIstegi",p.getBoolean("stopRequested",false));
       out.put("sonDegisiklikZamani",lastChange);
       out.put("sonGuncellemeZamani",p.getLong("dataUpdatedAt",0L));
       out.put("durumSorgulamaZamani",now);
