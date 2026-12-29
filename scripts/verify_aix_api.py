@@ -153,6 +153,8 @@ with zipfile.ZipFile(aix_path) as aix:
         "HaydutlarChat$AgTakipZamanlanmisIs",
         "HaydutlarChat$OtomatikYedekServisi",
         "HaydutlarChat$AgTakipBaslatmaAlicisi",
+        "HaydutlarChat$OtomatikYedekAlarmAlicisi",
+        "HaydutlarChat$OtomatikYedekBaslatmaAlicisi",
     ):
         if service not in activities:
             fail("component build metadata is missing service/receiver: " + service)
@@ -167,6 +169,8 @@ with zipfile.ZipFile(aix_path) as aix:
             "$AgTakipServisi.class",
             "$AgTakipZamanlanmisIs.class",
             "$AgTakipBaslatmaAlicisi.class",
+            "$OtomatikYedekAlarmAlicisi.class",
+            "$OtomatikYedekBaslatmaAlicisi.class",
             "$OtomatikYedekServisi.class",
         ):
             if "com/haydutlar/chat/HaydutlarChat" + inner not in runtime_names:
