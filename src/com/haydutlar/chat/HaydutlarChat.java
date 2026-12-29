@@ -3482,6 +3482,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(raw.length!=32){Arrays.fill(raw,(byte)0);throw new SecurityException("Yedek anahtari uzunlugu gecersiz");}
     return raw;
   }
+  private static String otomatikChunkDosyaAdi(String hash,String keyId){
+    return hash+(keyId==null||keyId.length()==0?"":"_"+keyId)+".chunk";
+  }
   private static String otomatikChunkSifrele(Context c,String keyId,byte[] plain)throws Exception{
     String id=keyId==null||keyId.length()==0?otomatikYedekAnahtarKimligi(c,true):keyId;
     byte[] key=otomatikYedekAnahtariGetir(c,id,false),encrypted=null;
@@ -5265,7 +5268,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             byte[] part=Arrays.copyOf(buffer,len);
             try{
               String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));
-              File cf=new File(root,hash+".chunk");
+              File cf=new File(root,otomatikChunkDosyaAdi(hash,keyId));
               boolean valid=false;
               if(cf.isFile()){
                 byte[] recovered=null;
@@ -5361,7 +5364,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           for(int i=0;i<refs.length();i++){
             String hash=refs.getString(i);
             if(!hash.matches("[A-F0-9]{64}"))return false;
-            kullanilan.add(hash);
+            kullanilan.add(otomatikChunkDosyaAdi(hash,manifest.optString("keyId","")));
           }
         }
       }
@@ -5369,9 +5372,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(chunks==null)return false;
       for(File file:chunks){
         String name=file.getName();
-        if(name.matches("[A-F0-9]{64}\\.chunk")){
-          String hash=name.substring(0,64);
-          if(!kullanilan.contains(hash)&&file.isFile()&&!file.delete())
+        if(name.endsWith(".chunk")){
+          if(!kullanilan.contains(name)&&file.isFile()&&!file.delete())
             android.util.Log.w("HaydutlarChat","Yetim HCA parcasi silinemedi: "+name);
         }else if(name.endsWith(".tmp")&&simdi-file.lastModified()>24L*60L*60L*1000L){
           file.delete();
@@ -5420,7 +5422,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{
             if(!sha256Hex(part).equals(hash))throw new IOException("Tasınabilir HCA parca dogrulamasi degisti");
             String enc=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
-            File cf=new File(root,hash+".chunk");
+            File cf=new File(root,otomatikChunkDosyaAdi(hash,manifest.optString("keyId","")));
             if(!cf.exists())yeniHcaParcalari.add(cf);
             dosyayiAtomikYaz(cf,enc.getBytes("UTF-8"));
           }finally{Arrays.fill(part,(byte)0);}
@@ -5515,7 +5517,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);
         if(!hash.matches("[A-F0-9]{64}"))throw new IOException("HCA manifest parca ozeti gecersiz");
-        String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,manifest.optString("keyId",""))),1024L*1024L);
         byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))
@@ -5645,7 +5647,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           digest.update(part);
           if(seen.add(hash)){
             String encrypted=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
-            dosyayiAtomikYaz(new File(stageRoot,hash+".chunk"),encrypted.getBytes("UTF-8"));
+            dosyayiAtomikYaz(new File(stageRoot,otomatikChunkDosyaAdi(hash,manifest.optString("keyId",""))),encrypted.getBytes("UTF-8"));
           }
         }finally{Arrays.fill(part,(byte)0);Arrays.fill(hashBytes,(byte)0);}
       }
