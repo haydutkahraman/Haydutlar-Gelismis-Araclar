@@ -43,8 +43,8 @@ method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 require(len(method_names) == 114 and len(set(method_names)) == 114,
         "Public API must contain exactly 114 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 22 and len(set(event_names)) == 22,
-        "Public API must contain exactly 22 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(event_names) == 25 and len(set(event_names)) == 25,
+        "Public API must contain exactly 25 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -92,6 +92,15 @@ require("64L*1024L*1024L" in source and "100L*1024L*1024L" in source,
 require("ipJsonOku" in source and "ipKonumunuIste" in source,
         "IP lookup opt-in and bounded JSON reader are missing.")
 
+require("OtomatikYedeklemeVeriGuncellemeSonucu" in source and
+        "OtomatikYedeklemeDegisiklikKontrolSonucu" in source and
+        "OtomatikYedeklemeVeriOzetiHazir" in source,
+        "Approved automatic backup data-update, change-check, and summary events are missing.")
+require("otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v)" in source,
+        "New/deleted record counts must compare the old snapshot to the current input in the correct direction.")
+require('putInt("lastOperationProgress",progress)' in source and
+        "otomatikVeriGuncellemeSonucunuGonder" in source,
+        "Automatic data update must report persisted progress checkpoints.")
 # Local-only backup boundary: Firebase REST helpers must not enter the compiled AIX class.
 for cloud_symbol in ("firebaseIstek(", "FirebaseJSONYedekle(", "FirebaseJSONYukle(",
                      "FirebaseVerisiniMetinOlarakGetir", "FirebaseVerisiniMetinOlarakGonder"):
@@ -431,5 +440,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 114 unique methods and 22 unique events.")
+print("PUBLIC API VERIFIED: 114 unique methods and 25 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
