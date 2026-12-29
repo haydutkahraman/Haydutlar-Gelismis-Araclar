@@ -4857,7 +4857,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }else if("haftalik".equals(type)||"haftalık".equals(type)){
           boolean match=false;
           if(weekdays!=null&&weekdays.length()>0){
-            for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==candidate.get(Calendar.DAY_OF_WEEK))match=true;
+            for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate))match=true;
           }else match=otomatikIsoHaftaGunu(candidate)==p.getInt("weekday",1);
           if(!match){candidate.add(Calendar.DAY_OF_MONTH,1);continue;}
         }
