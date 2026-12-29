@@ -236,21 +236,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String baglantiMetni = "wifi".equals(baglanti) ? "Wi-Fi" : ("mobil".equals(baglanti) ? "Mobil veri" :
         ("diger".equals(baglanti) ? "Diger" : "Bilinmiyor"));
     AgIstatistikleriHazir(baglantiMetni,
-      giden, gelen, giden + gelen, wifiGiden, wifiGelen, mobilGiden, mobilGelen,
-      gunGiden, gunGelen, gunGiden + gunGelen, gunWifiGiden, gunWifiGelen, gunMobilGiden, gunMobilGelen,
-      ayGiden, ayGelen, ayGiden + ayGelen, ayWifiGiden, ayWifiGelen, ayMobilGiden, ayMobilGelen,
+      agBaytMetniniBicimlendir(giden), agBaytMetniniBicimlendir(gelen), agBaytMetniniBicimlendir(giden + gelen),
+      agBaytMetniniBicimlendir(wifiGiden), agBaytMetniniBicimlendir(wifiGelen),
+      agBaytMetniniBicimlendir(mobilGiden), agBaytMetniniBicimlendir(mobilGelen),
+      agBaytMetniniBicimlendir(gunGiden), agBaytMetniniBicimlendir(gunGelen),
+      agBaytMetniniBicimlendir(gunGiden + gunGelen),
+      agBaytMetniniBicimlendir(gunWifiGiden), agBaytMetniniBicimlendir(gunWifiGelen),
+      agBaytMetniniBicimlendir(gunMobilGiden), agBaytMetniniBicimlendir(gunMobilGelen),
+      agBaytMetniniBicimlendir(ayGiden), agBaytMetniniBicimlendir(ayGelen),
+      agBaytMetniniBicimlendir(ayGiden + ayGelen),
+      agBaytMetniniBicimlendir(ayWifiGiden), agBaytMetniniBicimlendir(ayWifiGelen),
+      agBaytMetniniBicimlendir(ayMobilGiden), agBaytMetniniBicimlendir(ayMobilGelen),
       agOlcumBilgisi(context));
   }
-  @SimpleEvent(description = "Bu uygulamanın UID ağ trafiğini verir; cihazdaki diğer uygulamalar dahil değildir. Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır.")
+  @SimpleEvent(description = "Bu uygulamanın UID ağ trafiğini birimiyle birlikte okunabilir metin olarak verir. Tüm toplam, Wi-Fi, mobil, günlük ve aylık trafik alanları otomatik olarak B, KB, MB, GB, TB, PB veya EB biçiminde sunulur. Cihazdaki diğer uygulamalar dahil değildir; Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır.")
   public void AgIstatistikleriHazir(String baglantiTuru,
-      long toplamDonemGonderilenBayt, long toplamDonemAlinanBayt, long toplamDonemTrafikBayt,
-      long wifiGonderilenBayt, long wifiAlinanBayt, long mobilGonderilenBayt, long mobilAlinanBayt,
-      long gunlukGonderilenBayt, long gunlukAlinanBayt, long gunlukToplamTrafikBayt,
-      long gunlukWifiGonderilenBayt, long gunlukWifiAlinanBayt,
-      long gunlukMobilGonderilenBayt, long gunlukMobilAlinanBayt,
-      long aylikGonderilenBayt, long aylikAlinanBayt, long aylikToplamTrafikBayt,
-      long aylikWifiGonderilenBayt, long aylikWifiAlinanBayt,
-      long aylikMobilGonderilenBayt, long aylikMobilAlinanBayt, String sonOlcumBilgisi) {
+      String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt, String toplamDonemTrafikBayt,
+      String wifiGonderilenBayt, String wifiAlinanBayt, String mobilGonderilenBayt, String mobilAlinanBayt,
+      String gunlukGonderilenBayt, String gunlukAlinanBayt, String gunlukToplamTrafikBayt,
+      String gunlukWifiGonderilenBayt, String gunlukWifiAlinanBayt,
+      String gunlukMobilGonderilenBayt, String gunlukMobilAlinanBayt,
+      String aylikGonderilenBayt, String aylikAlinanBayt, String aylikToplamTrafikBayt,
+      String aylikWifiGonderilenBayt, String aylikWifiAlinanBayt,
+      String aylikMobilGonderilenBayt, String aylikMobilAlinanBayt, String sonOlcumBilgisi) {
     EventDispatcher.dispatchEvent(this, "AgIstatistikleriHazir", baglantiTuru,
       toplamDonemGonderilenBayt, toplamDonemAlinanBayt, toplamDonemTrafikBayt,
       wifiGonderilenBayt, wifiAlinanBayt, mobilGonderilenBayt, mobilAlinanBayt,
@@ -290,17 +298,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static String agOlcumGecenSureyiGetir(Context context) {
     Date d = agOlcumTarihiniCoz(agOlcumTarihSaatiniGetir(context));
     if (d == null) return "Olcum bilgisi yok";
-    long dakika = Math.max(0L, (System.currentTimeMillis() - d.getTime()) / 60000L);
-    long saat = dakika / 60L, kalan = dakika % 60L;
-    if (saat == 0L && kalan == 0L) return "1 dakikadan az";
-    if (saat == 0L) return kalan + " dakika";
-    return saat + " saat" + (kalan > 0L ? " " + kalan + " dakika" : "");
+    long saniye = Math.max(0L, (System.currentTimeMillis() - d.getTime()) / 1000L);
+    if (saniye < 60L) return saniye + " saniye once";
+    long dakika = saniye / 60L;
+    if (dakika < 60L) return dakika + " dakika once";
+    long saat = dakika / 60L;
+    if (saat < 24L) {
+      long kalanDakika = dakika % 60L;
+      return saat + " saat" + (kalanDakika > 0L ? " " + kalanDakika + " dakika" : "") + " once";
+    }
+    long gun = saat / 24L;
+    long kalanSaat = saat % 24L;
+    return gun + " gun" + (kalanSaat > 0L ? " " + kalanSaat + " saat" : "") + " once";
   }
 
   private static String agOlcumBilgisi(Context context) {
-    String saat = agOlcumSaatiniGetir(context);
-    if (saat.length() == 0) return "Henuz ag olcumu yapilmadi";
-    return "Son ag olcumu: " + saat + " | Gecen sure: " + agOlcumGecenSureyiGetir(context) + " | Son islem: Ag sayaclari guncellendi";
+    Date olcum = agOlcumTarihiniCoz(agOlcumTarihSaatiniGetir(context));
+    if (olcum == null) return "Henuz ag olcumu yapilmadi";
+    String tarihSaat = new java.text.SimpleDateFormat("d MMMM yyyy, HH:mm", new java.util.Locale("tr", "TR")).format(olcum);
+    return "Son ag olcumu: " + tarihSaat + " | Gecen sure: " + agOlcumGecenSureyiGetir(context);
   }
 
   private static void agServisiniBaslat(Context context, int aralikMs) {
@@ -561,9 +577,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception e) { return ""; }
   }
 
-  @SimpleFunction(description = "Bayt değerini B, KB, MB, GB, TB, PB veya EB birimlerinden biriyle okunabilir metne dönüştürür. AgIstatistikleriHazir olayındaki toplam, Wi-Fi, mobil, günlük veya aylık bayt çıkışlarından birini bağlayın.")
-  public String VeriBicimlendir(long bayt) {
-    if (bayt < 0) return "Bilinmiyor";
+  private static String agBaytMetniniBicimlendir(long bayt) {
+    if (bayt < 0L) return "Bilinmiyor";
     if (bayt < 1024L) return bayt + " B";
     double deger = bayt;
     String[] birimler = {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
@@ -1356,7 +1371,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       kaynak="Kopyalama tarihi (orijinal tarih saglanmadi)";
     }else kaynak="Belge son degistirilme tarihi";
     final long boyutSon = boyut;
-    final String boyutMetni = boyut < 0 ? "Bilinmiyor" : VeriBicimlendir(boyut);
+    final String boyutMetni = boyut < 0 ? "Bilinmiyor" : agBaytMetniniBicimlendir(boyut);
     final String tarihSaatSon = tarih > 0 ? new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new Date(tarih)) : "Bilinmiyor";
     final String kaynakSon = kaynak;
     form.runOnUiThread(new Runnable() { public void run() {
