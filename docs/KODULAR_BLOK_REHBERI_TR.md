@@ -147,7 +147,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 | `ProfilRenkPaletiGetir` | Yok | Metin | Profil renk paletini satır satır HEX renk kodları olarak verir. |
 | `ProfilRenkPaletiUygula` | String harf, int indeks | Olay/sonuç üzerinden | Profil harfine varsayılan paletten 0 tabanlı renk atar. |
 
-### Konum ve IP (3)
+### Konum ve IP (2)
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
