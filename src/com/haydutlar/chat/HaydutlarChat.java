@@ -4624,13 +4624,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu.")
   public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
-    try {
+    try{
+      String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
+      if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1"))
+        return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));
       JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,70L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
       if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
       if("HAYDUTLAR-HCA-DELTA-1".equals(fmt))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
       return "";
-    } catch(Exception e) { return ""; }
+    }catch(Exception e){return "";}
   }
 
     @SimpleFunction(description="Tamamlanmış otomatik yedek kataloğundaki en son erişilebilir dosyanın gerçek uygulama içi yolunu verir; geçersiz yolları döndürmez.")
