@@ -98,7 +98,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=121: raise SystemExit(f"Kaynakta 121 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=120: raise SystemExit(f"Kaynakta 120 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -235,11 +235,15 @@ jobs:
                   if name not in names: raise SystemExit("Eksik yedekleme blogu: "+name)
               for marker in ["YedeklemeKlasorunuSec","takePersistableUriPermission","zipYerelKlasor","Uygulama Dosyalari/","HCA parcasi yeniden olusturulamadi","dosyayiAtomikYaz","txtYedekDosyaBoyutunuGetir","ECGenParameterSpec"]:
                   if marker not in source: raise SystemExit("A-Z duzeltme denetimi eksik: "+marker)
-              for marker in ["baglantiTuruAyni","long gunDeltaTx = deltaTx","private OrtakResimKopyasi resmiOrtakKlasoreKopyala(Uri kaynak)","Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.","Yerel anahtar veya Android ID tabanlı sabit bir kimlik özeti",".haydut_indir_","out.getFD().sync()","yeniUriKaydedildi","Haydutlar Chat/Resimler/","kopyalaSinirli(in,out,20L*1024L*1024L)","toplamResimBayti+kopya.boyut>100L*1024L*1024L","parolaKarakterSayisi(parola) < 12","AgIstatistikleriHazir olayındaki toplam","anahtar malzemesini değil takma adını verir","packed.length()>4096","toplamPaketBayt!=manifest.optLong","Ilk gecis: butun paket parcalarini dogrula","Rehber okunamadi:","Android 5.0-5.1 cihazlarda AES anahtarları Android Keystore RSA-2048 anahtarıyla sarılır","art arda iki ölçümde bağlantı türü aynıysa","Android 5.0+ cihazlarda yerel AES-256-GCM anahtarını hazırlar","parolaKarakterSayisi(parola) > 48","zipArsivYolunuDogrula(ad)","normalizeYollar.add(collision)","Mevcut dosya 128 MB geri alma sinirini",
+              for marker in ["baglantiTuruAyni","long gunDeltaTx = deltaTx","private OrtakResimKopyasi resmiOrtakKlasoreKopyala(Uri kaynak)","Ortak yedek klasoru secilmemis; geri yukleme icin klasor izni gerekli.","Yerel anahtar veya Android ID tabanlı sabit bir kimlik özeti",".haydut_indir_","out.getFD().sync()","yeniUriKaydedildi","Haydutlar Chat/Resimler/","kopyalaSinirli(in,out,20L*1024L*1024L)","toplamResimBayti+kopya.boyut>100L*1024L*1024L","parolaKarakterSayisi(parola) < 12","agBaytMetniniBicimlendir(giden)","anahtar malzemesini değil takma adını verir","packed.length()>4096","toplamPaketBayt!=manifest.optLong","Ilk gecis: butun paket parcalarini dogrula","Rehber okunamadi:","Android 5.0-5.1 cihazlarda AES anahtarları Android Keystore RSA-2048 anahtarıyla sarılır","art arda iki ölçümde bağlantı türü aynıysa","Android 5.0+ cihazlarda yerel AES-256-GCM anahtarını hazırlar","parolaKarakterSayisi(parola) > 48","zipArsivYolunuDogrula(ad)","normalizeYollar.add(collision)","Mevcut dosya 128 MB geri alma sinirini",
               "geriAlmaBasarisiz=true","kurtarma snapshot'i korunuyor","yazmaHatasi.addSuppressed","if(paket!=null&&paket.exists())paket.delete()","parolaKarakterSayisi(parola)","Profil resmi guvenli sekilde kaydedilemedi","avatar_","eski dosya kurtarma kopyasi korunuyor","dosyaYolundanYolaKopyala(context,kaynakYolu,hedefYol,TXT_YEDEK_MAKS_DOSYA_BAYT)","Hedef dosya bilgisi okunamadi; guvenli yazma iptal edildi","Kaynak aktarim sirasinda degisti veya eksik kopyalandi","dosyayiAtomikYaz(history,historyText.toString()","TXT onbellek kurtarma kopyasi korunuyor","dosyayiAtomikYaz(target,body.getBytes"]:
                   if marker not in source: raise SystemExit("Son guclendirme kontrolu eksik: "+marker)
-              if "AylikMobilGonderilenVeri" in source[source.find("Bayt degerini"):source.find("public String VeriBicimlendir")]:
-                  raise SystemExit("VeriBicimlendir aciklamasinda kaldirilmis eski blok adlari var")
+              if "public String VeriBicimlendir(" in source or "private static String agBaytMetniniBicimlendir(long bayt)" not in source:
+                  raise SystemExit("Ag istatistikleri icin dahili otomatik byte bicimlendirici eksik veya ayri blok hala acik")
+              if "String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt" not in source:
+                  raise SystemExit("AgIstatistikleriHazir olayi bicimlendirilmis metin cikislarina gecmedi")
+              if 'saniye + " saniye once"' not in source or 'd MMMM yyyy, HH:mm' not in source:
+                  raise SystemExit("Ag olcum saniye ve tam tarih-saat bilgisi eksik")
               if "firebaseMetniniNormalizeEt(dosyaOkuSinirli" in source:
                   raise SystemExit("DosyaOku ham metin sozlesmesi yeniden bozuldu")
               if "setKeySize(256).setKeySize(256)" in source:
@@ -261,7 +265,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 121 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
