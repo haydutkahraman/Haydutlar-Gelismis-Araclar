@@ -3451,41 +3451,52 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
       "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64;
   }
+  private static String txtYedekAadV2(long created,String keyId,String saltB64,String wrapIvB64,String wrappedKeyB64,String ivB64){
+    return "HAYDUTLAR-TXT-BACKUP-2\\nVERSION=2\\nCREATED="+created+
+      "\\nKDF=PBKDF2-HMAC-SHA256\\nITERATIONS="+TXT_YEDEK_ITERASYON+
+      "\\nCIPHER=AES-256-GCM\\nCOMPRESSION=GZIP\\nKEY_ID="+keyId+
+      "\\nSALT="+saltB64+"\\nWRAP_IV="+wrapIvB64+"\\nWRAPPED_KEY="+wrappedKeyB64+"\\nIV="+ivB64;
+  }
   private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
     byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
     if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
-    byte[] compressed=gzipBytes(plain),salt=new byte[16],iv=new byte[12];
-    File outputDirectory=otomatikYedeklemeKlasoru(c);
-    long requiredBytes=compressed.length+((compressed.length+18L+2L)/3L)+262144L;
-    long availableBytes=outputDirectory.getUsableSpace();
-    if(availableBytes<requiredBytes){Arrays.fill(plain,(byte)0);Arrays.fill(compressed,(byte)0);
-      throw new IOException("Yetersiz depolama alanı. Gerekli yaklaşık bayt: "+requiredBytes+", kullanılabilir bayt: "+availableBytes);}
-    SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(iv);
+    byte[] compressed=gzipBytes(plain),salt=new byte[16],wrapIv=new byte[12],iv=new byte[12];
+    byte[] dataKey=null,wrapKey=null,wrappedKey=null,encrypted=null;
+    SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(wrapIv);random.nextBytes(iv);
+    String keyId=otomatikYedekAnahtarKimligi(c,true);
+    dataKey=otomatikYedekAnahtariGetir(c,keyId,false);
     String saltB64=android.util.Base64.encodeToString(salt,android.util.Base64.NO_WRAP);
+    String wrapIvB64=android.util.Base64.encodeToString(wrapIv,android.util.Base64.NO_WRAP);
     String ivB64=android.util.Base64.encodeToString(iv,android.util.Base64.NO_WRAP);
     long created=System.currentTimeMillis();
-    byte[] key=txtPbkdf2(parola,salt),encrypted;
     try{
+      wrapKey=txtPbkdf2(parola,salt);
+      Cipher wrap=Cipher.getInstance("AES/GCM/NoPadding");
+      wrap.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(wrapKey,"AES"),new GCMParameterSpec(128,wrapIv));
+      wrap.updateAAD(("HAYDUTLAR-TXT-BACKUP-2|WRAP|"+created+"|"+keyId).getBytes("UTF-8"));
+      wrappedKey=wrap.doFinal(dataKey);
+      String wrappedKeyB64=android.util.Base64.encodeToString(wrappedKey,android.util.Base64.NO_WRAP);
+      String aad=txtYedekAadV2(created,keyId,saltB64,wrapIvB64,wrappedKeyB64,ivB64);
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
-      cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
-      cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
-      encrypted=cp.doFinal(compressed);
-    }finally{Arrays.fill(key,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(plain,(byte)0);}
-    try{
-      File dir=outputDirectory;
-      if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT yedek klasoru olusturulamadi");
+      cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(dataKey,"AES"),new GCMParameterSpec(128,iv));
+      cp.updateAAD(aad.getBytes("UTF-8"));encrypted=cp.doFinal(compressed);
+      File outputDirectory=otomatikYedeklemeKlasoru(c);
+      long requiredBytes=compressed.length+((compressed.length+18L+2L)/3L)+262144L;
+      long availableBytes=outputDirectory.getUsableSpace();
+      if(availableBytes<requiredBytes)
+        throw new IOException("Yetersiz depolama alanı. Gerekli yaklaşık bayt: "+requiredBytes+", kullanılabilir bayt: "+availableBytes);
       String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
-      File target=new File(dir,"haydutlar_yedek_"+stamp+".txt");
-      String body="HAYDUTLAR-TXT-BACKUP-1\nVERSION=1\nCREATED="+created+
-        "\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS="+TXT_YEDEK_ITERASYON+
-        "\nCIPHER=AES-256-GCM\nCOMPRESSION=GZIP\nSALT="+saltB64+"\nIV="+ivB64+
-        "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
+      File target=new File(outputDirectory,"haydutlar_yedek_"+stamp+".txt");
+      String body=aad+"\\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\\n";
       dosyayiAtomikYaz(target,body.getBytes("UTF-8"));
       String verified=txtYedekCoz(c,target.getAbsolutePath(),parola);
       if(!veri.equals(verified))throw new IOException("TXT yedek yazim sonrasi dogrulamadan gecemedi");
       return target.getAbsolutePath();
     }finally{
-      Arrays.fill(encrypted,(byte)0);Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
+      Arrays.fill(plain,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(salt,(byte)0);
+      Arrays.fill(wrapIv,(byte)0);Arrays.fill(iv,(byte)0);
+      if(dataKey!=null)Arrays.fill(dataKey,(byte)0);if(wrapKey!=null)Arrays.fill(wrapKey,(byte)0);
+      if(wrappedKey!=null)Arrays.fill(wrappedKey,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);
     }
   }
   // Her veri güncellemesinde şifreli, zaman damgalı bir geçmiş görüntüsü saklanır.
@@ -4300,27 +4311,72 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static String txtYedekDosyaMetniniOku(Context c,String dosyaYolu)throws Exception{
     return dosyaYolundanMetinOku(c,dosyaYolu,TXT_YEDEK_MAKS_DOSYA_BAYT);
   }
-  private static String txtYedekCoz(Context c,String dosyaYolu,String parola)throws Exception{
+    private static String txtYedekCoz(Context c,String dosyaYolu,String parola)throws Exception{
     String raw=txtYedekDosyaMetniniOku(c,dosyaYolu);
     String[] lines=raw.split("\\n");
-    if(lines.length!=10||!"HAYDUTLAR-TXT-BACKUP-1".equals(lines[0]))throw new IOException("Desteklenmeyen TXT yedek formati");
+    if(lines.length==10&&"HAYDUTLAR-TXT-BACKUP-1".equals(lines[0])){
+      String version=txtAlan(lines,"VERSION="),createdS=txtAlan(lines,"CREATED="),kdf=txtAlan(lines,"KDF="),
+        iterations=txtAlan(lines,"ITERATIONS="),cipherName=txtAlan(lines,"CIPHER="),compression=txtAlan(lines,"COMPRESSION="),
+        saltB64=txtAlan(lines,"SALT="),ivB64=txtAlan(lines,"IV="),dataB64=txtAlan(lines,"DATA=");
+      if(!"1".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||!String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||
+         !"AES-256-GCM".equals(cipherName)||!"GZIP".equals(compression))throw new IOException("TXT yedek baslik bilgileri uyumsuz");
+      long created=Long.parseLong(createdS);byte[] salt=android.util.Base64.decode(saltB64,android.util.Base64.DEFAULT);
+      byte[] iv=android.util.Base64.decode(ivB64,android.util.Base64.DEFAULT);
+      if(salt.length!=16||iv.length!=12)throw new IOException("TXT yedek salt/IV uzunlugu gecersiz");
+      byte[] key=txtPbkdf2(parola,salt),compressed;
+      try{
+        Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
+        cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+        cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
+        compressed=cp.doFinal(android.util.Base64.decode(dataB64,android.util.Base64.DEFAULT));
+      }finally{Arrays.fill(key,(byte)0);Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);}
+      byte[] plain=gunzipBytes(compressed,TXT_YEDEK_MAKS_ACIK_BAYT);Arrays.fill(compressed,(byte)0);
+      String result=new String(plain,"UTF-8");Arrays.fill(plain,(byte)0);return result;
+    }
+    if(lines.length!=13||!"HAYDUTLAR-TXT-BACKUP-2".equals(lines[0]))
+      throw new IOException("Desteklenmeyen TXT yedek formati");
     String version=txtAlan(lines,"VERSION="),createdS=txtAlan(lines,"CREATED="),kdf=txtAlan(lines,"KDF="),
       iterations=txtAlan(lines,"ITERATIONS="),cipherName=txtAlan(lines,"CIPHER="),compression=txtAlan(lines,"COMPRESSION="),
-      saltB64=txtAlan(lines,"SALT="),ivB64=txtAlan(lines,"IV="),dataB64=txtAlan(lines,"DATA=");
-    if(!"1".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||!String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||
-       !"AES-256-GCM".equals(cipherName)||!"GZIP".equals(compression))throw new IOException("TXT yedek baslik bilgileri uyumsuz");
-    long created=Long.parseLong(createdS);byte[] salt=android.util.Base64.decode(saltB64,android.util.Base64.DEFAULT);
+      keyId=txtAlan(lines,"KEY_ID="),saltB64=txtAlan(lines,"SALT="),wrapIvB64=txtAlan(lines,"WRAP_IV="),
+      wrappedKeyB64=txtAlan(lines,"WRAPPED_KEY="),ivB64=txtAlan(lines,"IV="),dataB64=txtAlan(lines,"DATA=");
+    if(!"2".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||!String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||
+       !"AES-256-GCM".equals(cipherName)||!"GZIP".equals(compression)||
+       !keyId.matches("[A-Fa-f0-9-]{16,64}"))throw new IOException("TXT v2 baslik bilgileri uyumsuz");
+    long created=Long.parseLong(createdS);
+    byte[] salt=android.util.Base64.decode(saltB64,android.util.Base64.DEFAULT);
+    byte[] wrapIv=android.util.Base64.decode(wrapIvB64,android.util.Base64.DEFAULT);
     byte[] iv=android.util.Base64.decode(ivB64,android.util.Base64.DEFAULT);
-    if(salt.length!=16||iv.length!=12)throw new IOException("TXT yedek salt/IV uzunlugu gecersiz");
-    byte[] key=txtPbkdf2(parola,salt),compressed;
+    byte[] wrappedKey=android.util.Base64.decode(wrappedKeyB64,android.util.Base64.DEFAULT);
+    if(salt.length!=16||wrapIv.length!=12||iv.length!=12||wrappedKey.length!=48)
+      throw new IOException("TXT v2 salt/IV/anahtar uzunlugu gecersiz");
+    byte[] dataKey=null,wrapKey=null,compressed=null;
     try{
+      if(parola!=null&&parola.length()>0){
+        wrapKey=txtPbkdf2(parola,salt);
+        Cipher unwrap=Cipher.getInstance("AES/GCM/NoPadding");
+        unwrap.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapKey,"AES"),new GCMParameterSpec(128,wrapIv));
+        unwrap.updateAAD(("HAYDUTLAR-TXT-BACKUP-2|WRAP|"+created+"|"+keyId).getBytes("UTF-8"));
+        dataKey=unwrap.doFinal(wrappedKey);
+        if(dataKey.length!=32)throw new SecurityException("TXT v2 anahtar uzunlugu gecersiz");
+        try{
+          byte[] ringKey=otomatikYedekAnahtariGetir(c,keyId,false);
+          try{if(!MessageDigest.isEqual(dataKey,ringKey))throw new SecurityException("TXT v2 anahtari HKEY anahtar halkasiyla eslesmiyor");}
+          finally{Arrays.fill(ringKey,(byte)0);}
+        }catch(SecurityException notInRing){
+          if(notInRing.getMessage()!=null&&notInRing.getMessage().contains("eslesmiyor"))throw notInRing;
+        }
+      }else dataKey=otomatikYedekAnahtariGetir(c,keyId,false);
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
-      cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
-      cp.updateAAD(txtYedekAad(created,saltB64,ivB64).getBytes("UTF-8"));
+      cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(dataKey,"AES"),new GCMParameterSpec(128,iv));
+      cp.updateAAD(txtYedekAadV2(created,keyId,saltB64,wrapIvB64,wrappedKeyB64,ivB64).getBytes("UTF-8"));
       compressed=cp.doFinal(android.util.Base64.decode(dataB64,android.util.Base64.DEFAULT));
-    }finally{Arrays.fill(key,(byte)0);}
-    byte[] plain=gunzipBytes(compressed,TXT_YEDEK_MAKS_ACIK_BAYT);Arrays.fill(compressed,(byte)0);
-    String result=new String(plain,"UTF-8");Arrays.fill(plain,(byte)0);return result;
+      byte[] plain=gunzipBytes(compressed,TXT_YEDEK_MAKS_ACIK_BAYT);
+      try{return new String(plain,"UTF-8");}finally{Arrays.fill(plain,(byte)0);}
+    }finally{
+      Arrays.fill(salt,(byte)0);Arrays.fill(wrapIv,(byte)0);Arrays.fill(iv,(byte)0);Arrays.fill(wrappedKey,(byte)0);
+      if(dataKey!=null)Arrays.fill(dataKey,(byte)0);if(wrapKey!=null)Arrays.fill(wrapKey,(byte)0);
+      if(compressed!=null)Arrays.fill(compressed,(byte)0);
+    }
   }
   private static String txtAlan(String[] lines,String prefix)throws IOException{
     for(String line:lines)if(line.startsWith(prefix))return line.substring(prefix.length()).trim();
@@ -5841,8 +5897,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       if(hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
       String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
-      if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1"))
-        return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));
+      if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1")||raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")){
+        String password="";try{password=txtYedekParolasiniGetir(context);}catch(Exception noLocalPassword){}
+        return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,password));
+      }
       JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
       if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
@@ -6837,7 +6895,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           plain=txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu);
           validatedTxtPassword=txtYerelCoz(context,validationPrefs.getString("validatedTxtPasswordBlob",null));
         }catch(Exception noPreviousValidation){
-          validatedTxtPassword=txtYedekParolasiniGetir(context);
+          try{validatedTxtPassword=txtYedekParolasiniGetir(context);}catch(Exception noLocalPassword){validatedTxtPassword="";}
           plain=txtYedekCoz(context,dosyaYolu,validatedTxtPassword);
         }
       }else plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
