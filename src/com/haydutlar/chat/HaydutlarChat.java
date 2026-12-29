@@ -4255,7 +4255,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       else dosyayiAtomikKopyala(tmp,new File(hedef),max);
     }finally{if(tmp.exists())tmp.delete();}
   }
-  private static void txtGecmisiEkle(Context c,long zaman,boolean ok,String mesaj,String path){
+  private static void txtGecmisiEkleDurum(Context c,long zaman,String status,String mesaj,String path){
     try{
       File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");if(!dir.exists()&&!dir.mkdirs())throw new IOException("TXT gecmis klasoru olusturulamadi");
       File history=new File(dir,"yedek_gecmisi.txt");ArrayList<String> lines=new ArrayList<String>();
@@ -4265,10 +4265,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Uri safeUri=Uri.parse(safePath);
       String fileLabel=("content".equalsIgnoreCase(safeUri.getScheme())||"file".equalsIgnoreCase(safeUri.getScheme()))?
         String.valueOf(safeUri.getLastPathSegment()):new File(safePath).getName();
-      lines.add(zaman+"\t"+(ok?"BASARILI":"BASARISIZ")+"\t"+fileLabel+"\t"+txtYedekDosyaBoyutunuGetir(c,safePath)+"\t"+safe);
+      String safeStatus=("IPTAL".equals(status)||"CANCELLED".equals(status))?"IPTAL":("BASARILI".equals(status)?"BASARILI":"BASARISIZ");
+      lines.add(zaman+"\t"+safeStatus+"\t"+fileLabel+"\t"+txtYedekDosyaBoyutunuGetir(c,safePath)+"\t"+safe);
       while(lines.size()>100)lines.remove(0);
-      StringBuilder historyText=new StringBuilder();
-      for(String line:lines)historyText.append(line).append('\n');
+      StringBuilder historyText=new StringBuilder();for(String line:lines)historyText.append(line).append('\n');
       dosyayiAtomikYaz(history,historyText.toString().getBytes("UTF-8"));
       if(haydutlarKokUri(c)!=null){
         Uri folder=haydutlarAltKlasoru(c,"Haydutlar Yedekleme","Yedek Geçmişi");
@@ -4277,6 +4277,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         haydutlarIcerikYaz(c,publicHistory,dosyaOkuStatik(history,1024L*1024L).getBytes("UTF-8"));
       }
     }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT yedek gecmisi yazilamadi",e);}
+  }
+
+  private static void txtGecmisiEkle(Context c,long zaman,boolean ok,String mesaj,String path){
+    txtGecmisiEkleDurum(c,zaman,ok?"BASARILI":"BASARISIZ",mesaj,path);
   }
   private static boolean otomatikYedekAylikIsiPlanla(Context c,long oncekiZaman){
     try{
@@ -4672,7 +4676,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         otomatikYedekBildirimGoster(c,cancelled?74112:74111,
           cancelled?"Otomatik yedekleme durduruldu":(ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız"),
           cancelled?msg:(ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg));
-        txtGecmisiEkle(c,now,ok,msg,created?path:"");
+        txtGecmisiEkleDurum(c,now,cancelled?"IPTAL":(ok?"BASARILI":"BASARISIZ"),msg,created?path:"");
         final boolean fOk=ok;final boolean fCreated=created;final boolean fCancelled=cancelled;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
