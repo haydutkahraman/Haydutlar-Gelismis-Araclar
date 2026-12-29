@@ -3,9 +3,9 @@
 Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur. Eski AIA veya başka geliştirme dallarından alınmış blok adlarını içermez.
 
 - Designer sürümü: **7**
-- Fonksiyon: **122**
+- Fonksiyon: **121**
 - Olay: **20**
-- Toplam blok: **142**
+- Toplam blok: **141**
 - Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
 - Yerel yedekleme: Firebase/bulut yedekleme API'si yoktur.
 - Hava efektleri: yalnızca Android `View`/`Canvas`; HTML/WebViewer hava bloğu yoktur.
@@ -15,7 +15,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 
 - `...Iste` izin bloklarını ilgili özelliği kullanmadan önce çağır; sonuç olayını bekle.
 - Asenkron işlemlerin sonucunu ilgili `...Hazir`, `...Sonucu` veya `...Durumu` olayından al.
-- IP konumu sorgusu yalnızca `KonumVeIPKonumunuGetir(true)` çağrısında harici IP servisine gider. `KonumuGetir` yalnızca cihazın son bilinen konumunu kullanır.
+- `KonumuGetir` tek blokla hem cihazın son bilinen konumunu hem IP konumunu sorgular. İki sonucun başarı ve hata alanları `KonumVeIPKonumSonucu` olayında birbirinden bağımsızdır.
 - Yedekleme parolalarını en az 12 karakter kullan. Yeni yedek biçimleri AES-GCM ve SHA-256 tabanlı KDF kullanır; eski biçimler yalnızca geriye dönük okuma içindir.
 - Dosya işlemlerinde uygulamaya özel dosya alanı ile kullanıcı tarafından seçilen ortak depolama klasörünü birbirinden ayır.
 - Bazı büyük yedekleme, hash ve şifreleme fonksiyonları senkrondur; büyük girdilerde arayüzü meşgul edebilir. Bu rehber bunları test ederken küçük veri kullan.
@@ -152,8 +152,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
 | `KonumIzniIste` | Yok | Olay/sonuç üzerinden | Cihazın yaklaşık veya hassas konumunu okuyabilmek için konum izni ister. Android 12 ve üzerindeki sürümlerde yaklaşık konum izni de kabul edilir. |
-| `KonumuGetir` | Yok | Olay/sonuç üzerinden | Yalnızca cihaz konumunu alır; genel IP adresini harici servislere göndermez. |
-| `KonumVeIPKonumunuGetir` | boolean ipKonumunuIste | Olay/sonuç üzerinden | Cihaz konumunu alır. Yalnızca ipKonumunuIste true verilirse genel IP adresi HTTPS üzerinden önce ipapi.co servisine gönderilir; hata veya eksik alan varsa ipwho.is yedek sağlayıcı olarak kullanılır ve alanlar birleştirilir. Bu GPS konumu değildir. |
+| `KonumuGetir` | Yok | Olay/sonuç üzerinden | Cihazın son bilinen konumunu ve genel IP adresine göre yaklaşık konumu birlikte sorgular. Sonuç ve hata alanları aynı olayda ayrı ayrı verilir. |
 
 ### Şifreleme ve güvenli oturum (17)
 
