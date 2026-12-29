@@ -4652,7 +4652,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long next=otomatikTarihselSonrakiCalisma(c,target+1000L);
       if(next<=target)break;target=next;generated++;
     }
-    Collections.sort(tasks,new Comparator<JSONObject>(){public int compare(JSONObject a,JSONObject b){
+    Collections.sort(tasks,new Comparator(){public int compare(Object aa,Object bb){
+      JSONObject a=(JSONObject)aa,b=(JSONObject)bb;
       long x=a.optLong("hedefYedeklemeZamani",0L),y=b.optLong("hedefYedeklemeZamani",0L);
       if(x<y)return -1;if(x>y)return 1;return a.optString("taskID","").compareTo(b.optString("taskID",""));
     }});
