@@ -90,7 +90,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if (Build.VERSION.SDK_INT == 29)
       throw new IOException("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED");
     if (Build.VERSION.SDK_INT < 29 &&
-        c.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        c.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
       throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
     File base = Environment.getExternalStorageDirectory();
     File target = new File(base, AUTO_BACKUP_SHARED_FOLDER);
