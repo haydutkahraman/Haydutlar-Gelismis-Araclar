@@ -4783,6 +4783,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
+    boolean exactAlarmPermissionMissing=false;
     if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29){
       if(context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED||
          context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
@@ -4792,10 +4793,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               if(granted&&Build.VERSION.SDK_INT<=29&&context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
                 form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
                   public void HandlePermissionResponse(String p,boolean writeGranted){
-                    IslemSonucu("OtomatikYedeklemeDepolamaIzni",writeGranted,writeGranted?"Ortak depolama izinleri verildi; başlatma bloğunu yeniden çalıştırın.":"Ortak depolama yazma izni verilmedi.");
+                    IslemSonucu("OtomatikYedeklemeDepolamaIzni",writeGranted,writeGranted?"Ortak depolama izinleri verildi; otomatik yedekleme başlatılıyor.":"Ortak depolama yazma izni verilmedi.");
+                    if(writeGranted)OtomatikYedeklemeSisteminiBaslatSonuc();
                   }
                 });
-              }else IslemSonucu("OtomatikYedeklemeDepolamaIzni",granted,granted?"Ortak depolama okuma izni verildi.":"Ortak depolama okuma izni verilmedi.");
+              }else{
+                IslemSonucu("OtomatikYedeklemeDepolamaIzni",granted,granted?"Ortak depolama okuma izni verildi; başlatma sürdürülüyor.":"Ortak depolama okuma izni verilmedi.");
+                if(granted)OtomatikYedeklemeSisteminiBaslatSonuc();
+              }
             }
           });
         }catch(Exception e){android.util.Log.e("HaydutlarChat","Eski Android depolama izni istenemedi",e);}
@@ -4820,9 +4825,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(alarmManager!=null&&!alarmManager.canScheduleExactAlarms()){
           Intent settings=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
             Uri.parse("package:"+context.getPackageName()));
-          settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(settings);return false;
+          settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(settings);
+          // Kesin alarm reddedilse bile JobScheduler yedeğiyle otomatik yedeklemeyi başlat.
+          exactAlarmPermissionMissing=true;
         }
-      }catch(Exception e){android.util.Log.e("HaydutlarChat","Tam zamanli alarm izni ayari acilamadi",e);return false;}
+      }catch(Exception e){
+        android.util.Log.e("HaydutlarChat","Tam zamanli alarm izni ayari acilamadi; JobScheduler yedegi kullanilacak",e);
+        exactAlarmPermissionMissing=true;
+      }
     }
     if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
        !context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("notificationPermissionDeclined",false)){
@@ -4864,7 +4874,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!wasEnabled)enableEdit.putString("activePeriodId",UUID.randomUUID().toString())
         .putLong("workPeriodStartedAt",System.currentTimeMillis()).remove("stoppedAt").remove("nextScheduledAt");
       if(!enableEdit.commit())return false;
-      if(otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
+      if(otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))){
+        p.edit().putBoolean("exactAlarmPermissionMissing",exactAlarmPermissionMissing)
+          .putString("scheduleMode",exactAlarmPermissionMissing?"JobSchedulerFallback":"ExactAlarmAndJobScheduler").commit();
+        return true;
+      }
       p.edit().putBoolean("enabled",wasEnabled).putString("activePeriodId",previousPeriod)
         .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
       if(!wasEnabled){android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);}
