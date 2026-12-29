@@ -3845,14 +3845,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika){
     try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      if(!p.contains("txtPasswordBlob"))return false;
-      if(aralikDakika<0||aralikDakika>1439)return false;
+      if(!p.contains("txtPasswordBlob")||aralikDakika<0||aralikDakika>1439)return false;
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
       if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT||!txtYedekOnbellegeYaz(v))return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
-      p.edit().putString("lastInputHash",hash).putInt("backupMinuteOfDay",aralikDakika)
-        .putLong("dataUpdatedAt",System.currentTimeMillis()).putBoolean("enabled",true).commit();
-      return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
+      boolean saved=p.edit().putString("lastInputHash",hash).putInt("backupMinuteOfDay",aralikDakika)
+        .putLong("dataUpdatedAt",System.currentTimeMillis()).commit();
+      if(!saved)return false;
+      return !p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek saati kaydedilemedi",e);return false;}
   }
     @SimpleFunction(description="Güçlü, rastgele otomatik yedekleme parolası üretir ve korumalı yerel kasaya kaydeder. Üretilen parola yalnızca OtomatikYedeklemeParolasiHazirlandi olayında verilir.")
@@ -3877,8 +3877,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(String veri,String siklik,int ozelAralikDakika){
     if(siklik==null)return false;
-    String secim=siklik.trim().toLowerCase(Locale.ROOT);
-    int dakika=1440;
+    String secim=siklik.trim().toLowerCase(Locale.ROOT);int dakika=1440;
     if("gunluk".equals(secim)||"günlük".equals(secim))secim="gunluk";
     else if("haftalik".equals(secim)||"haftalık".equals(secim))secim="haftalik";
     else if("aylik".equals(secim)||"aylık".equals(secim))secim="aylik";
@@ -3889,10 +3888,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
     try{
-      if(!p.contains("txtPasswordBlob")||v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT||!txtYedekOnbellegeYaz(v))return false;
-      p.edit().putString("scheduleType",secim).putInt("interval",dakika)
-        .putString("lastInputHash",hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8"))))
-        .putBoolean("enabled",true).putLong("dataUpdatedAt",System.currentTimeMillis()).commit();
+      if(!p.contains("txtPasswordBlob")||v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
+      if(!txtYedekOnbellegeYaz(v)||!v.equals(txtYedekOnbellekGetir(context)))return false;
+      txtYedekParolasiniGetir(context);
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
+      if(!p.edit().putString("scheduleType",secim).putInt("interval",dakika)
+        .putString("lastInputHash",hash).putBoolean("enabled",true)
+        .putLong("dataUpdatedAt",System.currentTimeMillis()).putString("lastKnownStatus","Etkin").commit())return false;
       return otomatikYedekIsiniPlanla(context,dakika);
     }catch(Exception e){return false;}
   }
@@ -4047,6 +4049,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
         }
         boolean ok=false,created=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
+        p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("lastOperationId",operationId)
+          .putString("lastOperationStatus","Basladi").putLong("operationStartedAt",now).commit();
         try{
           if(!p.getBoolean("enabled",false))throw new IllegalStateException("TXT yedekleme etkin degil");
           String plain=txtYedekOnbellekGetir(c),password=txtYedekParolasiniGetir(c);
@@ -4061,6 +4065,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
           }
         }catch(Exception e){msg="TXT yedekleme basarisiz: "+e.getMessage();}
+        p.edit().putBoolean("backupRunning",false).putInt("progress",ok?100:0)
+          .putString("lastOperationStatus",ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz")
+          .putString("lastErrorCode",ok?"": "AUTO_BACKUP_FAILED")
+          .putString("lastError",ok?"":msg).putLong("lastOperationFinishedAt",System.currentTimeMillis()).commit();
         txtGecmisiEkle(c,now,ok,msg,created?path:"");
         final boolean fOk=ok;final boolean fCreated=created;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
