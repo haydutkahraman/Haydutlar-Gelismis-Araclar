@@ -18,6 +18,14 @@ jobs:
         uses: shreyashsaitwal/rush-cli@8d9d79cc0573ac01bf56cb676ddf476323e10385 # v2
         with:
           version: 2.1.1
+      - name: Android Zstandard AAR bagimliligini indir ve dogrula
+        run: |
+          mkdir -p deps
+          curl --fail --location --retry 3 --retry-delay 2 \\
+            https://repo.maven.apache.org/maven2/com/github/luben/zstd-jni/1.6.0-3/zstd-jni-1.6.0-3.aar \\
+            --output deps/zstd-jni.aar
+          unzip -t deps/zstd-jni.aar
+          test -s deps/zstd-jni.aar
       - name: Kaynak kod statik guvenlik kontrolleri
         run: python3 scripts/security_audit.py
       - name: AIX derle
