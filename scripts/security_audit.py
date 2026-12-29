@@ -251,6 +251,20 @@ require('out.put("mevcutSayfa",1)' not in source and
         'out.put("toplamSayfa",1)' not in source,
         "Backup history still contains hard-coded pagination values.")
 
+# Approved automatic-backup result event contract and silent background behavior.
+require('public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum,' in source and
+        'String yedeklemeTuru,String dosyaAdi,String dosyaYolu,String dosyaURI,long dosyaBoyutu,' in source and
+        'int islenenKayitSayisi,int ilerlemeYuzdesi,long baslamaZamani,long bitisZamani,long sureMs,' in source and
+        'String butunlukDurumu,String anahtarKimligi,String hataKodu,String mesaj)' in source,
+        "Automatic backup result event does not match the approved 18-parameter contract.")
+require('active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,' in source and
+        'fPath,fUri,fSize,fRecords' in source and
+        'fNow,fFinished,fDuration,fIntegrity,fKeyIdentity' in source,
+        "Automatic backup service does not populate the full result event.")
+require('otomatikYedekBildirimGoster(c,74110' not in source and
+        'otomatikYedekBildirimGoster(c,cancelled?74112' not in source,
+        "Automatic backup background task must not show notifications.")
+
 # Automatic backup regression guards: category deletion must be detected and
 # backup/current record counts must use the correct direction.
 require('change.put("degisiklikTuru","KategoriSilindi")' in source and
