@@ -4164,7 +4164,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("sonKurtarmaPaketiAnahtarKimligi",p.getString("lastHkeyKeyId",""));
       out.put("tekrarDenemeSayisi",p.getInt("retryCount",0));
       out.put("gorevKilidi",running);out.put("gorevBaslamaZamani",p.getLong("operationStartedAt",0L));
-      out.put("tahminiGerekliDepolamaBayt",p.getLong("estimatedRequiredBytes",0L));
+      out.put("tahminiGerekliDepolamaBayt",p.getLong("estimatedRequiredBytes",-1L));
+      out.put("tahminiDepolamaDurumu",p.contains("estimatedRequiredBytes")?"Hesaplandi":"Bilinmiyor");
       out.put("zamanlamaDurumu",job?"Kayitli":(enabled?"Kayitli degil":"Devre disi"));
       out.put("zamanlamaTuru",p.getString("scheduleType","aralik"));
       out.put("aralikDakika",interval);
@@ -4180,8 +4181,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("dogrulamaHataKodu",p.getString("lastIntegrityError",""));
       out.put("izinler",new JSONObject().put("bildirim",Build.VERSION.SDK_INT<33?"Uygulanamaz":"Android ayarlarindan kontrol edilmeli")
         .put("arkaPlan",job?"Planli":"Planli degil").put("depolama","Uygulama ici alan")
-        .put("pilOptimizasyonuDisinda",((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE))!=null&&
-          ((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(context.getPackageName())));
+        .put("pilOptimizasyonuDisinda",Build.VERSION.SDK_INT<23?"Uygulanamaz":
+          (((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE))!=null&&
+          ((android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(context.getPackageName()))));
       out.put("geriYuklemeDurumu",p.getString("restoreStatus","Bilinmiyor"));
       out.put("sonrakiIslem",enabled?"Zamanlanmis otomatik yedek":"Kullanici baslatmasi bekleniyor");
       out.put("snapshotID",UUID.randomUUID().toString());
