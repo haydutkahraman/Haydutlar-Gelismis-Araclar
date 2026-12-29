@@ -65,6 +65,16 @@ if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
 if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
+if "public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" not in source:
+    fail("backup history must expose page and page-size parameters")
+if "Collections.sort(entries,new Comparator<JSONObject>()" not in source:
+    fail("backup history sorting is missing")
+if 'out.put("mevcutSayfa",1)' in source or 'out.put("toplamSayfa",1)' in source:
+    fail("backup history has hard-coded pagination values")
+if "com.github.luben.zstd.ZstdOutputStream" not in source or "com.github.luben.zstd.ZstdInputStream" not in source:
+    fail("Zstandard streaming encoder/decoder is missing")
+if '"ZSTD".equals(algorithm)' not in source or 'algorithm="ZSTD"' not in source:
+    fail("Zstandard compression and decompression path is missing")
 if "public void KonumVeIPKonumunuGetir(" in source:
     fail("obsolete second location-start block is still exposed")
 if "public String VeriBicimlendir(" in source:
