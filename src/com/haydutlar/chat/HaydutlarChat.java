@@ -120,21 +120,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private static String agBaglantiTuru(Context context) {
-    try {
-      android.net.ConnectivityManager cm = (android.net.ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-      if (Build.VERSION.SDK_INT >= 23) {
-        android.net.Network n = cm.getActiveNetwork();
-        android.net.NetworkCapabilities c = n == null ? null : cm.getNetworkCapabilities(n);
-        if (c == null) return "bilinmiyor";
-        if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) return "wifi";
-        if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "mobil";
-        return "diger";
-      }
-      android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
-      if (ni == null || !ni.isConnected()) return "bilinmiyor";
-      return ni.getType() == android.net.ConnectivityManager.TYPE_WIFI ? "wifi" :
-          (ni.getType() == android.net.ConnectivityManager.TYPE_MOBILE ? "mobil" : "diger");
-    } catch (Exception e) { return "bilinmiyor"; }
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      long next=otomatikSonrakiCalisma(c,System.currentTimeMillis());
+      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
+      return otomatikYedekIsiniPlanlaAt(c,next);
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
 
   private static String agGunAnahtari() {
@@ -3683,6 +3674,89 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return js.schedule(info)==android.app.job.JobScheduler.RESULT_SUCCESS;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Aylik TXT yedek planlanamadi",e);return false;}
   }
+
+  private static long otomatikTakvimTarihiniCoz(String value,boolean endOfDay)throws Exception{
+    if(value==null||value.trim().length()==0)return 0L;
+    java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);f.setLenient(false);
+    java.util.Date d=f.parse(value.trim());Calendar c=Calendar.getInstance();c.setTime(d);
+    c.set(Calendar.HOUR_OF_DAY,endOfDay?23:0);c.set(Calendar.MINUTE,endOfDay?59:0);
+    c.set(Calendar.SECOND,endOfDay?59:0);c.set(Calendar.MILLISECOND,endOfDay?999:0);return c.getTimeInMillis();
+  }
+  private static long otomatikSonrakiCalisma(Context c,long after){
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      String type=p.getString("scheduleType","gunluk");int minute=p.getInt("backupMinuteOfDay",120);
+      if(minute<0||minute>1439)return 0L;
+      Calendar base=Calendar.getInstance();base.setTimeInMillis(Math.max(after,System.currentTimeMillis()));
+      Calendar candidate=(Calendar)base.clone();candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+      candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
+      JSONObject cfg=new JSONObject(p.getString("calendarConfig","{}"));
+      long start=otomatikTakvimTarihleriniCoz(cfg.optString("baslangicTarihi",""),false);
+      long end=otomatikTakvimTarihleriniCoz(cfg.optString("bitisTarihi",""),true);
+      if(start>0&&candidate.getTimeInMillis()<start){
+        candidate.setTimeInMillis(start);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      }
+      JSONArray weekdays=cfg.optJSONArray("haftaninGunleri");
+      int monthDay=cfg.optInt("ayinGunu",p.getInt("monthAnchorDay",1));
+      for(int tries=0;tries<370;tries++){
+        if("haftalik".equals(type)||"haftalık".equals(type)){
+          if(weekdays!=null&&weekdays.length()>0){
+            boolean match=false;for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==candidate.get(Calendar.DAY_OF_WEEK))match=true;
+            if(!match)candidate.add(Calendar.DAY_OF_MONTH,1);
+            else if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
+          }else if(candidate.get(Calendar.DAY_OF_WEEK)!=p.getInt("weekday",Calendar.MONDAY))candidate.add(Calendar.DAY_OF_MONTH,1);
+        }else if("aylik".equals(type)||"aylık".equals(type)){
+          int max=candidate.getActualMaximum(Calendar.DAY_OF_MONTH);
+          int day=Math.max(1,Math.min(31,monthDay));
+          if(candidate.get(Calendar.DAY_OF_MONTH)!=Math.min(day,max)){
+            candidate.add(Calendar.MONTH,1);candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          }
+        }else if("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type)){
+          int interval=Math.max(15,Math.min(525600,p.getInt("interval",1440)));
+          long last=p.getLong("lastTime",0L);long next=(last>0?last:System.currentTimeMillis())+interval*60L*1000L;
+          if(next<=after)next=after+interval*60L*1000L;
+          return (end>0&&next>end)?0L:next;
+        }
+        long value=candidate.getTimeInMillis();
+        if((start==0||value>=start)&&(end==0||value<=end)&&value>after)return value;
+        if(end>0&&value>end)return 0L;
+        candidate.add(Calendar.DAY_OF_MONTH,1);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      }
+      return 0L;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Sonraki otomatik yedek zamani hesaplanamadi",e);return 0L;}
+  }
+  private static long otomatikTakvimTarihleriniCoz(String value,boolean endOfDay){
+    try{return otomatikTakvimTarihiniCoz(value,endOfDay);}catch(Exception e){return 0L;}
+  }
+  private static boolean otomatikYedekIsiniPlanlaAt(Context c,long when){
+    try{
+      if(when<=System.currentTimeMillis())when=System.currentTimeMillis()+60000L;
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if(js==null)return false;
+      android.content.ComponentName cn=new android.content.ComponentName(c,OtomatikYedekServisi.class);
+      long delay=Math.max(60000L,when-System.currentTimeMillis());
+      android.app.job.JobInfo info=new android.app.job.JobInfo.Builder(74110,cn).setPersisted(true)
+        .setMinimumLatency(delay).setOverrideDeadline(delay+6L*60L*60L*1000L).build();
+      boolean ok=js.schedule(info)==android.app.job.JobScheduler.RESULT_SUCCESS;
+      if(ok)c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putLong("nextScheduledAt",when).commit();
+      return ok;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek tekil gorev planlanamadi",e);return false;}
+  }
+  private static boolean otomatikUygulamaOnPlandaMi(Context c){
+    try{
+      android.app.ActivityManager am=(android.app.ActivityManager)c.getSystemService(Context.ACTIVITY_SERVICE);
+      if(am==null)return false;
+      List<android.app.ActivityManager.RunningAppProcessInfo> processes=am.getRunningAppProcesses();
+      if(processes==null)return false;
+      for(android.app.ActivityManager.RunningAppProcessInfo p:processes)
+        if(c.getPackageName().equals(p.processName))return p.importance==android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+    }catch(Exception ignored){}
+    return false;
+  }
+
   private static boolean otomatikYedekIsiniPlanla(Context c,int dakika){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -3698,17 +3772,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private boolean OtomatikYedeklemeZamanlaSonuc(String veri,int aralikDakika){
     try{
-      if(haydutlarKokUri(context)==null)return false;
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(!p.contains("txtPasswordBlob"))return false;
-      String v=firebaseMetniniNormalizeEt(veri==null?"":veri);if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
-      if(!txtYedekOnbellegeYaz(v))return false;
+      if(aralikDakika<0||aralikDakika>1439)return false;
+      String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
+      if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT||!txtYedekOnbellegeYaz(v))return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
-      int interval=Math.max(15,Math.min(525600,aralikDakika));
-      if(!otomatikYedekIsiniPlanla(context,interval))return false;
-      p.edit().putString("lastInputHash",hash).putInt("interval",interval).putBoolean("enabled",true).apply();
-      return true;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","TXT otomatik yedek kurulumu basarisiz",e);return false;}
+      p.edit().putString("lastInputHash",hash).putInt("backupMinuteOfDay",aralikDakika)
+        .putLong("dataUpdatedAt",System.currentTimeMillis()).putBoolean("enabled",true).commit();
+      return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek saati kaydedilemedi",e);return false;}
   }
     @SimpleFunction(description="Güçlü, rastgele otomatik yedekleme parolası üretir ve korumalı yerel kasaya kaydeder. Üretilen parola yalnızca OtomatikYedeklemeParolasiHazirlandi olayında verilir.")
   public void OtomatikYedeklemeParolasiniAyarla(){
@@ -3727,39 +3800,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Seçilen Haydutlar Chat klasörüne parola korumalı yerel TXT otomatik yedekleme görevini kurar. Veri anlık görüntüdür; aralık dakika cinsindendir.")
   public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
-    SharedPreferences pref=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    String oncekiTakvim=pref.getString("scheduleType",null);
-    pref.edit().remove("scheduleType").commit();
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
-    if(!sonuc&&oncekiTakvim!=null)pref.edit().putString("scheduleType",oncekiTakvim).commit();
-    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"TXT otomatik yedekleme planlandi.":"Ortak yedekleme klasoru izinleri kullanilabilir olmali; yedekleme parolasini ayarlayin ve veri boyutunu kontrol edin.");
+    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali; parola ve veri onbellegini kontrol edin.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(String veri,String siklik,int ozelAralikDakika){
     if(siklik==null)return false;
     String secim=siklik.trim().toLowerCase(Locale.ROOT);
-    int dakika;
-    if("15dakika".equals(secim)||"15_dakika".equals(secim))dakika=15;
-    else if("saatlik".equals(secim))dakika=60;
-    else if("gunluk".equals(secim)||"günlük".equals(secim))dakika=1440;
-    else if("haftalik".equals(secim)||"haftalık".equals(secim))dakika=10080;
-    else if("aylik".equals(secim)||"aylık".equals(secim))dakika=43200;
-    else if("ozel".equals(secim)||"özel".equals(secim)){
-      if(ozelAralikDakika<15||ozelAralikDakika>525600)return false;
-      dakika=ozelAralikDakika;
-    }else return false;
-    SharedPreferences pref=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    boolean eskiTakvimVar=pref.contains("scheduleType");
-    String eskiTakvim=pref.getString("scheduleType","");
-    int eskiAralik=pref.getInt("interval",60);
-    int eskiAyGunu=pref.getInt("monthAnchorDay",1);
-    pref.edit().putString("scheduleType",secim).putInt("interval",dakika)
-      .putInt("monthAnchorDay",java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)).commit();
-    if(!OtomatikYedeklemeZamanlaSonuc(veri,dakika)){
-      SharedPreferences.Editor geri=pref.edit().putInt("interval",eskiAralik).putInt("monthAnchorDay",eskiAyGunu);
-      if(eskiTakvimVar)geri.putString("scheduleType",eskiTakvim);else geri.remove("scheduleType");
-      geri.commit();return false;
-    }
-    return true;
+    int dakika=1440;
+    if("gunluk".equals(secim)||"günlük".equals(secim))secim="gunluk";
+    else if("haftalik".equals(secim)||"haftalık".equals(secim))secim="haftalik";
+    else if("aylik".equals(secim)||"aylık".equals(secim))secim="aylik";
+    else if("15dakika".equals(secim)||"15_dakika".equals(secim)){secim="ozel";dakika=15;}
+    else if("saatlik".equals(secim)){secim="ozel";dakika=60;}
+    else if("ozel".equals(secim)||"özel".equals(secim)){if(ozelAralikDakika<15||ozelAralikDakika>525600)return false;secim="ozel";dakika=ozelAralikDakika;}
+    else return false;
+    SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    String v=firebaseMetniniNormalizeEt(veri==null?"":veri);
+    try{
+      if(!p.contains("txtPasswordBlob")||v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT||!txtYedekOnbellegeYaz(v))return false;
+      p.edit().putString("scheduleType",secim).putInt("interval",dakika)
+        .putString("lastInputHash",hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8"))))
+        .putBoolean("enabled",true).putLong("dataUpdatedAt",System.currentTimeMillis()).commit();
+      return otomatikYedekIsiniPlanla(context,dakika);
+    }catch(Exception e){return false;}
   }
   @SimpleFunction(description="Yerel TXT otomatik yedeklemeyi kullanıcının seçtiği 15 dakika, saatlik, günlük, haftalık, aylık veya özel aralıkla başlatır. Özel aralık 15 ile 525600 dakika arasındadır.")
   public void OtomatikYedeklemeSisteminiBaslat(String veri,String siklik,int ozelAralikDakika){
@@ -3768,18 +3831,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private boolean OtomatikYedeklemeyiDurdurSonuc(){
-    try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
-      android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;
+    try{
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      p.edit().putBoolean("enabled",false).putString("lastKnownStatus","Duraklatildi")
+        .putString("stopReason","Kullanici istegi").putLong("stoppedAt",System.currentTimeMillis()).commit();
+      android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      if(js!=null)js.cancel(74110);
+      return true;
     }catch(Exception e){return false;}
   }
   @SimpleFunction(description="TXT otomatik yedekleme görevini duraklatır; oluşturulmuş dosyalar ve geçmiş korunur.")
   public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
-    if(haydutlarKokUri(context)==null)return false;
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
-    if(!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return false;
-    p.edit().putBoolean("enabled",true).apply();return true;
+    try{txtYedekParolasiniGetir(context);txtYedekOnbellekGetir(context);}catch(Exception e){return false;}
+    p.edit().putBoolean("enabled",true).putString("lastKnownStatus","Etkin").commit();
+    return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
   }
   @SimpleFunction(description="Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir.")
   public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
@@ -4485,14 +4553,30 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String veri,String takvim){
     if(takvim==null)return false;
-    String secim=takvim.trim().toLowerCase(Locale.ROOT);
-    if("gunluk".equals(secim)||"günlük".equals(secim))
-      return OtomatikYedeklemeSisteminiBaslatSonuc(veri,"gunluk",0);
-    if("haftalik".equals(secim)||"haftalık".equals(secim))
-      return OtomatikYedeklemeSisteminiBaslatSonuc(veri,"haftalik",0);
-    if("aylik".equals(secim)||"aylık".equals(secim))
-      return OtomatikYedeklemeSisteminiBaslatSonuc(veri,"aylik",0);
-    return false;
+    try{
+      SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      JSONObject cfg;
+      String type;
+      if(takvim.trim().startsWith("{")){
+        cfg=new JSONObject(takvim);type=cfg.optString("tur","gunluk").toLowerCase(Locale.ROOT);
+        String start=cfg.optString("baslangicTarihi",""),end=cfg.optString("bitisTarihi","");
+        if(start.length()>0&&otomatikTakvimTarihleriniCoz(start,false)==0L)return false;
+        if(end.length()>0&&otomatikTakvimTarihleriniCoz(end,true)==0L)return false;
+        if(start.length()>0&&end.length()>0&&otomatikTakvimTarihleriniCoz(start,false)>otomatikTakvimTarihleriniCoz(end,true))return false;
+        if("haftalik".equals(type)||"haftalık".equals(type)){
+          JSONArray days=cfg.optJSONArray("haftaninGunleri");if(days==null||days.length()==0)return false;
+          for(int i=0;i<days.length();i++)if(days.optInt(i,0)<1||days.optInt(i,0)>7)return false;
+        }
+        if("aylik".equals(type)||"aylık".equals(type)){
+          int day=cfg.optInt("ayinGunu",1);if(day<1||day>31)return false;
+        }
+      }else{
+        type=takvim.trim().toLowerCase(Locale.ROOT);cfg=new JSONObject();
+      }
+      if(!"gunluk".equals(type)&&!"günlük".equals(type)&&!"haftalik".equals(type)&&!"haftalık".equals(type)&&!"aylik".equals(type)&&!"aylık".equals(type))return false;
+      p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).commit();
+      return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
+    }catch(Exception e){return false;}
   }
 
   @SimpleFunction(description="Şifreli TXT otomatik yedekleme sistemini günlük, haftalık veya aylık takvime göre planlar. Parola ve seçilen klasör için izin gerekir.")
