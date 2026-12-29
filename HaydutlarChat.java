@@ -3695,19 +3695,53 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(k.length()>0)counts.put(k,counts.optInt(k,0)+1);}return counts;
   }
   private static void otomatikWALSayaclariniYenile(Context c)throws Exception{
-    File dir=otomatikVeriKuyrukDizini(c);File[] files=dir.listFiles();JSONObject pendingByCategory=new JSONObject(),failedByCategory=new JSONObject();
-    int pending=0,failed=0;
-    if(files!=null)for(File file:files){if(!file.isFile()||!file.getName().endsWith(".wal"))continue;
-      try{JSONObject entry=new JSONObject(dosyaOkuStatik(file,100L*1024L*1024L));String status=entry.optString("durum","");
-        if("BEKLIYOR".equals(status)||"KARANTINA".equals(status)){JSONObject counts=entry.optJSONObject("kategoriBekleyen");
-          boolean bad="KARANTINA".equals(status);if(bad)failed++;else pending++;
-          if(counts!=null){Iterator<String> it=counts.keys();while(it.hasNext()){String k=it.next();JSONObject target=bad?failedByCategory:pendingByCategory;
-            target.put(k,target.optInt(k,0)+counts.optInt(k,0));}}}
-      }catch(Exception ignored){failed++;}}
-    File quarantine=otomatikVeriKarantinaDizini(c);File[] bad=quarantine.listFiles();
-    if(bad!=null)for(File file:bad)if(file.isFile()&&file.getName().endsWith(".wal"))failed++;
-    c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putInt("pendingCount",pending).putInt("failedCount",failed)
-      .putString("pendingByCategory",pendingByCategory.toString()).putString("failedByCategory",failedByCategory.toString()).commit();
+    File dir=otomatikVeriKuyrukDizini(c);File[] files=dir.listFiles();
+    JSONObject pendingByCategory=new JSONObject(),failedByCategory=new JSONObject();
+    String[] categories={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+    for(String category:categories){pendingByCategory.put(category,0);failedByCategory.put(category,0);}
+    int pending=0,failed=0;boolean categoryCountsKnown=true;
+    if(files!=null)for(File file:files){
+      if(!file.isFile()||!file.getName().endsWith(".wal"))continue;
+      try{
+        JSONObject entry=new JSONObject(dosyaOkuStatik(file,100L*1024L*1024L));
+        String status=entry.optString("durum","");
+        if("BEKLIYOR".equals(status)||"KARANTINA".equals(status)){
+          JSONObject counts=entry.optJSONObject("kategoriBekleyen");
+          boolean bad="KARANTINA".equals(status);
+          if(bad)failed++;else pending++;
+          if(counts==null){categoryCountsKnown=false;continue;}
+          Iterator<String> it=counts.keys();
+          while(it.hasNext()){
+            String k=it.next();
+            if(!pendingByCategory.has(k)){categoryCountsKnown=false;continue;}
+            JSONObject target=bad?failedByCategory:pendingByCategory;
+            target.put(k,target.optInt(k,0)+Math.max(0,counts.optInt(k,0)));
+          }
+        }
+      }catch(Exception ignored){failed++;categoryCountsKnown=false;}
+    }
+    File quarantine=otomatikVeriKarantinaDizini(c);File[] badFiles=quarantine.listFiles();
+    if(badFiles!=null)for(File file:badFiles){
+      if(!file.isFile()||!file.getName().endsWith(".wal"))continue;
+      failed++;
+      try{
+        JSONObject entry=new JSONObject(dosyaOkuStatik(file,100L*1024L*1024L));
+        JSONObject counts=entry.optJSONObject("kategoriBekleyen");
+        if(counts==null){categoryCountsKnown=false;continue;}
+        Iterator<String> it=counts.keys();
+        while(it.hasNext()){
+          String k=it.next();
+          if(!failedByCategory.has(k)){categoryCountsKnown=false;continue;}
+          failedByCategory.put(k,failedByCategory.optInt(k,0)+Math.max(0,counts.optInt(k,0)));
+        }
+      }catch(Exception ignored){categoryCountsKnown=false;}
+    }
+    boolean saved=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+      .putInt("pendingCount",pending).putInt("failedCount",failed)
+      .putString("pendingByCategory",pendingByCategory.toString())
+      .putString("failedByCategory",failedByCategory.toString())
+      .putBoolean("categoryCountsKnown",categoryCountsKnown).commit();
+    if(!saved)throw new IOException("WAL kategori sayaçları kalıcı olarak kaydedilemedi");
   }
 
   private static JSONObject otomatikKategoriHashleri(String raw)throws Exception{
@@ -5830,7 +5864,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         // WAL tek bir atomik snapshot taşıdığı için kategori başına kuyruk/hata
         // sayısı bilinmiyorsa 0 uydurma; -1 bilinmiyor anlamına gelir.
-        item.put("bekleyenKayitSayisi",-1);item.put("basarisizKayitSayisi",-1);
+        boolean categoryCountsKnown=p.getBoolean("categoryCountsKnown",false);
+        JSONObject pendingByCategory=new JSONObject(p.getString("pendingByCategory","{}"));
+        JSONObject failedByCategory=new JSONObject(p.getString("failedByCategory","{}"));
+        item.put("bekleyenKayitSayisi",categoryCountsKnown?pendingByCategory.optInt(labels[i],-1):-1);
+        item.put("basarisizKayitSayisi",categoryCountsKnown?failedByCategory.optInt(labels[i],-1):-1);
         item.put("sonGuncellemeZamani",p.getLong("lastChangeAt",0L));categories.put(item);
       }
       out.put("basarili",true);out.put("ozetID",UUID.randomUUID().toString());
