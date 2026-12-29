@@ -6112,7 +6112,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final boolean success=rawSuccess||unchanged;
         final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
         final String walOperationId=p.getString("lastOperationId","");
-        final int processed=success?otomatikWALIslenenKayitSayisiniGetir(context,walOperationId):0;
+        final int processed=success&&!unchanged?otomatikWALIslenenKayitSayisiniGetir(context,walOperationId):0;
         final int pending=Math.max(0,p.getInt("pendingCount",0)+otomatikVeriGuncellemeKuyrugu.size());
         final int failed=Math.max(0,p.getInt("failedCount",0));
         final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
