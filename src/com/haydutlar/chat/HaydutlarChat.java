@@ -3955,6 +3955,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     @Override public boolean onStartJob(final JobParameters params){
       new Thread(new Runnable(){public void run(){
         Context c=getApplicationContext();SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        Calendar localNow=Calendar.getInstance();
+        if(p.getInt("backupMinuteOfDay",120)==120&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
+          Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
+          otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
+        }
         boolean ok=false,created=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         try{
           if(!p.getBoolean("enabled",false))throw new IllegalStateException("TXT yedekleme etkin degil");
@@ -3979,8 +3984,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz",
             "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,fOk?"":"AUTO_BACKUP_FAILED",fMsg);
         }});
-        if(fOk&&("aylik".equals(p.getString("scheduleType",""))||"aylık".equals(p.getString("scheduleType",""))))
-          otomatikYedekAylikIsiPlanla(c,now);
+        if(fOk&&p.getBoolean("enabled",false))otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
         jobFinished(params,!fOk);
       }},"Haydutlar-TXT-Yedek").start();return true;
     }
