@@ -4199,7 +4199,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(int i=0;i<refs.length();i++){
       String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))throw new IOException("Parca hash'i gecersiz");
       String stored=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,keyId)),1024L*1024L);
-      byte[] part=otomatikChunkAc(c,stored);
+      byte[] part=otomatikChunkAc(c,stored,this);
       try{
         if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))throw new IOException("Artimli parca dogrulamasi basarisiz");
         total+=part.length;if(total>64L*1024L*1024L)throw new IOException("Artimli veri boyutu siniri asildi");
@@ -4257,7 +4257,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{
           String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,otomatikChunkDosyaAdi(hash,keyId));
           boolean valid=false;
-          if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L));
+          if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L),this);
             try{valid=Arrays.equals(old,part);}finally{Arrays.fill(old,(byte)0);}}catch(Exception ignored){}
           if(!valid){String enc=otomatikChunkSifrele(context,keyId,part);dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));}
           refs.put(hash);digest.update(part);
@@ -6585,7 +6585,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               keyId.equals(saved.optString("keyId",""))){
             String savedCipherText=saved.getString("stored");
             if(!savedCipherText.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Checkpoint anahtar kimliği uyuşmuyor");
-            byte[] savedCompressed=otomatikChunkAc(context,savedCipherText);
+            byte[] savedCompressed=otomatikChunkAc(context,savedCipherText,this);
             if(savedCompressed.length!=saved.optLong("compressedSize",-1L))throw new IOException("Checkpoint sıkıştırılmış boyutu uyuşmuyor");
             byte[] restored=otoSikistirmaAc(saved.optString("algorithm",""),savedCompressed,len);
             try{reused=restored.length==len&&sha256Hex(restored).equals(partHash);if(reused)record=saved;}
@@ -7568,7 +7568,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
         String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,m.optString("keyId",""))),1024L*1024L);
-        byte[] part=otomatikChunkAc(context,enc);
+        byte[] part=otomatikChunkAc(context,enc,this);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
           if(all.size()+part.length>64L*1024L*1024L)return "";
