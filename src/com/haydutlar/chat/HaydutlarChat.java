@@ -5745,6 +5745,209 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(dir==null||!dir.isDirectory())return;File[] files=dir.listFiles();
     if(files!=null)for(File f:files)if(f.isFile())f.delete();dir.delete();
   }
+  private static final String OTO_COMPRESSED_FILE_MAGIC="HDCMP001";
+  private String otoSikistirmaDosyaOlustur(String kaynakYolu,String algoritma,int level){
+    File checkpointDir=null,temp=null;InputStream in=null;FileOutputStream rawOut=null;DataOutputStream out=null;
+    byte[] buffer=null,part=null,gzip=null,zstd=null,compressed=null;
+    try{
+      String requested=algoritma==null?"AUTO":algoritma.trim().toUpperCase(Locale.US);
+      if(!"AUTO".equals(requested)&&!"GZIP".equals(requested)&&!"ZSTD".equals(requested))throw new IOException("Desteklenmeyen sıkıştırma algoritması");
+      if(level<1||level>9)throw new IOException("Sıkıştırma seviyesi 1-9 arasında olmalı");
+      int chunkSize=Math.max(32768,Math.min(262144,otoSikistirmaDilimBoyutu()));
+      MessageDigest sourceDigest=MessageDigest.getInstance("SHA-256");long sourceSize=0L;
+      in=dosyaYolundanAkisAc(context,kaynakYolu);if(in==null)throw new IOException("Kaynak dosya açılamadı");
+      byte[] scan=new byte[32768];int n;
+      while((n=in.read(scan))!=-1){sourceSize+=n;if(sourceSize>64L*1024L*1024L)throw new IOException("Kaynak dosya 64 MB sınırını aşıyor");sourceDigest.update(scan,0,n);}
+      in.close();in=null;String sourceHash=hexDizisi(sourceDigest.digest());
+      String keyId=otomatikYedekAnahtarKimligi(context,true);
+      checkpointDir=new File(context.getFilesDir(),"haydutlar_compress_file_"+sourceHash.substring(0,24)+"_"+requested.toLowerCase(Locale.US)+"_"+level);
+      if(!checkpointDir.exists()&&!checkpointDir.mkdirs())throw new IOException("Sıkıştırma kontrol noktası klasörü oluşturulamadı");
+      JSONArray chunkMeta=new JSONArray();ArrayList<File> chunkFiles=new ArrayList<File>();
+      MessageDigest secondDigest=MessageDigest.getInstance("SHA-256");long readTotal=0L,compressedTotal=0L;int index=0;
+      in=dosyaYolundanAkisAc(context,kaynakYolu);if(in==null)throw new IOException("Kaynak dosya ikinci okumada açılamadı");
+      buffer=new byte[chunkSize];
+      while(true){
+        int len=0;
+        while(len<buffer.length&&(n=in.read(buffer,len,buffer.length-len))!=-1)len+=n;
+        if(len==0)break;
+        part=Arrays.copyOf(buffer,len);readTotal+=len;secondDigest.update(part);
+        String partHash=sha256Hex(part);
+        File chunkFile=new File(checkpointDir,String.format(Locale.US,"chunk_%06d.json",index));
+        JSONObject record=null;boolean reused=false;
+        if(chunkFile.isFile())try{
+          JSONObject saved=new JSONObject(dosyaOkuSinirli(chunkFile,2L*1024L*1024L));
+          if(partHash.equals(saved.optString("sha256",""))&&saved.optLong("originalSize",-1L)==len&&
+              keyId.equals(saved.optString("keyId",""))){
+            byte[] savedCompressed=otomatikChunkAc(context,saved.getString("stored"));
+            byte[] restored=otoSikistirmaAc(saved.optString("algorithm",""),savedCompressed,len);
+            try{reused=restored.length==len&&sha256Hex(restored).equals(partHash);if(reused)record=saved;}
+            finally{Arrays.fill(savedCompressed,(byte)0);Arrays.fill(restored,(byte)0);}
+          }
+        }catch(Exception invalidCheckpoint){reused=false;record=null;}
+        if(!reused){
+          String chosen="";gzip=null;zstd=null;compressed=null;
+          if("AUTO".equals(requested)||"GZIP".equals(requested)){gzip=gzipBytes(part,level);compressed=gzip;chosen="GZIP";}
+          if("AUTO".equals(requested)||"ZSTD".equals(requested))try{
+            zstd=zstdBytes(part,level);if(compressed==null||zstd.length<compressed.length){compressed=zstd;chosen="ZSTD";}
+          }catch(Exception zstdError){if(compressed==null)throw zstdError;}
+          if(compressed==null)throw new IOException("Sıkıştırma çıktısı oluşturulamadı");
+          byte[] check=otoSikistirmaAc(chosen,compressed,len);
+          try{if(!sha256Hex(check).equals(partHash))throw new IOException("Sıkıştırma sonrası bütünlük doğrulanamadı");}
+          finally{Arrays.fill(check,(byte)0);}
+          String stored=otomatikChunkSifrele(context,keyId,compressed);
+          record=new JSONObject();record.put("index",index);record.put("algorithm",chosen);
+          record.put("originalSize",len);record.put("compressedSize",compressed.length);
+          record.put("sha256",partHash);record.put("keyId",keyId);record.put("stored",stored);
+          byte[] recordBytes=record.toString().getBytes("UTF-8");
+          try{if(checkpointDir.getUsableSpace()<recordBytes.length+1024L*1024L)throw new IOException("Kontrol noktası için depolama alanı yetersiz");dosyayiAtomikYaz(chunkFile,recordBytes);}
+          finally{Arrays.fill(recordBytes,(byte)0);}
+        }
+        String storedText=record.getString("stored");
+        JSONObject meta=new JSONObject();meta.put("index",index);meta.put("algorithm",record.getString("algorithm"));
+        meta.put("originalSize",len);meta.put("compressedSize",record.getLong("compressedSize"));
+        meta.put("storedSize",storedText.getBytes("UTF-8").length);meta.put("sha256",partHash);
+        chunkMeta.put(meta);chunkFiles.add(chunkFile);compressedTotal+=record.getLong("compressedSize");
+        JSONObject checkpoint=new JSONObject();checkpoint.put("format","HAYDUTLAR-COMPRESS-FILE-CHECKPOINT-1");
+        checkpoint.put("sourceSha256",sourceHash);checkpoint.put("sourceSize",sourceSize);
+        checkpoint.put("requestedAlgorithm",requested);checkpoint.put("compressionLevel",level);
+        checkpoint.put("chunkSize",chunkSize);checkpoint.put("completedChunks",index+1);
+        checkpoint.put("keyId",keyId);checkpoint.put("updatedAt",System.currentTimeMillis());
+        dosyayiAtomikYaz(new File(checkpointDir,"checkpoint.json"),checkpoint.toString().getBytes("UTF-8"));
+        Arrays.fill(part,(byte)0);part=null;
+        if(gzip!=null){Arrays.fill(gzip,(byte)0);gzip=null;}if(zstd!=null){Arrays.fill(zstd,(byte)0);zstd=null;}
+        if(compressed!=null){Arrays.fill(compressed,(byte)0);compressed=null;}
+        index++;
+      }
+      in.close();in=null;
+      if(readTotal!=sourceSize||!sourceHash.equals(hexDizisi(secondDigest.digest())))throw new IOException("Kaynak sıkıştırma sırasında değişti");
+      JSONObject metadata=new JSONObject();metadata.put("yedeklemeID",UUID.randomUUID().toString());
+      metadata.put("formatSurumu",1);metadata.put("olusturulmaZamani",System.currentTimeMillis());
+      metadata.put("kaynakDosyaAdi",new File(kaynakYolu).getName());
+      JSONArray categories=new JSONArray();
+      for(String name:new String[]{"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"})categories.put(name);
+      metadata.put("kategoriler",categories);
+      JSONObject manifest=new JSONObject();manifest.put("format","HAYDUTLAR-COMPRESSED-FILE-1");
+      manifest.put("version",1);manifest.put("algorithm","CHUNKED");manifest.put("requestedAlgorithm",requested);
+      manifest.put("compressionLevel",level);manifest.put("chunkSize",chunkSize);manifest.put("chunkCount",chunkMeta.length());
+      manifest.put("originalSize",sourceSize);manifest.put("compressedSize",compressedTotal);
+      manifest.put("sha256",sourceHash);manifest.put("keyId",keyId);manifest.put("metadata",metadata);
+      manifest.put("chunks",chunkMeta);
+      byte[] manifestBytes=manifest.toString().getBytes("UTF-8");
+      if(manifestBytes.length>4L*1024L*1024L)throw new IOException("Sıkıştırma manifesti boyut sınırını aşıyor");
+      temp=File.createTempFile("hdcmp_"," .tmp".trim(),context.getCacheDir());
+      rawOut=new FileOutputStream(temp,false);out=new DataOutputStream(new BufferedOutputStream(rawOut));
+      out.write(OTO_COMPRESSED_FILE_MAGIC.getBytes("US-ASCII"));out.writeInt(manifestBytes.length);out.write(manifestBytes);
+      out.writeInt(chunkFiles.size());
+      for(File cf:chunkFiles){
+        JSONObject rec=new JSONObject(dosyaOkuSinirli(cf,2L*1024L*1024L));
+        byte[] stored=rec.getString("stored").getBytes("UTF-8");
+        try{if(stored.length>1024L*1024L)throw new IOException("Şifreli sıkıştırma parçası boyut sınırını aşıyor");out.writeInt(stored.length);out.write(stored);}
+        finally{Arrays.fill(stored,(byte)0);}
+      }
+      out.flush();rawOut.getFD().sync();out.close();out=null;rawOut=null;Arrays.fill(manifestBytes,(byte)0);
+      String verifiedPath=otoSikistirmaDosyasiniAc(temp.getAbsolutePath());
+      if(verifiedPath.length()==0)throw new IOException("Geçici sıkıştırılmış dosya doğrulanamadı");
+      File verified=new File(verifiedPath);if(verified.exists()&&!verified.delete())android.util.Log.w("HaydutlarChat","Geçici doğrulama dosyası silinemedi");
+      File outputDir=haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+      File target=new File(outputDir,"sikistirilmis_"+UUID.randomUUID().toString()+".hcz");
+      dosyayiAtomikKopyala(temp,target,100L*1024L*1024L);
+      otoSikistirmaGeciciTemizle(checkpointDir);checkpointDir=null;
+      long finalSize=target.length(),duration=System.currentTimeMillis();
+      JSONObject report=new JSONObject();report.put("basarili",true);report.put("dosyaYolu",target.getAbsolutePath());
+      report.put("orijinalBoyutBayt",sourceSize);report.put("sikistirilmisBoyutBayt",finalSize);
+      report.put("tasarrufBayt",Math.max(0L,sourceSize-finalSize));
+      report.put("tasarrufYuzdesi",sourceSize==0?0.0:Math.max(0.0,(sourceSize-finalSize)*100.0/sourceSize));
+      report.put("sha256",sourceHash);report.put("yedeklemeID",metadata.getString("yedeklemeID"));
+      report.put("parcaSayisi",chunkMeta.length());report.put("sureMs",Math.max(0L,duration-System.currentTimeMillis()+0L));
+      report.put("kategoriOzeti",categories);report.put("tamamlandi",true);report.put("hataKodu","");
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .putString("compressionFileLastStatus","Tamamlandi").putString("compressionFileLastPath",target.getAbsolutePath())
+        .putString("compressionFileLastSha256",sourceHash).putLong("compressionFileLastSize",finalSize).commit();
+      return report.toString();
+    }catch(Exception e){
+      android.util.Log.e("HaydutlarChat","Akışlı dosya sıkıştırma başarısız; kontrol noktaları korundu",e);
+      try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .putString("compressionFileLastStatus","Basarisiz").putString("compressionFileLastError","COMPRESSION_FILE_FAILED").commit();}catch(Exception ignored){}
+      return "";
+    }finally{
+      if(in!=null)try{in.close();}catch(Exception ignored){}
+      if(out!=null)try{out.close();}catch(Exception ignored){}
+      if(rawOut!=null)try{rawOut.close();}catch(Exception ignored){}
+      if(buffer!=null)Arrays.fill(buffer,(byte)0);if(part!=null)Arrays.fill(part,(byte)0);
+      if(gzip!=null)Arrays.fill(gzip,(byte)0);if(zstd!=null)Arrays.fill(zstd,(byte)0);
+      if(compressed!=null)Arrays.fill(compressed,(byte)0);
+      if(temp!=null&&temp.exists())temp.delete();
+    }
+  }
+  private String otoSikistirmaDosyasiniAc(String kaynakYolu){
+    File temp=null;InputStream raw=null;DataInputStream in=null;FileOutputStream out=null;
+    byte[] manifestBytes=null,storedBytes=null,compressed=null,part=null,buffer=null;
+    try{
+      raw=dosyaYolundanAkisAc(context,kaynakYolu);if(raw==null)throw new IOException("Sıkıştırılmış dosya açılamadı");
+      in=new DataInputStream(new BufferedInputStream(raw));byte[] magic=new byte[8];in.readFully(magic);
+      if(!OTO_COMPRESSED_FILE_MAGIC.equals(new String(magic,"US-ASCII")))throw new IOException("Sıkıştırılmış dosya biçimi tanınmıyor");
+      int manifestLength=in.readInt();if(manifestLength<2||manifestLength>4L*1024L*1024L)throw new IOException("Manifest boyutu geçersiz");
+      manifestBytes=new byte[manifestLength];in.readFully(manifestBytes);
+      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));
+      if(!"HAYDUTLAR-COMPRESSED-FILE-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)
+        throw new IOException("Desteklenmeyen sıkıştırılmış dosya sürümü");
+      long expectedSize=manifest.optLong("originalSize",-1L);String expectedHash=manifest.optString("sha256","");
+      String keyId=manifest.optString("keyId","");JSONArray chunks=manifest.getJSONArray("chunks");
+      int count=in.readInt();if(expectedSize<0||expectedSize>64L*1024L*1024L||expectedHash.length()!=64||
+        keyId.length()==0||count<0||count>4096||count!=chunks.length()||count!=manifest.optInt("chunkCount",-1))
+        throw new IOException("Sıkıştırılmış dosya başlık alanları geçersiz");
+      File outputDir=haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler");
+      temp=File.createTempFile("hcz_restore_"," .tmp".trim(),context.getCacheDir());
+      out=new FileOutputStream(temp,false);MessageDigest digest=MessageDigest.getInstance("SHA-256");
+      long restoredTotal=0L;buffer=new byte[32768];
+      for(int i=0;i<count;i++){
+        JSONObject meta=chunks.getJSONObject(i);if(meta.optInt("index",-1)!=i)throw new IOException("Parça sırası bozuk");
+        int storedLength=in.readInt();long expectedStored=meta.optLong("storedSize",-1L);
+        if(storedLength<=0||storedLength>1024*1024||storedLength!=expectedStored)throw new IOException("Şifreli parça boyutu geçersiz");
+        storedBytes=new byte[storedLength];in.readFully(storedBytes);
+        String stored=new String(storedBytes,"UTF-8");compressed=otomatikChunkAc(context,stored);
+        long rawSize=meta.optLong("originalSize",-1L);if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
+        part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
+        String actual=sha256Hex(part);
+        if(part.length!=rawSize||!actual.equals(meta.optString("sha256","")))throw new IOException("Açılan parça SHA-256 doğrulaması başarısız");
+        restoredTotal+=part.length;if(restoredTotal>expectedSize)throw new IOException("Açılan veri beklenen boyutu aşıyor");
+        out.write(part);digest.update(part);
+        Arrays.fill(storedBytes,(byte)0);storedBytes=null;Arrays.fill(compressed,(byte)0);compressed=null;
+        Arrays.fill(part,(byte)0);part=null;
+        context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+          .putInt("compressionFileRestoreProgress",count==0?100:(i+1)*100/count).putLong("compressionFileRestoreUpdatedAt",System.currentTimeMillis()).commit();
+      }
+      if(in.read()!=-1)throw new IOException("Sıkıştırılmış dosyada beklenmeyen ek veri var");
+      String actualHash=hexDizisi(digest.digest());
+      if(restoredTotal!=expectedSize||!MessageDigest.isEqual(actualHash.getBytes("US-ASCII"),expectedHash.getBytes("US-ASCII")))
+        throw new IOException("Açılan dosyanın boyut veya SHA-256 bütünlüğü doğrulanamadı");
+      out.flush();out.getFD().sync();out.close();out=null;in.close();in=null;raw=null;
+      File target=new File(outputDir,"acilmis_"+UUID.randomUUID().toString()+".json");
+      dosyayiAtomikKopyala(temp,target,70L*1024L*1024L);
+      JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",target.getAbsolutePath());
+      result.put("acilanVeriBoyutu",restoredTotal);result.put("sha256",actualHash);
+      result.put("ilerlemeYuzdesi",100);result.put("tamamlandi",true);result.put("butunlukDurumu","Dogrulandi");
+      result.put("yedeklemeID",manifest.optJSONObject("metadata")==null?"":manifest.getJSONObject("metadata").optString("yedeklemeID",""));
+      result.put("kategoriOzeti",manifest.optJSONObject("metadata")==null?new JSONArray():manifest.getJSONObject("metadata").optJSONArray("kategoriler"));
+      return result.toString();
+    }catch(Exception e){
+      android.util.Log.e("HaydutlarChat","Akışlı dosya açma başarısız",e);
+      try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+        .putInt("compressionFileRestoreProgress",0).putString("compressionFileRestoreLastError","DECOMPRESSION_FILE_FAILED").commit();}catch(Exception ignored){}
+      return "";
+    }finally{
+      if(in!=null)try{in.close();}catch(Exception ignored){}
+      else if(raw!=null)try{raw.close();}catch(Exception ignored){}
+      if(out!=null)try{out.close();}catch(Exception ignored){}
+      if(temp!=null&&temp.exists())temp.delete();
+      if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);
+      if(storedBytes!=null)Arrays.fill(storedBytes,(byte)0);
+      if(compressed!=null)Arrays.fill(compressed,(byte)0);
+      if(part!=null)Arrays.fill(part,(byte)0);
+      if(buffer!=null)Arrays.fill(buffer,(byte)0);
+    }
+  }
+
   @SimpleFunction(description="Veriyi AUTO, GZIP veya ZSTD algoritması ve 1-9 sıkıştırma seviyesiyle uyarlamalı parçalara ayırarak sıkıştırır. SHA-256, kategori metaverisi, rapor ve kesinti sonrası yeniden kullanılabilir parça kontrol noktaları içeren Base64 zarfı döndürür.")
   public String OtomatikYedekVerisiniSikistir(String veri,String algoritma,int sikistirmaSeviyesi){
     long started=System.currentTimeMillis();String input=veri==null?"":veri;
