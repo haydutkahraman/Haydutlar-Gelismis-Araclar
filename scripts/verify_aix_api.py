@@ -141,6 +141,8 @@ with zipfile.ZipFile(aix_path) as aix:
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.SCHEDULE_EXACT_ALARM",
     }
     if not required_permissions.issubset(set(build_info.get("permissions", []))):
         fail("component_build_infos.json is missing one or more declared permissions")
