@@ -4568,6 +4568,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Otomatik yedekleme görevini güvenli biçimde durdurur; takvim ayarları ve tamamlanmış yedekler korunur.")
   public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
+  private static JSONObject otomatikKesilenIslemiKurtar(Context c,long now,long bootTime){
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      if(!p.getBoolean("backupRunning",false))return null;
+      long started=p.getLong("operationStartedAt",0L);
+      long progressAt=p.getLong("lastProgressAt",started);
+      boolean rebooted=started>0L&&started<bootTime-60000L;
+      boolean stale=progressAt>0L&&now-progressAt>30L*60L*1000L;
+      if(!rebooted&&!stale)return null;
+      String operationId=p.getString("lastOperationId",UUID.randomUUID().toString());
+      String fileName=p.getString("currentFile","");
+      String message="Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.";
+      p.edit().putBoolean("backupRunning",false).putBoolean("stopRequested",false)
+        .putString("lastOperationStatus","YaridaKesildi").putString("lastErrorCode","INTERRUPTED_RECOVERED")
+        .putString("lastError",message).putLong("lastOperationFinishedAt",now).putInt("progress",0)
+        .putBoolean("interruptedPendingEvent",true).putString("interruptedOperationId",operationId)
+        .putString("interruptedFileName",fileName).putLong("interruptedStartedAt",started)
+        .putLong("interruptedFinishedAt",now).remove("currentFile").commit();
+      JSONObject result=new JSONObject();result.put("islemID",operationId);result.put("dosyaAdi",fileName);
+      result.put("baslamaZamani",started);result.put("bitisZamani",now);result.put("mesaj",message);
+      return result;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Kesilen otomatik yedekleme kurtarma kaydi yazilamadi",e);return null;}
+  }
   private static long otomatikTarihselSonrakiCalisma(Context c,long after){
     try{
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
@@ -4748,7 +4771,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
     boolean activationCommitted=false;
     try{
-      if(p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
+      JSONObject interrupted=otomatikKesilenIslemiKurtar(context,now,now-android.os.SystemClock.elapsedRealtime());
+      if(interrupted==null&&p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
       if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))throw new IOException("Yedekleme parolası veya veri önbelleği hazır değil");
       String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)throw new IOException("Yedeklenecek güncel veri bulunamadı");
       String password=txtYedekParolasiniGetir(context);if(password==null||password.length()<12)throw new IOException("Yedekleme parolası doğrulanamadı");
@@ -4784,6 +4808,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       summary.put("basarisizSayisi",queue.optInt("basarisizSayisi",0));
       summary.put("mesaj",queue.optString("mesaj","Otomatik yedekleme yeniden etkinleştirildi."));
       summary.put("calismaDonemiID",newPeriod);summary.put("basarili",true);
+      if(interrupted!=null)summary.put("kesilenIslem",true);
       p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+summary.optInt("kuyrukSayisi",0))
         .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+summary.optInt("basarisizSayisi",0))
         .putString("resumeLastResult",summary.toString()).commit();
@@ -4804,6 +4829,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
   public void OtomatikYedeklemeyeDevamEt(){
     boolean ok=OtomatikYedeklemeyeDevamEtSonuc();SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    if(p.getBoolean("interruptedPendingEvent",false)){
+      long start=p.getLong("interruptedStartedAt",0L),finish=p.getLong("interruptedFinishedAt",System.currentTimeMillis());
+      String operationId=p.getString("interruptedOperationId",UUID.randomUUID().toString());
+      OtomatikYedeklemeSonucu(false,operationId,"","YaridaKesildi","tam",
+        p.getString("interruptedFileName",""),"","",0L,0,0,start,finish,Math.max(0L,finish-start),
+        "Dogrulanamadi","","INTERRUPTED_RECOVERED",
+        "Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
+      p.edit().putBoolean("interruptedPendingEvent",false).commit();
+    }
     JSONObject result=new JSONObject();try{result=new JSONObject(p.getString("resumeLastResult","{}"));}catch(Exception ignored){}
     String status=result.optString("durum",ok?"Etkin":"Basarisiz");
     int queue=result.optInt("kuyrukSayisi",0),completed=result.optInt("tamamlananSayisi",0),failed=result.optInt("basarisizSayisi",0);
@@ -5162,7 +5196,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           jobFinished(params,false);return;
         }
         synchronized(HaydutlarChat.hcaIslemKilidi){
-          if(p.getBoolean("backupRunning",false)){jobFinished(params,true);return;}
+          if(p.getBoolean("backupRunning",false)){
+            JSONObject interrupted=otomatikKesilenIslemiKurtar(c,now,bootTime);
+            if(interrupted==null){jobFinished(params,true);return;}
+          }
           if(!p.edit().putBoolean("backupRunning",true).commit()){jobFinished(params,true);return;}
         }
         p.edit().putInt("progress",0).putString("currentFile","OtomatikYedekleme.txt")
