@@ -3484,7 +3484,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         throw new IOException("Yeni TXT onbellek etkinlestirilemedi; onceki onbellek geri alindi");
       }
       if(backup.exists()&&!backup.delete())android.util.Log.w("HaydutlarChat","Eski TXT onbellek yedegi silinemedi: "+backup.getAbsolutePath());
-      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("txtCacheReady",true).apply();
+      c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit().putBoolean("txtCacheReady",true).apply();
       return true;
     }catch(Exception e){
       if(temp!=null&&temp.exists())temp.delete();
@@ -3956,7 +3956,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               String payload=txtYerelCoz(c,entry.getString("payloadEnc"));byte[] payloadBytes=payload.getBytes("UTF-8");
               try{String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest(payloadBytes));
                 if(!actual.equals(entry.optString("payloadHash","")))throw new SecurityException("WAL snapshot ozeti uyusmuyor");
-                if(!txtYedekOnbellegeYaz(payload))throw new IOException("WAL snapshot'i yazilamadi");
+                if(!txtYedekOnbellegeYaz(c,payload))throw new IOException("WAL snapshot'i yazilamadi");
               }finally{Arrays.fill(payloadBytes,(byte)0);}
               SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
               if(!p.edit().putString("lastInputHash",entry.getString("payloadHash")).putString("categoryHashes",entry.getJSONObject("kategoriHashleri").toString())
