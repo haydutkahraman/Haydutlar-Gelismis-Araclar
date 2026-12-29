@@ -6356,7 +6356,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{
           JSONObject check=new JSONObject(new String(plain,"UTF-8"));String fmt=check.optString("format");
           recognized="HAYDUTLAR-AUTO-1".equals(fmt)||"HAYDUTLAR-HCA-DELTA-1".equals(fmt)||
-            "HAYDUTLAR-HCA-PORTABLE-1".equals(fmt);
+            "HAYDUTLAR-HCA-PORTABLE-1".equals(fmt)||"HAYDUTLAR-HCA-LOCK-1".equals(fmt)||
+            "HAYDUTLAR-HCA-LOCK-2".equals(fmt);
         }catch(Exception ignored){}
       }
       if(!recognized)return false;
