@@ -4754,11 +4754,30 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return false;
     }
   }
-    @SimpleEvent(description="Bir otomatik yedekleme işleminin tamamlanma, değişiklik olmaması veya hata sonucunu bildirir. Parola ve anahtar bilgisi içermez.")
+  private static int otomatikYedeklemeKayitSayisiniGetir(String raw){
+    try{
+      JSONObject root=otomatikJsonNesnesiniCoz(raw);String[][] aliases={
+        {"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+        {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+      int total=0;
+      for(String[] names:aliases)for(String name:names)if(root.has(name)){
+        Object value=root.get(name);
+        if(value instanceof JSONArray)total+=((JSONArray)value).length();
+        else if(value instanceof JSONObject)total+=((JSONObject)value).length();
+        else if(value!=JSONObject.NULL)total++;
+        break;
+      }
+      return total;
+    }catch(Exception e){return 0;}
+  }
+  @SimpleEvent(description="Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; anahtarın yalnızca kimliğini verir.")
   public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum,
-      String yedeklemeTuru,String dosyaAdi,long dosyaBoyutu,int ilerlemeYuzdesi,String hataKodu,String mesaj){
+      String yedeklemeTuru,String dosyaAdi,String dosyaYolu,String dosyaURI,long dosyaBoyutu,
+      int islenenKayitSayisi,int ilerlemeYuzdesi,long baslamaZamani,long bitisZamani,long sureMs,
+      String butunlukDurumu,String anahtarKimligi,String hataKodu,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",basarili,islemID,yedeklemeID,durum,
-      yedeklemeTuru,dosyaAdi,dosyaBoyutu,ilerlemeYuzdesi,hataKodu,mesaj);
+      yedeklemeTuru,dosyaAdi,dosyaYolu,dosyaURI,dosyaBoyutu,islenenKayitSayisi,ilerlemeYuzdesi,
+      baslamaZamani,bitisZamani,sureMs,butunlukDurumu,anahtarKimligi,hataKodu,mesaj);
   }
   public static class OtomatikYedekServisi extends JobService{
     @Override public boolean onStartJob(final JobParameters params){
@@ -4772,7 +4791,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false,created=false,cancelled=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("lastOperationId",operationId)
           .putString("lastOperationStatus","Basladi").putLong("operationStartedAt",now).commit();
-        otomatikYedekBildirimGoster(c,74110,"Otomatik yedekleme başladı","Yerel otomatik yedekleme işlemi başlatıldı.");
         try{
           if(!p.getBoolean("enabled",false)){cancelled=true;msg="Kullanici durdurma istegi nedeniyle yedekleme baslamadan durduruldu";}
           else{
@@ -4806,17 +4824,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","")
           .putString("lastBackupId",backupId).putString("lastBackupType","tam");
         operationEdit.commit();
-        otomatikYedekBildirimGoster(c,cancelled?74112:74111,
-          cancelled?"Otomatik yedekleme durduruldu":(ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız"),
-          cancelled?msg:(ok?(created?"Yedek doğrulandı ve tamamlanan yedek kataloğuna kaydedildi.":"Veri değişmedi; yeni dosya oluşturulmadı."):msg));
         txtGecmisiEkleDurum(c,now,cancelled?"IPTAL":(ok?"BASARILI":"BASARISIZ"),msg,created?path:"");
         final boolean fOk=ok;final boolean fCreated=created;final boolean fCancelled=cancelled;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
+        final long fFinished=System.currentTimeMillis();final long fDuration=Math.max(0L,fFinished-fNow);
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
+        int recordCount=0;try{recordCount=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(c));}catch(Exception ignored){}
+        final int fRecords=recordCount;
+        final String fIntegrity=fCreated?"Dogrulandi":(fOk?"Uygulanmadi":(fCancelled?"Iptal":"Basarisiz"));
+        String keyIdentity="";try{keyIdentity=otomatikYedekAnahtarKimligi(c,false);}catch(Exception ignored){}
+        final String fKeyIdentity=keyIdentity;
+        final String fUri=fPath.length()==0?"":android.net.Uri.fromFile(new File(fPath)).toString();
         final HaydutlarChat active=etkinBilesen;
         if(active!=null)active.form.runOnUiThread(new Runnable(){public void run(){
-          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
-            "tam",fPath.length()==0?"":new File(fPath).getName(),fSize,fOk?100:0,fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
+          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,
+            fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
+            "tam",fPath.length()==0?"":new File(fPath).getName(),fPath,fUri,fSize,fRecords,
+            fOk?100:0,fNow,fFinished,fDuration,fIntegrity,fKeyIdentity,
+            fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
         }});
         if(fOk&&p.getBoolean("enabled",false)){
           p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
