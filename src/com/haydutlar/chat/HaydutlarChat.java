@@ -4511,6 +4511,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
+    synchronized(hcaIslemKilidi){
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))
+        throw new IOException("Başka bir yedekleme işlemi devam ediyor");
+
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     try{
       if(!p.contains("txtPasswordBlob")||!p.getBoolean("txtCacheReady",false))return false;
@@ -4540,6 +4544,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){
       p.edit().putString("lastErrorCode","SCHEDULE_START_FAILED").putString("lastKnownStatus","Baslatilamadi").commit();
       android.util.Log.e("HaydutlarChat","Otomatik yedekleme baslatilamadi",e);return false;
+    }
     }
   }
   @SimpleFunction(description="Daha önce belirlenen saat ve takvime göre yerel otomatik yedekleme sistemini başlatır. Veri, tekrar türü ve tarih ayarlarını değiştirmez.")
@@ -4737,6 +4742,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
+    synchronized(hcaIslemKilidi){
+
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
     String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
@@ -4792,6 +4799,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
       }catch(Exception ignored){}
       android.util.Log.e("HaydutlarChat","Otomatik yedekleme guvenli devam ettirilemedi",e);return false;
+    }
     }
   }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
