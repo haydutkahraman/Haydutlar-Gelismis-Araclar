@@ -4824,16 +4824,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
       }catch(Exception e){android.util.Log.e("HaydutlarChat","Tam zamanli alarm izni ayari acilamadi",e);return false;}
     }
-    if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+    if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&
+       !context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("notificationPermissionDeclined",false)){
       try{
         form.askPermission(android.Manifest.permission.POST_NOTIFICATIONS,new PermissionResultHandler(){
           public void HandlePermissionResponse(String permission,boolean granted){
+            context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+              .putBoolean("notificationPermissionDeclined",!granted).commit();
             IslemSonucu("OtomatikYedeklemeBildirimIzni",granted,granted?
-              "Yedekleme bildirim izni verildi; başlatma bloğunu yeniden çalıştırın.":
-              "Bildirim izni verilmedi. Yedekleme çalışabilir ancak Android bildirim göstermeyebilir.");
+              "Yedekleme bildirim izni verildi; otomatik yedekleme başlatılıyor.":
+              "Bildirim izni verilmedi; yedekleme bildirimler olmadan başlatılacak.");
+            OtomatikYedeklemeSisteminiBaslatSonuc();
           }
         });
-      }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim izni istenemedi",e);}
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim izni istenemedi",e);return false;}
       return false;
     }
     synchronized(hcaIslemKilidi){
