@@ -3881,7 +3881,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!oldMap.has(id))added.put(new JSONObject().put("id",id).put("index",next.optInt("index",0)).put("value",next.get("value")));
         else{
           JSONObject prior=oldMap.getJSONObject(id);
-          if(!String.valueOf(prior.get("value")).equals(String.valueOf(next.get("value"))))
+          if(!String.valueOf(prior.get("value")).equals(String.valueOf(next.get("value")))||
+            prior.optInt("index",0)!=next.optInt("index",0))
             updated.put(new JSONObject().put("id",id).put("index",next.optInt("index",0)).put("value",next.get("value")));
           else same++;
         }
