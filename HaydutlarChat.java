@@ -3566,6 +3566,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return hexDizisi(digest.digest());
   }
   private static void otomatikTamamlananYedegiKaydet(Context c,String backupId,String filePath,long createdAt,String backupType)throws Exception{
+    otomatikTamamlananYedegiKaydet(c,backupId,filePath,createdAt,backupType,"",0L,"");
+  }
+  private static void otomatikTamamlananYedegiKaydet(Context c,String backupId,String filePath,long createdAt,String backupType,
+      String periodId,long targetAt,String taskId)throws Exception{
     File backup=new File(filePath);
     if(!backup.isFile()||backup.length()<=0)throw new IOException("Tamamlanan yedek dosyasi bulunamadi");
     String checksum=otomatikDosyaSha256(backup);
@@ -3574,8 +3578,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(int i=0;i<records.length();i++)if(backupId.equals(records.getJSONObject(i).optString("yedeklemeID")))throw new IOException("Tekrarlanan yedekleme kimligi");
     JSONObject item=new JSONObject();item.put("yedeklemeID",backupId);item.put("dosyaYolu",backup.getAbsolutePath());
     item.put("dosyaURI","");item.put("dosyaAdi",backup.getName());item.put("dosyaBoyutu",backup.length());
-    item.put("olusturulmaZamani",createdAt);item.put("yedeklemeTuru",backupType);
-    item.put("sha256",checksum);item.put("butunlukDurumu","Dogrulandi");item.put("durum","Tamamlandi");
+    item.put("olusturulmaZamani",createdAt);item.put("gercekOlusturulmaZamani",createdAt);
+    item.put("yedeklemeTuru",backupType);item.put("sha256",checksum);
+    item.put("butunlukDurumu","Dogrulandi");item.put("durum","Tamamlandi");
+    if(periodId!=null&&periodId.length()>0){
+      item.put("calismaDonemiID",periodId);item.put("hedefYedeklemeZamani",targetAt);
+      item.put("gorevID",taskId==null?"":taskId);
+    }
     records.put(item);while(records.length()>1000)records.remove(0);
     dosyayiAtomikYaz(catalog,records.toString().getBytes("UTF-8"));
   }
@@ -4445,8 +4454,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       long now=System.currentTimeMillis(),missed=p.getLong("nextScheduledAt",0L);
       if(p.getBoolean("enabled",false)&&missed>0L&&missed<now-60000L){
-        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+1).putBoolean("catchUpPending",true).commit();
-        return otomatikYedekIsiniPlanlaAt(c,now+60000L);
+        String period=p.getString("activePeriodId","");
+        JSONObject missedResult=otomatikGecmisGorevleriIsle(c,missed,now,period);
+        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missedResult.optInt("kuyrukSayisi",0))
+          .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedResult.optInt("basarisizSayisi",0))
+          .putBoolean("catchUpPending",false).putString("lastMissedQueueSummary",missedResult.toString())
+          .remove("nextScheduledAt").commit();
       }
       long next=otomatikSonrakiCalisma(c,now);
       if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
@@ -4513,12 +4526,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
       if(!backupDir.exists()&&!backupDir.mkdirs())return false;
       if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite())return false;
-      boolean wasEnabled=p.getBoolean("enabled",false);
-      if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
-          .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())return false;
+      boolean wasEnabled=p.getBoolean("enabled",false);String previousPeriod=p.getString("activePeriodId","");
+      SharedPreferences.Editor enableEdit=p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
+        .putString("lastKnownStatus","Etkin").putString("lastErrorCode","");
+      if(!wasEnabled)enableEdit.putString("activePeriodId",UUID.randomUUID().toString())
+        .putLong("workPeriodStartedAt",System.currentTimeMillis()).remove("stoppedAt").remove("nextScheduledAt");
+      if(!enableEdit.commit())return false;
       if(otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
-      p.edit().putBoolean("enabled",wasEnabled).putString("lastKnownStatus","ZamanlamaBasarisiz")
-        .putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
+      p.edit().putBoolean("enabled",wasEnabled).putString("activePeriodId",previousPeriod)
+        .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_START_FAILED").commit();
       if(!wasEnabled){android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);}
       return false;
     }catch(Exception e){
@@ -4538,7 +4554,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean running=p.getBoolean("backupRunning",false);
       boolean saved=p.edit().putBoolean("enabled",false).putBoolean("stopRequested",true)
         .putString("lastKnownStatus",running?"DuraklatmaBekliyor":"Duraklatildi")
-        .putString("stopReason","Kullanici istegi").putLong("stoppedAt",System.currentTimeMillis()).commit();
+        .putString("stopReason","Kullanici istegi").putString("lastStoppedPeriodId",p.getString("activePeriodId",""))
+        .putLong("stoppedAt",System.currentTimeMillis()).commit();
       if(!saved)return false;
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js!=null)js.cancel(74110);
@@ -4547,21 +4564,215 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="Otomatik yedekleme görevini güvenli biçimde durdurur; takvim ayarları ve tamamlanmış yedekler korunur.")
   public void OtomatikYedeklemeyiDurdur(){boolean ok=OtomatikYedeklemeyiDurdurSonuc();IslemSonucu("OtomatikYedeklemeyiDurdur",ok,ok?"Yedekleme duraklatildi.":"Yedekleme duraklatilamadi.");}
+  private static long otomatikTarihselSonrakiCalisma(Context c,long after){
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      String type=p.getString("scheduleType","gunluk");int minute=p.getInt("backupMinuteOfDay",120);
+      if(minute<0||minute>1439)return 0L;
+      JSONObject cfg=new JSONObject(p.getString("calendarConfig","{}"));
+      long start=otomatikTakvimTarihleriniCoz(cfg.optString("baslangicTarihi",""),false);
+      long end=otomatikTakvimTarihleriniCoz(cfg.optString("bitisTarihi",""),true);
+      if("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type)){
+        int interval=Math.max(15,Math.min(525600,p.getInt("interval",1440)));
+        long next=after+interval*60L*1000L;return end>0&&next>end?0L:next;
+      }
+      Calendar candidate=Calendar.getInstance();candidate.setTimeInMillis(after);
+      candidate.set(Calendar.HOUR_OF_DAY,minute/60);candidate.set(Calendar.MINUTE,minute%60);
+      candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      if(candidate.getTimeInMillis()<=after)candidate.add(Calendar.DAY_OF_MONTH,1);
+      if(start>0&&candidate.getTimeInMillis()<start){
+        candidate.setTimeInMillis(start);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      }
+      JSONArray weekdays=cfg.optJSONArray("haftaninGunleri");
+      int monthDay=Math.max(1,Math.min(31,cfg.optInt("ayinGunu",p.getInt("monthAnchorDay",1))));
+      for(int tries=0;tries<4000;tries++){
+        if("aylik".equals(type)||"aylık".equals(type)){
+          candidate.set(Calendar.DAY_OF_MONTH,Math.min(monthDay,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          if(candidate.getTimeInMillis()<=after){
+            candidate.add(Calendar.MONTH,1);
+            candidate.set(Calendar.DAY_OF_MONTH,Math.min(monthDay,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
+          }
+        }else if("haftalik".equals(type)||"haftalık".equals(type)){
+          boolean match=false;
+          if(weekdays!=null&&weekdays.length()>0){
+            for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==candidate.get(Calendar.DAY_OF_WEEK))match=true;
+          }else match=candidate.get(Calendar.DAY_OF_WEEK)==p.getInt("weekday",Calendar.MONDAY);
+          if(!match){candidate.add(Calendar.DAY_OF_MONTH,1);continue;}
+        }
+        long value=candidate.getTimeInMillis();
+        if((start==0L||value>=start)&&(end==0L||value<=end)&&value>after)return value;
+        if(end>0L&&value>end)return 0L;
+        candidate.add(Calendar.DAY_OF_MONTH,1);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
+        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
+      }
+      return 0L;
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Tarihsel yedek gorevleri hesaplanamadi",e);return 0L;}
+  }
+  private static File otomatikGecmisGorevKuyruguDosyasi(Context c)throws IOException{
+    File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("Gecmis gorev kuyruk klasoru olusturulamadi");
+    return new File(dir,"missed_tasks.json");
+  }
+  private static JSONObject otomatikGecmisGorevKuyruguOku(Context c)throws Exception{
+    File file=otomatikGecmisGorevKuyruguDosyasi(c);
+    if(!file.isFile())return new JSONObject().put("format","HAYDUTLAR-MISSED-TASKS-1").put("tasks",new JSONArray());
+    return new JSONObject(dosyaOkuStatik(file,8L*1024L*1024L));
+  }
+  private static void otomatikGecmisGorevKuyruguYaz(Context c,JSONObject root)throws Exception{
+    File file=otomatikGecmisGorevKuyruguDosyasi(c);byte[] data=root.toString().getBytes("UTF-8");
+    android.util.AtomicFile atomic=new android.util.AtomicFile(file);FileOutputStream out=null;
+    try{out=atomic.startWrite();out.write(data);out.flush();out.getFD().sync();atomic.finishWrite(out);out=null;}
+    catch(Exception e){if(out!=null)atomic.failWrite(out);throw e;}
+    finally{Arrays.fill(data,(byte)0);}
+  }
+  private static JSONObject otomatikGecmisGorevleriIsle(Context c,long ilkHedefZamani,long simdi,String periodId)throws Exception{
+    if(periodId==null||periodId.length()==0)periodId="legacy-"+UUID.randomUUID().toString();
+    JSONObject root=otomatikGecmisGorevKuyruguOku(c);JSONArray stored=root.optJSONArray("tasks");
+    if(stored==null)stored=new JSONArray();
+    ArrayList<JSONObject> tasks=new ArrayList<JSONObject>();HashSet<String> ids=new HashSet<String>();
+    for(int i=0;i<stored.length();i++){JSONObject task=stored.getJSONObject(i);tasks.add(task);ids.add(task.optString("taskID",""));}
+    HashSet<String> completedIds=new HashSet<String>();
+    File catalog=otomatikTamamlananKatalogDosyasi(c);
+    if(catalog.isFile()){
+      JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+      for(int i=0;i<records.length();i++){String id=records.getJSONObject(i).optString("gorevID","");if(id.length()>0)completedIds.add(id);}
+    }
+    for(JSONObject task:tasks)if(completedIds.contains(task.optString("taskID","")))task.put("durum","Tamamlandi");
+    int generated=0;long target=ilkHedefZamani;
+    while(target>0L&&target<=simdi&&generated<1000){
+      String taskId=UUID.nameUUIDFromBytes((periodId+"|"+target).getBytes("UTF-8")).toString();
+      if(!ids.contains(taskId)){
+        JSONObject task=new JSONObject();task.put("taskID",taskId);task.put("calismaDonemiID",periodId);
+        task.put("hedefYedeklemeZamani",target);task.put("kuyrugaEklemeZamani",simdi);
+        task.put("durum",completedIds.contains(taskId)?"Tamamlandi":"Bekliyor");
+        task.put("denemeSayisi",0);task.put("gercekOlusturulmaZamani",0L);
+        task.put("yedeklemeID","");task.put("dosyaYolu","");task.put("hataKodu","");tasks.add(task);ids.add(taskId);
+      }
+      long next=otomatikTarihselSonrakiCalisma(c,target+1000L);
+      if(next<=target)break;target=next;generated++;
+    }
+    Collections.sort(tasks,new Comparator<JSONObject>(){public int compare(JSONObject a,JSONObject b){
+      long x=a.optLong("hedefYedeklemeZamani",0L),y=b.optLong("hedefYedeklemeZamani",0L);
+      if(x<y)return -1;if(x>y)return 1;return a.optString("taskID","").compareTo(b.optString("taskID",""));
+    }});
+    int queueCount=0,completed=0,failed=0;
+    String password="";
+    for(JSONObject task:tasks){
+      if(!periodId.equals(task.optString("calismaDonemiID","")))continue;
+      queueCount++;
+      String status=task.optString("durum","Bekliyor");
+      if("Tamamlandi".equals(status)){completed++;continue;}
+      if("Basarisiz".equals(status)){failed++;continue;}
+      task.put("denemeSayisi",task.optInt("denemeSayisi",0)+1);
+      String snapshotPath=task.optString("snapshotYolu","");
+      if(snapshotPath.length()==0){
+        File snapshots=new File(c.getFilesDir(),"haydutlar_auto_snapshots");
+        snapshotPath=new File(snapshots,task.optString("taskID","")+".txt").getAbsolutePath();
+      }
+      File snapshot=new File(snapshotPath);
+      if(!snapshot.isFile()||!snapshot.canRead()||snapshot.length()==0L){
+        task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_UNAVAILABLE");
+        task.put("mesaj","Hedef zamana ait gerçek geçmiş veri görüntüsü bulunamadı; güncel veri geçmiş tarihli yedek olarak kullanılmadı.");
+        task.put("sonucZamani",System.currentTimeMillis());failed++;
+      }else{
+        String outputPath="";
+        try{
+          if(password.length()==0)password=txtYedekParolasiniGetir(c);
+          String plain=txtYedekCoz(c,snapshot.getAbsolutePath(),password);
+          if(plain==null||plain.length()==0)throw new IOException("Geçmiş veri görüntüsü boş veya doğrulanamadı");
+          outputPath=txtYedekOlustur(c,plain,password);
+          String backupId=UUID.randomUUID().toString();long created=System.currentTimeMillis();
+          otomatikTamamlananYedegiKaydet(c,backupId,outputPath,created,"tam",
+            periodId,task.optLong("hedefYedeklemeZamani",0L),task.optString("taskID",""));
+          task.put("durum","Tamamlandi");task.put("yedeklemeID",backupId);
+          task.put("dosyaYolu",outputPath);task.put("gercekOlusturulmaZamani",created);
+          task.put("butunlukDurumu","Dogrulandi");task.put("hataKodu","");task.put("mesaj","Geçmiş snapshot doğrulandı ve ayrı dosya olarak oluşturuldu.");
+          completed++;
+        }catch(Exception snapshotError){
+          if(outputPath.length()>0){File partial=new File(outputPath);if(partial.exists())partial.delete();}
+          task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_INVALID");
+          task.put("mesaj","Geçmiş snapshot açılamadı veya doğrulanamadı; yedek oluşturulmadı.");
+          task.put("sonucZamani",System.currentTimeMillis());failed++;
+        }
+      }
+      root.put("tasks",new JSONArray(tasks));root.put("updatedAt",System.currentTimeMillis());
+      otomatikGecmisGorevKuyruguYaz(c,root);
+    }
+    root.put("tasks",new JSONArray(tasks));root.put("updatedAt",System.currentTimeMillis());
+    root.put("sonIslenenDonemID",periodId);otomatikGecmisGorevKuyruguYaz(c,root);
+    JSONObject result=new JSONObject();result.put("calismaDonemiID",periodId);
+    result.put("kuyrukSayisi",queueCount);result.put("tamamlananSayisi",completed);
+    result.put("basarisizSayisi",failed);result.put("durum",failed>0?"GecmisVeriYok":"Etkin");
+    result.put("mesaj",failed>0?"Kuyruktaki geçmiş tarihler için gerçek snapshot bulunmayan görevler başarısız olarak kaydedildi.":"Kaçırılmış görev kuyruğu kontrol edildi.");
+    return result;
+  }
+
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
-    try{txtYedekParolasiniGetir(context);txtYedekOnbellekGetir(context);}catch(Exception e){return false;}
-    int interval=p.getInt("interval",1440);
-    if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false).putString("lastKnownStatus","Etkin").commit())return false;
-    if(otomatikYedekIsiniPlanla(context,interval))return true;
-    p.edit().putBoolean("enabled",false).putString("lastKnownStatus","ZamanlamaBasarisiz")
-      .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
-    android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-    if(js!=null)js.cancel(74110);
-    return false;
+    JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
+    String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
+    boolean activationCommitted=false;
+    try{
+      if(p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
+      if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))throw new IOException("Yedekleme parolası veya veri önbelleği hazır değil");
+      String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)throw new IOException("Yedeklenecek güncel veri bulunamadı");
+      String password=txtYedekParolasiniGetir(context);if(password==null||password.length()<12)throw new IOException("Yedekleme parolası doğrulanamadı");
+      String keyId=otomatikYedekAnahtarKimligi(context,false);if(keyId==null||keyId.length()==0)throw new IOException("Şifreleme anahtarı erişilebilir değil");
+      File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
+      if(!backupDir.exists()&&!backupDir.mkdirs())throw new IOException("Sabit otomatik yedekleme klasörü oluşturulamadı");
+      if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite()||backupDir.getUsableSpace()<1024L*1024L)
+        throw new IOException("Sabit otomatik yedekleme klasörü erişilemiyor veya depolama alanı yetersiz");
+      int interval=p.getInt("interval",1440);long firstTarget=p.getLong("nextScheduledAt",0L);
+      if(oldPeriod.length()==0)oldPeriod="legacy-"+UUID.randomUUID().toString();
+      JSONObject queue=otomatikGecmisGorevleriIsle(context,firstTarget,now,oldPeriod);
+      String newPeriod=UUID.randomUUID().toString();
+      if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
+          .putBoolean("catchUpPending",false).putString("lastStoppedPeriodId",oldPeriod)
+          .putString("activePeriodId",newPeriod).putLong("workPeriodStartedAt",now)
+          .putLong("resumedAt",now).remove("stoppedAt").remove("nextScheduledAt")
+          .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())
+        throw new IOException("Yeni çalışma dönemi kaydedilemedi");
+      activationCommitted=true;
+      if(!otomatikYedekIsiniPlanla(context,interval)){
+        p.edit().putBoolean("enabled",false).putString("activePeriodId",oldPeriod)
+          .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
+        android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(js!=null)js.cancel(74110);
+        throw new IOException("Android arka plan zamanlaması yeniden kurulamadı");
+      }
+      summary.put("durum",queue.optString("durum","Etkin"));
+      summary.put("kuyrukSayisi",queue.optInt("kuyrukSayisi",0));
+      summary.put("tamamlananSayisi",queue.optInt("tamamlananSayisi",0));
+      summary.put("basarisizSayisi",queue.optInt("basarisizSayisi",0));
+      summary.put("mesaj",queue.optString("mesaj","Otomatik yedekleme yeniden etkinleştirildi."));
+      summary.put("calismaDonemiID",newPeriod);summary.put("basarili",true);
+      p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+summary.optInt("kuyrukSayisi",0))
+        .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+summary.optInt("basarisizSayisi",0))
+        .putString("resumeLastResult",summary.toString()).commit();
+      return true;
+    }catch(Exception e){
+      try{
+        summary.put("durum","Basarisiz");summary.put("kuyrukSayisi",0);
+        summary.put("tamamlananSayisi",0);summary.put("basarisizSayisi",0);
+        summary.put("mesaj",e.getMessage()==null?"Otomatik yedekleme devam ettirilemedi":e.getMessage());
+        summary.put("basarili",false);p.edit().putBoolean("enabled",activationCommitted?false:scheduleWasEnabled)
+          .putString("resumeLastResult",summary.toString()).putString("lastKnownStatus","DevamEttirilemedi")
+          .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
+      }catch(Exception ignored){}
+      android.util.Log.e("HaydutlarChat","Otomatik yedekleme guvenli devam ettirilemedi",e);return false;
+    }
   }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
-  public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"Otomatik yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
+  public void OtomatikYedeklemeyeDevamEt(){
+    boolean ok=OtomatikYedeklemeyeDevamEtSonuc();SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    JSONObject result=new JSONObject();try{result=new JSONObject(p.getString("resumeLastResult","{}"));}catch(Exception ignored){}
+    String status=result.optString("durum",ok?"Etkin":"Basarisiz");
+    int queue=result.optInt("kuyrukSayisi",0),completed=result.optInt("tamamlananSayisi",0),failed=result.optInt("basarisizSayisi",0);
+    String message=result.optString("mesaj",ok?"Otomatik yedekleme yeniden etkinleştirildi.":"Yedekleme ayarları veya veri önbelleği bulunamadı.");
+    OtomatikYedeklemeyeDevamEdildi(ok,status,queue,completed,failed,message);
+    IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,message);
+  }
   private static String otoDurumMetni(java.util.Map<String,?> values,String key,String fallback){
     Object value=values.get(key);return value==null?fallback:String.valueOf(value);
   }
@@ -4598,7 +4809,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       lastOperationId=otoDurumMetni(snap,"lastOperationId","");
       currentFile=running?otoDurumMetni(snap,"currentFile",""):"";
       pending=Math.max(0,otoDurumTamsayi(snap,"pendingCount",0));
-      failed=Math.max(0,otoDurumTamsayi(snap,"failedCount",0));
+      failed=Math.max(0,otoDurumTamsayi(snap,"failedCount",0)+otoDurumTamsayi(snap,"missedBackupFailedCount",0));
       retries=Math.max(0,otoDurumTamsayi(snap,"retryCount",0));
       missed=Math.max(0,otoDurumTamsayi(snap,"missedBackupCount",0));
       progress=running?Math.max(0,Math.min(100,otoDurumTamsayi(snap,"progress",0))):0;
@@ -4634,13 +4845,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File catalog=otomatikTamamlananKatalogDosyasi(context);
       if(catalog.isFile()){
         catalogText=dosyaOkuStatik(catalog,4L*1024L*1024L);
-        JSONArray records=new JSONArray(catalogText);
-        completed=records.length();
-        if(records.length()>0){
-          JSONObject latest=records.getJSONObject(records.length()-1);
-          if(lastSuccess<=0L)lastSuccess=latest.optLong("olusturulmaZamani",0L);
+        JSONArray records=new JSONArray(catalogText);long latestCompletedAt=0L;
+        for(int ri=0;ri<records.length();ri++){
+          JSONObject item=records.getJSONObject(ri);
+          String type=item.optString("yedeklemeTuru","");
+          if(!"geri_donus".equals(type)&&"Tamamlandi".equals(item.optString("durum",""))){
+            completed++;long created=item.optLong("gercekOlusturulmaZamani",item.optLong("olusturulmaZamani",0L));
+            if(created>latestCompletedAt)latestCompletedAt=created;
+          }
         }
+        if(lastSuccess<=0L)lastSuccess=latestCompletedAt;
       }
+      try{
+        File missedQueueFile=new File(context.getFilesDir(),"haydutlar_auto_backups/missed_tasks.json");
+        if(missedQueueFile.isFile()){
+          JSONObject missedRoot=new JSONObject(dosyaOkuStatik(missedQueueFile,8L*1024L*1024L));
+          JSONArray missedTasks=missedRoot.optJSONArray("tasks");
+          if(missedTasks!=null)for(int mi=0;mi<missedTasks.length();mi++){
+            String taskStatus=missedTasks.getJSONObject(mi).optString("durum","");
+            if("Bekliyor".equals(taskStatus)||"YenidenDenenecek".equals(taskStatus))pending++;
+            if("YenidenDenenecek".equals(taskStatus))retries++;
+          }
+        }
+      }catch(Exception queueReadError){if(errorCode.length()==0)errorCode="MISSED_QUEUE_READ_FAILED";}
       String passwordBlob=otoDurumMetni(snap,"txtPasswordBlob","");
       if(passwordBlob.length()==0)passwordStatus="Mevcut degil";
       else{try{String pw=txtYedekParolasiniGetir(context);passwordStatus=pw!=null&&pw.length()>=12?"Kayitli ve erisilebilir":"Kayitli ancak dogrulanamadi";}
@@ -4860,6 +5087,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       yedeklemeTuru,dosyaAdi,dosyaYolu,dosyaURI,dosyaBoyutu,islenenKayitSayisi,ilerlemeYuzdesi,
       baslamaZamani,bitisZamani,sureMs,butunlukDurumu,anahtarKimligi,hataKodu,mesaj);
   }
+  @SimpleEvent(description="Durdurulmuş otomatik yedekleme sisteminin güvenli biçimde devam ettirilmesini ve kaçırılmış görev kuyruğunun özetini bildirir.")
+  public void OtomatikYedeklemeyeDevamEdildi(boolean basarili,String durum,int kuyrukSayisi,int tamamlananSayisi,int basarisizSayisi,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeyeDevamEdildi",basarili,durum,kuyrukSayisi,tamamlananSayisi,basarisizSayisi,mesaj);
+  }
+
   public static class OtomatikYedekServisi extends JobService{
     @Override public boolean onStartJob(final JobParameters params){
       new Thread(new Runnable(){public void run(){
@@ -4872,6 +5104,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false,created=false,cancelled=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         long plannedAt=p.getLong("nextScheduledAt",now);
         long delayMs=Math.max(0L,now-plannedAt);
+        long bootTime=now-android.os.SystemClock.elapsedRealtime();
+        if(plannedAt>0L&&plannedAt<bootTime-60000L){
+          try{
+            JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
+            p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false)
+              .putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missed.optInt("kuyrukSayisi",0))
+              .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missed.optInt("basarisizSayisi",0))
+              .putString("lastOperationStatus","GecmisVeriYok")
+              .putString("lastErrorCode","HISTORICAL_SNAPSHOT_UNAVAILABLE")
+              .putString("lastError",missed.optString("mesaj","Geçmiş snapshot bulunamadı."))
+              .putLong("lastOperationFinishedAt",now).commit();
+            otomatikYedekBildirimGoster(c,74113,"Kaçırılan yedekler tamamlanamadı",missed.optString("mesaj","Geçmiş veriler bulunamadı."));
+            if(p.getBoolean("enabled",false))otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
+          }catch(Exception missedError){
+            p.edit().putString("lastErrorCode","MISSED_QUEUE_PROCESSING_FAILED")
+              .putString("lastError",missedError.getMessage()==null?"Kaçırılan görev kuyruğu işlenemedi":missedError.getMessage()).commit();
+          }
+          jobFinished(params,false);return;
+        }
         p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("currentFile","OtomatikYedekleme.txt")
           .putLong("lastProgressAt",now).putLong("lastPlannedBackupAt",plannedAt)
           .putLong("lastActualBackupStartAt",now)
@@ -4893,7 +5144,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
                 path="";cancelled=true;msg="Yedek dosyasi kataloglanmadan once guvenli sekilde durduruldu";
               }else{
                 backupId=java.util.UUID.randomUUID().toString();
-                otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam");
+                String periodId=p.getString("activePeriodId","");
+        String taskId=UUID.nameUUIDFromBytes((periodId+"|"+plannedAt).getBytes("UTF-8")).toString();
+        otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam",periodId,plannedAt,taskId);
                 created=true;ok=true;msg="Sifreli TXT yedegi olusturuldu, yazimi ve katalog kaydi tamamlandi";
                 p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
               }
