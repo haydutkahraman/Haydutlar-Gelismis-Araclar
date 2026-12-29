@@ -4734,6 +4734,37 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29){
+      if(context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED||
+         context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+        try{
+          form.askPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE,new PermissionResultHandler(){
+            public void HandlePermissionResponse(String permission,boolean granted){
+              if(granted&&Build.VERSION.SDK_INT<=29&&context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
+                  public void HandlePermissionResponse(String p,boolean writeGranted){
+                    IslemSonucu("OtomatikYedeklemeDepolamaIzni",writeGranted,writeGranted?"Ortak depolama izinleri verildi; başlatma bloğunu yeniden çalıştırın.":"Ortak depolama yazma izni verilmedi.");
+                  }
+                });
+              }else IslemSonucu("OtomatikYedeklemeDepolamaIzni",granted,granted?"Ortak depolama okuma izni verildi.":"Ortak depolama okuma izni verilmedi.");
+            }
+          });
+        }catch(Exception e){android.util.Log.e("HaydutlarChat","Eski Android depolama izni istenemedi",e);}
+        return false;
+      }
+    }
+    if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){
+      try{
+        Intent settings=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+          Uri.parse("package:"+context.getPackageName()));
+        settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(settings);
+      }catch(Exception first){
+        try{Intent settings=new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+          settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(settings);}
+        catch(Exception second){android.util.Log.e("HaydutlarChat","Tüm dosyalara erişim ayarı açılamadı",second);}
+      }
+      return false;
+    }
     if(Build.VERSION.SDK_INT>=31){
       try{
         AlarmManager alarmManager=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
@@ -4744,21 +4775,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
       }catch(Exception e){android.util.Log.e("HaydutlarChat","Tam zamanli alarm izni ayari acilamadi",e);return false;}
     }
-    if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){
+    if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
       try{
-        Intent settings=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-          Uri.parse("package:"+context.getPackageName()));
-        settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(settings);
-      }catch(Exception first){
-        try{
-          Intent settings=new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-          settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-          context.startActivity(settings);
-        }catch(Exception second){
-          android.util.Log.e("HaydutlarChat","Tüm dosyalara erişim ayarı açılamadı",second);
-        }
-      }
+        form.askPermission(android.Manifest.permission.POST_NOTIFICATIONS,new PermissionResultHandler(){
+          public void HandlePermissionResponse(String permission,boolean granted){
+            IslemSonucu("OtomatikYedeklemeBildirimIzni",granted,granted?
+              "Yedekleme bildirim izni verildi; başlatma bloğunu yeniden çalıştırın.":
+              "Bildirim izni verilmedi. Yedekleme çalışabilir ancak Android bildirim göstermeyebilir.");
+          }
+        });
+      }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim izni istenemedi",e);}
       return false;
     }
     synchronized(hcaIslemKilidi){
