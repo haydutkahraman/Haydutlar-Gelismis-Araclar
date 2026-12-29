@@ -79,6 +79,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static volatile HaydutlarChat etkinBilesen;
   private static final Object hcaIslemKilidi = new Object();
   private final java.util.concurrent.atomic.AtomicBoolean otomatikVeriGuncellemesiCalisiyor = new java.util.concurrent.atomic.AtomicBoolean(false);
+  private final java.util.concurrent.ConcurrentLinkedQueue<OtomatikVeriGuncellemeIstek> otomatikVeriGuncellemeKuyrugu =
+    new java.util.concurrent.ConcurrentLinkedQueue<OtomatikVeriGuncellemeIstek>();
+  private static final class OtomatikVeriGuncellemeIstek{
+    final String veri,islemAdi,islemID;final boolean degisiklikKontrolu;
+    OtomatikVeriGuncellemeIstek(String v,boolean d,String a){
+      veri=v==null?"":v;degisiklikKontrolu=d;islemAdi=a;islemID=UUID.randomUUID().toString();
+    }
+  }
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
@@ -6046,42 +6054,49 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private void otomatikVeriGuncellemesiniArkaPlanaAl(final String veri,final boolean degisiklikKontrolu,final String islemAdi){
-    final String requestId=UUID.randomUUID().toString();
-    if(!otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true)){
-      String message="Başka bir otomatik veri güncellemesi çalışıyor; bu istek mevcut sürümde kalıcı kuyruğa alınamadı.";
-      OtomatikYedeklemeVeriGuncellemeSonucu(false,requestId,"Hata",0,
-        context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getInt("pendingCount",0),
-        context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getInt("failedCount",0),
-        0,"UPDATE_ALREADY_RUNNING",message);
-      IslemSonucu(islemAdi,false,message);
-      return;
-    }
+    final OtomatikVeriGuncellemeIstek request=new OtomatikVeriGuncellemeIstek(veri,degisiklikKontrolu,islemAdi);
+    otomatikVeriGuncellemeKuyrugu.offer(request);
+    final int queued=Math.max(0,otomatikVeriGuncellemeKuyrugu.size());
+    OtomatikYedeklemeVeriGuncellemeSonucu(false,request.islemID,"Bekliyor",0,
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getInt("pendingCount",0)+queued,
+      context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getInt("failedCount",0),
+      0,"","Veri güncelleme isteği sıralı arka plan kuyruğuna alındı.");
+    if(otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true))otomatikVeriGuncellemeIsleyicisiniBaslat();
+  }
+  private void otomatikVeriGuncellemeIsleyicisiniBaslat(){
     new Thread(new Runnable(){public void run(){
-      boolean rawSuccess=false;String failure="";
-      String normalized=firebaseMetniniNormalizeEt(veri==null?"":veri);
-      String inputHash="";
-      try{inputHash=sha256Hex(normalized.getBytes("UTF-8"));}catch(Exception ignored){}
-      try{rawSuccess=degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(normalized):OtomatikYedeklemeVerisiniGuncelleSonuc(normalized);}
-      catch(Exception e){failure=e.getMessage()==null?"Arka plan veri güncellemesi tamamlanamadı.":e.getMessage();
-        android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);}
-      finally{otomatikVeriGuncellemesiCalisiyor.set(false);}
-      final SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      final boolean unchanged=inputHash.length()>0&&inputHash.equals(p.getString("lastInputHash",""));
-      final boolean success=rawSuccess||unchanged;
-      final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
-      final String operationId=p.getString("lastOperationId",requestId);
-      int records=0;try{records=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(context));}catch(Exception ignored){}
-      final int processed=records;
-      final int pending=Math.max(0,p.getInt("pendingCount",0));
-      final int failed=Math.max(0,p.getInt("failedCount",0));
-      final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
-      final String message=success?(status.equals("DegisiklikYok")?"Veride değişiklik bulunmadı.":"Veri güncellemesi tamamlandı."):
-        (failure.length()>0?failure:p.getString("lastError","Veri güncellemesi gerçekleştirilemedi."));
-      form.runOnUiThread(new Runnable(){public void run(){
-        OtomatikYedeklemeVeriGuncellemeSonucu(success,operationId,status,processed,pending,failed,
-          success?100:0,errorCode,message);
-        IslemSonucu(islemAdi,success,message);
-      }});
+      while(true){
+        final OtomatikVeriGuncellemeIstek request=otomatikVeriGuncellemeKuyrugu.poll();
+        if(request==null){
+          otomatikVeriGuncellemesiCalisiyor.set(false);
+          if(otomatikVeriGuncellemeKuyrugu.isEmpty()||!otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true))return;
+          continue;
+        }
+        boolean rawSuccess=false;String failure="";
+        String normalized=firebaseMetniniNormalizeEt(request.veri),inputHash="";
+        try{inputHash=sha256Hex(normalized.getBytes("UTF-8"));}catch(Exception ignored){}
+        try{rawSuccess=request.degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(normalized):OtomatikYedeklemeVerisiniGuncelleSonuc(normalized);}
+        catch(Exception e){failure=e.getMessage()==null?"Arka plan veri güncellemesi tamamlanamadı.":e.getMessage();
+          android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);}
+        SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        boolean cacheReady=p.contains("txtPasswordBlob")&&p.getBoolean("txtCacheReady",false);
+        boolean unchanged=cacheReady&&inputHash.length()>0&&inputHash.equals(p.getString("lastInputHash",""));
+        final boolean success=rawSuccess||unchanged;
+        final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
+        int records=0;try{records=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(context));}catch(Exception ignored){}
+        final int processed=records;
+        final int pending=Math.max(0,p.getInt("pendingCount",0)+otomatikVeriGuncellemeKuyrugu.size());
+        final int failed=Math.max(0,p.getInt("failedCount",0));
+        final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
+        final String message=success?(status.equals("DegisiklikYok")?"Veride değişiklik bulunmadı.":"Veri güncellemesi tamamlandı."):
+          (failure.length()>0?failure:p.getString("lastError","Veri güncellemesi gerçekleştirilemedi."));
+        final String operationId=request.islemID;
+        form.runOnUiThread(new Runnable(){public void run(){
+          OtomatikYedeklemeVeriGuncellemeSonucu(success,operationId,status,processed,pending,failed,
+            success?100:0,errorCode,message);
+          IslemSonucu(request.islemAdi,success,message);
+        }});
+      }
     }},"Haydutlar-Otomatik-Veri-Guncelle").start();
   }
   @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü arka planda şifreli önbellek ve WAL üzerinden günceller.")
