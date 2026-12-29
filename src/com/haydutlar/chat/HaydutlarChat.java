@@ -5831,6 +5831,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }finally{if(temp.exists())temp.delete();}
         try{otomatikTamamlananYedegiKaydet(context,backupId,mf.getAbsolutePath(),createdAt,"artimli");}
         catch(Exception catalogError){if(mf.exists())mf.delete();throw catalogError;}
+        context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+          .putLong("lastTime",createdAt).putString("lastPath",mf.getAbsolutePath())
+          .putString("lastBackupId",backupId).putString("lastBackupType","artimli")
+          .putLong("lastIntegrityAt",createdAt).putString("lastIntegrityResult","Dogrulandi")
+          .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","")
+          .putInt("retryCount",0).commit();
         hcaYetimParcalariTemizle(backups,root);
         return mf.getAbsolutePath();
       }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli yedek hatasi",e);return "";}
