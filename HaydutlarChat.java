@@ -4013,7 +4013,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(v.getBytes("UTF-8").length>TXT_YEDEK_MAKS_ACIK_BAYT||!txtYedekOnbellegeYaz(v))return false;
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
       boolean saved=p.edit().putString("lastInputHash",hash).putInt("backupMinuteOfDay",aralikDakika)
-        .putLong("dataUpdatedAt",System.currentTimeMillis()).commit();
+        .putLong("dataUpdatedAt",System.currentTimeMillis()).remove("nextScheduledAt").commit();
       if(!saved)return false;
       if(p.getBoolean("enabled",false)){
         int interval=p.getInt("interval",1440);
@@ -4074,7 +4074,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean OtomatikYedeklemeyiDurdurSonuc(){
     try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      p.edit().putBoolean("enabled",false).putString("lastKnownStatus","Duraklatildi")
+      boolean running=p.getBoolean("backupRunning",false);
+      p.edit().putBoolean("enabled",false).putBoolean("stopRequested",true)
+        .putString("lastKnownStatus",running?"DuraklatmaBekliyor":"Duraklatildi")
         .putString("stopReason","Kullanici istegi").putLong("stoppedAt",System.currentTimeMillis()).commit();
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js!=null)js.cancel(74110);
@@ -4087,7 +4089,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
     try{txtYedekParolasiniGetir(context);txtYedekOnbellekGetir(context);}catch(Exception e){return false;}
-    p.edit().putBoolean("enabled",true).putString("lastKnownStatus","Etkin").commit();
+    p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false).putString("lastKnownStatus","Etkin").commit();
     return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
   }
   @SimpleFunction(description="Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir.")
@@ -4116,8 +4118,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("etkin",enabled);out.put("yedeklemeDevamEdiyor",running);
       out.put("bekleyenYedekSayisi",p.getInt("pendingCount",0));
       out.put("basarisizYedekSayisi",p.getInt("failedCount",0));
-      out.put("sonrakiYedeklemeZamani",next);
+      out.put("sonrakiYedeklemeZamani",p.getLong("nextScheduledAt",next));
       out.put("sonBasariliYedeklemeZamani",lastSuccess);
+      out.put("kacirilanYedeklemeSayisi",p.getInt("missedBackupCount",0));
+      out.put("telafiYedegiBekliyor",p.getBoolean("catchUpPending",false));
+      out.put("durdurmaIstegi",p.getBoolean("stopRequested",false));
       out.put("sonDegisiklikZamani",lastChange);
       out.put("sonGuncellemeZamani",p.getLong("dataUpdatedAt",0L));
       out.put("durumSorgulamaZamani",now);
@@ -4887,7 +4892,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         type=takvim.trim().toLowerCase(Locale.ROOT);cfg=new JSONObject();
       }
       if(!"gunluk".equals(type)&&!"günlük".equals(type)&&!"haftalik".equals(type)&&!"haftalık".equals(type)&&!"aylik".equals(type)&&!"aylık".equals(type))return false;
-      p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).commit();
+      p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).remove("nextScheduledAt").commit();
       return !p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
     }catch(Exception e){return false;}
   }
