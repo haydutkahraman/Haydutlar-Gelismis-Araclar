@@ -5408,7 +5408,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         android.app.job.JobScheduler scheduler=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if(scheduler!=null){for(android.app.job.JobInfo info:scheduler.getAllPendingJobs())if(info.getId()==74110){jobScheduled=true;break;}}
       }
-      backgroundStatus=jobScheduled?(exactAlarmPermission?"Android görevi ve kesin alarm izni hazır":"JobScheduler yedeği etkin; kesin alarm izni eksik"):(enabled?"Android görevi kayıtlı değil":"Devre dışı");
       boolean notificationPermission=Build.VERSION.SDK_INT<33||
         context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
       boolean allFilesPermission=Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
@@ -5420,6 +5419,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
       boolean batteryExempt=Build.VERSION.SDK_INT<23||(power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName()));
       boolean folderAccessible=allFilesPermission&&legacyStoragePermission&&backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite();
+      backgroundStatus=jobScheduled?(exactAlarmPermission?"Android görevi ve kesin alarm izni hazır":"JobScheduler yedeği etkin; kesin alarm izni eksik"):(enabled?"Android görevi kayıtlı değil":"Devre dışı");
       permissionsSummary="Bildirim izni: "+(notificationPermission?"Açık":"Kapalı")
         +"; Tüm dosyalara erişim: "+(allFilesPermission?"Açık":"Kapalı")
         +"; Eski ortak depolama izni: "+(legacyStoragePermission?"Açık":"Kapalı")
