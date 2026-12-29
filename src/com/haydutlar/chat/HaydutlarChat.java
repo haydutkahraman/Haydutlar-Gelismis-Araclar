@@ -4791,6 +4791,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean ok=false,created=false,cancelled=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
         p.edit().putBoolean("backupRunning",true).putInt("progress",0).putString("lastOperationId",operationId)
           .putString("lastOperationStatus","Basladi").putLong("operationStartedAt",now).commit();
+        if(p.getBoolean("enabled",false))otomatikYedekBildirimGoster(c,74111,"Otomatik yedekleme başladı","Otomatik yedekleme işlemi başlatıldı.");
         try{
           if(!p.getBoolean("enabled",false)){cancelled=true;msg="Kullanici durdurma istegi nedeniyle yedekleme baslamadan durduruldu";}
           else{
@@ -4824,6 +4825,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","")
           .putString("lastBackupId",backupId).putString("lastBackupType","tam");
         operationEdit.commit();
+        if(created)otomatikYedekBildirimGoster(c,74112,"Otomatik yedekleme tamamlandı","Yedek dosyası oluşturuldu, doğrulandı ve geçmiş kataloğuna kaydedildi.");
+        else if(ok)otomatikYedekBildirimGoster(c,74112,"Otomatik yedekleme kontrolü tamamlandı","Verilerde değişiklik bulunmadı; yeni yedek dosyası oluşturulmadı.");
+        else if(!cancelled)otomatikYedekBildirimGoster(c,74113,"Otomatik yedekleme başarısız",msg.length()==0?"Yedekleme işlemi tamamlanamadı.":msg);
         txtGecmisiEkleDurum(c,now,cancelled?"IPTAL":(ok?"BASARILI":"BASARISIZ"),msg,created?path:"");
         final boolean fOk=ok;final boolean fCreated=created;final boolean fCancelled=cancelled;final String fMsg=msg;final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
