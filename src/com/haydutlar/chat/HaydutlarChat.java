@@ -4598,7 +4598,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String recoveryStatus="Mevcut degil",recoveryPath="",backgroundStatus="Bilinmiyor";
     String integrityResult="Bilinmiyor",verifiedBackupId="",integrityError="",restoreStatus="Bilinmiyor";
     String lastRecordedStatus="Bilinmiyor",liveStatus="Canli kontrol yapilamadi",nextAction="Bilinmiyor";
-    String delayReason="Bilinmiyor",dataFreshness="Bilinmiyor",stuckId="",stuckReason="",permissionsJson="{}";
+    String delayReason="Bilinmiyor",dataFreshness="Bilinmiyor",stuckId="",stuckReason="",permissionsSummary="";
     String snapshotId=UUID.randomUUID().toString(),errorCode="",message="";
     int pending=0,completed=0,failed=0,retries=0,missed=0,progress=0,keyVersion=0;
     long freeBytes=-1L,requiredBytes=-1L,nextBackup=0L,lastSuccess=0L,lastChange=0L,lastUpdate=0L;
@@ -4686,13 +4686,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
       boolean batteryExempt=Build.VERSION.SDK_INT<23||(power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName()));
       boolean folderAccessible=backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite();
-      JSONObject permissions=new JSONObject();
-      permissions.put("bildirimIzni",notificationPermission);
-      permissions.put("arkaPlanCalismasi",jobScheduled);
-      permissions.put("zamanlanmisGorev",Build.VERSION.SDK_INT>=21);
-      permissions.put("pilOptimizasyonundanMuaf",batteryExempt);
-      permissions.put("yedeklemeKlasoruErisilebilir",folderAccessible);
-      permissionsJson=permissions.toString();
+      permissionsSummary="Bildirim izni: "+(notificationPermission?"Açık":"Kapalı")
+        +"; Arka plan görevi: "+(jobScheduled?"Planlı":"Planlı değil")
+        +"; Zamanlanmış görev desteği: "+(Build.VERSION.SDK_INT>=21?"Var":"Yok")
+        +"; Pil kısıtlaması muafiyeti: "+(batteryExempt?"Var":"Yok")
+        +"; Yedekleme klasörü: "+(folderAccessible?"Erişilebilir":"Erişilemiyor");
       lastError=lastError.length()==0?"":lastError;
       generalStatus=running?"Devam ediyor":(enabled?"Etkin":"Duraklatildi");
       if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
@@ -4712,7 +4710,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       nextBackup,lastSuccess,lastChange,lastUpdate,now,dataFreshness,plannedStart,actualStart,delayMs,delayReason,
       backgroundStatus,missed,lastIntegrity,integrityResult,verifiedBackupId,integrityError,retries,restoreStatus,
       lastRecordedStatus,liveStatus,lastLiveCheck,nextAction,stuck,stuckId,stuckWait,stuckReason,lastProgress,
-      permissionsJson,snapshotId,errorCode,message);
+      permissionsSummary,snapshotId,errorCode,message);
   }
   @SimpleEvent(description="OtomatikYedeklemeDurumunuGetir çağrısının tek ve tutarlı durum snapshot'ını döndürür. Alanlar sırasıyla sorgu/sonuç, sistem ve kuyruk, depolama, parola-anahtar-kurtarma, zamanlama, bütünlük, geri yükleme, canlı durum, takılı görev ve izin bilgileridir. Gizli parola veya anahtar malzemesi içermez.")
   public void OtomatikYedeklemeDurumuHazir(String sorguID,boolean basarili,String genelDurum,boolean etkin,
@@ -4730,7 +4728,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int yenidenDenemeBekleyenGorevSayisi,String geriYuklemeDurumu,String sonKayitliDurum,
       String canliDurum,long sonCanliKontrolZamani,String sonrakiIslem,boolean takiliGorevVar,
       String takiliGorevID,long beklemeSuresiMs,String beklemeNedeni,long sonIlerlemeZamani,
-      String izinlerJSON,String snapshotID,String hataKodu,String mesaj){
+      String izinDurumu,String snapshotID,String hataKodu,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeDurumuHazir",sorguID,basarili,genelDurum,etkin,
       yedeklemeDevamEdiyor,sonIslemDurumu,sonIslemID,bekleyenGorevSayisi,calisanGorevSayisi,
       tamamlananGorevSayisi,basarisizGorevSayisi,ilerlemeYuzdesi,islenenDosya,sonHataKodu,
@@ -4742,7 +4740,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       kacirilanYedekSayisi,sonDogrulamaZamani,sonDogrulamaSonucu,dogrulananYedekID,dogrulamaHataKodu,
       yenidenDenemeBekleyenGorevSayisi,geriYuklemeDurumu,sonKayitliDurum,canliDurum,sonCanliKontrolZamani,
       sonrakiIslem,takiliGorevVar,takiliGorevID,beklemeSuresiMs,beklemeNedeni,sonIlerlemeZamani,
-      izinlerJSON,snapshotID,hataKodu,mesaj);
+      izinDurumu,snapshotID,hataKodu,mesaj);
   }
   private static void otomatikGecmisKayitlariniSirala(ArrayList<JSONObject> entries){
     TreeMap<Long,ArrayList<JSONObject>> sorted=new TreeMap<Long,ArrayList<JSONObject>>(Collections.reverseOrder());
