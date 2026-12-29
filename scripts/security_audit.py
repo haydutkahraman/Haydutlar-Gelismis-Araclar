@@ -126,6 +126,8 @@ require("AUTO_BACKUP_SHARED_FOLDER" in source and "otomatikOrtakYedekDizini" in 
         "Automatic backup output must use the fixed shared folder, not app-private filesDir.")
 require("Environment.isExternalStorageManager()" in source and "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in source,
         "Android 11+ all-files special access flow is missing.")
+require("registerForActivityResult(this)" in source and "startActivityForResult(intent,otomatikYedekAyarIstekKodu)" in source,
+        "Android special-access setup must resume and re-check permissions after returning from settings.")
 require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source,
         "Android 12+ exact-alarm access check/request is missing.")
 require("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED" in source,
