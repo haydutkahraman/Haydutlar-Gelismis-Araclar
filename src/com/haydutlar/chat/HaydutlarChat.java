@@ -4892,13 +4892,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static void otomatikGecmisGorevO2SonucAyarla(JSONObject task,boolean success,String errorCode,
       String message,String backupId,String path,long size,int recordCount,long finishedAt)throws Exception{
     long target=task.optLong("hedefYedeklemeZamani",0L);
+    long actualStart=task.optLong("gercekBaslamaZamani",target);
     String fileName=path==null||path.length()==0?"":new File(path).getName();
     String uri="";
     task.put("yedeklemeID",success?backupId:"");task.put("dosyaAdi",fileName);
     task.put("dosyaYolu",success?path:"");task.put("dosyaURI",uri);
     task.put("dosyaBoyutu",success?size:0L);task.put("islenenKayitSayisi",success?recordCount:0);
-    task.put("ilerlemeYuzdesi",success?100:0);task.put("baslamaZamani",target);
-    task.put("bitisZamani",finishedAt);task.put("sureMs",Math.max(0L,finishedAt-target));
+    task.put("ilerlemeYuzdesi",success?100:Math.max(0,Math.min(99,task.optInt("ilerlemeYuzdesi",0))));
+    task.put("baslamaZamani",actualStart);
+    task.put("bitisZamani",finishedAt);task.put("sureMs",Math.max(0L,finishedAt-actualStart));
     task.put("butunlukDurumu",success?"Dogrulandi":"Dogrulanamadi");
     task.put("anahtarKimligi","");task.put("hataKodu",errorCode==null?"":errorCode);
     task.put("mesaj",message==null?"":message);task.put("pendingO2Event",true);
@@ -4946,6 +4948,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if("Basarisiz".equals(status)){failed++;continue;}
       if("YenidenDenenecek".equals(status)&&task.optLong("yenidenDenemeZamani",0L)>System.currentTimeMillis()){pending++;continue;}
       task.put("denemeSayisi",task.optInt("denemeSayisi",0)+1);
+      task.put("gercekBaslamaZamani",System.currentTimeMillis()).put("ilerlemeYuzdesi",0);
       File snapshotRoot=new File(c.getFilesDir(),"haydutlar_auto_snapshots");
       String taskId=task.optString("taskID","");
       String snapshotPath=task.optString("snapshotYolu","");
@@ -4970,15 +4973,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
              !task.optString("calismaDonemiID","").equals(snapshotMeta.optString("calismaDonemiID",""))||
              task.optLong("hedefYedeklemeZamani",0L)!=snapshotMeta.optLong("hedefYedeklemeZamani",-1L))
             throw new IOException("Geçmiş snapshot görev veya hedef zaman bilgisiyle eşleşmiyor");
+          task.put("ilerlemeYuzdesi",15);
           if(password.length()==0)password=txtYedekParolasiniGetir(c);
           String plain=txtYedekCoz(c,snapshot.getAbsolutePath(),password);
           if(plain==null||plain.length()==0)throw new IOException("Geçmiş veri görüntüsü boş veya doğrulanamadı");
+          task.put("ilerlemeYuzdesi",40);
           String snapshotHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(plain.getBytes("UTF-8")));
           if(!snapshotHash.equals(snapshotMeta.optString("sha256","")))throw new IOException("Geçmiş snapshot SHA-256 doğrulaması başarısız");
+          task.put("ilerlemeYuzdesi",55);
           outputPath=txtYedekOlustur(c,plain,password);
+          task.put("ilerlemeYuzdesi",90);
           String backupId=UUID.randomUUID().toString();long created=System.currentTimeMillis();
+          task.put("ilerlemeYuzdesi",95);
           otomatikTamamlananYedegiKaydet(c,backupId,outputPath,created,"tam",
             periodId,task.optLong("hedefYedeklemeZamani",0L),task.optString("taskID",""));
+          task.put("ilerlemeYuzdesi",100);
           String successMessage="Geçmiş snapshot doğrulandı ve ayrı dosya olarak oluşturuldu.";
           int restoredRecords=otomatikYedeklemeKayitSayisiniGetir(plain);
           task.put("durum","Tamamlandi");task.put("gercekOlusturulmaZamani",created);
