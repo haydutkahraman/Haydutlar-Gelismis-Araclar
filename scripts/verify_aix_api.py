@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 114
-EXPECTED_EVENTS = 22
+EXPECTED_EVENTS = 25
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -67,6 +67,17 @@ if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 if "public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" not in source:
     fail("backup history must expose page and page-size parameters")
+for required_event in (
+    "OtomatikYedeklemeVeriGuncellemeSonucu",
+    "OtomatikYedeklemeDegisiklikKontrolSonucu",
+    "OtomatikYedeklemeVeriOzetiHazir",
+):
+    if required_event not in source_events:
+        fail("approved automatic backup result event is missing: " + required_event)
+if "otomatikVeriGuncellemeExecutor.execute" not in source:
+    fail("automatic data update blocks must use the serial background executor")
+if "otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v)" not in source:
+    fail("change summary must compare previous snapshot against current input in the correct direction")
 if "otomatikGecmisKayitlariniSirala(entries)" not in source:
     fail("backup history sorting is missing")
 if 'out.put("mevcutSayfa",1)' in source or 'out.put("toplamSayfa",1)' in source:
