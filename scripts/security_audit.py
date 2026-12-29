@@ -98,6 +98,11 @@ require("OtomatikYedeklemeVeriGuncellemeSonucu" in source and
         "Approved automatic backup data-update, change-check, and summary events are missing.")
 require("otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v)" in source,
         "New/deleted record counts must compare the old snapshot to the current input in the correct direction.")
+require('JSONObject newMap=hasAfter?otomatikKayitDegerHaritasi(after):new JSONObject()' in source and
+        'JSONObject cm=hc?otomatikKayitHaritasi(c):new JSONObject()' in source,
+        "Removing an entire category must generate tombstones and count its records as deleted.")
+require('if(!changed){\n        check.put("kayitBazliFarklar"' in source,
+        "Unchanged snapshots must skip the expensive per-record comparison.")
 require('putInt("lastOperationProgress",progress)' in source and
         "otomatikVeriGuncellemeSonucunuGonder" in source,
         "Automatic data update must report persisted progress checkpoints.")
