@@ -5051,7 +5051,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
     String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
     long previousNext=p.getLong("nextScheduledAt",0L);
-    boolean activationCommitted=false;
     try{
       JSONObject interrupted=otomatikKesilenIslemiKurtar(context,now,now-android.os.SystemClock.elapsedRealtime());
       if(interrupted==null&&p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
@@ -5075,7 +5074,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putLong("resumedAt",now).remove("stoppedAt").remove("nextScheduledAt")
           .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())
         throw new IOException("Yeni çalışma dönemi kaydedilemedi");
-      activationCommitted=true;
       if(!otomatikYedekIsiniPlanla(context,interval)){
         p.edit().putBoolean("enabled",false).putString("activePeriodId",oldPeriod)
           .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
