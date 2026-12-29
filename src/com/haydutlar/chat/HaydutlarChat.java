@@ -4059,10 +4059,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!txtYedekOnbellegeYaz(v)||!v.equals(txtYedekOnbellekGetir(context)))return false;
       txtYedekParolasiniGetir(context);
       String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(v.getBytes("UTF-8")));
+      boolean oldEnabled=p.getBoolean("enabled",false);
+      String oldType=p.getString("scheduleType",null),oldHash=p.getString("lastInputHash",null),oldStatus=p.getString("lastKnownStatus",null);
+      int oldInterval=p.getInt("interval",0);long oldUpdated=p.getLong("dataUpdatedAt",0L);
+      boolean hadType=p.contains("scheduleType"),hadHash=p.contains("lastInputHash"),hadStatus=p.contains("lastKnownStatus"),hadInterval=p.contains("interval"),hadUpdated=p.contains("dataUpdatedAt");
       if(!p.edit().putString("scheduleType",secim).putInt("interval",dakika)
         .putString("lastInputHash",hash).putBoolean("enabled",true)
         .putLong("dataUpdatedAt",System.currentTimeMillis()).putString("lastKnownStatus","Etkin").commit())return false;
-      return otomatikYedekIsiniPlanla(context,dakika);
+      if(otomatikYedekIsiniPlanla(context,dakika))return true;
+      SharedPreferences.Editor rollback=p.edit().putBoolean("enabled",oldEnabled)
+        .putString("lastKnownStatus","ZamanlamaBasarisiz");
+      if(hadType)rollback.putString("scheduleType",oldType);else rollback.remove("scheduleType");
+      if(hadHash)rollback.putString("lastInputHash",oldHash);else rollback.remove("lastInputHash");
+      if(hadStatus)rollback.putString("lastKnownStatus",oldStatus);else rollback.putString("lastKnownStatus","ZamanlamaBasarisiz");
+      if(hadInterval)rollback.putInt("interval",oldInterval);else rollback.remove("interval");
+      if(hadUpdated)rollback.putLong("dataUpdatedAt",oldUpdated);else rollback.remove("dataUpdatedAt");
+      rollback.commit();
+      if(oldEnabled)otomatikYedekIsiniPlanla(context,oldInterval);
+      else {android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);}
+      return false;
     }catch(Exception e){return false;}
   }
   @SimpleFunction(description="Yerel TXT otomatik yedeklemeyi kullanıcının seçtiği 15 dakika, saatlik, günlük, haftalık, aylık veya özel aralıkla başlatır. Özel aralık 15 ile 525600 dakika arasındadır.")
@@ -4075,9 +4090,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       boolean running=p.getBoolean("backupRunning",false);
-      p.edit().putBoolean("enabled",false).putBoolean("stopRequested",true)
+      boolean saved=p.edit().putBoolean("enabled",false).putBoolean("stopRequested",true)
         .putString("lastKnownStatus",running?"DuraklatmaBekliyor":"Duraklatildi")
         .putString("stopReason","Kullanici istegi").putLong("stoppedAt",System.currentTimeMillis()).commit();
+      if(!saved)return false;
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js!=null)js.cancel(74110);
       return true;
@@ -4089,8 +4105,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
     try{txtYedekParolasiniGetir(context);txtYedekOnbellekGetir(context);}catch(Exception e){return false;}
-    p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false).putString("lastKnownStatus","Etkin").commit();
-    return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
+    int interval=p.getInt("interval",1440);
+    if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false).putString("lastKnownStatus","Etkin").commit())return false;
+    if(otomatikYedekIsiniPlanla(context,interval))return true;
+    p.edit().putBoolean("enabled",false).putString("lastKnownStatus","ZamanlamaBasarisiz")
+      .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
+    android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+    if(js!=null)js.cancel(74110);
+    return false;
   }
   @SimpleFunction(description="Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir.")
   public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"TXT yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
