@@ -4848,6 +4848,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     }
   }
+  private void otomatikGecmisGorevOlaylariniGonder(){
+    try{
+      File queueFile=new File(context.getFilesDir(),"haydutlar_auto_backups/missed_tasks.json");
+      if(!queueFile.isFile())return;
+      JSONObject root=new JSONObject(dosyaOkuStatik(queueFile,8L*1024L*1024L));
+      JSONArray tasks=root.optJSONArray("tasks");if(tasks==null)return;
+      int sent=0;
+      for(int i=0;i<tasks.length()&&sent<1000;i++){
+        JSONObject task=tasks.getJSONObject(i);if(!task.optBoolean("pendingO2Event",false))continue;
+        boolean success="Tamamlandi".equals(task.optString("durum",""));
+        String operationId=task.optString("taskID",UUID.randomUUID().toString());
+        String backupId=success?task.optString("yedeklemeID",""):"";
+        String status=success?"Tamamlandi":"Basarisiz";
+        long start=task.optLong("baslamaZamani",task.optLong("hedefYedeklemeZamani",0L));
+        long finish=task.optLong("bitisZamani",task.optLong("sonucZamani",System.currentTimeMillis()));
+        long duration=task.optLong("sureMs",Math.max(0L,finish-start));
+        OtomatikYedeklemeSonucu(success,operationId,backupId,status,"tam",
+          task.optString("dosyaAdi",""),task.optString("dosyaYolu",""),task.optString("dosyaURI",""),
+          task.optLong("dosyaBoyutu",0L),task.optInt("islenenKayitSayisi",0),
+          task.optInt("ilerlemeYuzdesi",success?100:0),start,finish,duration,
+          task.optString("butunlukDurumu",success?"Dogrulandi":"Dogrulanamadi"),
+          task.optString("anahtarKimligi",""),task.optString("hataKodu",""),task.optString("mesaj",""));
+        task.put("pendingO2Event",false);task.put("o2EventDeliveredAt",System.currentTimeMillis());
+        root.put("tasks",tasks);root.put("updatedAt",System.currentTimeMillis());
+        otomatikGecmisGorevKuyruguYaz(context,root);sent++;
+      }
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Kacirilan yedek gorevlerinin O2 olaylari gonderilemedi",e);}
+  }
   private void otomatikKesintiOlayiniGonder(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     if(!p.getBoolean("interruptedPendingEvent",false))return;
@@ -4863,6 +4891,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void OtomatikYedeklemeyeDevamEt(){
     boolean ok=OtomatikYedeklemeyeDevamEtSonuc();SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     otomatikKesintiOlayiniGonder();
+    otomatikGecmisGorevOlaylariniGonder();
     JSONObject result=new JSONObject();try{result=new JSONObject(p.getString("resumeLastResult","{}"));}catch(Exception ignored){}
     String status=result.optString("durum",ok?"Etkin":"Basarisiz");
     int queue=result.optInt("kuyrukSayisi",0),completed=result.optInt("tamamlananSayisi",0),failed=result.optInt("basarisizSayisi",0);
@@ -4885,6 +4914,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Otomatik yedekleme sisteminin salt okunur, tutarlı durum anlık görüntüsünü tek seferde OtomatikYedeklemeDurumuHazir olayıyla döndürür.")
   public void OtomatikYedeklemeDurumunuGetir(){
     otomatikKesintiOlayiniGonder();
+    otomatikGecmisGorevOlaylariniGonder();
     final long now=System.currentTimeMillis();final String queryId=UUID.randomUUID().toString();
     boolean success=false,enabled=false,running=false,keyAccessible=false,keyVerified=false,keyRecoverable=false,stuck=false;
     String generalStatus="Bilinmiyor",lastOperationStatus="Bilinmiyor",lastOperationId="",currentFile="";
