@@ -5570,8 +5570,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       try{
         zstd=zstdBytes(raw);
         if(zstd.length<gzip.length){chosen=zstd;algorithm="ZSTD";}
-      }catch(Throwable zstdError){
+      }catch(Exception zstdError){
         // ZSTD native kitapligi cihazda yuklenemezse GZIP guvenli geri dusustur.
+      }catch(LinkageError zstdError){
+        // ABI veya native yukleme sorunu GZIP geri dususunu etkinlestirir.
       }
       JSONObject envelope=new JSONObject();envelope.put("format","HAYDUTLAR-COMPRESSED-1");
       envelope.put("version",2);envelope.put("algorithm",algorithm);
