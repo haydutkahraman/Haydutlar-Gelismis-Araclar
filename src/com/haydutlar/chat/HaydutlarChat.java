@@ -3462,13 +3462,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{Arrays.fill(all,(byte)0);Arrays.fill(encrypted,(byte)0);}
     try{return new String(plain,"UTF-8");}finally{Arrays.fill(plain,(byte)0);}
   }
-  private boolean txtYedekOnbellegeYaz(String veri){
+  private boolean txtYedekOnbellegeYaz(String veri){return txtYedekOnbellegeYaz(context,veri);}
+  private static boolean txtYedekOnbellegeYaz(Context c,String veri){
     File temp=null,backup=null,target=null;byte[] plain=null,encrypted=null;
     try{
       String v=firebaseMetniniNormalizeEt(veri==null?"":veri);plain=v.getBytes("UTF-8");
       if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)return false;
-      Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,txtYerelAnahtar(context));
-      encrypted=cp.doFinal(plain);target=txtYedekOnbellekDosyasi(context);
+      Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,txtYerelAnahtar(c));
+      encrypted=cp.doFinal(plain);target=txtYedekOnbellekDosyasi(c);
       temp=new File(target.getParentFile(),target.getName()+".tmp");backup=new File(target.getParentFile(),target.getName()+".bak");
       if(backup.exists()){
         if(!target.exists()&&!backup.renameTo(target))throw new IOException("Onceki TXT onbellek kurtarma kopyasi geri alinamadi: "+backup.getAbsolutePath());
@@ -3925,16 +3926,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(hashes.length()==0)hashes.put("tumVeri",hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8"))));
     return hashes;
   }
-  private void otomatikVeriWALKurtar(){
+  private void otomatikVeriWALKurtar(){otomatikVeriWALKurtar(c);}
+  private static boolean otomatikVeriWALKurtar(Context c){
+    boolean recoveryOk=true;
     synchronized(hcaIslemKilidi){
       try{
-        File legacy=otomatikVeriWALDosyasi(context);
+        File legacy=otomatikVeriWALDosyasi(c);
         if(legacy.isFile()){
           JSONObject entry=new JSONObject(dosyaOkuStatik(legacy,100L*1024L*1024L));
           if("BEKLIYOR".equals(entry.optString("durum"))){
-            String payload=txtYerelCoz(context,entry.getString("payloadEnc"));
-            if(!txtYedekOnbellegeYaz(payload))throw new IOException("Eski WAL snapshot'i yazilamadi");
-            SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+            String payload=txtYerelCoz(c,entry.getString("payloadEnc"));
+            if(!txtYedekOnbellegeYaz(c,payload))throw new IOException("Eski WAL snapshot'i yazilamadi");
+            SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
             if(!p.edit().putString("lastInputHash",entry.getString("payloadHash")).putString("categoryHashes",entry.getJSONObject("kategoriHashleri").toString())
               .putLong("lastChangeAt",entry.optLong("createdAt",System.currentTimeMillis())).putLong("dataUpdatedAt",System.currentTimeMillis())
               .putString("lastOperationStatus","Kurtarildi").putString("lastOperationId",entry.optString("operationId","")).commit())
@@ -3942,20 +3945,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(!legacy.delete())android.util.Log.w("HaydutlarChat","Eski WAL kurtarildi fakat silinemedi");
           }
         }
-        File queue=otomatikVeriKuyrukDizini(context);File[] files=queue.listFiles();
+        File queue=otomatikVeriKuyrukDizini(c);File[] files=queue.listFiles();
         if(files!=null){Arrays.sort(files,new Comparator<File>(){public int compare(File a,File b){return a.getName().compareTo(b.getName());}});
           for(File file:files){if(!file.isFile()||!file.getName().endsWith(".wal"))continue;JSONObject entry;
             try{entry=new JSONObject(dosyaOkuStatik(file,100L*1024L*1024L));}
-            catch(Exception corrupt){File q=otomatikVeriKarantinaDizini(context);if(!file.renameTo(new File(q,file.getName())))
+            catch(Exception corrupt){recoveryOk=false;File q=otomatikVeriKarantinaDizini(c);if(!file.renameTo(new File(q,file.getName())))
                 android.util.Log.e("HaydutlarChat","Bozuk WAL karantinaya tasinamadi: "+file.getName(),corrupt);continue;}
             if(!"BEKLIYOR".equals(entry.optString("durum","")))continue;
             try{
-              String payload=txtYerelCoz(context,entry.getString("payloadEnc"));byte[] payloadBytes=payload.getBytes("UTF-8");
+              String payload=txtYerelCoz(c,entry.getString("payloadEnc"));byte[] payloadBytes=payload.getBytes("UTF-8");
               try{String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest(payloadBytes));
                 if(!actual.equals(entry.optString("payloadHash","")))throw new SecurityException("WAL snapshot ozeti uyusmuyor");
                 if(!txtYedekOnbellegeYaz(payload))throw new IOException("WAL snapshot'i yazilamadi");
               }finally{Arrays.fill(payloadBytes,(byte)0);}
-              SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+              SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
               if(!p.edit().putString("lastInputHash",entry.getString("payloadHash")).putString("categoryHashes",entry.getJSONObject("kategoriHashleri").toString())
                 .putLong("lastChangeAt",entry.optLong("createdAt",System.currentTimeMillis())).putLong("dataUpdatedAt",System.currentTimeMillis())
                 .putString("lastOperationStatus","Kurtarildi").putString("lastOperationId",entry.optString("operationId","")).commit())
@@ -3963,15 +3966,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               entry.put("durum","TAMAMLANDI");entry.put("tamamlanmaZamani",System.currentTimeMillis());
               dosyayiAtomikYaz(file,entry.toString().getBytes("UTF-8"));
             }catch(Exception failure){
+              recoveryOk=false;
               try{entry.put("durum","KARANTINA");entry.put("hataKodu","WAL_RECOVERY_FAILED");entry.put("hataZamani",System.currentTimeMillis());
                 dosyayiAtomikYaz(file,entry.toString().getBytes("UTF-8"));}catch(Exception ignored){}
               android.util.Log.e("HaydutlarChat","Otomatik veri WAL kurtarma basarisiz",failure);
             }
           }
         }
-        otomatikWALSayaclariniYenile(context);
-      }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik veri WAL kurtarma ertelendi",e);}
+        otomatikWALSayaclariniYenile(c);
+      }catch(Exception e){
+        recoveryOk=false;
+        try{c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+          .putString("lastDataRecoveryErrorCode","DATA_WAL_RECOVERY_FAILED")
+          .putString("lastDataRecoveryError","Otomatik veri WAL kurtarmasi tamamlanamadi").commit();}catch(Exception ignored){}
+        android.util.Log.e("HaydutlarChat","Otomatik veri WAL kurtarma ertelendi",e);
+      }
     }
+    return recoveryOk;
   }
 
 
@@ -5538,6 +5549,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     @Override public boolean onStartJob(final JobParameters params){
       new Thread(new Runnable(){public void run(){
         Context c=getApplicationContext();SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        boolean dataRecoveryOk=otomatikVeriWALKurtar(c);
+        p.edit().putBoolean("dataRecoveryWarning",!dataRecoveryOk)
+          .putString("lastDataRecoveryErrorCode",dataRecoveryOk?"":"DATA_WAL_RECOVERY_FAILED")
+          .commit();
         Calendar localNow=Calendar.getInstance();
         int scheduledMinute=p.getInt("backupMinuteOfDay",120);
         if(p.getBoolean("enabled",false)&&scheduledMinute>=120&&scheduledMinute<180&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
@@ -5617,6 +5632,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           msg="TXT yedekleme basarisiz: "+e.getMessage();
           if(path!=null&&path.length()>0&&!created){try{File incomplete=new File(path);if(incomplete.isFile())incomplete.delete();}catch(Exception ignored){}path="";}
         }
+        if(!dataRecoveryOk)msg=(msg.length()==0?"Otomatik yedekleme tamamlandi.":msg)+
+          " Uyari: Bekleyen veri gunlugu tam kurtarilamadi; dosya yalnizca son saglam yerel snapshot'i icerir.";
         final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0)));
         String operationStatus=cancelled?"Durduruldu":(ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz");
         SharedPreferences.Editor operationEdit=p.edit().putBoolean("backupRunning",false).putInt("progress",fProgress)
