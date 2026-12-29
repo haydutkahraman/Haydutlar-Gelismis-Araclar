@@ -24,6 +24,9 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 2 https://repo.maven.apache.org/maven2/com/github/luben/zstd-jni/1.6.0-3/zstd-jni-1.6.0-3.aar --output deps/zstd-jni.aar
           unzip -t deps/zstd-jni.aar
           test -s deps/zstd-jni.aar
+          curl --fail --location --retry 3 --retry-delay 2 https://repo.maven.apache.org/maven2/com/github/luben/zstd-jni/1.6.0-3/zstd-jni-1.6.0-3.jar --output deps/zstd-jni-jvm.jar
+          javac -cp deps/zstd-jni-jvm.jar scripts/ZstdRoundTripTest.java
+          java -cp deps/zstd-jni-jvm.jar:scripts ZstdRoundTripTest
       - name: Kaynak kod statik guvenlik kontrolleri
         run: python3 scripts/security_audit.py
       - name: AIX derle
