@@ -4829,7 +4829,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
         final long fFinished=System.currentTimeMillis();final long fDuration=Math.max(0L,fFinished-fNow);
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
-        final int fRecords=otomatikYedeklemeKayitSayisiniGetir(safeStringForEvent(c));
+        int recordCount=0;try{recordCount=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(c));}catch(Exception ignored){}
+        final int fRecords=recordCount;
         final String fIntegrity=fCreated?"Dogrulandi":(fOk?"Uygulanmadi":(fCancelled?"Iptal":"Basarisiz"));
         String keyIdentity="";try{keyIdentity=otomatikYedekAnahtarKimligi(c,false);}catch(Exception ignored){}
         final String fKeyIdentity=keyIdentity;
