@@ -298,7 +298,9 @@ rush_config = (ROOT / "rush.yml").read_text(encoding="utf-8")
 require("assets:" not in rush_config,
         "Designer icon must not be declared as a runtime component asset in Rush metadata.")
 if ICON_PATH.is_file():
-    require(ICON_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Extension icon is not PNG.")
+    require(ICON_PATH.read_bytes().startswith(b"\x89PNG\r\require("plannedAt<now-60000L" in source and "if(recalculate&&(next<=0L||next>now))" in source,
+        "Delayed jobs and clock changes must preserve overdue tasks for missed-task processing.")
+n\x1a\n"), "Extension icon is not PNG.")
 if ICON_ASSET_PATH.is_file():
     require(ICON_ASSET_PATH.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "Packaged extension icon asset is not PNG.")
 
