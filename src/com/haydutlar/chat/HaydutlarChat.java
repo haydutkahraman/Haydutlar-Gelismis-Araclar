@@ -5448,6 +5448,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
   public boolean OtomatikYedeklemeTXTParolaylaDogrula(String dosyaYolu,String parola){
     try{
+      if(parola==null||parola.length()<12||parola.length()>256)return false;
       String plain=txtYedekCoz(context,dosyaYolu,parola);
       if(plain==null)return false;
       txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,UUID.randomUUID().toString());
