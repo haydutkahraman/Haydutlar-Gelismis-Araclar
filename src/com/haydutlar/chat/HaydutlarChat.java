@@ -3605,6 +3605,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!dir.exists()&&!dir.mkdirs())throw new IOException("Otomatik veri karantina dizini olusturulamadi");
     return dir;
   }
+  private static JSONObject otomatikJsonNesnesiniCoz(String text)throws Exception{
+    if(text==null)throw new IOException("Yedek veri metni bos");
+    Object decoded;
+    if(text.startsWith(METIN_BELGESI_BASLIK+"\\n"))decoded=firebaseMetinBelgesiniCoz(text);
+    else decoded=new JSONObject(text);
+    if(!(decoded instanceof JSONObject))throw new IOException("Yedek kok verisi JSON nesnesi olmali");
+    return (JSONObject)decoded;
+  }
   private static String otomatikJsonKanonik(Object value)throws Exception{
     if(value==null||value==JSONObject.NULL)return "null";
     if(value instanceof JSONObject){
@@ -3642,7 +3650,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return map;
   }
   private static JSONArray otomatikKayitDegisiklikleriniUret(Context c,String oldText,String newText)throws Exception{
-    JSONObject oldRoot=oldText==null||oldText.length()==0?new JSONObject():new JSONObject(oldText),newRoot=new JSONObject(newText);
+    JSONObject oldRoot=oldText==null||oldText.length()==0?new JSONObject():otomatikJsonNesnesiniCoz(oldText),newRoot=otomatikJsonNesnesiniCoz(newText);
     String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
     String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};JSONArray changes=new JSONArray();
     for(int i=0;i<aliases.length;i++){
@@ -3688,7 +3696,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private static JSONObject otomatikKategoriHashleri(String raw)throws Exception{
     JSONObject hashes=new JSONObject();
-    JSONObject root=new JSONObject(raw);
+    JSONObject root=otomatikJsonNesnesiniCoz(raw);
     String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
       {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
     String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
@@ -3696,7 +3704,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Object value=null;boolean found=false;
       for(int j=0;j<aliases[i].length;j++)if(root.has(aliases[i][j])){value=root.get(aliases[i][j]);found=true;break;}
       if(found){
-        String canonical=value==JSONObject.NULL?"null":String.valueOf(value);
+        String canonical=otomatikJsonKanonik(value);
         hashes.put(names[i],hexDizisi(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes("UTF-8"))));
       }
     }
@@ -3758,7 +3766,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(value instanceof JSONObject){
       JSONObject obj=(JSONObject)value;Iterator<String> keys=obj.keys();
       while(keys.hasNext()){String key=keys.next();Object record=obj.get(key);
-        map.put(key,hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(record).getBytes("UTF-8"))));}
+        map.put(key,hexDizisi(MessageDigest.getInstance("SHA-256").digest(otomatikJsonKanonik(record).getBytes("UTF-8"))));}
     }else if(value instanceof JSONArray){
       JSONArray array=(JSONArray)value;
       for(int i=0;i<array.length();i++){
@@ -3780,7 +3788,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return map;
   }
   private static JSONObject otomatikJsonKarsilastir(String backupText,String currentText)throws Exception{
-    JSONObject backup=new JSONObject(backupText),current=new JSONObject(currentText);
+    JSONObject backup=otomatikJsonNesnesiniCoz(backupText),current=otomatikJsonNesnesiniCoz(currentText);
     String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
       {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
     String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
@@ -5241,7 +5249,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String created=txtAlan(raw.split("\\n"),"CREATED=");
       String previewId=UUID.randomUUID().toString();
       txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
-      JSONObject data=new JSONObject(plain);
+      JSONObject data=otomatikJsonNesnesiniCoz(plain);
       JSONObject currentDiff=null;
       try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
       String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
