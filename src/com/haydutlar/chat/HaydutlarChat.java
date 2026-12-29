@@ -4614,6 +4614,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!p.contains("txtPasswordBlob")||!p.getBoolean("txtCacheReady",false))return false;
       String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)return false;
       txtYedekParolasiniGetir(context);
+      otomatikTarihselSnapshotKaydet(context,snapshot,System.currentTimeMillis());
       int minute=p.getInt("backupMinuteOfDay",120);if(minute<0||minute>1439)return false;
       String type=p.getString("scheduleType","gunluk");
       if(!"gunluk".equals(type)&&!"günlük".equals(type)&&!"haftalik".equals(type)&&
