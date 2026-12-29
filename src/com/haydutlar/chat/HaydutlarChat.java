@@ -5454,10 +5454,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("ilkYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ilkDosya));
       out.put("ikinciYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ikinciDosya));
       out.put("kategoriFarklari",diff.optJSONArray("kategoriFarklari"));
-      out.put("eklenenKayitSayisi",diff.optLong("eklenenKayitSayisi",-1));
-      out.put("degisenKayitSayisi",diff.optLong("degisenKayitSayisi",-1));
-      out.put("silinenKayitSayisi",diff.optLong("silinenKayitSayisi",-1));
-      out.put("degismeyenKayitSayisi",diff.optLong("degismeyenKayitSayisi",-1));
+      boolean comparable=diff.optBoolean("karsilastirilabilir",false);
+      out.put("eklenenKayitSayisi",comparable?diff.optLong("eklenenKayitSayisi",-1):-1);
+      out.put("degisenKayitSayisi",comparable?diff.optLong("degisenKayitSayisi",-1):-1);
+      out.put("silinenKayitSayisi",comparable?diff.optLong("silinenKayitSayisi",-1):-1);
+      out.put("degismeyenKayitSayisi",comparable?diff.optLong("degismeyenKayitSayisi",-1):-1);
       out.put("hataKodu",diff.optBoolean("karsilastirilabilir",false)?"":"CATEGORY_SCHEMA_UNAVAILABLE");
       out.put("mesaj",diff.optBoolean("karsilastirilabilir",false)?"Altı veri kategorisi karşılaştırıldı":"Veri kategorileri karşılaştırmaya uygun değil");
     }catch(Exception e){
@@ -5505,9 +5506,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
       out.put("toplamKayitSayisi",total);out.put("kategoriOzeti",categories);
       out.put("karsilastirma",currentDiff==null?new JSONObject():currentDiff);
-      out.put("eklenecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("eklenenKayitSayisi",-1));
-      out.put("degistirilecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("degisenKayitSayisi",-1));
-      out.put("silinecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("silinenKayitSayisi",-1));
+      boolean currentComparable=currentDiff!=null&&currentDiff.optBoolean("karsilastirilabilir",false);
+      out.put("eklenecekKayitSayisi",currentComparable?currentDiff.optLong("eklenenKayitSayisi",-1):-1);
+      out.put("degistirilecekKayitSayisi",currentComparable?currentDiff.optLong("degisenKayitSayisi",-1):-1);
+      out.put("silinecekKayitSayisi",currentComparable?currentDiff.optLong("silinenKayitSayisi",-1):-1);
       out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt);
       out.put("geriDonusNoktasiHazir",false);out.put("uygulamaVerisineDokunuldu",false);
       out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
