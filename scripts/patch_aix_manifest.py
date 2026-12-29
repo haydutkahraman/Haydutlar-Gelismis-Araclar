@@ -20,6 +20,7 @@ APP_ATTRS = {
     ANDROID + "allowBackup": "false",
     ANDROID + "fullBackupContent": "false",
     ANDROID + "usesCleartextTraffic": "false",
+    ANDROID + "requestLegacyExternalStorage": "true",
     ANDROID + "dataExtractionRules": "@xml/com_haydutlar_chat_data_extraction_rules",
 }
 
@@ -52,8 +53,16 @@ def validate_manifest(data, aar_names, info_data):
         fail("nested AAR manifest package/root mismatch")
     perms = [x for x in root.findall("uses-permission")
              if x.get(ANDROID + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"]
-    if len(perms) != 1 or perms[0].get(ANDROID + "maxSdkVersion") != "28":
-        fail("WRITE_EXTERNAL_STORAGE must have maxSdkVersion=28 exactly once")
+    if len(perms) != 1 or perms[0].get(ANDROID + "maxSdkVersion") != "29":
+        fail("WRITE_EXTERNAL_STORAGE must have maxSdkVersion=29 exactly once")
+    read_perms = [x for x in root.findall("uses-permission")
+                  if x.get(ANDROID + "name") == "android.permission.READ_EXTERNAL_STORAGE"]
+    if len(read_perms) != 1 or read_perms[0].get(ANDROID + "maxSdkVersion") != "32":
+        fail("READ_EXTERNAL_STORAGE must have maxSdkVersion=32 exactly once")
+    notifications = [x for x in root.findall("uses-permission")
+                     if x.get(ANDROID + "name") == "android.permission.POST_NOTIFICATIONS"]
+    if len(notifications) != 1:
+        fail("POST_NOTIFICATIONS must be declared exactly once")
     all_files = [x for x in root.findall("uses-permission")
                  if x.get(ANDROID + "name") == "android.permission.MANAGE_EXTERNAL_STORAGE"]
     if len(all_files) != 1:
@@ -77,6 +86,10 @@ def validate_manifest(data, aar_names, info_data):
     declared = {p for i in infos if isinstance(i, dict) for p in i.get("permissions", [])}
     if "android.permission.WRITE_EXTERNAL_STORAGE" not in declared:
         fail("WRITE_EXTERNAL_STORAGE missing from component build metadata")
+    if "android.permission.READ_EXTERNAL_STORAGE" not in declared:
+        fail("READ_EXTERNAL_STORAGE missing from component build metadata")
+    if "android.permission.POST_NOTIFICATIONS" not in declared:
+        fail("POST_NOTIFICATIONS missing from component build metadata")
     if "android.permission.MANAGE_EXTERNAL_STORAGE" not in declared:
         fail("MANAGE_EXTERNAL_STORAGE missing from component build metadata")
     if "android.permission.SCHEDULE_EXACT_ALARM" not in declared:
@@ -99,7 +112,28 @@ def patch_manifest(data):
         perms = [node]
     for duplicate in perms[1:]:
         root.remove(duplicate)
-    perms[0].set(ANDROID + "maxSdkVersion", "28")
+    perms[0].set(ANDROID + "maxSdkVersion", "29")
+    read_perms = [x for x in root.findall("uses-permission")
+                  if x.get(ANDROID + "name") == "android.permission.READ_EXTERNAL_STORAGE"]
+    if not read_perms:
+        node = ET.Element("uses-permission")
+        node.set(ANDROID + "name", "android.permission.READ_EXTERNAL_STORAGE")
+        node.set(ANDROID + "maxSdkVersion", "32")
+        root.insert(0, node)
+    elif len(read_perms) > 1:
+        for duplicate in read_perms[1:]:
+            root.remove(duplicate)
+    else:
+        read_perms[0].set(ANDROID + "maxSdkVersion", "32")
+    notifications = [x for x in root.findall("uses-permission")
+                     if x.get(ANDROID + "name") == "android.permission.POST_NOTIFICATIONS"]
+    if not notifications:
+        node = ET.Element("uses-permission")
+        node.set(ANDROID + "name", "android.permission.POST_NOTIFICATIONS")
+        root.insert(0, node)
+    elif len(notifications) > 1:
+        for duplicate in notifications[1:]:
+            root.remove(duplicate)
     all_files = [x for x in root.findall("uses-permission")
                  if x.get(ANDROID + "name") == "android.permission.MANAGE_EXTERNAL_STORAGE"]
     if not all_files:
