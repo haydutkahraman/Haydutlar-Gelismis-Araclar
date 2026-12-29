@@ -6020,6 +6020,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
+  private static int otomatikWALIslenenKayitSayisiniGetir(Context c,String operationId){
+    if(operationId==null||operationId.length()==0)return 0;
+    try{
+      File dir=otomatikVeriKuyrukDizini(c);File[] files=dir.listFiles();
+      if(files==null)return 0;
+      String suffix="_"+operationId+".wal";
+      for(File file:files)if(file.isFile()&&file.getName().endsWith(suffix)){
+        JSONObject entry=new JSONObject(dosyaOkuStatik(file,100L*1024L*1024L));
+        return Math.max(0,entry.optInt("degisiklikSayisi",0));
+      }
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","WAL islenen kayit sayisi okunamadi",e);}
+    return 0;
+  }
   private boolean OtomatikYedeklemeVerisiniGuncelleSonuc(String veri) {
     synchronized(hcaIslemKilidi){
     synchronized(hcaIslemKilidi){
@@ -6098,8 +6111,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean unchanged=cacheReady&&inputHash.length()>0&&inputHash.equals(p.getString("lastInputHash",""));
         final boolean success=rawSuccess||unchanged;
         final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
-        int records=0;try{records=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(context));}catch(Exception ignored){}
-        final int processed=records;
+        final String walOperationId=p.getString("lastOperationId","");
+        final int processed=success?otomatikWALIslenenKayitSayisiniGetir(context,walOperationId):0;
         final int pending=Math.max(0,p.getInt("pendingCount",0)+otomatikVeriGuncellemeKuyrugu.size());
         final int failed=Math.max(0,p.getInt("failedCount",0));
         final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
