@@ -3962,6 +3962,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String otomatikArtimliTamSnapshotGetir(Context c,String targetPath)throws Exception{
     JSONObject target=new JSONObject(dosyaYolundanMetinOku(c,targetPath,90L*1024L*1024L));
     if(!"record".equals(target.optString("deltaMode")))throw new IOException("Hedef artimli yedek kayit-delta biciminde degil");
+    String targetId=target.optString("yedeklemeID","");
+    JSONObject targetRecord=otomatikTamamlananKaydiIDGetir(c,targetId);
+    if(targetRecord==null||!"artimli".equals(targetRecord.optString("yedeklemeTuru",""))||
+      !new File(targetRecord.optString("dosyaYolu","")).getCanonicalPath().equals(new File(targetPath).getCanonicalPath()))
+      throw new IOException("Hedef artimli yedek tamamlanan katalogda dogrulanamadi");
     String baseId=target.getString("anaYedeklemeID");
     JSONObject baseRecord=otomatikTamamlananKaydiIDGetir(c,baseId);
     if(baseRecord==null||!"tam".equals(baseRecord.optString("yedeklemeTuru","")))throw new IOException("Tam temel yedek bulunamadi");
