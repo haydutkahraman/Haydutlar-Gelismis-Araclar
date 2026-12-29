@@ -4547,7 +4547,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean running=p.getBoolean("backupRunning",false);
       boolean saved=p.edit().putBoolean("enabled",false).putBoolean("stopRequested",true)
         .putString("lastKnownStatus",running?"DuraklatmaBekliyor":"Duraklatildi")
-        .putString("stopReason","Kullanici istegi").putLong("stoppedAt",System.currentTimeMillis()).commit();
+        .putString("stopReason","Kullanici istegi").putString("lastStoppedPeriodId",p.getString("activePeriodId",""))
+        .putLong("stoppedAt",System.currentTimeMillis()).commit();
       if(!saved)return false;
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js!=null)js.cancel(74110);
@@ -4701,19 +4702,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private boolean OtomatikYedeklemeyeDevamEtSonuc(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))return false;
-    try{txtYedekParolasiniGetir(context);txtYedekOnbellekGetir(context);}catch(Exception e){return false;}
-    int interval=p.getInt("interval",1440);
-    if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false).putString("lastKnownStatus","Etkin").commit())return false;
-    if(otomatikYedekIsiniPlanla(context,interval))return true;
-    p.edit().putBoolean("enabled",false).putString("lastKnownStatus","ZamanlamaBasarisiz")
-      .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
-    android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-    if(js!=null)js.cancel(74110);
-    return false;
+    JSONObject summary=new JSONObject();long now=System.currentTimeMillis();
+    String oldPeriod=p.getString("activePeriodId","");boolean scheduleWasEnabled=p.getBoolean("enabled",false);
+    try{
+      if(p.getBoolean("backupRunning",false))throw new IOException("Devam ettirme sırasında başka bir yedekleme zaten çalışıyor");
+      if(!p.getBoolean("txtCacheReady",false)||!p.contains("txtPasswordBlob"))throw new IOException("Yedekleme parolası veya veri önbelleği hazır değil");
+      String snapshot=txtYedekOnbellekGetir(context);if(snapshot==null||snapshot.length()==0)throw new IOException("Yedeklenecek güncel veri bulunamadı");
+      String password=txtYedekParolasiniGetir(context);if(password==null||password.length()<12)throw new IOException("Yedekleme parolası doğrulanamadı");
+      String keyId=otomatikYedekAnahtarKimligi(context,false);if(keyId==null||keyId.length()==0)throw new IOException("Şifreleme anahtarı erişilebilir değil");
+      File backupDir=new File(context.getFilesDir(),"haydutlar_auto_backups");
+      if(!backupDir.exists()&&!backupDir.mkdirs())throw new IOException("Sabit otomatik yedekleme klasörü oluşturulamadı");
+      if(!backupDir.isDirectory()||!backupDir.canRead()||!backupDir.canWrite()||backupDir.getUsableSpace()<1024L*1024L)
+        throw new IOException("Sabit otomatik yedekleme klasörü erişilemiyor veya depolama alanı yetersiz");
+      int interval=p.getInt("interval",1440);long firstTarget=p.getLong("nextScheduledAt",0L);
+      if(oldPeriod.length()==0)oldPeriod="legacy-"+UUID.randomUUID().toString();
+      JSONObject queue=otomatikGecmisGorevleriIsle(context,firstTarget,now,oldPeriod);
+      String newPeriod=UUID.randomUUID().toString();
+      if(!p.edit().putBoolean("enabled",true).putBoolean("stopRequested",false)
+          .putBoolean("catchUpPending",false).putString("lastStoppedPeriodId",oldPeriod)
+          .putString("activePeriodId",newPeriod).putLong("workPeriodStartedAt",now)
+          .putLong("resumedAt",now).remove("stoppedAt").remove("nextScheduledAt")
+          .putString("lastKnownStatus","Etkin").putString("lastErrorCode","").commit())
+        throw new IOException("Yeni çalışma dönemi kaydedilemedi");
+      if(!otomatikYedekIsiniPlanla(context,interval)){
+        p.edit().putBoolean("enabled",false).putString("activePeriodId",oldPeriod)
+          .putString("lastKnownStatus","ZamanlamaBasarisiz").putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
+        android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if(js!=null)js.cancel(74110);
+        throw new IOException("Android arka plan zamanlaması yeniden kurulamadı");
+      }
+      summary.put("durum",queue.optString("durum","Etkin"));
+      summary.put("kuyrukSayisi",queue.optInt("kuyrukSayisi",0));
+      summary.put("tamamlananSayisi",queue.optInt("tamamlananSayisi",0));
+      summary.put("basarisizSayisi",queue.optInt("basarisizSayisi",0));
+      summary.put("mesaj",queue.optString("mesaj","Otomatik yedekleme yeniden etkinleştirildi."));
+      summary.put("calismaDonemiID",newPeriod);summary.put("basarili",true);
+      p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+summary.optInt("kuyrukSayisi",0))
+        .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+summary.optInt("basarisizSayisi",0))
+        .putString("resumeLastResult",summary.toString()).commit();
+      return true;
+    }catch(Exception e){
+      try{
+        summary.put("durum","Basarisiz");summary.put("kuyrukSayisi",0);
+        summary.put("tamamlananSayisi",0);summary.put("basarisizSayisi",0);
+        summary.put("mesaj",e.getMessage()==null?"Otomatik yedekleme devam ettirilemedi":e.getMessage());
+        summary.put("basarili",false);p.edit().putBoolean("enabled",scheduleWasEnabled)
+          .putString("resumeLastResult",summary.toString()).putString("lastKnownStatus","DevamEttirilemedi")
+          .putString("lastErrorCode","SCHEDULE_RESUME_FAILED").commit();
+      }catch(Exception ignored){}
+      android.util.Log.e("HaydutlarChat","Otomatik yedekleme guvenli devam ettirilemedi",e);return false;
+    }
   }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
-  public void OtomatikYedeklemeyeDevamEt(){boolean ok=OtomatikYedeklemeyeDevamEtSonuc();IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,ok?"Otomatik yedekleme devam ediyor.":"Yedekleme ayarlari veya veri onbellegi bulunamadi.");}
+  public void OtomatikYedeklemeyeDevamEt(){
+    boolean ok=OtomatikYedeklemeyeDevamEtSonuc();SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    JSONObject result=new JSONObject();try{result=new JSONObject(p.getString("resumeLastResult","{}"));}catch(Exception ignored){}
+    String status=result.optString("durum",ok?"Etkin":"Basarisiz");
+    int queue=result.optInt("kuyrukSayisi",0),completed=result.optInt("tamamlananSayisi",0),failed=result.optInt("basarisizSayisi",0);
+    String message=result.optString("mesaj",ok?"Otomatik yedekleme yeniden etkinleştirildi.":"Yedekleme ayarları veya veri önbelleği bulunamadı.");
+    OtomatikYedeklemeyeDevamEdildi(ok,status,queue,completed,failed,message);
+    IslemSonucu("OtomatikYedeklemeyeDevamEt",ok,message);
+  }
   private static String otoDurumMetni(java.util.Map<String,?> values,String key,String fallback){
     Object value=values.get(key);return value==null?fallback:String.valueOf(value);
   }
@@ -5012,6 +5061,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       yedeklemeTuru,dosyaAdi,dosyaYolu,dosyaURI,dosyaBoyutu,islenenKayitSayisi,ilerlemeYuzdesi,
       baslamaZamani,bitisZamani,sureMs,butunlukDurumu,anahtarKimligi,hataKodu,mesaj);
   }
+  @SimpleEvent(description="Durdurulmuş otomatik yedekleme sisteminin güvenli biçimde devam ettirilmesini ve kaçırılmış görev kuyruğunun özetini bildirir.")
+  public void OtomatikYedeklemeyeDevamEdildi(boolean basarili,String durum,int kuyrukSayisi,int tamamlananSayisi,int basarisizSayisi,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeyeDevamEdildi",basarili,durum,kuyrukSayisi,tamamlananSayisi,basarisizSayisi,mesaj);
+  }
+
   public static class OtomatikYedekServisi extends JobService{
     @Override public boolean onStartJob(final JobParameters params){
       new Thread(new Runnable(){public void run(){
