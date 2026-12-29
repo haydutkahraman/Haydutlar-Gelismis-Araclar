@@ -4646,16 +4646,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){try{out.put("basarili",false);out.put("hataKodu","STATUS_READ_FAILED");out.put("mesaj","Durum snapshot'i okunamadi");}catch(Exception ignored){}}
     return out.toString();
   }
-  @SimpleFunction(description="Tamamlanmış yedekleri ve başarısız/iptal işlemleri kronolojik geçmiş olarak verir.")
-  public String OtomatikYedeklemeGecmisiGetir(){
+  @SimpleFunction(description="Otomatik yedekleme geçmişini kronolojik sırayla sayfalı verir. Sayfa 1'den başlar; sayfa boyutu 1-100 aralığında sınırlandırılır.")
+  public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu){
     JSONObject out=new JSONObject();JSONArray rows=new JSONArray();
     try{
+      int requestedPage=Math.max(1,sayfa);
+      int pageSize=Math.max(1,Math.min(100,sayfaBoyutu));
       File catalog=otomatikTamamlananKatalogDosyasi(context);
       JSONArray all=catalog.isFile()?new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L)):new JSONArray();
       ArrayList<JSONObject> entries=new ArrayList<JSONObject>();
       int successful=0,missing=0,failed=0,cancelled=0;
-      for(int i=all.length()-1;i>=0;i--){
-        JSONObject src=all.getJSONObject(i);JSONObject item=new JSONObject(src.toString());
+      for(int i=0;i<all.length();i++){
+        JSONObject item=new JSONObject(all.getJSONObject(i).toString());
         String path=item.optString("dosyaYolu","");File f=new File(path);
         boolean exists=f.isFile()&&f.length()>0;
         item.put("dosyaMevcut",exists);item.put("dosyaErisilebilir",exists&&f.canRead());
@@ -4665,8 +4667,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       File legacyLog=new File(context.getFilesDir(),"haydutlar_auto_backups/yedek_gecmisi.txt");
       if(legacyLog.isFile()&&legacyLog.length()<=1024L*1024L){
-        String[] lines=dosyaOkuStatik(legacyLog,1024L*1024L).split("\\n");
-        for(String line:lines){
+        String[] logLines=dosyaOkuStatik(legacyLog,1024L*1024L).split("\\n");
+        for(String line:logLines){
           String[] cols=line.split("\\t",5);if(cols.length<2)continue;
           String status=cols[1].trim();
           if(!"BASARISIZ".equals(status)&&!"IPTAL".equals(status)&&!"CANCELLED".equals(status))continue;
@@ -4681,21 +4683,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           entries.add(item);if("BASARISIZ".equals(status))failed++;else cancelled++;
         }
       }
-      for(int i=0;i<entries.size();i++)for(int j=i+1;j<entries.size();j++){
-        if(entries.get(j).optLong("olusturulmaZamani",0L)>entries.get(i).optLong("olusturulmaZamani",0L)){
-          JSONObject swap=entries.get(i);entries.set(i,entries.get(j));entries.set(j,swap);
+      Collections.sort(entries,new Comparator<JSONObject>(){
+        @Override public int compare(JSONObject left,JSONObject right){
+          long a=left.optLong("olusturulmaZamani",0L),b=right.optLong("olusturulmaZamani",0L);
+          if(a==b)return left.optString("islemID","").compareTo(right.optString("islemID",""));
+          return a>b?-1:1;
         }
-      }
-      for(JSONObject item:entries)rows.put(item);
-      out.put("basarili",true);out.put("toplamKayitSayisi",entries.size());
-      out.put("basariliKayitSayisi",successful-missing);out.put("basarisizKayitSayisi",failed);
-      out.put("iptalEdilenKayitSayisi",cancelled);out.put("gecmisVerisi",rows);
-      out.put("mevcutSayfa",1);out.put("toplamSayfa",1);out.put("sonrakiSayfaVar",false);
+      });
+      int total=entries.size();
+      int totalPages=Math.max(1,(total+pageSize-1)/pageSize);
+      int currentPage=Math.min(requestedPage,totalPages);
+      long startLong=(long)(currentPage-1)*pageSize;
+      int start=(int)Math.min((long)total,startLong);
+      int end=(int)Math.min((long)total,startLong+pageSize);
+      for(int i=start;i<end;i++)rows.put(entries.get(i));
+      out.put("basarili",true);out.put("toplamKayitSayisi",total);
+      out.put("basariliKayitSayisi",successful-missing);out.put("eksikDosyaSayisi",missing);
+      out.put("basarisizKayitSayisi",failed);out.put("iptalEdilenKayitSayisi",cancelled);
+      out.put("gecmisVerisi",rows);out.put("mevcutSayfa",currentPage);
+      out.put("toplamSayfa",totalPages);out.put("sayfaBoyutu",pageSize);
+      out.put("baslangicIndeksi",total==0?0:start+1);out.put("bitisIndeksi",end);
+      out.put("oncekiSayfaVar",currentPage>1);out.put("sonrakiSayfaVar",currentPage<totalPages);
+      out.put("oncekiSayfa",currentPage>1?currentPage-1:0);
+      out.put("sonrakiSayfa",currentPage<totalPages?currentPage+1:0);
       out.put("kaynak","tamamlanan_yedek_katalogu+islem_gunlugu");
-      out.put("mesaj","Basarili yedekler katalogdan, basarisiz/iptal islemler gunlukten birlestirildi");
+      out.put("mesaj","Gecmis kayitlari istenen sayfaya gore kronolojik siralandi");
       out.put("hataKodu","");
     }catch(Exception e){
-      try{out.put("basarili",false);out.put("toplamKayitSayisi",0);out.put("gecmisVerisi",new JSONArray());
+      try{out.put("basarili",false);out.put("toplamKayitSayisi",-1);out.put("gecmisVerisi",new JSONArray());
         out.put("mesaj","Yedekleme gecmisi okunamadi");out.put("hataKodu","BACKUP_HISTORY_READ_FAILED");}catch(Exception ignored){}
     }
     return out.toString();
@@ -5452,6 +5467,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try { byte[] buf=new byte[8192]; int n; while((n=g.read(buf))!=-1){if(b.size()+n>limit)throw new IOException("Acik veri boyut sinirini asti");b.write(buf,0,n);} }
     finally {g.close();} return b.toByteArray();
   }
+  private static byte[] zstdBytes(byte[] in)throws IOException{
+    ByteArrayOutputStream out=new ByteArrayOutputStream();
+    com.github.luben.zstd.ZstdOutputStream z=new com.github.luben.zstd.ZstdOutputStream(out);
+    try{z.write(in);z.flush();}finally{z.close();}
+    return out.toByteArray();
+  }
+  private static byte[] unzstdBytes(byte[] in,long limit)throws IOException{
+    com.github.luben.zstd.ZstdInputStream z=new com.github.luben.zstd.ZstdInputStream(new ByteArrayInputStream(in));
+    ByteArrayOutputStream out=new ByteArrayOutputStream();
+    try{
+      byte[] buffer=new byte[8192];int n;
+      while((n=z.read(buffer))!=-1){
+        if((long)out.size()+n>limit)throw new IOException("Zstandard acilmis veri boyut sinirini asti");
+        out.write(buffer,0,n);
+      }
+    }finally{z.close();}
+    return out.toByteArray();
+  }
+
   private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String veri,String takvim){
     if(takvim==null)return false;
     try{
@@ -5526,25 +5560,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc = OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri);
     IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
-  @SimpleFunction(description="Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez.")
+  @SimpleFunction(description="Yedek verisini GZIP ve Zstandard ile sıkıştırıp daha küçük sonucu seçer; algoritma, boyut ve SHA-256 bilgilerini taşıyan Base64 zarfı üretir.")
   public String OtomatikYedekVerisiniSikistir(String veri){
-    byte[] raw=null,compressed=null,envelopeBytes=null;
+    byte[] raw=null,gzip=null,zstd=null,chosen=null,envelopeBytes=null;
     try{
       raw=(veri==null?"":veri).getBytes("UTF-8");
       if(raw.length>64L*1024L*1024L)return "";
-      compressed=gzipBytes(raw);
+      gzip=gzipBytes(raw);chosen=gzip;String algorithm="GZIP";
+      try{
+        zstd=zstdBytes(raw);
+        if(zstd.length<gzip.length){chosen=zstd;algorithm="ZSTD";}
+      }catch(Throwable zstdError){
+        // ZSTD native kitapligi cihazda yuklenemezse GZIP guvenli geri dusustur.
+      }
       JSONObject envelope=new JSONObject();envelope.put("format","HAYDUTLAR-COMPRESSED-1");
-      envelope.put("version",1);envelope.put("algorithm","GZIP");
-      envelope.put("originalSize",raw.length);envelope.put("compressedSize",compressed.length);
+      envelope.put("version",2);envelope.put("algorithm",algorithm);
+      envelope.put("originalSize",raw.length);envelope.put("compressedSize",chosen.length);
       envelope.put("sha256",hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw)));
-      envelope.put("data",android.util.Base64.encodeToString(compressed,android.util.Base64.NO_WRAP));
+      envelope.put("data",android.util.Base64.encodeToString(chosen,android.util.Base64.NO_WRAP));
       envelopeBytes=envelope.toString().getBytes("UTF-8");
       return android.util.Base64.encodeToString(envelopeBytes,android.util.Base64.NO_WRAP);
     }catch(Exception e){return "";}
-    finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(compressed!=null)Arrays.fill(compressed,(byte)0);
-      if(envelopeBytes!=null)Arrays.fill(envelopeBytes,(byte)0);}
+    finally{
+      if(raw!=null)Arrays.fill(raw,(byte)0);if(gzip!=null)Arrays.fill(gzip,(byte)0);
+      if(zstd!=null)Arrays.fill(zstd,(byte)0);if(envelopeBytes!=null)Arrays.fill(envelopeBytes,(byte)0);
+    }
   }
-  @SimpleFunction(description="GZIP sıkıştırmalı yedek verisini Base64 girdisinden açar; açılan veri en fazla 64 MB.")
+  @SimpleFunction(description="GZIP veya Zstandard sıkıştırmalı yedek zarfını açar; boyut ve SHA-256 bütünlüğünü doğrular. Eski GZIP biçimleriyle uyumludur.")
   public String OtomatikYedekVerisiniAc(String base64){
     byte[] encoded=null,compressed=null,raw=null;
     try{
@@ -5552,25 +5594,34 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       encoded=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);
       if(encoded.length>0&&encoded[0]=='{'){
         JSONObject envelope=new JSONObject(new String(encoded,"UTF-8"));
-        if(!"HAYDUTLAR-COMPRESSED-1".equals(envelope.optString("format"))||envelope.optInt("version",-1)!=1)return "";
+        if(!"HAYDUTLAR-COMPRESSED-1".equals(envelope.optString("format")))return "";
+        int version=envelope.optInt("version",-1);
+        if(version!=1&&version!=2)return "";
         String algorithm=envelope.optString("algorithm","");
-        if(!"GZIP".equals(algorithm))return "";
         long original=envelope.optLong("originalSize",-1L);
         long compressedSize=envelope.optLong("compressedSize",-1L);
         if(original<0||original>64L*1024L*1024L||compressedSize<0||compressedSize>70L*1024L*1024L)return "";
         compressed=android.util.Base64.decode(envelope.getString("data"),android.util.Base64.DEFAULT);
         if(compressed.length!=compressedSize)return "";
-        raw=gunzipBytes(compressed,64L*1024L*1024L);
+        if("GZIP".equals(algorithm))raw=gunzipBytes(compressed,64L*1024L*1024L);
+        else if("ZSTD".equals(algorithm)&&version>=2)raw=unzstdBytes(compressed,64L*1024L*1024L);
+        else return "";
         if(raw.length!=original)return "";
-        String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw));
-        if(!actual.equals(envelope.optString("sha256","")))return "";
+        String expected=envelope.optString("sha256","");
+        if(expected.length()>0){
+          String actual=hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw));
+          if(!MessageDigest.isEqual(actual.getBytes("US-ASCII"),expected.getBytes("US-ASCII")))return "";
+        }else if(version>=2)return "";
         return new String(raw,"UTF-8");
       }
+      // Geriye donuk uyumluluk: eski zarfsiz GZIP akisi.
       raw=gunzipBytes(encoded,64L*1024L*1024L);
       return new String(raw,"UTF-8");
     }catch(Exception e){return "";}
-    finally{if(encoded!=null)Arrays.fill(encoded,(byte)0);if(compressed!=null)Arrays.fill(compressed,(byte)0);
-      if(raw!=null)Arrays.fill(raw,(byte)0);}
+    finally{
+      if(encoded!=null)Arrays.fill(encoded,(byte)0);if(compressed!=null)Arrays.fill(compressed,(byte)0);
+      if(raw!=null)Arrays.fill(raw,(byte)0);
+    }
   }
   @SimpleFunction(description="İki şifreli yedeği altı veri kategorisi ve kayıt kimlikleri üzerinden karşılaştırır; içerik verisini dışarı çıkarmaz.")
   public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
