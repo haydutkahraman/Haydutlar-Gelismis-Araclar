@@ -5371,11 +5371,31 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       keyId=otoDurumMetni(snap,"backupDataKeyId","");
       keyVersion=otoDurumTamsayi(snap,"backupDataKeyVersion",0);
       if(keyId.length()>0){
-        try{byte[] material=otomatikYedekAnahtariGetir(context,keyId,false);
+        try{
+          byte[] material=otomatikYedekAnahtariGetir(context,keyId,false);
           keyAccessible=material!=null&&material.length==32;
-          if(keyAccessible){String check=hexDizisi(MessageDigest.getInstance("SHA-256").digest(material));keyVerified=check.length()==64;}
+          if(keyAccessible){
+            byte[] probe="HaydutlarChat-AutoBackup-Key-Probe".getBytes("UTF-8");
+            byte[] nonce=new byte[12],ciphertext=null,opened=null;
+            try{
+              new SecureRandom().nextBytes(nonce);
+              Cipher testEncrypt=Cipher.getInstance("AES/GCM/NoPadding");
+              testEncrypt.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(material,"AES"),new GCMParameterSpec(128,nonce));
+              testEncrypt.updateAAD(keyId.getBytes("UTF-8"));
+              ciphertext=testEncrypt.doFinal(probe);
+              Cipher testDecrypt=Cipher.getInstance("AES/GCM/NoPadding");
+              testDecrypt.init(Cipher.DECRYPT_MODE,new SecretKeySpec(material,"AES"),new GCMParameterSpec(128,nonce));
+              testDecrypt.updateAAD(keyId.getBytes("UTF-8"));
+              opened=testDecrypt.doFinal(ciphertext);
+              keyVerified=MessageDigest.isEqual(probe,opened);
+            }finally{
+              Arrays.fill(probe,(byte)0);Arrays.fill(nonce,(byte)0);
+              if(ciphertext!=null)Arrays.fill(ciphertext,(byte)0);
+              if(opened!=null)Arrays.fill(opened,(byte)0);
+            }
+          }
           if(material!=null)Arrays.fill(material,(byte)0);
-        }catch(Exception keyError){keyAccessible=false;}
+        }catch(Exception keyError){keyAccessible=false;keyVerified=false;}
       }
       keyStatus=keyId.length()==0?"Mevcut degil":(keyAccessible?"Erisilebilir":"Erisilemiyor");
       JSONObject keyRing=new JSONObject(otoDurumMetni(snap,"backupDataKeyRing","{}"));
