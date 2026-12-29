@@ -101,10 +101,11 @@ require("Environment.isExternalStorageManager()" in source and
 require("android.permission.MANAGE_EXTERNAL_STORAGE" in source and
         "android.permission.MANAGE_EXTERNAL_STORAGE" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8"),
         "MANAGE_EXTERNAL_STORAGE declaration is missing.")
-require("new File(context.getFilesDir(),\"haydutlar_auto_backups\"" not in source and
-        "new File(c.getFilesDir(),\"haydutlar_auto_backups\"" not in source and
-        "haydutlar_auto_chunks\"" not in source and "haydutlar_auto_snapshots\"" not in source,
-        "Automatic backup data still points to app-private backup directories.")
+require(source.count('new File(c.getFilesDir(),"haydutlar_auto_backups")') == 1 and
+        source.count('new File(c.getFilesDir(),"haydutlar_auto_chunks")') == 1 and
+        source.count('new File(c.getFilesDir(),"haydutlar_auto_snapshots")') == 1 and
+        "otomatikEskiDiziniKopyala" in source,
+        "Legacy private paths must appear only in the one-time preservation migration.")
 
 # Local-only backup boundary: Firebase REST helpers must not enter the compiled AIX class.
 for cloud_symbol in ("firebaseIstek(", "FirebaseJSONYedekle(", "FirebaseJSONYukle(",
