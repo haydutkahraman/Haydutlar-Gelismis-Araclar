@@ -78,6 +78,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private final java.util.HashMap<Integer,String> medyaIstekleri = new java.util.HashMap<Integer,String>();
   private static volatile HaydutlarChat etkinBilesen;
   private static final Object hcaIslemKilidi = new Object();
+  private final java.util.concurrent.atomic.AtomicBoolean otomatikVeriGuncellemesiCalisiyor = new java.util.concurrent.atomic.AtomicBoolean(false);
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
 
@@ -5734,10 +5735,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller.")
+  private void otomatikVeriGuncellemesiniArkaPlanaAl(final String veri,final boolean degisiklikKontrolu,final String islemAdi){
+    if(!otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true)){
+      IslemSonucu(islemAdi,false,"Başka bir otomatik veri güncellemesi zaten çalışıyor.");
+      return;
+    }
+    new Thread(new Runnable(){public void run(){
+      final boolean sonuc;
+      try{sonuc=degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri):OtomatikYedeklemeVerisiniGuncelleSonuc(veri);}
+      catch(Exception e){android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);form.runOnUiThread(new Runnable(){public void run(){IslemSonucu(islemAdi,false,"Arka plan veri güncellemesi tamamlanamadı.");}});return;}
+      finally{otomatikVeriGuncellemesiCalisiyor.set(false);}
+      form.runOnUiThread(new Runnable(){public void run(){
+        IslemSonucu(islemAdi,sonuc,sonuc?"İşlem başarıyla tamamlandı.":"Veri güncellemesi gerçekleştirilemedi.");
+      }});
+    }},"Haydutlar-Otomatik-Veri-Guncelle").start();
+  }
+  @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü arka planda şifreli önbellek ve WAL üzerinden günceller.")
   public void OtomatikYedeklemeVerisiniGuncelle(String veri) {
-    boolean sonuc = OtomatikYedeklemeVerisiniGuncelleSonuc(veri);
-    IslemSonucu("OtomatikYedeklemeVerisiniGuncelle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+    otomatikVeriGuncellemesiniArkaPlanaAl(veri,false,"OtomatikYedeklemeVerisiniGuncelle");
   }
 
   @SimpleFunction(description="Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu.")
@@ -6266,10 +6281,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description="Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder.")
+  @SimpleFunction(description="Veriyi SHA-256 ile karşılaştırır; değişiklik varsa otomatik yedekleme önbelleğini arka planda günceller, yoksa diske yeniden yazmaz.")
   public void OtomatikYedeklemeDegisiklikVarsaGuncelle(String veri) {
-    boolean sonuc = OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri);
-    IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle", sonuc, sonuc ? "Değişiklik kontrolü tamamlandı; değişiklik yoksa veri yazılmadı." : "Değişiklik kontrolü veya veri güncellemesi başarısız oldu.");
+    otomatikVeriGuncellemesiniArkaPlanaAl(veri,true,"OtomatikYedeklemeDegisiklikVarsaGuncelle");
   }
   // V3 chunk envelope: bounded per-part buffers, authenticated by SHA-256 and resumable checkpoint metadata.
   private static int otoSikistirmaDilimSonu(String input,int start,int size){
