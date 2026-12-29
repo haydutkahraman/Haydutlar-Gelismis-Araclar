@@ -4069,6 +4069,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         .putString("lastInputHash",hash).putBoolean("enabled",true)
         .putLong("dataUpdatedAt",System.currentTimeMillis()).putString("lastKnownStatus","Etkin").commit())return false;
       if(otomatikYedekIsiniPlanla(context,dakika))return true;
+      // Zamanlama kaydi basarisizsa onceki calisma takvimini geri yukle.
       SharedPreferences.Editor rollback=p.edit().putBoolean("enabled",oldEnabled)
         .putString("lastKnownStatus","ZamanlamaBasarisiz");
       if(hadType)rollback.putString("scheduleType",oldType);else rollback.remove("scheduleType");
