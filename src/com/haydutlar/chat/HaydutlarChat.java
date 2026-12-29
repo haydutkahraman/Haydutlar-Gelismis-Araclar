@@ -3999,9 +3999,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     @SimpleFunction(description="Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir.")
   public String OtomatikYedeklemeTXTiceriginiGetir(String dosyaYolu,String parola){
     try{
-      String plain=txtYedekCoz(context,dosyaYolu,parola);
+      String plain=firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,parola));
       txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,UUID.randomUUID().toString());
-      return firebaseMetniniNormalizeEt(plain);
+      return plain;
     }catch(Exception e){return "";}
   }
   @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
