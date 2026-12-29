@@ -53,7 +53,7 @@ import javax.crypto.spec.*;
 @DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; IP konumunda önce ipapi.co, hata veya eksik alanlarda ipwho.is yedek sağlayıcı olarak kullanılır.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
-@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE,android.permission.MANAGE_EXTERNAL_STORAGE,android.permission.SCHEDULE_EXACT_ALARM")
+@UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE,android.permission.MANAGE_EXTERNAL_STORAGE,android.permission.SCHEDULE_EXACT_ALARM,android.permission.POST_NOTIFICATIONS")
 public class HaydutlarChat extends AndroidNonvisibleComponent implements ActivityResultListener {
 
   private final Context context;
@@ -122,6 +122,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             "Android 10'da sabit ortak klasore guvenli dogrudan erisim bu surumde desteklenmiyor. Baska klasore sessizce yazilmayacak.");
         return false;
       }
+      if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29 &&
+          context.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, new PermissionResultHandler(){
+          public void HandlePermissionResponse(String permission,boolean granted){
+            if(granted)OtomatikYedeklemeSisteminiBaslat();
+            else IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Android depolama izni verilmedi; sabit ortak klasore yedek yazilamaz.");
+          }
+        });
+        return false;
+      }
       if (Build.VERSION.SDK_INT >= 31) {
         android.app.AlarmManager am = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null || !am.canScheduleExactAlarms()) {
@@ -132,6 +142,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               "Kesin alarm erisimini sistem ayarlarindan verin; sonra baslatma blogunu yeniden calistirin.");
           return false;
         }
+      }
+      if (Build.VERSION.SDK_INT >= 33 &&
+          context.checkCallingOrSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+          !context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("notificationPermissionDeclined",false)) {
+        form.askPermission(android.Manifest.permission.POST_NOTIFICATIONS, new PermissionResultHandler(){
+          public void HandlePermissionResponse(String permission,boolean granted){
+            context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
+              .putBoolean("notificationPermissionDeclined",!granted).commit();
+            // Bildirim izni istege baglidir; verilmezse yedekleme yine calisir.
+            OtomatikYedeklemeSisteminiBaslat();
+          }
+        });
+        return false;
       }
       return true;
     } catch (Exception e) {
