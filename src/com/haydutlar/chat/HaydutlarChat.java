@@ -4512,8 +4512,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
     synchronized(hcaIslemKilidi){
-      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))
-        throw new IOException("Başka bir yedekleme işlemi devam ediyor");
+      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return false;
 
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     try{
