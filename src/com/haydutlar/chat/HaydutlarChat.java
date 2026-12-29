@@ -7293,7 +7293,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         out.put("kategoriOzeti",new JSONArray());out.put("hataKodu","DATA_SUMMARY_UNAVAILABLE");
         out.put("mesaj","Veri onbellegi okunamadi veya JSON kategorileri taninamadi");}catch(Exception ignored){}
     }
+    try{
+      JSONArray categories=out.optJSONArray("kategoriOzeti");
+      OtomatikYedeklemeVeriOzetiHazir(out.optBoolean("basarili",false),out.optString("ozetID",""),
+        out.optString("veriSurumu","Bilinmiyor"),out.optLong("toplamKayitSayisi",-1L),
+        out.optLong("toplamVeriBoyutu",-1L),out.optInt("bekleyenKayitSayisi",-1),
+        out.optInt("basarisizKayitSayisi",-1),categories==null?"[]":categories.toString(),
+        out.optLong("olusturulmaZamani",System.currentTimeMillis()),out.optString("hataKodu",""),
+        out.optString("mesaj",""));
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Veri ozeti olayi gonderilemedi",e);}
     return out.toString();
+  }
+
+  @SimpleEvent(description="Otomatik yedekleme deposundaki altı veri kategorisinin salt okunur özetini bildirir.")
+  public void OtomatikYedeklemeVeriOzetiHazir(boolean basarili,String ozetID,String veriSurumu,
+      long toplamKayitSayisi,long toplamVeriBoyutu,int bekleyenKayitSayisi,int basarisizKayitSayisi,
+      String kategoriOzeti,long olusturulmaZamani,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeriOzetiHazir",basarili,ozetID,veriSurumu,
+      toplamKayitSayisi,toplamVeriBoyutu,bekleyenKayitSayisi,basarisizKayitSayisi,kategoriOzeti,
+      olusturulmaZamani,hataKodu,mesaj);
   }
 
 
