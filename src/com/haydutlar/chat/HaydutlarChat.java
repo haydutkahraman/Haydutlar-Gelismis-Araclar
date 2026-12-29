@@ -119,6 +119,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     // Uygulama yeniden açıldığında arka planda tamamlanmış işlemlerin bekleyen olaylarını bir kez teslim et.
     new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable(){public void run(){
       if(etkinBilesen==HaydutlarChat.this){
+        otomatikBekleyenVeriGuncellemeSonuclariniGonder(HaydutlarChat.this);
         otomatikKesintiOlayiniGonder();
         otomatikGecmisGorevOlaylariniGonder();
       }
@@ -6191,9 +6192,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String message=success?(status.equals("DegisiklikYok")?"Veride değişiklik bulunmadı.":"Veri güncellemesi tamamlandı."):
           (failure.length()>0?failure:p.getString("lastError","Veri güncellemesi gerçekleştirilemedi."));
         final String operationId=request.islemID;
+        final int finalProgress=success?100:0;
+        otomatikVeriGuncellemeSonucunuKaydet(context,success,operationId,status,processed,pending,failed,
+          finalProgress,errorCode,message);
         form.runOnUiThread(new Runnable(){public void run(){
           OtomatikYedeklemeVeriGuncellemeSonucu(success,operationId,status,processed,pending,failed,
-            success?100:0,errorCode,message);
+            finalProgress,errorCode,message);
+          otomatikVeriGuncellemeSonucunuKuyruktanSil(context,operationId);
           IslemSonucu(request.islemAdi,success,message);
         }});
       }
@@ -6267,6 +6272,46 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int ilerlemeYuzdesi,boolean tamamlandi,String hataKodu,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeIcerigiHazir",basarili,islemID,yedeklemeID,dosyaAdi,
       formatSurumu,toplamKayitSayisi,okunanKayitSayisi,kategoriOzeti,ilerlemeYuzdesi,tamamlandi,hataKodu,mesaj);
+  }
+  private static void otomatikVeriGuncellemeSonucunuKaydet(Context c,boolean basarili,String islemID,String durum,
+      int islenen,int bekleyen,int basarisiz,int ilerleme,String hataKodu,String mesaj){
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      JSONArray queue=new JSONArray(p.getString("pendingDataUpdateEvents","[]"));
+      JSONObject item=new JSONObject();item.put("basarili",basarili);item.put("islemID",islemID);
+      item.put("durum",durum);item.put("islenen",islenen);item.put("bekleyen",bekleyen);
+      item.put("basarisiz",basarisiz);item.put("ilerleme",ilerleme);
+      item.put("hataKodu",hataKodu==null?"":hataKodu);item.put("mesaj",mesaj==null?"":mesaj);
+      item.put("zaman",System.currentTimeMillis());queue.put(item);
+      while(queue.length()>100)queue.remove(0);
+      p.edit().putString("pendingDataUpdateEvents",queue.toString()).commit();
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Veri guncelleme sonuc olayi kuyruga yazilamadi",e);}
+  }
+  private static void otomatikVeriGuncellemeSonucunuKuyruktanSil(Context c,String islemID){
+    try{
+      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      JSONArray old=new JSONArray(p.getString("pendingDataUpdateEvents","[]")),keep=new JSONArray();
+      for(int i=0;i<old.length();i++){
+        JSONObject item=old.getJSONObject(i);
+        if(!islemID.equals(item.optString("islemID","")))keep.put(item);
+      }
+      p.edit().putString("pendingDataUpdateEvents",keep.toString()).commit();
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Veri guncelleme sonuc olayi kuyruktan silinemedi",e);}
+  }
+  private static void otomatikBekleyenVeriGuncellemeSonuclariniGonder(HaydutlarChat component){
+    if(component==null)return;
+    try{
+      SharedPreferences p=component.context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      JSONArray queue=new JSONArray(p.getString("pendingDataUpdateEvents","[]"));
+      for(int i=0;i<queue.length();i++){
+        JSONObject item=queue.getJSONObject(i);
+        component.OtomatikYedeklemeVeriGuncellemeSonucu(item.optBoolean("basarili",false),
+          item.optString("islemID",""),item.optString("durum","Hata"),item.optInt("islenen",0),
+          item.optInt("bekleyen",0),item.optInt("basarisiz",0),item.optInt("ilerleme",0),
+          item.optString("hataKodu",""),item.optString("mesaj",""));
+      }
+      p.edit().putString("pendingDataUpdateEvents","[]").commit();
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen veri guncelleme olaylari gonderilemedi",e);}
   }
   @SimpleEvent(description="Otomatik yedekleme veri güncellemesinin arka plan sonucu, kuyruk sayaçları ve ilerlemesini bildirir.")
   public void OtomatikYedeklemeVeriGuncellemeSonucu(boolean basarili,String islemID,String durum,
