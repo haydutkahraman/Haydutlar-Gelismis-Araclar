@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28]
+    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28]
     paths: ['src/**', 'res/**', 'images/**', 'assets/**', 'rush.yml', '.github/workflows/aix.yml', '.github/workflows/build-aix.yml', 'HaydutlarChat.java', 'HaydutlarGelismisAraclar.java', 'AndroidManifest-permissions.xml', 'README.md', 'docs/**', 'scripts/**']
   workflow_dispatch:
 permissions:
@@ -98,7 +98,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 122 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=121: raise SystemExit(f"Kaynakta 121 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=20: raise SystemExit(f"Kaynakta 20 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -112,8 +112,8 @@ jobs:
               removed_time=["SureBitisZamaniHesapla","SureDolduMu","KalanSureMilisaniye","KalanSureyiYaz","DurumdanGecenSure","DurumSuresiniYaz","IkiMesajArasiSure","IkiMesajArasiSureyiYaz","UnixZamanDamgasiniMilisaniyeYap","UnixZamanDamgasiniTarihSaatYap","TarihSaattenUnixZamanDamgasiYap","VarsayilanSaatDiliminiGetir","SaatDilimiGecerliMi"]
               leftovers_time=[x for x in removed_time if re.search(r"\b"+re.escape(x)+r"\s*\(", source) or x in all_methods]
               if leftovers_time: raise SystemExit("Eski durum-zaman bloglari kaldirilmadi: "+", ".join(leftovers_time))
-              if "public void KonumuGetir()" not in source or "IPKonumunuSorgula" in all_methods:
-                  raise SystemExit("KonumuGetir birlesik cihaz+IP sorgusu olmali; ayri IP sorgu blogu kaldirilmali")
+              if "public void KonumuGetir() { konumuGetir(true); }" not in source or "IPKonumunuSorgula" in all_methods or "KonumVeIPKonumunuGetir" in all_methods:
+                  raise SystemExit("Tek KonumuGetir blogu cihaz ve IP konumunu birlikte baslatmali; ikinci baslatma blogu kaldirilmali")
               if "KonumVeIPKonumSonucu" not in all_events or "KonumSonucu" in all_events or "IPKonumSonucu" in all_events:
                   raise SystemExit("Cihaz ve IP konumu tek birlesik olayda sunulmali")
               if "ipapi.co/json/" not in source or "ipwho.is/" not in source or "ikinci=ipJsonOku(\"https://ipwho.is/\")" not in source or "hedef.openConnection(java.net.Proxy.NO_PROXY)" not in source:
