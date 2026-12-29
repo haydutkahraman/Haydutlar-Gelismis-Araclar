@@ -5666,7 +5666,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         int retryCount=p.getInt("retryCount",0);
         boolean retry=!fOk&&!fCancelled&&p.getBoolean("enabled",false)&&retryCount<3;
         if(!fOk&&!fCancelled&&p.getBoolean("enabled",false)&&!retry){
-          p.edit().remove("nextScheduledAt").putString("lastErrorCode","AUTO_BACKUP_RETRIES_EXHAUSTED")
+          p.edit().remove("nextScheduledAt").putInt("retryCount",0)
+            .putString("lastErrorCode","AUTO_BACKUP_RETRIES_EXHAUSTED")
             .putString("lastKnownStatus","YenidenDenemeLimitiAsildi").commit();
           otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
         }
