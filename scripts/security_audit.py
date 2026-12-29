@@ -132,6 +132,9 @@ require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_
         "Android 12+ exact-alarm access check/request is missing.")
 require("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED" in source,
         "Android 10 must fail closed rather than silently use another folder.")
+require("private static long otomatikTarihselSonrakiCalisma" in source and
+        "weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate)" in source,
+        "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in source,
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
 require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
