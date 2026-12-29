@@ -43,8 +43,12 @@ method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 require(len(method_names) == 120 and len(set(method_names)) == 120,
         "Public API must contain exactly 120 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 20 and len(set(event_names)) == 20,
-        "Public API must contain exactly 20 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(event_names) == 18 and len(set(event_names)) == 18,
+        "Public API must contain exactly 18 unique SimpleEvent events; found " + str(len(event_names)))
+require("public void ResimSecildi(int adet," in source and "YailList dosyaYollari" in source and "YailList kaynakUriListesi" in source,
+        "Unified ResimSecildi event must expose selection count and aligned per-image lists.")
+require("public void ResimlerSecildi(" not in source and "public void ResimBilgisi(" not in source,
+        "Legacy separate image-result events must not be exposed as Designer blocks.")
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -280,5 +284,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 120 unique methods and 20 unique events.")
+print("PUBLIC API VERIFIED: 120 unique methods and 18 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
