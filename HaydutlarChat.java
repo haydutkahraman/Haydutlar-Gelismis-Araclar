@@ -5563,17 +5563,32 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(!p.getBoolean("enabled",false)){cancelled=true;msg="Kullanici durdurma istegi guvenli kontrol noktasinda uygulandi";}
             else if(hash.equals(p.getString("lastScheduledHash",""))){ok=true;msg="Veri degismedi; yeni yedek olusturulmadi";path="";}
             else{
-              path=txtYedekOlustur(c,plain,password);
-              if(!p.getBoolean("enabled",false)){
-                File unregistered=new File(path);if(unregistered.exists())unregistered.delete();
-                path="";cancelled=true;msg="Yedek dosyasi kataloglanmadan once guvenli sekilde durduruldu";
+              JSONObject fullBase=otomatikSonKaydiTureGore(c,"tam");
+              if(fullBase!=null){
+                path=otomatikArtimliYedekOlustur(c,plain,65536,etkinBilesen,true);
+                if(path.length()==0){
+                  if(!p.getBoolean("enabled",false)||p.getBoolean("stopRequested",false)){
+                    cancelled=true;msg="Artımlı yedekleme parça kontrol noktasında durduruldu; tamamlanmamış manifest kaydedilmedi.";
+                  }else throw new IOException("Artımlı yedekleme fark paketi oluşturulamadı.");
+                }else{
+                  JSONObject latestDelta=otomatikSonKaydiTureGore(c,"artimli");
+                  backupId=latestDelta==null?UUID.randomUUID().toString():latestDelta.optString("yedeklemeID",UUID.randomUUID().toString());
+                  created=true;ok=true;msg="Şifreli artımlı yedek oluşturuldu, parçalar doğrulandı ve manifest kataloğa kaydedildi.";
+                  p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
+                }
               }else{
-                backupId=java.util.UUID.randomUUID().toString();
-                String periodId=p.getString("activePeriodId","");
-        String taskId=UUID.nameUUIDFromBytes((periodId+"|"+plannedAt).getBytes("UTF-8")).toString();
-        otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam",periodId,plannedAt,taskId);
-                created=true;ok=true;msg="Sifreli TXT yedegi olusturuldu, yazimi ve katalog kaydi tamamlandi";
-                p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
+                path=txtYedekOlustur(c,plain,password);
+                if(!p.getBoolean("enabled",false)||p.getBoolean("stopRequested",false)){
+                  File unregistered=new File(path);if(unregistered.exists())unregistered.delete();
+                  path="";cancelled=true;msg="Tam yedek kataloglanmadan önce güvenli kontrol noktasında durduruldu";
+                }else{
+                  backupId=java.util.UUID.randomUUID().toString();
+                  String periodId=p.getString("activePeriodId","");
+                  String taskId=UUID.nameUUIDFromBytes((periodId+"|"+plannedAt).getBytes("UTF-8")).toString();
+                  otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam",periodId,plannedAt,taskId);
+                  created=true;ok=true;msg="İlk şifreli tam TXT yedeği oluşturuldu, doğrulandı ve kataloğa kaydedildi.";
+                  p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
+                }
               }
             }
           }
@@ -5588,7 +5603,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(ok)operationEdit.putInt("retryCount",0);else if(!cancelled)operationEdit.putInt("retryCount",p.getInt("retryCount",0)+1);
         if(created)operationEdit.putLong("lastIntegrityAt",System.currentTimeMillis()).putString("lastIntegrityResult","Dogrulandi")
           .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","")
-          .putString("lastBackupId",backupId).putString("lastBackupType","tam");
+          .putString("lastBackupId",backupId).putString("lastBackupType",path.endsWith(".hca")?"artimli":"tam");
         operationEdit.commit();
         if(created)otomatikYedekBildirimGoster(c,74112,"Otomatik yedekleme tamamlandı","Yedek dosyası oluşturuldu, doğrulandı ve geçmiş kataloğuna kaydedildi.");
         else if(ok)otomatikYedekBildirimGoster(c,74112,"Otomatik yedekleme kontrolü tamamlandı","Verilerde değişiklik bulunmadı; yeni yedek dosyası oluşturulmadı.");
