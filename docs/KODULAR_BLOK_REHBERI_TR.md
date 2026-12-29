@@ -30,7 +30,7 @@ Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur
 | `ArkaPlanAgTakibiniBaslat` | int aralikSaniye | Olay/sonuç üzerinden | Uygulama ekranı kapalıyken ağ trafiği sayacını ön plan hizmeti ve periyodik sistem işiyle izlemeye çalışır. Android pil ve arka plan kuralları ölçümleri erteleyebilir; kesin zaman garantisi yoktur. Ölçüm aralığı saniye cinsindendir. |
 | `ArkaPlanAgTakibiniDurdur` | Yok | Olay/sonuç üzerinden | Arka plan ağ trafiği hizmetini durdurur ve otomatik yeniden başlamayı kapatır. |
 
-Ağ istatistikleri olayındaki 22 trafik değeri artık ham sayı değil, birimi eklenmiş metindir (ör. `75.15 MB`, `446 B`). Bu nedenle eski sayısal işlemler yerine metin bileşenlerine bağlanmalıdır. `VeriBicimlendir` adlı ayrı bir blok artık yok.
+Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi eklenmiş metindir (ör. `75.15 MB`, `446 B`). Bu nedenle eski sayısal işlemler yerine metin bileşenlerine bağlanmalıdır. `VeriBicimlendir` adlı ayrı bir blok artık yok.
 
 ### Zaman ve biçimlendirme (4)
 
