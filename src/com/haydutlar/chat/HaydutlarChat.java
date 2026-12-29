@@ -4456,8 +4456,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(p.getBoolean("enabled",false)&&missed>0L&&missed<now-60000L){
         String period=p.getString("activePeriodId","");
         JSONObject missedResult=otomatikGecmisGorevleriIsle(c,missed,now,period);
-        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missedResult.optInt("kuyrukSayisi",0))
-          .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedResult.optInt("basarisizSayisi",0))
+        p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missedResult.optInt("yeniGorevSayisi",0))
+          .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedResult.optInt("yeniBasarisizSayisi",0))
           .putBoolean("catchUpPending",false).putString("lastMissedQueueSummary",missedResult.toString())
           .remove("nextScheduledAt").commit();
       }
@@ -4667,15 +4667,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       for(int i=0;i<records.length();i++){String id=records.getJSONObject(i).optString("gorevID","");if(id.length()>0)completedIds.add(id);}
     }
     for(JSONObject task:tasks)if(completedIds.contains(task.optString("taskID","")))task.put("durum","Tamamlandi");
-    int generated=0;long target=ilkHedefZamani;
-    while(target>0L&&target<=simdi&&generated<1000){
+    int generated=0,newTaskCount=0;long target=ilkHedefZamani;
+    while(target>0L&&target<=simdi&&generated<10000){
       String taskId=UUID.nameUUIDFromBytes((periodId+"|"+target).getBytes("UTF-8")).toString();
       if(!ids.contains(taskId)){
         JSONObject task=new JSONObject();task.put("taskID",taskId);task.put("calismaDonemiID",periodId);
         task.put("hedefYedeklemeZamani",target);task.put("kuyrugaEklemeZamani",simdi);
         task.put("durum",completedIds.contains(taskId)?"Tamamlandi":"Bekliyor");
         task.put("denemeSayisi",0);task.put("gercekOlusturulmaZamani",0L);
-        task.put("yedeklemeID","");task.put("dosyaYolu","");task.put("hataKodu","");tasks.add(task);ids.add(taskId);
+        task.put("yedeklemeID","");task.put("dosyaYolu","");task.put("hataKodu","");tasks.add(task);ids.add(taskId);newTaskCount++;
       }
       long next=otomatikTarihselSonrakiCalisma(c,target+1000L);
       if(next<=target)break;target=next;generated++;
@@ -4685,12 +4685,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long x=a.optLong("hedefYedeklemeZamani",0L),y=b.optLong("hedefYedeklemeZamani",0L);
       if(x<y)return -1;if(x>y)return 1;return a.optString("taskID","").compareTo(b.optString("taskID",""));
     }});
-    int queueCount=0,completed=0,failed=0,pending=0;
+    int queueCount=0,completed=0,failed=0,pending=0,newFailedCount=0;
     String password="";
     for(JSONObject task:tasks){
-      if(!periodId.equals(task.optString("calismaDonemiID","")))continue;
-      queueCount++;
       String status=task.optString("durum","Bekliyor");
+      boolean belongsToPeriod=periodId.equals(task.optString("calismaDonemiID",""));
+      if(!belongsToPeriod&&!"Bekliyor".equals(status)&&!"YenidenDenenecek".equals(status))continue;
+      queueCount++;
       if("Tamamlandi".equals(status)){completed++;continue;}
       if("Basarisiz".equals(status)){failed++;continue;}
       if("YenidenDenenecek".equals(status)&&task.optLong("yenidenDenemeZamani",0L)>System.currentTimeMillis()){pending++;continue;}
@@ -4704,7 +4705,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!snapshot.getPath().startsWith(snapshotRootPath)||!snapshot.getName().equals(taskId+".txt")){
         task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_INVALID_PATH");
         task.put("mesaj","Geçmiş snapshot yolu görev kimliğiyle eşleşmedi; dosya kullanılmadı.");
-        task.put("sonucZamani",System.currentTimeMillis());failed++;
+        task.put("sonucZamani",System.currentTimeMillis());failed++;newFailedCount++;
       }else if(!snapshot.isFile()||!snapshot.canRead()||snapshot.length()==0L){
         task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_UNAVAILABLE");
         task.put("mesaj","Hedef zamana ait gerçek geçmiş veri görüntüsü bulunamadı; güncel veri geçmiş tarihli yedek olarak kullanılmadı.");
@@ -4758,6 +4759,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     JSONObject result=new JSONObject();result.put("calismaDonemiID",periodId);
     result.put("kuyrukSayisi",queueCount);result.put("tamamlananSayisi",completed);
     result.put("basarisizSayisi",failed);result.put("bekleyenSayisi",pending);
+    result.put("yeniGorevSayisi",newTaskCount);result.put("yeniBasarisizSayisi",newFailedCount);
     result.put("durum",failed>0?"GecmisVeriYok":(pending>0?"YenidenDenenecek":"Etkin"));
     result.put("mesaj",failed>0?"Geçmiş snapshot bulunmayan görevler başarısız olarak kaydedildi.":
       (pending>0?"Geçici hata alan görevler kalıcı kuyrukta yeniden deneme için bekliyor.":"Kaçırılmış görev kuyruğu kontrol edildi."));
@@ -4810,8 +4812,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       summary.put("mesaj",queue.optString("mesaj","Otomatik yedekleme yeniden etkinleştirildi."));
       summary.put("calismaDonemiID",newPeriod);summary.put("basarili",true);
       if(interrupted!=null)summary.put("kesilenIslem",true);
-      p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+summary.optInt("kuyrukSayisi",0))
-        .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+summary.optInt("basarisizSayisi",0))
+      p.edit().putInt("missedBackupCount",p.getInt("missedBackupCount",0)+queue.optInt("yeniGorevSayisi",0))
+        .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+queue.optInt("yeniBasarisizSayisi",0))
         .putString("resumeLastResult",summary.toString()).commit();
       return true;
     }catch(Exception e){
@@ -5192,8 +5194,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           try{
             JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
             p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false)
-              .putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missed.optInt("kuyrukSayisi",0))
-              .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missed.optInt("basarisizSayisi",0))
+              .putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missed.optInt("yeniGorevSayisi",0))
+              .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missed.optInt("yeniBasarisizSayisi",0))
               .putString("lastOperationStatus","GecmisVeriYok")
               .putString("lastErrorCode","HISTORICAL_SNAPSHOT_UNAVAILABLE")
               .putString("lastError",missed.optString("mesaj","Geçmiş snapshot bulunamadı."))
