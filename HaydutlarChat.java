@@ -6040,7 +6040,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         else check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
       catch(Exception diffError){check.put("kayitBazliFarklar",new JSONObject().put("karsilastirilabilir",false));}
       check.put("durum",changed?"DegisiklikBulundu":"DegisiklikYok");
-      if(!changed){p.edit().putString("lastChangeCheck",check.toString()).commit();return false;}
+      if(!changed){
+        check.put("basarili",true);
+        return p.edit().putString("lastChangeCheck",check.toString()).commit();
+      }
       boolean updated=OtomatikYedeklemeVerisiniGuncelleSonuc(v);
       check.put("durum",updated?"KuyrugaAlindi":"GuncellemeBasarisiz");
       check.put("basarili",updated);p.edit().putString("lastChangeCheck",check.toString()).commit();
@@ -6053,7 +6056,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder.")
   public void OtomatikYedeklemeDegisiklikVarsaGuncelle(String veri) {
     boolean sonuc = OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri);
-    IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+    IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle", sonuc, sonuc ? "Değişiklik kontrolü tamamlandı; değişiklik yoksa veri yazılmadı." : "Değişiklik kontrolü veya veri güncellemesi başarısız oldu.");
   }
   // V3 chunk envelope: bounded per-part buffers, authenticated by SHA-256 and resumable checkpoint metadata.
   private static int otoSikistirmaDilimSonu(String input,int start,int size){
