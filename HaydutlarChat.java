@@ -4646,6 +4646,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){try{out.put("basarili",false);out.put("hataKodu","STATUS_READ_FAILED");out.put("mesaj","Durum snapshot'i okunamadi");}catch(Exception ignored){}}
     return out.toString();
   }
+  private static void otomatikGecmisKayitlariniSirala(ArrayList<JSONObject> entries){
+    TreeMap<Long,ArrayList<JSONObject>> sorted=new TreeMap<Long,ArrayList<JSONObject>>(Collections.reverseOrder());
+    for(JSONObject item:entries){
+      long timestamp=item.optLong("olusturulmaZamani",0L);
+      ArrayList<JSONObject> sameTime=sorted.get(timestamp);
+      if(sameTime==null){sameTime=new ArrayList<JSONObject>();sorted.put(timestamp,sameTime);}
+      sameTime.add(item);
+    }
+    entries.clear();
+    for(Map.Entry<Long,ArrayList<JSONObject>> group:sorted.entrySet())entries.addAll(group.getValue());
+  }
   @SimpleFunction(description="Otomatik yedekleme geçmişini kronolojik sırayla sayfalı verir. Sayfa 1'den başlar; sayfa boyutu 1-100 aralığında sınırlandırılır.")
   public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu){
     JSONObject out=new JSONObject();JSONArray rows=new JSONArray();
@@ -4683,13 +4694,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           entries.add(item);if("BASARISIZ".equals(status))failed++;else cancelled++;
         }
       }
-      Collections.sort(entries,new Comparator<JSONObject>(){
-        @Override public int compare(JSONObject left,JSONObject right){
-          long a=left.optLong("olusturulmaZamani",0L),b=right.optLong("olusturulmaZamani",0L);
-          if(a==b)return left.optString("islemID","").compareTo(right.optString("islemID",""));
-          return a>b?-1:1;
-        }
-      });
+      otomatikGecmisKayitlariniSirala(entries);
       int total=entries.size();
       int totalPages=Math.max(1,(total+pageSize-1)/pageSize);
       int currentPage=Math.min(requestedPage,totalPages);
