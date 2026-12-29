@@ -3484,7 +3484,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static String otomatikChunkSifrele(Context c,String keyId,byte[] plain)throws Exception{
     String id=keyId==null||keyId.length()==0?otomatikYedekAnahtarKimligi(c,true):keyId;
-    byte[] key=otomatikYedekAnahtariGetir(c,id,true),encrypted=null;
+    byte[] key=otomatikYedekAnahtariGetir(c,id,false),encrypted=null;
     try{
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
       cp.updateAAD(("HAYDUTLAR-AUTO-CHUNK-2|"+id).getBytes("UTF-8"));encrypted=cp.doFinal(plain);
@@ -4626,13 +4626,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         byte[] salt=android.util.Base64.decode(txtAlan(lines,"SALT="),2);
         byte[] iv=android.util.Base64.decode(txtAlan(lines,"IV="),2);
         byte[] data=android.util.Base64.decode(txtAlan(lines,"DATA="),2);
-        if(salt.length!=16||iv.length!=12||data.length!=48)return "";
-        parola=kurtarmaParolasi.toCharArray();wrapBytes=pbkdf2HmacSha256(parola,salt,600000,256);
-        Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"),new GCMParameterSpec(128,iv));
-        cp.updateAAD(("HAYDUTLAR-HKEY-1|"+keyId+"|1|AES-256-GCM|PBKDF2-HMAC-SHA256|600000").getBytes("UTF-8"));
-        raw=cp.doFinal(data);if(raw.length!=32)return "";
-        otomatikYedekAnahtariniKaydet(context,keyId,raw,!context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).contains("backupDataKeyId"));
-        return keyId;
+        try{
+          if(salt.length!=16||iv.length!=12||data.length!=48)return "";
+          parola=kurtarmaParolasi.toCharArray();wrapBytes=pbkdf2HmacSha256(parola,salt,600000,256);
+          Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.DECRYPT_MODE,new SecretKeySpec(wrapBytes,"AES"),new GCMParameterSpec(128,iv));
+          cp.updateAAD(("HAYDUTLAR-HKEY-1|"+keyId+"|1|AES-256-GCM|PBKDF2-HMAC-SHA256|600000").getBytes("UTF-8"));
+          raw=cp.doFinal(data);if(raw.length!=32)return "";
+          otomatikYedekAnahtariniKaydet(context,keyId,raw,!context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).contains("backupDataKeyId"));
+          return keyId;
+        }finally{Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);Arrays.fill(data,(byte)0);}
       }
       if(paketMetni.startsWith("{")) {
         j=new JSONObject(paketMetni); // Onceki surumlerin paketleriyle geriye uyumluluk.
