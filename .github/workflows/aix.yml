@@ -108,7 +108,7 @@ jobs:
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
               if len(source_methods)!=114: raise SystemExit(f"Kaynakta 114 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=22: raise SystemExit(f"Kaynakta 22 olay bekleniyordu: {len(source_events)}")
+              if len(source_events)!=24: raise SystemExit(f"Kaynakta 24 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -300,7 +300,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 114 fonksiyon ve 22 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 114 fonksiyon ve 24 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
