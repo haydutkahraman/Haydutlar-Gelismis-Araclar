@@ -6046,17 +6046,41 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   private void otomatikVeriGuncellemesiniArkaPlanaAl(final String veri,final boolean degisiklikKontrolu,final String islemAdi){
+    final String requestId=UUID.randomUUID().toString();
     if(!otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true)){
-      IslemSonucu(islemAdi,false,"Başka bir otomatik veri güncellemesi zaten çalışıyor.");
+      String message="Başka bir otomatik veri güncellemesi çalışıyor; bu istek mevcut sürümde kalıcı kuyruğa alınamadı.";
+      OtomatikYedeklemeVeriGuncellemeSonucu(false,requestId,"Hata",0,
+        context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getInt("pendingCount",0),
+        context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getInt("failedCount",0),
+        0,"UPDATE_ALREADY_RUNNING",message);
+      IslemSonucu(islemAdi,false,message);
       return;
     }
     new Thread(new Runnable(){public void run(){
-      final boolean sonuc;
-      try{sonuc=degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri):OtomatikYedeklemeVerisiniGuncelleSonuc(veri);}
-      catch(Exception e){android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);form.runOnUiThread(new Runnable(){public void run(){IslemSonucu(islemAdi,false,"Arka plan veri güncellemesi tamamlanamadı.");}});return;}
+      boolean rawSuccess=false;String failure="";
+      String normalized=firebaseMetniniNormalizeEt(veri==null?"":veri);
+      String inputHash="";
+      try{inputHash=sha256Hex(normalized.getBytes("UTF-8"));}catch(Exception ignored){}
+      try{rawSuccess=degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(normalized):OtomatikYedeklemeVerisiniGuncelleSonuc(normalized);}
+      catch(Exception e){failure=e.getMessage()==null?"Arka plan veri güncellemesi tamamlanamadı.":e.getMessage();
+        android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);}
       finally{otomatikVeriGuncellemesiCalisiyor.set(false);}
+      final SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+      final boolean unchanged=inputHash.length()>0&&inputHash.equals(p.getString("lastInputHash",""));
+      final boolean success=rawSuccess||unchanged;
+      final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
+      final String operationId=p.getString("lastOperationId",requestId);
+      int records=0;try{records=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(context));}catch(Exception ignored){}
+      final int processed=records;
+      final int pending=Math.max(0,p.getInt("pendingCount",0));
+      final int failed=Math.max(0,p.getInt("failedCount",0));
+      final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
+      final String message=success?(status.equals("DegisiklikYok")?"Veride değişiklik bulunmadı.":"Veri güncellemesi tamamlandı."):
+        (failure.length()>0?failure:p.getString("lastError","Veri güncellemesi gerçekleştirilemedi."));
       form.runOnUiThread(new Runnable(){public void run(){
-        IslemSonucu(islemAdi,sonuc,sonuc?"İşlem başarıyla tamamlandı.":"Veri güncellemesi gerçekleştirilemedi.");
+        OtomatikYedeklemeVeriGuncellemeSonucu(success,operationId,status,processed,pending,failed,
+          success?100:0,errorCode,message);
+        IslemSonucu(islemAdi,success,message);
       }});
     }},"Haydutlar-Otomatik-Veri-Guncelle").start();
   }
@@ -6065,29 +6089,75 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     otomatikVeriGuncellemesiniArkaPlanaAl(veri,false,"OtomatikYedeklemeVerisiniGuncelle");
   }
 
-  @SimpleFunction(description="Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu.")
+  @SimpleFunction(description="TXT, HCA ve desteklenen genel otomatik yedek biçimlerini ortak doğrulama altyapısıyla okur; içeriği döndürür ve metadata özetini OtomatikYedeklemeIcerigiHazir olayıyla bildirir.")
   public String OtomatikYedeklemeIceriginiGetir(String dosyaYolu) {
+    String operationId=UUID.randomUUID().toString(),backupId="",fileName="",plain="",format="Bilinmiyor";
+    int formatVersion=0;
     try{
-      if(hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
-      String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
-      if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1")||raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")){
-        String password="";try{password=txtYedekParolasiniGetir(context);}catch(Exception noLocalPassword){}
-        try{return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,password));}
-        catch(Exception passwordOrKeyError){
-          // TXT v2 yedekleri HKEY ile geri yüklenen cihaz anahtarından da açılabilir.
-          // TXT v1 biçiminde KEY_ID bulunmadığından eski parola zorunludur.
-          if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-2"))
-            return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,""));
-          throw passwordOrKeyError;
+      if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("Yedek dosya yolu boş.");
+      fileName=Uri.parse(dosyaYolu).getLastPathSegment();
+      if(fileName==null||fileName.length()==0)fileName=new File(dosyaYolu).getName();
+      if(hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)){
+        format="HCA2-PLAIN";formatVersion=2;
+        plain=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
+      }else{
+        String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
+        if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1")||raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")){
+          format=raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")?"HAYDUTLAR-TXT-BACKUP-2":"HAYDUTLAR-TXT-BACKUP-1";
+          formatVersion=raw.startsWith("HAYDUTLAR-TXT-BACKUP-2")?2:1;
+          String password="";try{password=txtYedekParolasiniGetir(context);}catch(Exception noLocalPassword){}
+          try{plain=firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,password));}
+          catch(Exception passwordOrKeyError){
+            if(formatVersion==2)plain=firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,""));
+            else throw passwordOrKeyError;
+          }
+        }else{
+          JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
+          String fmt=j.optString("format");int version=j.optInt("version",-1);
+          if(version!=1)throw new IOException("Desteklenmeyen otomatik yedek biçimi veya sürümü.");
+          format=fmt;formatVersion=version;
+          if("HAYDUTLAR-AUTO-1".equals(fmt))plain=firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
+          else if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))
+            plain=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
+          else throw new IOException("Desteklenmeyen genel yedek biçimi.");
+          backupId=j.optString("yedeklemeID","");
         }
       }
-      JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
-      String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
-      if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
-      if("HAYDUTLAR-HCA-DELTA-1".equals(fmt)||"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))
-        return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
+      if(plain==null||plain.length()==0)throw new IOException("Yedek içeriği boş veya doğrulanamadı.");
+      JSONObject data=otomatikJsonNesnesiniCoz(plain);
+      String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+        {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+      String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+      JSONObject summary=new JSONObject();int total=0;
+      for(int i=0;i<aliases.length;i++){
+        Object value=null;for(String alias:aliases[i])if(data.has(alias)){value=data.get(alias);break;}
+        int count=value instanceof JSONArray?((JSONArray)value).length():
+          (value instanceof JSONObject?((JSONObject)value).length():(value==null?0:1));
+        summary.put(names[i],count);total+=count;
+      }
+      OtomatikYedeklemeIcerigiHazir(true,operationId,backupId,fileName,formatVersion,total,total,
+        summary.toString(),100,true,"","Yedek içeriği okundu ve doğrulandı.");
+      return plain;
+    }catch(Exception e){
+      android.util.Log.e("HaydutlarChat","Otomatik yedek içeriği okunamadı",e);
+      OtomatikYedeklemeIcerigiHazir(false,operationId,backupId,fileName,formatVersion,0,0,"{}",0,false,
+        "BACKUP_CONTENT_READ_FAILED","Yedek içeriği okunamadı veya doğrulama başarısız.");
       return "";
-    }catch(Exception e){return "";}
+    }
+  }
+  @SimpleEvent(description="Genel otomatik yedek içeriğinin okuma, doğrulama ve kategori özetini bildirir.")
+  public void OtomatikYedeklemeIcerigiHazir(boolean basarili,String islemID,String yedeklemeID,String dosyaAdi,
+      int formatSurumu,int toplamKayitSayisi,int okunanKayitSayisi,String kategoriOzeti,
+      int ilerlemeYuzdesi,boolean tamamlandi,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeIcerigiHazir",basarili,islemID,yedeklemeID,dosyaAdi,
+      formatSurumu,toplamKayitSayisi,okunanKayitSayisi,kategoriOzeti,ilerlemeYuzdesi,tamamlandi,hataKodu,mesaj);
+  }
+  @SimpleEvent(description="Otomatik yedekleme veri güncellemesinin arka plan sonucu, kuyruk sayaçları ve ilerlemesini bildirir.")
+  public void OtomatikYedeklemeVeriGuncellemeSonucu(boolean basarili,String islemID,String durum,
+      int islenenKayitSayisi,int bekleyenKayitSayisi,int basarisizKayitSayisi,int ilerlemeYuzdesi,
+      String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeVeriGuncellemeSonucu",basarili,islemID,durum,
+      islenenKayitSayisi,bekleyenKayitSayisi,basarisizKayitSayisi,ilerlemeYuzdesi,hataKodu,mesaj);
   }
 
     @SimpleFunction(description="Tamamlanmış otomatik yedek kataloğundaki en son erişilebilir dosyanın gerçek uygulama içi yolunu verir; geçersiz yolları döndürmez.")
