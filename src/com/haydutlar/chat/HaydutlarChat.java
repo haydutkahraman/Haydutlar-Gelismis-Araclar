@@ -3943,6 +3943,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
           }else if(candidate.get(Calendar.DAY_OF_WEEK)!=p.getInt("weekday",Calendar.MONDAY))candidate.add(Calendar.DAY_OF_MONTH,1);
         }else if("aylik".equals(type)||"aylık".equals(type)){
+          // Ayi gunu mevcut ayda gecmisse sonraki aya ilerle; olmayan gunu ayin son gunune sabitle.
           int day=Math.max(1,Math.min(31,monthDay));
           candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
           if(!candidate.after(base)){
