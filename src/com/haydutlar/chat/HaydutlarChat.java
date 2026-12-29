@@ -4663,7 +4663,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putLong("lastOperationFinishedAt",System.currentTimeMillis());
         if(ok)operationEdit.putInt("retryCount",0);else if(!cancelled)operationEdit.putInt("retryCount",p.getInt("retryCount",0)+1);
         if(created)operationEdit.putLong("lastIntegrityAt",System.currentTimeMillis()).putString("lastIntegrityResult","Dogrulandi")
-          .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","");
+          .putString("lastVerifiedBackupId",backupId).putString("lastIntegrityError","")
+          .putString("lastBackupId",backupId).putString("lastBackupType","tam");
         operationEdit.commit();
         otomatikYedekBildirimGoster(c,cancelled?74112:74111,
           cancelled?"Otomatik yedekleme durduruldu":(ok?"Otomatik yedekleme tamamlandı":"Otomatik yedekleme başarısız"),
