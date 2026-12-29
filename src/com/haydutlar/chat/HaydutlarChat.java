@@ -4499,7 +4499,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Intent alarm=new Intent(c,OtomatikYedekAlarmAlicisi.class);alarm.setAction(AUTO_BACKUP_ALARM_ACTION);
       int flags=PendingIntent.FLAG_NO_CREATE|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
       PendingIntent pi=PendingIntent.getBroadcast(c,74110,alarm,flags);
-      if(pi==null)return false;pi.cancel();return true;
+      return pi!=null;
     }catch(Exception e){return false;}
   }
   private static boolean otomatikYedekAlarmiKur(Context c,long when,boolean saveTime){
@@ -4570,8 +4570,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long bootTime=now-android.os.SystemClock.elapsedRealtime();
       // Cihaz gorev zamaninda kapaliysa eski hedefi koru; alarm simdi tetiklenir,
       // servis once gecmis kuyrugunu kaydeder, sonra bugunun verisini ayri yedekler.
-      long trigger=(next<bootTime-60000L)?now+1000L:next;
-      if(!otomatikYedekAlarmiKur(c,trigger,next==p.getLong("nextScheduledAt",0L)&&next>0L))
+      boolean missed=next<bootTime-60000L;
+      long trigger=missed?now+1000L:next;
+      if(!otomatikYedekAlarmiKur(c,trigger,!missed))
         android.util.Log.e("HaydutlarChat","Acilista otomatik yedek alarmi geri kurulamadi");
     }
   }
@@ -4600,7 +4601,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .remove("nextScheduledAt").commit();
       }
       long next=otomatikSonrakiCalisma(c,now);
-      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);return true;}
+      if(next<=0L){android.app.job.JobScheduler js=(android.app.job.JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE);if(js!=null)js.cancel(74110);otomatikYedekAlarmiIptalEt(c);return true;}
       return otomatikYedekIsiniPlanlaAt(c,next);
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
