@@ -156,7 +156,7 @@ jobs:
                   raise SystemExit("Android 5-9 ortak depolama kok yolu eksik")
               if "MesajTurunuDosyaUzantisindanBelirle" in source:
                   raise SystemExit("Eski mesaj uzantisi siniflandirici kaldirilmadi")
-              if "public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi)" not in source: raise SystemExit("ResimBilgisi saat metni cikisina donusturulmedi")
+              if "public void ResimSecildi(int adet," not in source or "YailList boyutBaytListesi" not in source or "YailList tarihSaatler" not in source or "dd.MM.yyyy HH:mm:ss" not in source: raise SystemExit("Birlesik ResimSecildi olayi tum resim metadata listelerini sunmuyor")
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))
@@ -267,7 +267,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 20 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 18 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
