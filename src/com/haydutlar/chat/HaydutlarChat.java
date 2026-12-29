@@ -5777,13 +5777,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           previousId=previousRecord.optString("yedeklemeID","");
           previousPath=previousRecord.optString("dosyaYolu","");
           JSONObject previousManifest=new JSONObject(dosyaOkuStatik(new File(previousPath),90L*1024L*1024L));
-          if(!baseBackupId.equals(previousManifest.optString("anaYedeklemeID","")))
-            throw new IOException("Onceki artimli yedek baska bir temel yedek zincirine ait");
-          JSONArray oldRefs=previousManifest.optJSONArray("chunks");
-          if(oldRefs==null)throw new IOException("Onceki artimli yedek manifesti bozuk");
-          for(int z=0;z<oldRefs.length();z++)previousHashes.add(oldRefs.getString(z));
-          chainIndex=previousManifest.optInt("zincirIndeksi",0)+1;
-          previousSnapshot=OtomatikYedeklemeArtimliYedegiGeriKurDahili(previousPath);
+          if(baseBackupId.equals(previousManifest.optString("anaYedeklemeID",""))){
+            JSONArray oldRefs=previousManifest.optJSONArray("chunks");
+            if(oldRefs==null)throw new IOException("Onceki artimli yedek manifesti bozuk");
+            if(keyId.equals(previousManifest.optString("keyId","")))
+              for(int z=0;z<oldRefs.length();z++)previousHashes.add(oldRefs.getString(z));
+            chainIndex=previousManifest.optInt("zincirIndeksi",0)+1;
+            previousSnapshot=OtomatikYedeklemeArtimliYedegiGeriKurDahili(previousPath);
+          }else{
+            previousId="";previousPath="";chainIndex=1;
+            previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
+          }
         }else{
           previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
         }
