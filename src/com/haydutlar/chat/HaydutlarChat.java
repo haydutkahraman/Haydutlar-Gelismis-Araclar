@@ -3566,6 +3566,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return hexDizisi(digest.digest());
   }
   private static void otomatikTamamlananYedegiKaydet(Context c,String backupId,String filePath,long createdAt,String backupType)throws Exception{
+    otomatikTamamlananYedegiKaydet(c,backupId,filePath,createdAt,backupType,"",0L,"");
+  }
+  private static void otomatikTamamlananYedegiKaydet(Context c,String backupId,String filePath,long createdAt,String backupType,
+      String periodId,long targetAt,String taskId)throws Exception{
     File backup=new File(filePath);
     if(!backup.isFile()||backup.length()<=0)throw new IOException("Tamamlanan yedek dosyasi bulunamadi");
     String checksum=otomatikDosyaSha256(backup);
@@ -3574,8 +3578,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(int i=0;i<records.length();i++)if(backupId.equals(records.getJSONObject(i).optString("yedeklemeID")))throw new IOException("Tekrarlanan yedekleme kimligi");
     JSONObject item=new JSONObject();item.put("yedeklemeID",backupId);item.put("dosyaYolu",backup.getAbsolutePath());
     item.put("dosyaURI","");item.put("dosyaAdi",backup.getName());item.put("dosyaBoyutu",backup.length());
-    item.put("olusturulmaZamani",createdAt);item.put("yedeklemeTuru",backupType);
-    item.put("sha256",checksum);item.put("butunlukDurumu","Dogrulandi");item.put("durum","Tamamlandi");
+    item.put("olusturulmaZamani",createdAt);item.put("gercekOlusturulmaZamani",createdAt);
+    item.put("yedeklemeTuru",backupType);item.put("sha256",checksum);
+    item.put("butunlukDurumu","Dogrulandi");item.put("durum","Tamamlandi");
+    if(periodId!=null&&periodId.length()>0){
+      item.put("calismaDonemiID",periodId);item.put("hedefYedeklemeZamani",targetAt);
+      item.put("gorevID",taskId==null?"":taskId);
+    }
     records.put(item);while(records.length()>1000)records.remove(0);
     dosyayiAtomikYaz(catalog,records.toString().getBytes("UTF-8"));
   }
@@ -5036,7 +5045,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
                 path="";cancelled=true;msg="Yedek dosyasi kataloglanmadan once guvenli sekilde durduruldu";
               }else{
                 backupId=java.util.UUID.randomUUID().toString();
-                otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam");
+                String periodId=p.getString("activePeriodId","");
+        String taskId=UUID.nameUUIDFromBytes((periodId+"|"+plannedAt).getBytes("UTF-8")).toString();
+        otomatikTamamlananYedegiKaydet(c,backupId,path,System.currentTimeMillis(),"tam",periodId,plannedAt,taskId);
                 created=true;ok=true;msg="Sifreli TXT yedegi olusturuldu, yazimi ve katalog kaydi tamamlandi";
                 p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
               }
