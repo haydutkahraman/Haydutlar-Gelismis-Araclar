@@ -3074,7 +3074,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   // ANDROID KEYSTORE: cihazda kalan anahtarlar ve diger cihaza sifreli zarf.
-  private KeyStore androidKeyStore() throws Exception {
+  private static KeyStore androidKeyStore() throws Exception {
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks;
   }
   // API 21-22 AES anahtari RSA ile AndroidKeyStore ozel anahtarina sarilir. Donanim
@@ -3159,8 +3159,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }finally{Arrays.fill(raw,(byte)0);}
   }
   private SecretKey aesAnahtariniAl(String alias,boolean olustur)throws Exception{
-    if(alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
-    if(Build.VERSION.SDK_INT<23)return yazilimAesAnahtari(context,alias,olustur);
+    return aesAnahtariniAl(context,alias,olustur);
+  }
+  private static SecretKey aesAnahtariniAl(Context c,String alias,boolean olustur)throws Exception{
+    if(c==null||alias==null||!alias.matches("[A-Za-z0-9._-]{1,80}"))throw new IllegalArgumentException("Gecersiz anahtar adi");
+    if(Build.VERSION.SDK_INT<23)return yazilimAesAnahtari(c,alias,olustur);
     KeyStore ks=androidKeyStore();
     if(!ks.containsAlias(alias)){
       if(!olustur)throw new SecurityException("Bu cihazda gerekli Keystore anahtari yok");
@@ -3207,11 +3210,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP));
   }
   private String aesCoz(String alias,String paket) throws Exception {
+    return aesCoz(context,alias,paket);
+  }
+  private static String aesCoz(Context c,String alias,String paket) throws Exception {
     String[] alan=metinPaketiCoz(paket,"HCHAT-AES-GCM-1",2);
-    javax.crypto.SecretKey k=aesAnahtariniAl(alias,false);
-    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-    c.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,android.util.Base64.decode(alan[0],android.util.Base64.DEFAULT)));
-    return new String(c.doFinal(android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)),"UTF-8");
+    javax.crypto.SecretKey k=aesAnahtariniAl(c,alias,false);
+    Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(Cipher.DECRYPT_MODE,k,new GCMParameterSpec(128,android.util.Base64.decode(alan[0],android.util.Base64.DEFAULT)));
+    return new String(cipher.doFinal(android.util.Base64.decode(alan[1],android.util.Base64.DEFAULT)),"UTF-8");
   }
   private static String hexDizisi(byte[] b) {
     StringBuilder s=new StringBuilder(); for(byte x:b) s.append(String.format(Locale.US,"%02X",x&255)); return s.toString();
@@ -3719,9 +3725,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }finally{Arrays.fill(key,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
   private static byte[] otomatikChunkAc(Context c,String stored)throws Exception{
-    return otomatikChunkAc(c,stored,etkinBilesen);
-  }
-  private static byte[] otomatikChunkAc(Context c,String stored,HaydutlarChat callback)throws Exception{
     if(stored!=null&&stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2")){
       String[] lines=stored.split("\\n");String id=txtAlan(lines,"KEY_ID=");
       byte[] iv=android.util.Base64.decode(txtAlan(lines,"IV="),2);
@@ -3733,8 +3736,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         cp.updateAAD(("HAYDUTLAR-AUTO-CHUNK-2|"+id).getBytes("UTF-8"));return cp.doFinal(encrypted);
       }finally{Arrays.fill(iv,(byte)0);Arrays.fill(encrypted,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);}
     }
-    if(callback==null)throw new SecurityException("Eski HCA parçasını açmak için etkin uzantı örneği gerekli.");
-    return android.util.Base64.decode(callback.aesCoz(AUTO_BACKUP_ALIAS,stored),android.util.Base64.DEFAULT);
+    // Legacy HCHAT AES-GCM chunk format can be opened without a live UI component.
+    return android.util.Base64.decode(aesCoz(c,AUTO_BACKUP_ALIAS,stored),android.util.Base64.DEFAULT);
   }
 
 
@@ -4282,7 +4285,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(int i=0;i<refs.length();i++){
       String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))throw new IOException("Parca hash'i gecersiz");
       String stored=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,keyId)),1024L*1024L);
-      byte[] part=otomatikChunkAc(c,stored,this);
+      byte[] part=otomatikChunkAc(c,stored);
       try{
         if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))throw new IOException("Artimli parca dogrulamasi basarisiz");
         total+=part.length;if(total>64L*1024L*1024L)throw new IOException("Artimli veri boyutu siniri asildi");
@@ -4340,7 +4343,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         try{
           String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,otomatikChunkDosyaAdi(hash,keyId));
           boolean valid=false;
-          if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L),this);
+          if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L));
             try{valid=Arrays.equals(old,part);}finally{Arrays.fill(old,(byte)0);}}catch(Exception ignored){}
           if(!valid){String enc=otomatikChunkSifrele(context,keyId,part);dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));}
           refs.put(hash);digest.update(part);
@@ -6861,7 +6864,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               keyId.equals(saved.optString("keyId",""))){
             String savedCipherText=saved.getString("stored");
             if(!savedCipherText.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Checkpoint anahtar kimliği uyuşmuyor");
-            byte[] savedCompressed=otomatikChunkAc(context,savedCipherText,this);
+            byte[] savedCompressed=otomatikChunkAc(context,savedCipherText);
             if(savedCompressed.length!=saved.optLong("compressedSize",-1L))throw new IOException("Checkpoint sıkıştırılmış boyutu uyuşmuyor");
             byte[] restored=otoSikistirmaAc(saved.optString("algorithm",""),savedCompressed,len);
             try{reused=restored.length==len&&sha256Hex(restored).equals(partHash);if(reused)record=saved;}
@@ -6995,7 +6998,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         storedBytes=new byte[storedLength];in.readFully(storedBytes);
         String stored=new String(storedBytes,"UTF-8");
         if(!stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Şifreli parça anahtar kimliği manifest ile uyuşmuyor");
-        compressed=otomatikChunkAc(context,stored,this);
+        compressed=otomatikChunkAc(context,stored);
         long rawSize=meta.optLong("originalSize",-1L);if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
         if(compressed.length!=meta.optLong("compressedSize",-1L))throw new IOException("Sıkıştırılmış parça boyutu manifest ile uyuşmuyor");
         part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
@@ -7652,7 +7655,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
                 byte[] recovered=null;
                 try{
                   String existing=dosyaOkuSinirli(cf,1024L*1024L);
-                  recovered=otomatikChunkAc(context,existing,callback);
+                  recovered=otomatikChunkAc(context,existing);
                   valid=sha256Hex(recovered).equals(hash)&&Arrays.equals(recovered,part);
                 }catch(Exception bozuk){valid=false;}
                 finally{if(recovered!=null)Arrays.fill(recovered,(byte)0);}
@@ -7662,7 +7665,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
                 byte[] encoded=enc.getBytes("UTF-8");
                 try{dosyayiAtomikYaz(cf,encoded);}finally{Arrays.fill(encoded,(byte)0);}
                 String check=dosyaOkuSinirli(cf,1024L*1024L);
-                byte[] recovered=otomatikChunkAc(context,check,callback);
+                byte[] recovered=otomatikChunkAc(context,check);
                 try{if(!sha256Hex(recovered).equals(hash)||!Arrays.equals(recovered,part))throw new IOException("HCA parcasi yeniden olusturulamadi: "+hash);}
                 finally{Arrays.fill(recovered,(byte)0);}
               }
@@ -7861,7 +7864,7 @@ private static String otomatikArtimliYedekOlustur(Context context,String veri,in
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
         String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,m.optString("keyId",""))),1024L*1024L);
-        byte[] part=otomatikChunkAc(context,enc,this);
+        byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
           if(all.size()+part.length>64L*1024L*1024L)return "";
