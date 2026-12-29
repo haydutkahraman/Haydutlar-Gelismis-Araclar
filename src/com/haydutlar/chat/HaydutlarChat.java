@@ -3524,6 +3524,63 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
+
+  private static JSONObject otomatikKayitHaritasi(Object value)throws Exception{
+    JSONObject map=new JSONObject();
+    if(value instanceof JSONObject){
+      JSONObject obj=(JSONObject)value;Iterator<String> keys=obj.keys();
+      while(keys.hasNext()){String key=keys.next();Object record=obj.get(key);
+        map.put(key,hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(record).getBytes("UTF-8"))));}
+    }else if(value instanceof JSONArray){
+      JSONArray array=(JSONArray)value;
+      for(int i=0;i<array.length();i++){
+        Object record=array.get(i);String id="";
+        if(record instanceof JSONObject){
+          JSONObject row=(JSONObject)record;
+          String[] idKeys={"id","uid","key","kimlik","ID","userId","contactId"};
+          for(String k:idKeys)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}
+        }
+        String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(record).getBytes("UTF-8")));
+        if(id.length()==0)id=hash;
+        String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
+        map.put(key,hash);
+      }
+    }else{
+      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(value).getBytes("UTF-8")));
+      map.put("__tekKayit__",hash);
+    }
+    return map;
+  }
+  private static JSONObject otomatikJsonKarsilastir(String backupText,String currentText)throws Exception{
+    JSONObject backup=new JSONObject(backupText),current=new JSONObject(currentText);
+    String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+    String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+    JSONObject result=new JSONObject();JSONArray categories=new JSONArray();
+    long addTotal=0,changeTotal=0,deleteTotal=0,sameTotal=0;boolean comparable=false;
+    for(int i=0;i<aliases.length;i++){
+      Object b=null,c=null;boolean hb=false,hc=false;
+      for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
+        if(!hc&&current.has(aliases[i][j])){c=current.get(aliases[i][j]);hc=true;}}
+      JSONObject item=new JSONObject();item.put("kategori",labels[i]);
+      if(!hb||!hc){item.put("durum","Karsilastirilamadi");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);}
+      else{
+        comparable=true;JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
+        long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
+        while(it.hasNext()){String key=it.next();if(!cm.has(key))add++;else if(bm.optString(key).equals(cm.optString(key)))same++;else change++;}
+        it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))del++;
+        item.put("durum","Karsilastirildi");item.put("eklenen",add);item.put("degisen",change);
+        item.put("silinen",del);item.put("degismeyen",same);
+        addTotal+=add;changeTotal+=change;deleteTotal+=del;sameTotal+=same;
+      }
+      categories.put(item);
+    }
+    result.put("karsilastirilabilir",comparable);result.put("kategoriFarklari",categories);
+    result.put("eklenenKayitSayisi",addTotal);result.put("degisenKayitSayisi",changeTotal);
+    result.put("silinenKayitSayisi",deleteTotal);result.put("degismeyenKayitSayisi",sameTotal);
+    return result;
+  }
+
   private static String txtYedekDosyaParmakizi(Context c,String path)throws Exception{
     if(path==null||path.trim().length()==0)throw new IOException("Yedek dosya yolu bos");
     String canonical=path.trim();
@@ -4752,14 +4809,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description="İki şifreli TXT yedeğini yerel yedekleme parolasıyla açar ve içeriklerinin SHA-256 özetlerini karşılaştırır; yalnızca metin sonucu verir.")
   public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
+    JSONObject out=new JSONObject();
     try{
-      String parola=txtYedekParolasiniGetir(context);
-      String a=txtYedekCoz(context,ilkDosya,parola),b=txtYedekCoz(context,ikinciDosya,parola);
-      String ha=hexDizisi(MessageDigest.getInstance("SHA-256").digest(a.getBytes("UTF-8")));
-      String hb=hexDizisi(MessageDigest.getInstance("SHA-256").digest(b.getBytes("UTF-8")));
-      return "AYNI_ICERIK="+String.valueOf(ha.equals(hb))+"\nILK_SHA256="+ha+"\nIKINCI_SHA256="+hb+
-        "\nILK_SIFRELI_BOYUT="+txtYedekDosyaBoyutunuGetir(context,ilkDosya)+"\nIKINCI_SIFRELI_BOYUT="+txtYedekDosyaBoyutunuGetir(context,ikinciDosya);
-    }catch(Exception e){return "BASARILI=false\nHATA=Yedek okunamadi, parola yanlis veya dosya bozuk";}
+      String password=txtYedekParolasiniGetir(context);
+      String first=txtYedekCoz(context,ilkDosya,password);
+      String second=txtYedekCoz(context,ikinciDosya,password);
+      JSONObject diff=otomatikJsonKarsilastir(first,second);
+      out.put("basarili",diff.optBoolean("karsilastirilabilir",false));
+      out.put("ilkYedeklemeDosyasi",new File(ilkDosya).getName());
+      out.put("ikinciYedeklemeDosyasi",new File(ikinciDosya).getName());
+      out.put("ilkYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ilkDosya));
+      out.put("ikinciYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ikinciDosya));
+      out.put("kategoriFarklari",diff.optJSONArray("kategoriFarklari"));
+      out.put("eklenenKayitSayisi",diff.optLong("eklenenKayitSayisi",-1));
+      out.put("degisenKayitSayisi",diff.optLong("degisenKayitSayisi",-1));
+      out.put("silinenKayitSayisi",diff.optLong("silinenKayitSayisi",-1));
+      out.put("degismeyenKayitSayisi",diff.optLong("degismeyenKayitSayisi",-1));
+      out.put("hataKodu",diff.optBoolean("karsilastirilabilir",false)?"":"CATEGORY_SCHEMA_UNAVAILABLE");
+      out.put("mesaj",diff.optBoolean("karsilastirilabilir",false)?"Altı veri kategorisi karşılaştırıldı":"Veri kategorileri karşılaştırmaya uygun değil");
+    }catch(Exception e){
+      try{out.put("basarili",false);out.put("hataKodu","BACKUP_COMPARE_FAILED");
+        out.put("mesaj","Yedeklerden biri okunamadi, parola yanlis veya biçim uyumsuz");}catch(Exception ignored){}
+    }
+    return out.toString();
   }
   @SimpleFunction(description="Şifreli TXT yedeğinin sürüm, oluşturulma zamanı ve boyut bilgilerini düz metin olarak verir; içeriği geri yüklemez.")
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
@@ -4772,6 +4844,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String previewId=UUID.randomUUID().toString();
       txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
       JSONObject data=new JSONObject(plain);
+      JSONObject currentDiff=null;
+      try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
       String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
       String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
       JSONArray categories=new JSONArray();long total=0;
@@ -4787,6 +4861,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       out.put("yedeklemeID",previewId);out.put("format","HAYDUTLAR-TXT-BACKUP-1");out.put("formatSurumu",1);
       out.put("olusturulmaZamani",Long.parseLong(created));out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
       out.put("toplamKayitSayisi",total);out.put("kategoriOzeti",categories);
+      out.put("karsilastirma",currentDiff==null?new JSONObject():currentDiff);
+      out.put("eklenecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("eklenenKayitSayisi",-1));
+      out.put("degistirilecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("degisenKayitSayisi",-1));
+      out.put("silinecekKayitSayisi",currentDiff==null?-1:currentDiff.optLong("silinenKayitSayisi",-1));
       out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",true);
       out.put("geriDonusNoktasiHazir",false);out.put("uygulamaVerisineDokunuldu",false);
       out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
