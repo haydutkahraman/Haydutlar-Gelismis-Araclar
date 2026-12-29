@@ -5747,6 +5747,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private static final String OTO_COMPRESSED_FILE_MAGIC="HDCMP001";
   private String otoSikistirmaDosyaOlustur(String kaynakYolu,String algoritma,int level){
+    long started=System.currentTimeMillis();
     File checkpointDir=null,temp=null;InputStream in=null;FileOutputStream rawOut=null;DataOutputStream out=null;
     byte[] buffer=null,part=null,gzip=null,zstd=null,compressed=null;
     try{
@@ -5852,7 +5853,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File target=new File(outputDir,"sikistirilmis_"+UUID.randomUUID().toString()+".hcz");
       dosyayiAtomikKopyala(temp,target,100L*1024L*1024L);
       otoSikistirmaGeciciTemizle(checkpointDir);checkpointDir=null;
-      long finalSize=target.length(),duration=System.currentTimeMillis();
+      long finalSize=target.length(),duration=Math.max(0L,System.currentTimeMillis()-started);
       JSONObject report=new JSONObject();report.put("basarili",true);report.put("dosyaYolu",target.getAbsolutePath());
       report.put("orijinalBoyutBayt",sourceSize);report.put("sikistirilmisBoyutBayt",finalSize);
       report.put("tasarrufBayt",Math.max(0L,sourceSize-finalSize));
@@ -5948,8 +5949,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description="Veriyi AUTO, GZIP veya ZSTD algoritması ve 1-9 sıkıştırma seviyesiyle uyarlamalı parçalara ayırarak sıkıştırır. SHA-256, kategori metaverisi, rapor ve kesinti sonrası yeniden kullanılabilir parça kontrol noktaları içeren Base64 zarfı döndürür.")
+  @SimpleFunction(description="Dosya yolu veya URI verildiğinde GZIP/Zstandard ile şifreli, akış tabanlı ve parçalı HCA sıkıştırma dosyası üretir; SHA-256, altı kategori metaverisi, rapor ve kalıcı checkpoint içerir. Eski metin/Base64 girdileri geriye dönük desteklenir.")
   public String OtomatikYedekVerisiniSikistir(String veri,String algoritma,int sikistirmaSeviyesi){
+    if(veri!=null&&(veri.startsWith("content://")||veri.startsWith("file://")||new File(veri).isFile()))
+      return otoSikistirmaDosyaOlustur(veri,algoritma,sikistirmaSeviyesi);
     long started=System.currentTimeMillis();String input=veri==null?"":veri;
     byte[] part=null,gzip=null,zstd=null,compressed=null,encodedEnvelope=null;File checkpointDir=null;
     try{
@@ -6055,8 +6058,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(encodedEnvelope!=null)Arrays.fill(encodedEnvelope,(byte)0);
     }
   }
-  @SimpleFunction(description="GZIP veya Zstandard sıkıştırmalı yedek zarfını açar; boyut ve SHA-256 bütünlüğünü doğrular. Eski GZIP biçimleriyle uyumludur.")
+  @SimpleFunction(description="Dosya yolu/URI verildiğinde şifreli parçaları akışla çözer, GZIP/Zstandard verisini geçici dosyaya açar ve boyut ile SHA-256 bütünlüğünü doğrular. Eski Base64 zarfları da desteklenir.")
   public String OtomatikYedekVerisiniAc(String base64){
+    if(base64!=null&&(base64.startsWith("content://")||base64.startsWith("file://")||new File(base64).isFile()))
+      return otoSikistirmaDosyasiniAc(base64);
     byte[] encoded=null,compressed=null,raw=null;
     try{
       if(base64==null||base64.length()>120L*1024L*1024L)return "";
