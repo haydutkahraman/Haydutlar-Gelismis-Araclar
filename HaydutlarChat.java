@@ -3491,8 +3491,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
       cp.updateAAD(("HAYDUTLAR-AUTO-CHUNK-2|"+id).getBytes("UTF-8"));encrypted=cp.doFinal(plain);
-      return "HAYDUTLAR-AUTO-CHUNK-2\\nKEY_ID="+id+"\\nIV="+android.util.Base64.encodeToString(cp.getIV(),2)+
-        "\\nDATA="+android.util.Base64.encodeToString(encrypted,2);
+      return "HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+id+"\nIV="+android.util.Base64.encodeToString(cp.getIV(),2)+
+        "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
     }finally{Arrays.fill(key,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
   private byte[] otomatikChunkAc(Context c,String stored)throws Exception{
@@ -4668,10 +4668,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=cp.getIV();
       cp.updateAAD(("HAYDUTLAR-HKEY-1|"+keyId+"|1|AES-256-GCM|PBKDF2-HMAC-SHA256|600000").getBytes("UTF-8"));
       encrypted=cp.doFinal(raw);
-      return "HAYDUTLAR-HKEY-1\\nFILENAME=Haydutlar-Anahtar-Yedegi.hkey\\nNAME="+label+
-        "\\nKEY_ID="+keyId+"\\nKEY_VERSION=1\\nKDF=PBKDF2-HMAC-SHA256\\nITERATIONS=600000"+
-        "\\nCIPHER=AES-256-GCM\\nSALT="+android.util.Base64.encodeToString(salt,2)+
-        "\\nIV="+android.util.Base64.encodeToString(iv,2)+"\\nDATA="+android.util.Base64.encodeToString(encrypted,2);
+      return "HAYDUTLAR-HKEY-1\nFILENAME=Haydutlar-Anahtar-Yedegi.hkey\nNAME="+label+
+        "\nKEY_ID="+keyId+"\nKEY_VERSION=1\nKDF=PBKDF2-HMAC-SHA256\nITERATIONS=600000"+
+        "\nCIPHER=AES-256-GCM\nSALT="+android.util.Base64.encodeToString(salt,2)+
+        "\nIV="+android.util.Base64.encodeToString(iv,2)+"\nDATA="+android.util.Base64.encodeToString(encrypted,2);
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek anahtar paketi olusturulamadi",e);return "";}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
       Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
