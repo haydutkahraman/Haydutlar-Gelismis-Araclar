@@ -3666,6 +3666,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("file".equalsIgnoreCase(scheme)){dosyayiAtomikYaz(new File(uri.getPath()),data);return;}
     dosyayiAtomikYaz(new File(yol),data);
   }
+
+  private static void otomatikGuvenliDosyaYaz(Context c,String target,byte[] data,long max)throws Exception{
+    if(data==null||data.length==0||data.length>max)throw new IOException("Cikti boyutu gecersiz");
+    File staged=File.createTempFile("auto_backup_verified_"," .tmp".trim(),c.getCacheDir());
+    try{
+      FileOutputStream out=new FileOutputStream(staged);
+      try{out.write(data);out.flush();out.getFD().sync();}finally{out.close();}
+      if(!staged.isFile()||staged.length()!=data.length)throw new IOException("Gecici cikti boyutu dogrulanamadi");
+      String expected=hexDizisi(MessageDigest.getInstance("SHA-256").digest(data));
+      dosyaYolundanYolaKopyala(c,staged.getAbsolutePath(),target,max);
+      byte[] check=dosyaYolundanBaytOku(c,target,max);
+      try{
+        if(check.length!=data.length||!expected.equals(hexDizisi(MessageDigest.getInstance("SHA-256").digest(check))))
+          throw new IOException("Hedef dosya yazim sonrasi dogrulamadan gecemedi");
+      }finally{Arrays.fill(check,(byte)0);}
+    }finally{if(staged.exists())staged.delete();}
+  }
+
   private static void dosyaYolundanYolaKopyala(Context c,String kaynak,String hedef,long max)throws Exception{
     if(kaynak==null||hedef==null||kaynak.equals(hedef))throw new IOException("Kaynak ve hedef ayni veya bos");
     File tmp=File.createTempFile(".haydut_yol_kopya_","tmp",c.getCacheDir());
@@ -5408,28 +5426,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "\\nCIPHER=AES-256-GCM\\nCOMPRESSION=GZIP\\nSALT="+saltB64+"\\nIV="+ivB64;
   }
   private boolean OtomatikYedeklemeParolaylaKilitleSonuc(String kaynakYolu,String hedefYolu,String parola){
-    byte[] raw=null,key=null,compressed=null,encrypted=null,salt=null,iv=null;
+    byte[] raw=null,key=null,compressed=null,encrypted=null,salt=null,iv=null,output=null;
     try{
       if(parola==null||parola.length()<12||parola.length()>256)return false;
       raw=dosyaYolundanBaytOku(context,kaynakYolu,70L*1024L*1024L);
       salt=new byte[16];rastgele.nextBytes(salt);
       compressed=gzipBytes(raw);key=parolaKdfSha256(parola,salt,HCA3_KDF_ITERATIONS,256);
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-      c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));
-      iv=c.getIV();
+      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"));iv=c.getIV();
       String saltB64=android.util.Base64.encodeToString(salt,2),ivB64=android.util.Base64.encodeToString(iv,2);
-      c.updateAAD(hcaLock2Aad(saltB64,ivB64).getBytes("UTF-8"));
-      encrypted=c.doFinal(compressed);
+      c.updateAAD(hcaLock2Aad(saltB64,ivB64).getBytes("UTF-8"));encrypted=c.doFinal(compressed);
       JSONObject j=new JSONObject();j.put("format","HAYDUTLAR-HCA-LOCK-2");j.put("version",2);
       j.put("kdf","PBKDF2-HMAC-SHA256");j.put("iterations",HCA3_KDF_ITERATIONS);
-      j.put("cipher","AES-256-GCM");j.put("compression","GZIP");
-      j.put("salt",saltB64);j.put("iv",ivB64);j.put("data",android.util.Base64.encodeToString(encrypted,2));
-      dosyaYolunaYaz(context,hedefYolu,j.toString().getBytes("UTF-8"));
-      return true;
+      j.put("cipher","AES-256-GCM");j.put("compression","GZIP");j.put("salt",saltB64);j.put("iv",ivB64);
+      j.put("data",android.util.Base64.encodeToString(encrypted,2));output=j.toString().getBytes("UTF-8");
+      otomatikGuvenliDosyaYaz(context,hedefYolu,output,100L*1024L*1024L);return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA yedek kilitleme basarisiz",e);return false;}
     finally{if(raw!=null)Arrays.fill(raw,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
       if(compressed!=null)Arrays.fill(compressed,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);
-      if(salt!=null)Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);}
+      if(salt!=null)Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);if(output!=null)Arrays.fill(output,(byte)0);}
   }
 
   @SimpleFunction(description="HCA yedeğini HAYDUTLAR-HCA-LOCK-2 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile kilitler. Eski LOCK-1 yedekleri de açılabilir; parola en az 12 karakter olmalıdır.")
@@ -5454,19 +5468,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       byte[] iv=android.util.Base64.decode(j.getString("iv"),2);
       encrypted=android.util.Base64.decode(j.getString("data"),2);
       if(salt.length!=16||iv.length!=12)return false;
-      int iterations=legacy?210000:HCA3_KDF_ITERATIONS;
-      key=parolaKdfSha256(parola,salt,iterations,256);
+      int iterations=legacy?210000:HCA3_KDF_ITERATIONS;key=parolaKdfSha256(parola,salt,iterations,256);
       Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
       c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
-      if(current)c.updateAAD(hcaLock2Aad(android.util.Base64.encodeToString(salt,2),
-        android.util.Base64.encodeToString(iv,2)).getBytes("UTF-8"));
-      compressed=c.doFinal(encrypted);
-      plain=gunzipBytes(compressed,70L*1024L*1024L);
-      JSONObject check=new JSONObject(new String(plain,"UTF-8"));
-      String fmt=check.optString("format");
+      if(current)c.updateAAD(hcaLock2Aad(android.util.Base64.encodeToString(salt,2),android.util.Base64.encodeToString(iv,2)).getBytes("UTF-8"));
+      compressed=c.doFinal(encrypted);plain=gunzipBytes(compressed,70L*1024L*1024L);
+      JSONObject check=new JSONObject(new String(plain,"UTF-8"));String fmt=check.optString("format");
       if(!"HAYDUTLAR-AUTO-1".equals(fmt)&&!"HAYDUTLAR-HCA-DELTA-1".equals(fmt)&&!"HAYDUTLAR-HCA-PORTABLE-1".equals(fmt))return false;
-      dosyaYolunaYaz(context,hedefYol,plain);
-      return true;
+      otomatikGuvenliDosyaYaz(context,hedefYol,plain,70L*1024L*1024L);return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA yedek kilidi acilamadi",e);return false;}
     finally{if(plain!=null)Arrays.fill(plain,(byte)0);if(key!=null)Arrays.fill(key,(byte)0);
       if(compressed!=null)Arrays.fill(compressed,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
