@@ -200,6 +200,29 @@ require("public void OtomatikYedeklemeVeriGuncellemeSonucu(" in source and
 require("public void OtomatikYedeklemeIcerigiHazir(" in source and
         'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeIcerigiHazir"' in source,
         "General automatic backup content event is missing.")
+require("ConcurrentLinkedQueue<OtomatikVeriGuncellemeIstek>" in source and
+        "otomatikVeriGuncellemeIsleyicisiniBaslat" in source,
+        "Concurrent automatic data updates must be queued instead of rejected.")
+require("otomatikYedekVerisiKategorileriniDogrula" in source,
+        "Automatic data updates must validate all six required backup categories.")
+require("HAYDUTLAR-TXT-BACKUP-2" in source and 'txtYedekCoz(context,dosyaYolu,"")' in source,
+        "TXT v2 must support HKEY-restored key-ring recovery when the old password is unavailable.")
+require("geri_donus_noktalari.json" in source and 'new File(backupRoot,".rollback")' in source,
+        "Restore rollback snapshots must be stored separately from normal automatic backups.")
+require("otomatikGeriDonusNoktasiOlustur(context)" in source and
+        "Geri yukleme oncesi geri donus noktasi olusturulamadi" in source,
+        "Restore content must create a verified rollback point before returning data.")
+require("OtomatikYedekBaslatmaAlicisi" in source and
+        "Intent.ACTION_MY_PACKAGE_REPLACED" in source and
+        "exactAlarmPermissionMissing" in source,
+        "Automatic backup schedule must be restored after boot/update and fall back without exact-alarm access.")
+status_start=source.find("public void OtomatikYedeklemeDurumunuGetir(){")
+status_end=source.find("@SimpleEvent",status_start)
+status_body=source[status_start:status_end] if status_start>=0 and status_end>status_start else ""
+require(status_start>=0 and "otomatikKesintiOlayiniGonder" not in status_body and
+        "otomatikGecmisGorevOlaylariniGonder" not in status_body and
+        "otomatikYedeklemeKlasoru(context)" not in status_body,
+        "Automatic backup status query must not dispatch queued events or mutate/create storage paths.")
 require('public String OtomatikYedekVerisiniSikistir(String kaynakYoluVeyaVeri,String algoritma,int sikistirmaSeviyesi)' in source,
         "Compression block must expose algorithm and compression-level selection.")
 require('"HAYDUTLAR-COMPRESS-CHECKPOINT-1"' in source and 'envelope.put("version",3)' in source,
@@ -252,6 +275,9 @@ try:
     perms = {x.get(ns + "name"): x for x in root.findall("uses-permission")}
     app = root.find("application")
     require(app is not None, "Manifest application section missing.")
+    receiver_names = {x.get(ns + "name", "") for x in app.findall("receiver")}
+    require("com.haydutlar.chat.HaydutlarChat$OtomatikYedekBaslatmaAlicisi" in receiver_names,
+            "Automatic backup boot/package-update rescheduler receiver is not registered.")
     for p in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
               "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "android.permission.RECEIVE_BOOT_COMPLETED",
