@@ -178,7 +178,7 @@ jobs:
                   raise SystemExit("Kullaniciya acik blok aciklamasinda dahili veri bicimi ifadesi bulundu")
               if re.search(r'public\s+\w+\s+\w+\([^)]*(?:JSON|json)[^)]*\)', source):
                   raise SystemExit("Kullaniciya acik blok parametresinde dahili veri bicimi ifadesi bulundu")
-              for marker in ["firebaseMetniniNormalizeEt(txtYedekCoz","dosyaOkuSinirli(guvenliDosya(goreliYol)"]:
+              for marker in ["txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu,parola)","dosyaOkuSinirli(guvenliDosya(goreliYol)"]:
                   if marker not in source: raise SystemExit("Kullaniciya acik cikis metin donusumu eksik: "+marker)
               required_txt_backup=["OtomatikYedeklemeParolasiniAyarla","OtomatikYedeklemeZamanla","OtomatikYedeklemeSisteminiBaslat","OtomatikYedeklemeTXTiceriginiGetir","OtomatikYedeklemeTXTParolaylaDogrula","OtomatikYedeklemeGecmisiGetir","OtomatikYedeklemeSonDosyaYolunuGetir"]
               missing_txt=set(required_txt_backup)-all_methods
