@@ -251,6 +251,15 @@ require('out.put("mevcutSayfa",1)' not in source and
         'out.put("toplamSayfa",1)' not in source,
         "Backup history still contains hard-coded pagination values.")
 
+# Automatic backup regression guards: category deletion must be detected and
+# backup/current record counts must use the correct direction.
+require('change.put("degisiklikTuru","KategoriSilindi")' in source and
+        'if(!current.has(category))' in source,
+        "Automatic backup change detection does not report removed categories.")
+require('if(!cm.has(key))del++' in source and
+        'if(!bm.has(it.next()))add++' in source,
+        "Automatic backup comparison reverses added and deleted record counts.")
+
 # Real Android Zstandard support is a packaged native AAR, not a label-only fallback.
 require("zstd-jni.aar" in (ROOT / "rush.yml").read_text(encoding="utf-8") and "dependencies:" in (ROOT / "rush.yml").read_text(encoding="utf-8"),
         "Local Android Zstandard AAR dependency is missing.")
