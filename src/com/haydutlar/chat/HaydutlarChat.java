@@ -5445,7 +5445,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       MessageDigest geriKurOzeti=MessageDigest.getInstance("SHA-256");
       for(int i=0;i<refs.length();i++){
         String hash=refs.getString(i);if(!hash.matches("[A-F0-9]{64}"))return "";
-        String enc=dosyaOkuSinirli(new File(root,hash+".chunk"),1024L*1024L);
+        String enc=dosyaOkuSinirli(new File(root,otomatikChunkDosyaAdi(hash,m.optString("keyId",""))),1024L*1024L);
         byte[] part=otomatikChunkAc(context,enc);
         try{
           if(part.length==0||part.length>chunkSize||!sha256Hex(part).equals(hash))return "";
