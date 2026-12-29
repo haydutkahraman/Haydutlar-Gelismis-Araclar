@@ -137,6 +137,8 @@ require("private static long otomatikTarihselSonrakiCalisma" in source and
         "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in source,
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
+require("retryCount<3" in source and "AUTO_BACKUP_RETRIES_EXHAUSTED" in source,
+        "Automatic backup retries must be bounded and advance the calendar after repeated failures.")
 require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
         "Exact-alarm and reboot/time-change receivers are missing.")
 require("SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
