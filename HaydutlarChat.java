@@ -5727,6 +5727,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     boolean sonuc = OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(veri);
     IslemSonucu("OtomatikYedeklemeDegisiklikVarsaGuncelle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
+  // V3 chunk envelope: bounded per-part buffers, authenticated by SHA-256 and resumable checkpoint metadata.
   private static int otoSikistirmaDilimSonu(String input,int start,int size){
     int end=Math.min(input.length(),start+size);
     if(end<input.length()&&end>start&&Character.isHighSurrogate(input.charAt(end-1))&&Character.isLowSurrogate(input.charAt(end)))end--;
