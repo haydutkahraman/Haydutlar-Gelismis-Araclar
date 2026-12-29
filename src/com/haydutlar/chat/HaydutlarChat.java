@@ -3798,7 +3798,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void OtomatikYedeklemeParolasiHazirlandi(boolean basarili,String parola,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeParolasiHazirlandi",basarili,parola,mesaj);
   }
-  @SimpleFunction(description="Seçilen Haydutlar Chat klasörüne parola korumalı yerel TXT otomatik yedekleme görevini kurar. Veri anlık görüntüdür; aralık dakika cinsindendir.")
+  @SimpleFunction(description="Günlük yedekleme saatini gün içi dakika değeriyle ayarlar (00:00=0, 02:00=120, 23:59=1439). Tekrarlama türü 06 numaralı takvim bloğunda belirlenir.")
   public void OtomatikYedeklemeZamanla(String veri,int aralikDakika){
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(veri,aralikDakika);
     IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali; parola ve veri onbellegini kontrol edin.");
@@ -4579,11 +4579,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
       if(!"gunluk".equals(type)&&!"günlük".equals(type)&&!"haftalik".equals(type)&&!"haftalık".equals(type)&&!"aylik".equals(type)&&!"aylık".equals(type))return false;
       p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).commit();
-      return otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
+      return !p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440));
     }catch(Exception e){return false;}
   }
 
-  @SimpleFunction(description="Şifreli TXT otomatik yedekleme sistemini günlük, haftalık veya aylık takvime göre planlar. Parola ve seçilen klasör için izin gerekir.")
+  @SimpleFunction(description="Otomatik yedekleme takvimini günlük, haftalık veya aylık olarak ayarlar. JSON ile haftanın günleri, ayın günü ve başlangıç/bitiş tarihleri belirtilebilir.")
   public void OtomatikYedeklemeTakvimiAyarla(String veri,String takvim) {
     boolean sonuc = OtomatikYedeklemeTakvimiAyarlaSonuc(veri, takvim);
     IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
