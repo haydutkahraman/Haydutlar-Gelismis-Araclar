@@ -98,6 +98,9 @@ require('Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler' in source,
 require("Environment.isExternalStorageManager()" in source and
         "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in source,
         "Android 11+ all-files access gate/settings handoff is missing.")
+require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source and
+        "setExactAndAllowWhileIdle" in source and "class OtomatikYedekAlarmAlicisi" in source,
+        "Exact-alarm permission gate or alarm-to-job receiver is missing.")
 require("android.permission.MANAGE_EXTERNAL_STORAGE" in source and
         "android.permission.MANAGE_EXTERNAL_STORAGE" in (ROOT / "src/AndroidManifest.xml").read_text(encoding="utf-8"),
         "MANAGE_EXTERNAL_STORAGE declaration is missing.")
