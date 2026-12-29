@@ -235,11 +235,16 @@ try:
     for p in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
               "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "android.permission.RECEIVE_BOOT_COMPLETED",
-              "android.permission.WRITE_EXTERNAL_STORAGE"):
+              "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.SCHEDULE_EXACT_ALARM"):
         require(p in perms, "Manifest permission missing: " + p)
     require(perms.get("android.permission.WRITE_EXTERNAL_STORAGE") is not None and
-            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "28",
-            "WRITE_EXTERNAL_STORAGE must be limited to API 28.")
+            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "29",
+            "WRITE_EXTERNAL_STORAGE must be limited to API 29.")
+    require(perms.get("android.permission.READ_EXTERNAL_STORAGE") is not None and
+            perms["android.permission.READ_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "32",
+            "READ_EXTERNAL_STORAGE must be limited to API 32.")
+    require(app is not None and app.get(ns + "requestLegacyExternalStorage") == "true",
+            "Android 10 legacy shared storage compatibility is missing.")
     require(app is not None and app.get(ns + "usesCleartextTraffic") == "false",
             "Manifest must reject cleartext traffic by default.")
     require(app is not None and app.get(ns + "allowBackup") == "false",
@@ -251,8 +256,10 @@ try:
 
     permission_fragment = (ROOT / "AndroidManifest-permissions.xml").read_text(encoding="utf-8")
     require('android.permission.WRITE_EXTERNAL_STORAGE' in permission_fragment and
-            'android:maxSdkVersion="28"' in permission_fragment,
-            "Rush permission fragment must limit WRITE_EXTERNAL_STORAGE to API 28.")
+            'android:maxSdkVersion="29"' in permission_fragment and
+            'android.permission.READ_EXTERNAL_STORAGE' in permission_fragment and
+            'android:maxSdkVersion="32"' in permission_fragment,
+            "Rush permission fragment must declare Android 6-10 shared storage permissions with bounded SDK levels.")
 
     require(PATCH_AIX_MANIFEST_PATH.is_file(), "Packaged AAR manifest patcher is missing.")
     for marker in ("android.permission.WRITE_EXTERNAL_STORAGE", "maxSdkVersion",
