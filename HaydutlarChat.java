@@ -3457,6 +3457,61 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       Arrays.fill(encrypted,(byte)0);Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);
     }
   }
+  // Her veri güncellemesinde şifreli, zaman damgalı bir geçmiş görüntüsü saklanır.
+  // Kaçırılmış görevler yalnızca hedef zamandan önce yakalanmış gerçek görüntüyü kullanır.
+  private static void otomatikTarihselSnapshotKaydet(Context c,String plain,long capturedAt)throws Exception{
+    if(plain==null||plain.length()==0||capturedAt<=0L)throw new IOException("Geçmiş snapshot verisi geçersiz.");
+    File root=otomatikYedeklemeAltKlasoru(c,".snapshots");
+    String password=txtYedekParolasiniGetir(c);
+    String hash=sha256Hex(plain.getBytes("UTF-8"));
+    String id=UUID.randomUUID().toString().replace("-","");
+    File encryptedSource=new File(txtYedekOlustur(c,plain,password));
+    File snapshot=new File(root,"snapshot_"+capturedAt+"_"+id+".txt");
+    if(!encryptedSource.isFile()||!encryptedSource.renameTo(snapshot)){
+      if(encryptedSource.isFile())encryptedSource.delete();
+      throw new IOException("Şifreli geçmiş snapshot dosyası kalıcı klasöre taşınamadı.");
+    }
+    JSONObject meta=new JSONObject();
+    meta.put("format","HAYDUTLAR-AUTO-SNAPSHOT-1");meta.put("capturedAt",capturedAt);
+    meta.put("sha256",hash);meta.put("fileName",snapshot.getName());meta.put("fileSize",snapshot.length());
+    File metaFile=new File(root,snapshot.getName()+".meta.json");
+    dosyayiAtomikYaz(metaFile,meta.toString().getBytes("UTF-8"));
+  }
+  private static String otomatikTarihselSnapshotSec(Context c,String taskId,String periodId,long target)throws Exception{
+    if(taskId==null||!taskId.matches("[A-Fa-f0-9-]{16,64}")||target<=0L)return "";
+    File root=otomatikYedeklemeAltKlasoru(c,".snapshots");
+    File[] metas=root.listFiles();if(metas==null)return "";
+    JSONObject best=null;File bestFile=null;long bestAt=-1L;
+    for(File metaFile:metas){
+      if(!metaFile.isFile()||!metaFile.getName().endsWith(".txt.meta.json")||metaFile.length()>65536L)continue;
+      try{
+        JSONObject meta=new JSONObject(dosyaOkuStatik(metaFile,65536L));
+        long captured=meta.optLong("capturedAt",0L);
+        String name=meta.optString("fileName","");
+        if(captured<=0L||captured>target||captured<=bestAt||!name.matches("snapshot_[0-9]{10,16}_[A-Fa-f0-9]{32}\\.txt"))continue;
+        File candidate=new File(root,name).getCanonicalFile();
+        if(!candidate.getParentFile().equals(root)||!candidate.isFile()||candidate.length()!=meta.optLong("fileSize",-1L))continue;
+        best=meta;bestFile=candidate;bestAt=captured;
+      }catch(Exception ignored){}
+    }
+    if(best==null||bestFile==null)return "";
+    String password=txtYedekParolasiniGetir(c);
+    String plain=txtYedekCoz(c,bestFile.getAbsolutePath(),password);
+    if(plain==null||!sha256Hex(plain.getBytes("UTF-8")).equals(best.optString("sha256","")))
+      throw new IOException("Geçmiş snapshot SHA-256 doğrulaması başarısız.");
+    File targetFile=new File(root,taskId+".txt").getCanonicalFile();
+    if(!targetFile.getParentFile().equals(root))throw new IOException("Geçmiş görev dosya yolu geçersiz.");
+    FileInputStream in=new FileInputStream(bestFile);ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+    try{kopyalaSinirli(in,bytes,90L*1024L*1024L);}finally{in.close();}
+    dosyayiAtomikYaz(targetFile,bytes.toByteArray());
+    JSONObject taskMeta=new JSONObject();taskMeta.put("format","HAYDUTLAR-AUTO-SNAPSHOT-TASK-1");
+    taskMeta.put("taskID",taskId);taskMeta.put("calismaDonemiID",periodId);
+    taskMeta.put("hedefYedeklemeZamani",target);taskMeta.put("capturedAt",bestAt);
+    taskMeta.put("sha256",best.optString("sha256",""));
+    dosyayiAtomikYaz(new File(root,taskId+".meta.json"),taskMeta.toString().getBytes("UTF-8"));
+    return targetFile.getAbsolutePath();
+  }
+
   private static File otomatikTamamlananKatalogDosyasi(Context c)throws IOException{
     File directory=otomatikYedeklemeKlasoru(c);
     if(!directory.exists()&&!directory.mkdirs())throw new IOException("Otomatik yedek klasoru olusturulamadi");
@@ -4754,6 +4809,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File snapshotRoot=otomatikYedeklemeAltKlasoru(c,".snapshots");
       String taskId=task.optString("taskID","");
       String snapshotPath=task.optString("snapshotYolu","");
+      if(snapshotPath.length()==0){
+        snapshotPath=otomatikTarihselSnapshotSec(c,taskId,task.optString("calismaDonemiID",periodId),task.optLong("hedefYedeklemeZamani",0L));
+        if(snapshotPath.length()>0)task.put("snapshotYolu",snapshotPath);
+      }
       if(snapshotPath.length()==0)snapshotPath=new File(snapshotRoot,taskId+".txt").getAbsolutePath();
       File snapshot=new File(snapshotPath).getCanonicalFile();
       String snapshotRootPath=snapshotRoot.getCanonicalPath()+File.separator;
@@ -5624,6 +5683,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           throw new IOException("WAL kuyruk metaverisi kaydedilemedi");
         otomatikWALSayaclariniYenile(context);
         if(!txtYedekOnbellegeYaz(v))throw new IOException("Otomatik veri snapshot'i yazilamadi");
+        if(p.getBoolean("enabled",false))otomatikTarihselSnapshotKaydet(context,v,created);
         if(!p.edit().putString("lastInputHash",hash).putString("categoryHashes",categoryHashes.toString())
           .putLong("lastChangeAt",created).putLong("dataUpdatedAt",System.currentTimeMillis())
           .putString("lastOperationStatus","Tamamlandi").putString("lastOperationId",operationId).commit())
