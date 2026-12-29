@@ -4577,6 +4577,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public static class OtomatikYedekBaslatmaAlicisi extends BroadcastReceiver{
     @Override public void onReceive(Context c,Intent intent){
       if(intent==null)return;String action=intent.getAction();
+      if(!(Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)||
+          Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||
+          "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED".equals(action)))return;
       SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       if(!p.getBoolean("enabled",false))return;
       if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return;
