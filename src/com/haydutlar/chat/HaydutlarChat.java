@@ -3457,11 +3457,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       "\\nCIPHER=AES-256-GCM\\nCOMPRESSION=GZIP\\nKEY_ID="+keyId+
       "\\nSALT="+saltB64+"\\nWRAP_IV="+wrapIvB64+"\\nWRAPPED_KEY="+wrappedKeyB64+"\\nIV="+ivB64;
   }
-  private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
+    private static String txtYedekOlustur(Context c,String veri,String parola)throws Exception{
+    return txtYedekOlustur(c,veri,parola,false);
+  }
+  private static String txtYedekOlustur(Context c,String veri,String parola,boolean scheduled)throws Exception{
     byte[] plain=(veri==null?"":veri).getBytes("UTF-8");
     if(plain.length>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("Acik veri 64 MB sinirini asti");
     byte[] compressed=gzipBytes(plain),salt=new byte[16],wrapIv=new byte[12],iv=new byte[12];
     byte[] dataKey=null,wrapKey=null,wrappedKey=null,encrypted=null;
+    ByteArrayOutputStream encryptedBuffer=new ByteArrayOutputStream();
+    File temp=null,target=null;
     SecureRandom random=new SecureRandom();random.nextBytes(salt);random.nextBytes(wrapIv);random.nextBytes(iv);
     String keyId=otomatikYedekAnahtarKimligi(c,true);
     dataKey=otomatikYedekAnahtariGetir(c,keyId,false);
@@ -3479,22 +3484,62 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String aad=txtYedekAadV2(created,keyId,saltB64,wrapIvB64,wrappedKeyB64,ivB64);
       Cipher cp=Cipher.getInstance("AES/GCM/NoPadding");
       cp.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(dataKey,"AES"),new GCMParameterSpec(128,iv));
-      cp.updateAAD(aad.getBytes("UTF-8"));encrypted=cp.doFinal(compressed);
+      cp.updateAAD(aad.getBytes("UTF-8"));
+      int chunkSize=65536;
+      for(int offset=0;offset<compressed.length;offset+=chunkSize){
+        if(scheduled){
+          SharedPreferences state=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+          if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))
+            throw new IOException("USER_STOPPED: Tam yedekleme sifreleme parca kontrol noktasinda durduruldu.");
+        }
+        int length=Math.min(chunkSize,compressed.length-offset);
+        byte[] encryptedPart=cp.update(compressed,offset,length);
+        if(encryptedPart!=null&&encryptedPart.length>0)encryptedBuffer.write(encryptedPart);
+        if(encryptedPart!=null)Arrays.fill(encryptedPart,(byte)0);
+        if(scheduled){
+          SharedPreferences state=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+          if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))
+            throw new IOException("USER_STOPPED: Tam yedekleme sifreleme parcasindan sonra durduruldu.");
+          int progress=(int)Math.min(94L,Math.max(5L,5L+((long)(offset+length)*89L)/Math.max(1L,compressed.length)));
+          state.edit().putInt("progress",progress).putLong("lastProgressAt",System.currentTimeMillis())
+            .putString("currentFile","Tam-yedek-sifreleme-parcasi-"+(offset/chunkSize+1)).commit();
+        }
+      }
+      byte[] finalPart=cp.doFinal();
+      try{encryptedBuffer.write(finalPart);}finally{Arrays.fill(finalPart,(byte)0);}
+      if(scheduled){
+        SharedPreferences state=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))
+          throw new IOException("USER_STOPPED: Tam yedekleme dosyasi yazilmadan once durduruldu.");
+      }
+      encrypted=encryptedBuffer.toByteArray();
       File outputDirectory=otomatikYedeklemeKlasoru(c);
       long requiredBytes=compressed.length+((compressed.length+18L+2L)/3L)+262144L;
       long availableBytes=outputDirectory.getUsableSpace();
       if(availableBytes<requiredBytes)
         throw new IOException("Yetersiz depolama alanı. Gerekli yaklaşık bayt: "+requiredBytes+", kullanılabilir bayt: "+availableBytes);
       String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date(created));
-      File target=new File(outputDirectory,"haydutlar_yedek_"+stamp+".txt");
+      target=new File(outputDirectory,"haydutlar_yedek_"+stamp+".txt");
+      temp=new File(outputDirectory,target.getName()+".tmp");
       String body=aad+"\\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\\n";
-      dosyayiAtomikYaz(target,body.getBytes("UTF-8"));
-      String verified=txtYedekCoz(c,target.getAbsolutePath(),parola);
-      if(!veri.equals(verified))throw new IOException("TXT yedek yazim sonrasi dogrulamadan gecemedi");
+      byte[] bodyBytes=body.getBytes("UTF-8");
+      try{
+        FileOutputStream out=new FileOutputStream(temp,false);
+        try{out.write(bodyBytes);out.flush();out.getFD().sync();}finally{out.close();}
+      }finally{Arrays.fill(bodyBytes,(byte)0);}
+      if(scheduled){
+        SharedPreferences state=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+        if(!state.getBoolean("enabled",false)||state.getBoolean("stopRequested",false))
+          throw new IOException("USER_STOPPED: Tam yedek atomik olarak etkinlestirilmeden once durduruldu.");
+      }
+      String verified=txtYedekCoz(c,temp.getAbsolutePath(),parola);
+      if(!veri.equals(verified))throw new IOException("TXT yedek yazim oncesi dogrulamadan gecemedi");
+      if(!temp.renameTo(target))throw new IOException("TXT yedek atomik olarak etkinlestirilemedi");
       return target.getAbsolutePath();
     }finally{
+      if(temp!=null&&temp.exists())temp.delete();
       Arrays.fill(plain,(byte)0);Arrays.fill(compressed,(byte)0);Arrays.fill(salt,(byte)0);
-      Arrays.fill(wrapIv,(byte)0);Arrays.fill(iv,(byte)0);
+      Arrays.fill(wrapIv,(byte)0);Arrays.fill(iv,(byte)0);Arrays.fill(encryptedBuffer.toByteArray(),(byte)0);
       if(dataKey!=null)Arrays.fill(dataKey,(byte)0);if(wrapKey!=null)Arrays.fill(wrapKey,(byte)0);
       if(wrappedKey!=null)Arrays.fill(wrappedKey,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);
     }
@@ -5603,7 +5648,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
                   p.edit().putString("lastScheduledHash",hash).putString("lastPath",path).putLong("lastTime",System.currentTimeMillis()).apply();
                 }
               }else{
-                path=txtYedekOlustur(c,plain,password);
+                path=txtYedekOlustur(c,plain,password,true);
                 if(!p.getBoolean("enabled",false)||p.getBoolean("stopRequested",false)){
                   File unregistered=new File(path);if(unregistered.exists())unregistered.delete();
                   path="";cancelled=true;msg="Tam yedek kataloglanmadan önce güvenli kontrol noktasında durduruldu";
@@ -5618,7 +5663,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
               }
             }
           }
-        }catch(Exception e){msg="TXT yedekleme basarisiz: "+e.getMessage();}
+        }catch(Exception e){
+          String error=e.getMessage()==null?"":e.getMessage();
+          if(error.startsWith("USER_STOPPED:")){cancelled=true;msg=error.substring("USER_STOPPED:".length()).trim();}
+          else msg="TXT yedekleme basarisiz: "+error;
+        }
         String operationStatus=cancelled?"Durduruldu":(ok?(created?"Tamamlandi":"DegisiklikYok"):"Basarisiz");
         SharedPreferences.Editor operationEdit=p.edit().putBoolean("backupRunning",false).putInt("progress",ok?100:0)
           .putString("currentFile","").putLong("lastProgressAt",System.currentTimeMillis())
