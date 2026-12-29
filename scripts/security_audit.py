@@ -134,7 +134,7 @@ require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in s
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
 require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
         "Exact-alarm and reboot/time-change receivers are missing.")
-require("ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
+require("SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
         "Exact-alarm permission changes must trigger alarm restoration.")
 require("catchUpPending\",true" in source and "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source,
         "Missed historical tasks must be recorded separately before a current-data catch-up backup.")
