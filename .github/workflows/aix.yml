@@ -244,6 +244,8 @@ jobs:
                   raise SystemExit("AgIstatistikleriHazir olayi bicimlendirilmis metin cikislarina gecmedi")
               if 'saniye + " saniye once"' not in source or 'd MMMM yyyy, HH:mm' not in source:
                   raise SystemExit("Ag olcum saniye ve tam tarih-saat bilgisi eksik")
+              if 'if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();' not in source:
+                  raise SystemExit("Arka plan olcum zamani AgIstatistikleriniOku ile sifirlanmamali")
               if "firebaseMetniniNormalizeEt(dosyaOkuSinirli" in source:
                   raise SystemExit("DosyaOku ham metin sozlesmesi yeniden bozuldu")
               if "setKeySize(256).setKeySize(256)" in source:
