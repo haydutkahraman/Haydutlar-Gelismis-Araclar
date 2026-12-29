@@ -5777,7 +5777,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
       
   // GERCEK ARTIMLI HCA: SHA-256 parca dedup, sifreli parca depolama ve manifest.
-  @SimpleFunction(description="Veriyi SHA-256 parçalarına ayırır, tekrar kullanılan parçaları yeniden yazmadan tamamlanmış anlık görüntü manifestini ve zincir bağlarını kaydeder.")
+  @SimpleFunction(description="Altı veri kategorisinde yalnızca eklenen, değişen ve silinen kayıtların fark paketini oluşturur; şifreli parçalara yazar ve ana/önceki artımlı yedek zincirine bağlar.")
   public String OtomatikYedeklemeArtimliYedekOlustur(String veri,int parcaBoyutu){
     synchronized(hcaIslemKilidi){
       File kaynak=null;
