@@ -147,6 +147,9 @@ require("catchUpPending\",true" in source and "HISTORICAL_SNAPSHOT_UNAVAILABLE" 
         "Missed historical tasks must be recorded separately before a current-data catch-up backup.")
 require("fProgress=ok?100" in source and "fProgress,fNow,fFinished" in source,
         "O2 failure/cancellation must report the actual last progress percentage.")
+require("task.optInt(\"ilerlemeYuzdesi\",0)" in source and "gercekBaslamaZamani" in source and
+        "task.put(\"ilerlemeYuzdesi\",55)" in source,
+        "Historical missed-task O2 results must report their real progress and actual start time.")
 require("File backupDir=otomatikOrtakYedekDizini(context);" in source
         and "File dir=otomatikOrtakYedekDizini(c);" in source,
         "Automatic TXT and HKEY files must use the fixed shared folder.")
