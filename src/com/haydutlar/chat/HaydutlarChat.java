@@ -4657,7 +4657,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       long x=a.optLong("hedefYedeklemeZamani",0L),y=b.optLong("hedefYedeklemeZamani",0L);
       if(x<y)return -1;if(x>y)return 1;return a.optString("taskID","").compareTo(b.optString("taskID",""));
     }});
-    int queueCount=0,completed=0,failed=0;
+    int queueCount=0,completed=0,failed=0,pending=0;
     String password="";
     for(JSONObject task:tasks){
       if(!periodId.equals(task.optString("calismaDonemiID","")))continue;
@@ -4665,6 +4665,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       String status=task.optString("durum","Bekliyor");
       if("Tamamlandi".equals(status)){completed++;continue;}
       if("Basarisiz".equals(status)){failed++;continue;}
+      if("YenidenDenenecek".equals(status)&&task.optLong("yenidenDenemeZamani",0L)>System.currentTimeMillis()){pending++;continue;}
       task.put("denemeSayisi",task.optInt("denemeSayisi",0)+1);
       File snapshotRoot=new File(c.getFilesDir(),"haydutlar_auto_snapshots");
       String taskId=task.optString("taskID","");
@@ -4705,9 +4706,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           completed++;
         }catch(Exception snapshotError){
           if(outputPath.length()>0){File partial=new File(outputPath);if(partial.exists())partial.delete();}
-          task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_INVALID");
-          task.put("mesaj","Geçmiş snapshot açılamadı veya doğrulanamadı; yedek oluşturulmadı.");
-          task.put("sonucZamani",System.currentTimeMillis());failed++;
+          String detail=snapshotError.getMessage()==null?"":snapshotError.getMessage().toLowerCase(Locale.ROOT);
+          boolean retryable=detail.contains("depolama")||detail.contains("storage")||detail.contains("no space")||
+            detail.contains("enospc")||detail.contains("permission denied")||detail.contains("erişim");
+          if(retryable){
+            task.put("durum","YenidenDenenecek");task.put("hataKodu","HISTORICAL_BACKUP_RETRYABLE");
+            task.put("yenidenDenemeZamani",System.currentTimeMillis()+5L*60L*1000L);
+            task.put("mesaj","Geçmiş snapshot doğrulandı ancak geçici depolama/erişim sorunu oluştu; sonraki devam ettirmede yeniden denenecek.");
+            pending++;
+          }else{
+            task.put("durum","Basarisiz");task.put("hataKodu","HISTORICAL_SNAPSHOT_INVALID");
+            task.put("mesaj","Geçmiş snapshot açılamadı veya doğrulanamadı; yedek oluşturulmadı.");
+            failed++;
+          }
+          task.put("sonucZamani",System.currentTimeMillis());
         }
       }
       root.put("tasks",new JSONArray(tasks));root.put("updatedAt",System.currentTimeMillis());
@@ -4717,8 +4729,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     root.put("sonIslenenDonemID",periodId);otomatikGecmisGorevKuyruguYaz(c,root);
     JSONObject result=new JSONObject();result.put("calismaDonemiID",periodId);
     result.put("kuyrukSayisi",queueCount);result.put("tamamlananSayisi",completed);
-    result.put("basarisizSayisi",failed);result.put("durum",failed>0?"GecmisVeriYok":"Etkin");
-    result.put("mesaj",failed>0?"Kuyruktaki geçmiş tarihler için gerçek snapshot bulunmayan görevler başarısız olarak kaydedildi.":"Kaçırılmış görev kuyruğu kontrol edildi.");
+    result.put("basarisizSayisi",failed);result.put("bekleyenSayisi",pending);
+    result.put("durum",failed>0?"GecmisVeriYok":(pending>0?"YenidenDenenecek":"Etkin"));
+    result.put("mesaj",failed>0?"Geçmiş snapshot bulunmayan görevler başarısız olarak kaydedildi.":
+      (pending>0?"Geçici hata alan görevler kalıcı kuyrukta yeniden deneme için bekliyor.":"Kaçırılmış görev kuyruğu kontrol edildi."));
     return result;
   }
 
