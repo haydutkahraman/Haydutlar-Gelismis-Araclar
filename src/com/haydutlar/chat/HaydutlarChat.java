@@ -4638,6 +4638,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
       for(int i=0;i<records.length();i++){String id=records.getJSONObject(i).optString("gorevID","");if(id.length()>0)completedIds.add(id);}
     }
+    for(JSONObject task:tasks)if(completedIds.contains(task.optString("taskID","")))task.put("durum","Tamamlandi");
     int generated=0;long target=ilkHedefZamani;
     while(target>0L&&target<=simdi&&generated<1000){
       String taskId=UUID.nameUUIDFromBytes((periodId+"|"+target).getBytes("UTF-8")).toString();
@@ -4806,7 +4807,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       lastOperationId=otoDurumMetni(snap,"lastOperationId","");
       currentFile=running?otoDurumMetni(snap,"currentFile",""):"";
       pending=Math.max(0,otoDurumTamsayi(snap,"pendingCount",0));
-      failed=Math.max(0,otoDurumTamsayi(snap,"failedCount",0));
+      failed=Math.max(0,otoDurumTamsayi(snap,"failedCount",0)+otoDurumTamsayi(snap,"missedBackupFailedCount",0));
       retries=Math.max(0,otoDurumTamsayi(snap,"retryCount",0));
       missed=Math.max(0,otoDurumTamsayi(snap,"missedBackupCount",0));
       progress=running?Math.max(0,Math.min(100,otoDurumTamsayi(snap,"progress",0))):0;
@@ -4842,13 +4843,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File catalog=otomatikTamamlananKatalogDosyasi(context);
       if(catalog.isFile()){
         catalogText=dosyaOkuStatik(catalog,4L*1024L*1024L);
-        JSONArray records=new JSONArray(catalogText);
-        completed=records.length();
-        if(records.length()>0){
-          JSONObject latest=records.getJSONObject(records.length()-1);
-          if(lastSuccess<=0L)lastSuccess=latest.optLong("olusturulmaZamani",0L);
+        JSONArray records=new JSONArray(catalogText);long latestCompletedAt=0L;
+        for(int ri=0;ri<records.length();ri++){
+          JSONObject item=records.getJSONObject(ri);
+          String type=item.optString("yedeklemeTuru","");
+          if(!"geri_donus".equals(type)&&"Tamamlandi".equals(item.optString("durum",""))){
+            completed++;long created=item.optLong("gercekOlusturulmaZamani",item.optLong("olusturulmaZamani",0L));
+            if(created>latestCompletedAt)latestCompletedAt=created;
+          }
         }
+        if(lastSuccess<=0L)lastSuccess=latestCompletedAt;
       }
+      try{
+        File missedQueueFile=new File(context.getFilesDir(),"haydutlar_auto_backups/missed_tasks.json");
+        if(missedQueueFile.isFile()){
+          JSONObject missedRoot=new JSONObject(dosyaOkuStatik(missedQueueFile,8L*1024L*1024L));
+          JSONArray missedTasks=missedRoot.optJSONArray("tasks");
+          if(missedTasks!=null)for(int mi=0;mi<missedTasks.length();mi++){
+            String taskStatus=missedTasks.getJSONObject(mi).optString("durum","");
+            if("Bekliyor".equals(taskStatus)||"YenidenDenenecek".equals(taskStatus))pending++;
+            if("YenidenDenenecek".equals(taskStatus))retries++;
+          }
+        }
+      }catch(Exception queueReadError){if(errorCode.length()==0)errorCode="MISSED_QUEUE_READ_FAILED";}
       String passwordBlob=otoDurumMetni(snap,"txtPasswordBlob","");
       if(passwordBlob.length()==0)passwordStatus="Mevcut degil";
       else{try{String pw=txtYedekParolasiniGetir(context);passwordStatus=pw!=null&&pw.length()>=12?"Kayitli ve erisilebilir":"Kayitli ancak dogrulanamadi";}
