@@ -54,6 +54,10 @@ def validate_manifest(data, aar_names, info_data):
              if x.get(ANDROID + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"]
     if len(perms) != 1 or perms[0].get(ANDROID + "maxSdkVersion") != "28":
         fail("WRITE_EXTERNAL_STORAGE must have maxSdkVersion=28 exactly once")
+    all_files = [x for x in root.findall("uses-permission")
+                 if x.get(ANDROID + "name") == "android.permission.MANAGE_EXTERNAL_STORAGE"]
+    if len(all_files) != 1:
+        fail("MANAGE_EXTERNAL_STORAGE must be declared exactly once")
     app = root.find("application")
     if app is None:
         fail("application element missing")
@@ -69,6 +73,8 @@ def validate_manifest(data, aar_names, info_data):
     declared = {p for i in infos if isinstance(i, dict) for p in i.get("permissions", [])}
     if "android.permission.WRITE_EXTERNAL_STORAGE" not in declared:
         fail("WRITE_EXTERNAL_STORAGE missing from component build metadata")
+    if "android.permission.MANAGE_EXTERNAL_STORAGE" not in declared:
+        fail("MANAGE_EXTERNAL_STORAGE missing from component build metadata")
 
 
 def patch_manifest(data):
@@ -88,6 +94,15 @@ def patch_manifest(data):
     for duplicate in perms[1:]:
         root.remove(duplicate)
     perms[0].set(ANDROID + "maxSdkVersion", "28")
+    all_files = [x for x in root.findall("uses-permission")
+                 if x.get(ANDROID + "name") == "android.permission.MANAGE_EXTERNAL_STORAGE"]
+    if not all_files:
+        node = ET.Element("uses-permission")
+        node.set(ANDROID + "name", "android.permission.MANAGE_EXTERNAL_STORAGE")
+        root.insert(0, node)
+    elif len(all_files) > 1:
+        for duplicate in all_files[1:]:
+            root.remove(duplicate)
     app = root.find("application")
     if app is None:
         app = ET.SubElement(root, "application")
