@@ -3608,7 +3608,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static JSONObject otomatikJsonNesnesiniCoz(String text)throws Exception{
     if(text==null)throw new IOException("Yedek veri metni bos");
     Object decoded;
-    if(text.startsWith(METIN_BELGESI_BASLIK+"\\n"))decoded=firebaseMetinBelgesiniCoz(text);
+    if(text.startsWith(METIN_BELGESI_BASLIK+"\n"))decoded=firebaseMetinBelgesiniCoz(text);
     else decoded=new JSONObject(text);
     if(!(decoded instanceof JSONObject))throw new IOException("Yedek kok verisi JSON nesnesi olmali");
     return (JSONObject)decoded;
@@ -5467,7 +5467,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       String raw=txtYedekOnbellekGetir(context);
-      JSONObject root=new JSONObject(raw);
+      JSONObject root=otomatikJsonNesnesiniCoz(raw);
       String[][] keys={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
       String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
       JSONArray categories=new JSONArray();long total=0L;long estimated=raw.getBytes("UTF-8").length;
