@@ -6166,41 +6166,46 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void otomatikVeriGuncellemeIsleyicisiniBaslat(){
     new Thread(new Runnable(){public void run(){
-      while(true){
-        final OtomatikVeriGuncellemeIstek request=otomatikVeriGuncellemeKuyrugu.poll();
-        if(request==null){
-          otomatikVeriGuncellemesiCalisiyor.set(false);
-          if(otomatikVeriGuncellemeKuyrugu.isEmpty()||!otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true))return;
-          continue;
-        }
-        boolean rawSuccess=false;String failure="";
-        String normalized=firebaseMetniniNormalizeEt(request.veri),inputHash="";
-        try{inputHash=sha256Hex(normalized.getBytes("UTF-8"));}catch(Exception ignored){}
-        try{rawSuccess=request.degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(normalized):OtomatikYedeklemeVerisiniGuncelleSonuc(normalized);}
-        catch(Exception e){failure=e.getMessage()==null?"Arka plan veri güncellemesi tamamlanamadı.":e.getMessage();
-          android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);}
-        SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-        boolean cacheReady=p.contains("txtPasswordBlob")&&p.getBoolean("txtCacheReady",false);
-        boolean unchanged=cacheReady&&inputHash.length()>0&&inputHash.equals(p.getString("lastInputHash",""));
-        final boolean success=rawSuccess||unchanged;
-        final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
-        final String walOperationId=p.getString("lastOperationId","");
-        final int processed=success&&!unchanged?otomatikWALIslenenKayitSayisiniGetir(context,walOperationId):0;
-        final int pending=Math.max(0,p.getInt("pendingCount",0)+otomatikVeriGuncellemeKuyrugu.size());
-        final int failed=Math.max(0,p.getInt("failedCount",0));
-        final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
-        final String message=success?(status.equals("DegisiklikYok")?"Veride değişiklik bulunmadı.":"Veri güncellemesi tamamlandı."):
-          (failure.length()>0?failure:p.getString("lastError","Veri güncellemesi gerçekleştirilemedi."));
-        final String operationId=request.islemID;
-        final int finalProgress=success?100:0;
-        otomatikVeriGuncellemeSonucunuKaydet(context,success,operationId,status,processed,pending,failed,
-          finalProgress,errorCode,message);
-        form.runOnUiThread(new Runnable(){public void run(){
-          OtomatikYedeklemeVeriGuncellemeSonucu(success,operationId,status,processed,pending,failed,
+      try{
+        while(true){
+          final OtomatikVeriGuncellemeIstek request=otomatikVeriGuncellemeKuyrugu.poll();
+          if(request==null)break;
+          boolean rawSuccess=false;String failure="",normalized="",inputHash="";
+          try{
+            normalized=firebaseMetniniNormalizeEt(request.veri);
+            inputHash=sha256Hex(normalized.getBytes("UTF-8"));
+            rawSuccess=request.degisiklikKontrolu?OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(normalized):OtomatikYedeklemeVerisiniGuncelleSonuc(normalized);
+          }catch(Exception e){
+            failure=e.getMessage()==null?"Arka plan veri güncellemesi tamamlanamadı.":e.getMessage();
+            android.util.Log.e("HaydutlarChat","Arka plan veri güncellemesi başarısız",e);
+          }
+          SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+          boolean cacheReady=p.contains("txtPasswordBlob")&&p.getBoolean("txtCacheReady",false);
+          boolean unchanged=cacheReady&&inputHash.length()>0&&inputHash.equals(p.getString("lastInputHash",""));
+          final boolean success=rawSuccess||unchanged;
+          final String status=success?(unchanged&&!rawSuccess?"DegisiklikYok":"Tamamlandi"):"Hata";
+          final String walOperationId=p.getString("lastOperationId","");
+          final int processed=success&&!unchanged?otomatikWALIslenenKayitSayisiniGetir(context,walOperationId):0;
+          final int pending=Math.max(0,p.getInt("pendingCount",0)+otomatikVeriGuncellemeKuyrugu.size());
+          final int failed=Math.max(0,p.getInt("failedCount",0));
+          final String errorCode=success?"":p.getString("lastErrorCode","DATA_UPDATE_FAILED");
+          final String message=success?(status.equals("DegisiklikYok")?"Veride değişiklik bulunmadı.":"Veri güncellemesi tamamlandı."):
+            (failure.length()>0?failure:p.getString("lastError","Veri güncellemesi gerçekleştirilemedi."));
+          final String operationId=request.islemID;
+          final int finalProgress=success?100:0;
+          otomatikVeriGuncellemeSonucunuKaydet(context,success,operationId,status,processed,pending,failed,
             finalProgress,errorCode,message);
-          otomatikVeriGuncellemeSonucunuKuyruktanSil(context,operationId);
-          IslemSonucu(request.islemAdi,success,message);
-        }});
+          form.runOnUiThread(new Runnable(){public void run(){
+            OtomatikYedeklemeVeriGuncellemeSonucu(success,operationId,status,processed,pending,failed,
+              finalProgress,errorCode,message);
+            otomatikVeriGuncellemeSonucunuKuyruktanSil(context,operationId);
+            IslemSonucu(request.islemAdi,success,message);
+          }});
+        }
+      }finally{
+        otomatikVeriGuncellemesiCalisiyor.set(false);
+        if(!otomatikVeriGuncellemeKuyrugu.isEmpty()&&otomatikVeriGuncellemesiCalisiyor.compareAndSet(false,true))
+          otomatikVeriGuncellemeIsleyicisiniBaslat();
       }
     }},"Haydutlar-Otomatik-Veri-Guncelle").start();
   }
