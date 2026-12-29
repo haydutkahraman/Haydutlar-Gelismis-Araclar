@@ -5212,7 +5212,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           item.put("kayitSayisi",count);item.put("durum","Okundu");total+=count;
           // Kategori boyutunu tahmin etmek yerine, snapshot içindeki gerçek JSON
           // temsilinin UTF-8 bayt uzunluğunu ölç.
-          item.put("veriBoyutuBayt,value.toString().getBytes("UTF-8").length);
+          item.put("veriBoyutuBayt",value.toString().getBytes("UTF-8").length);
         }
         // WAL tek bir atomik snapshot taşıdığı için kategori başına kuyruk/hata
         // sayısı bilinmiyorsa 0 uydurma; -1 bilinmiyor anlamına gelir.
