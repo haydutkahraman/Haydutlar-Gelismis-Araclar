@@ -1535,8 +1535,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }}).start();
   }
 
-  }
-
   private long resimUriBoyutunuGetir(Uri uri){
     if(uri==null)return -1L;
     Cursor c=null;
