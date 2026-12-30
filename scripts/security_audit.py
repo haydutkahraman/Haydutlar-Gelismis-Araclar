@@ -408,6 +408,17 @@ require('final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0
         'fProgress,fNow,fFinished,fDuration' in source,
         "Failed/cancelled O2 results must carry the actual last progress percentage.")
 
+# Interrupted O2 must use the last recorded progress, not reset it to zero.
+require('putInt("interruptedProgress",interruptedProgress)' in source and
+        'int interruptedProgress=Math.max(0,Math.min(99,p.getInt("interruptedProgress",0)));' in source and
+        '0L,0,interruptedProgress,start,finish' in source,
+        "Interrupted O2 result must preserve the actual last progress percentage.")
+# Battery optimization must be inspected and reported, but no exemption may be requested automatically.
+require('power.isIgnoringBatteryOptimizations(context.getPackageName())' in source and
+        'Pil optimizasyonu: "+batteryOptimizationStatus' in source,
+        "Backup status must report battery-optimization state.")
+require('ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' not in source,
+        "The extension must not request battery-optimization exemption automatically.")
 # Automatic backup regression guards: category deletion must be detected and
 # backup/current record counts must use the correct direction.
 require('change.put("degisiklikTuru","KategoriSilindi")' in source and

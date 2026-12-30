@@ -4876,8 +4876,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!rebooted&&!stale)return null;
       String operationId=p.getString("lastOperationId",UUID.randomUUID().toString());
       String fileName=p.getString("currentFile","");
+      int interruptedProgress=Math.max(0,Math.min(99,p.getInt("progress",0)));
       String message="Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.";
       p.edit().putBoolean("backupRunning",false).putBoolean("stopRequested",false)
+        .putInt("interruptedProgress",interruptedProgress)
         .putString("lastOperationStatus","YaridaKesildi").putString("lastErrorCode","INTERRUPTED_RECOVERED")
         .putString("lastError",message).putLong("lastOperationFinishedAt",now).putInt("progress",0)
         .putBoolean("interruptedPendingEvent",true).putString("interruptedOperationId",operationId)
@@ -5219,11 +5221,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!p.getBoolean("interruptedPendingEvent",false))return;
     long start=p.getLong("interruptedStartedAt",0L),finish=p.getLong("interruptedFinishedAt",System.currentTimeMillis());
     String operationId=p.getString("interruptedOperationId",UUID.randomUUID().toString());
+    int interruptedProgress=Math.max(0,Math.min(99,p.getInt("interruptedProgress",0)));
     boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",false,operationId,"","YaridaKesildi","tam",
-      p.getString("interruptedFileName",""),"","",0L,0,0,start,finish,Math.max(0L,finish-start),
+      p.getString("interruptedFileName",""),"","",0L,0,interruptedProgress,start,finish,Math.max(0L,finish-start),
       "Dogrulanamadi","","INTERRUPTED_RECOVERED",
       "Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
-    if(delivered)p.edit().putBoolean("interruptedPendingEvent",false).commit();
+    if(delivered)p.edit().putBoolean("interruptedPendingEvent",false).remove("interruptedProgress").commit();
   }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
   public void OtomatikYedeklemeyeDevamEt(){
@@ -5368,12 +5371,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean notificationPermission=Build.VERSION.SDK_INT<33||
         context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
       boolean allFilesAccess=Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
+      boolean batteryOptimizationExempt=Build.VERSION.SDK_INT<23;
+      if(Build.VERSION.SDK_INT>=23){
+        android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
+        batteryOptimizationExempt=power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName());
+      }
+      String batteryOptimizationStatus=Build.VERSION.SDK_INT<23?"Uygulanamaz":
+        (batteryOptimizationExempt?"Muaf":"Etkin; Android veya üretici erteleyebilir");
       boolean folderAccessible=backupDir!=null&&backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite();
-      backgroundStatus=alarmScheduled?"Kesin alarm kayitli":(enabled?"Kesin alarm kayitli degil":"Devre disi");
+      backgroundStatus=(alarmScheduled?"Kesin alarm kayitli":(enabled?"Kesin alarm kayitli degil":"Devre disi"))+
+        "; Pil optimizasyonu: "+batteryOptimizationStatus;
       permissionsSummary="Bildirim izni: "+(notificationPermission?"Açık":"Kapalı")
         +"; Tüm dosyalara erişim: "+(allFilesAccess?"Açık":"Kapalı")
         +"; Kesin alarm erişimi: "+(exactAlarmPermission?"Açık":"Kapalı")
         +"; Kesin alarm: "+(alarmScheduled?"Planlı":"Planlı değil")
+        +"; Pil optimizasyonu: "+batteryOptimizationStatus
         +"; Yedekleme klasörü: "+(folderAccessible?"Erişilebilir":"Erişilemiyor");
       lastError=lastError.length()==0?"":lastError;
       generalStatus=running?"Devam ediyor":(enabled?"Etkin":"Duraklatildi");
