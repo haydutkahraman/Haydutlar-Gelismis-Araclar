@@ -340,6 +340,8 @@ with zipfile.ZipFile(aix_path) as aix:
             fail("AAR application security defaults are missing")
         if app.get(NS + "dataExtractionRules") != "@xml/com_haydutlar_chat_data_extraction_rules":
             fail("AAR data extraction rules reference is missing")
+        if app.get(NS + "requestLegacyExternalStorage") != "true":
+            fail("AAR Android 10 legacy storage opt-out is missing")
         write_permission = next(
             (
                 permission
@@ -348,8 +350,8 @@ with zipfile.ZipFile(aix_path) as aix:
             ),
             None,
         )
-        if write_permission is None or write_permission.get(NS + "maxSdkVersion") != "28":
-            fail("AAR WRITE_EXTERNAL_STORAGE permission is not capped at API 28")
+        if write_permission is None or write_permission.get(NS + "maxSdkVersion") != "29":
+            fail("AAR WRITE_EXTERNAL_STORAGE permission is not capped at API 29")
         if "res/xml/com_haydutlar_chat_data_extraction_rules.xml" not in aar.namelist():
             fail("AAR data extraction rules resource is missing")
         rules = ET.fromstring(aar.read("res/xml/com_haydutlar_chat_data_extraction_rules.xml"))
