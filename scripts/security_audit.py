@@ -372,6 +372,26 @@ require('otomatikYedekBildirimGoster(c,74110' not in source and
         'otomatikYedekBildirimGoster(c,cancelled?74112' not in source,
         "Automatic backup background task must not show notifications.")
 
+# O2 delivery must be durable, acknowledged by a connected event handler, and never silently truncated.
+require('if(!delivered)break;' in source and
+        'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu"' in source,
+        "Pending O2 results must remain queued when no event handler receives them.")
+require('while(pendingQueue.length()>1000)' not in source and
+        'pendingQueue.length()>1000' not in source,
+        "Pending O2 results must never be silently dropped at an arbitrary queue limit.")
+require('if(!p.edit().putString("pendingO2Results",pendingQueue.toString()).commit())' in source,
+        "Pending O2 result persistence failure must be detected.")
+require('postDelayed(new Runnable(){public void run(){' in source and
+        'otomatikGecmisGorevOlaylariniGonder();' in source,
+        "Pending O2 results must be retried automatically after component startup.")
+require('if(id!=74111)manager.cancel(74111);' in source,
+        "The start notification must be removed when a terminal notification is posted.")
+require('Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.' in source,
+        "O2 must explicitly report when Android notification permission is unavailable.")
+require('final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0)));' in source and
+        'fProgress,fNow,fFinished,fDuration' in source,
+        "Failed/cancelled O2 results must carry the actual last progress percentage.")
+
 # Automatic backup regression guards: category deletion must be detected and
 # backup/current record counts must use the correct direction.
 require('change.put("degisiklikTuru","KategoriSilindi")' in source and

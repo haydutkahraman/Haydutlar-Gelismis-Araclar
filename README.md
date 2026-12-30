@@ -5,7 +5,7 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 ## Güncel paket kapsamı
 
 - Güncel AIX sürümü: v7
-- Blok sayısı: 120 fonksiyon ve 20 olay
+- Blok sayısı: 114 fonksiyon ve 25 olay (toplam 139 blok)
 - Android minimum sürümü: 5.0 (API 21)\n- Hava efektleri: yerel Android Canvas çizimi; HTML/WebView yolu yok
 - Bileşen: `com.haydutlar.chat.HaydutlarChat`
 - Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
@@ -47,7 +47,7 @@ Yeni taşınabilir HCA3 paketi GZIP ve AES-256-GCM akışları kullanır; PBKDF2
 
 GitHub Actions derlemesi Java kaynaklarının derlenmesini, AIX paketinin üretilmesini ve kaynak düzeyindeki güvenlik regresyon kontrollerini doğrular. Bu, gerçek Android cihaz davranışının doğrulandığı anlamına gelmez.
 
-Güncel 122 fonksiyon ve 20 olay kataloğu: [Kodular blok rehberi](docs/KODULAR_BLOK_REHBERI_TR.md). Ayrıntılı düzeltme listesi, kalan riskler, ana uygulama manifesti gereksinimleri ve cihaz test planı: [Güvenlik denetimi — 28 Aralık 2026](docs/SECURITY_AUDIT_2026-12-28.md).
+Güncel 114 fonksiyon ve 25 olay kataloğu: [Kodular blok rehberi](docs/KODULAR_BLOK_REHBERI_TR.md). Ayrıntılı düzeltme listesi, kalan riskler, ana uygulama manifesti gereksinimleri ve cihaz test planı: [Güvenlik denetimi — 28 Aralık 2026](docs/SECURITY_AUDIT_2026-12-28.md).
 
 Gerçek cihazlarda ayrıca test edilmesi gereken başlıca alanlar:
 - Android 5, 6, 9, 10, 13, 15 ve 16 izin/depolama/Keystore davranışları.

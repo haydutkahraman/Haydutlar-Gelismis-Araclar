@@ -1,11 +1,11 @@
 # Haydutlar Gelişmiş Araçlar — Güncel Kodular blok rehberi
 
-Bu rehber, **28 Aralık 2026 tarihli son AIX kaynak kodundan** oluşturulmuştur. Eski AIA veya başka geliştirme dallarından alınmış blok adlarını içermez.
+Bu rehber, **30 Aralık 2026 tarihli güncel AIX kaynak hattından** oluşturulmuştur. Eski AIA veya başka geliştirme dallarından alınmış blok adlarını içermez.
 
 - Designer sürümü: **7**
-- Fonksiyon: **120**
-- Olay: **20**
-- Toplam blok: **140**
+- Fonksiyon: **114**
+- Olay: **25**
+- Toplam blok: **139**
 - Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
 - Yerel yedekleme: Firebase/bulut yedekleme API'si yoktur.
 - Hava efektleri: yalnızca Android `View`/`Canvas`; HTML/WebViewer hava bloğu yoktur.
@@ -46,7 +46,6 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
-| `YedeklemeKlasorunuSec` | Yok | Olay/sonuç üzerinden | Android ortak depolama klasörü seçicisini açar ve otomatik yedekleme için kalıcı okuma/yazma izni alır. |
 | `MesajBildiriminiKimlikleGoster` | boolean giden, String mesajKimligi, String mesajTuru, String kisi, String mesajMetni, String medyaAdresi, String dosyaAdi, String bildirimAciklamasi | synchronized void | Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Sabit Android bildirim kimliği kullanılır; kayıt öncesi çökmede aynı bildirim güncellenir ve setOnlyAlertOnce yeniden uyarıyı önler. Bildirimden sonra kalıcı kayıt yapılır; süreç çökmesi tekrar çağrıda yeni bildirim yığını oluşturmaz. Aynı metinli farklı kimlikler engellenmez. |
 | `GelenBildirimIzniIste` | Yok | Olay/sonuç üzerinden | Android 13 ve üzeri cihazlarda bildirim izni ister. Bu bloğu uygulama açılışında bir kez çağır. |
 | `GuncelAnahtarSurumunuGetir` | String anahtarKokAdi | Metin | Anahtar kök adına ait mevcut sürümlü cihaz AES anahtar takma adını verir; Android 5.0-5.1'de uygulama özel alanındaki yazılım anahtarı da desteklenir. |
@@ -77,7 +76,7 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `DosyaListesiGetir` | String goreliKlasor | Metin | Uygulamaya özel klasör içeriğini ad, tür ve boyut bilgileriyle okunabilir metin olarak verir. |
 | `DosyaSHA256Getir` | String goreliYol | Metin | Uygulamaya özel dosyanın SHA-256 özetini hesaplar; en fazla 128 MB. |
 
-### Yerel yedekleme (34)
+### Yerel yedekleme (28)
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
@@ -92,14 +91,11 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `OtomatikYedeklemeyeDevamEt` | Yok | Olay/sonuç üzerinden | Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir. |
 | `OtomatikYedeklemeDurumunuGetir` | Yok | Metin | Otomatik TXT yedekleme durumunu etkin, duraklatıldı veya tanımlanmadı olarak verir. |
 | `OtomatikYedeklemeGecmisiGetir` | Yok | Metin | TXT otomatik yedekleme geçmişini sekmeyle ayrılmış düz metin satırları olarak verir. |
-| `OtomatikYedeklemeSurumunuGetir` | String dosyaYolu | Sayı | TXT yedek dosyasının sürümünü verir; desteklenmeyen veya bozuk dosyada -1. |
-| `OtomatikYedeklemeDogrula` | String dosyaYolu | Mantıksal | Bu cihazda kayıtlı yedekleme parolasıyla TXT dosyasının GCM bütünlüğünü ve sıkıştırılmış içeriğini doğrular. |
 | `OtomatikYedeklemeTXTiceriginiGetir` | String dosyaYolu, String parola | Metin | Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir. |
 | `OtomatikYedeklemeTXTParolaylaDogrula` | String dosyaYolu, String parola | Mantıksal | Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür. |
 | `OtomatikYedeklemeVerisiniGuncelle` | String veri | Olay/sonuç üzerinden | Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller. |
 | `OtomatikYedeklemeIceriginiGetir` | String dosyaYolu | Metin | Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu. |
 | `OtomatikYedeklemeSonDosyaYolunuGetir` | Yok | Metin | Son başarılı otomatik yedeğin ortak depolamadaki içerik URI'si konumunu verir. |
-| `OtomatikYedeklemeSonZamaniniGetir` | Yok | Sayı | Son başarılı otomatik yedeklemenin Unix milisaniye zamanını verir. |
 | `OtomatikYedeklemeTakvimiAyarla` | String veri, String takvim | Olay/sonuç üzerinden | Şifreli TXT otomatik yedekleme sistemini günlük, haftalık veya aylık takvime göre planlar. Parola ve seçilen klasör için izin gerekir. |
 | `OtomatikYedeklemeDegisiklikVarsaGuncelle` | String veri | Olay/sonuç üzerinden | Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder. |
 | `OtomatikYedekVerisiniSikistir` | String veri | Metin | Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez. |
@@ -107,14 +103,12 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `OtomatikYedekleriKarsilastir` | String ilkDosya, String ikinciDosya | Metin | İki şifreli TXT yedeğini yerel yedekleme parolasıyla açar ve içeriklerinin SHA-256 özetlerini karşılaştırır; yalnızca metin sonucu verir. |
 | `OtomatikYedeklemeGeriYuklemeOnizle` | String dosyaYolu | Metin | Şifreli TXT yedeğinin sürüm, oluşturulma zamanı ve boyut bilgilerini düz metin olarak verir; içeriği geri yüklemez. |
 | `OtomatikYedeklemeGeriYuklemeIceriginiGetir` | String dosyaYolu | Metin | Yerel parola ile doğrulanmış TXT yedeğinin açılmış veri metnini verir; veriyi otomatik olarak başka bir yere yazmaz. |
-| `OtomatikYedeklemeSonDegisiklikZamani` | Yok | Sayı | Yeni otomatik yedekleme sisteminin son değişiklik zamanını Unix milisaniye olarak verir. |
 | `OtomatikYedeklemeVeriOzetiniGetir` | Yok | Metin | Yeni otomatik yedekleme sisteminin son veri SHA-256 özetini verir. |
 | `OtomatikYedeklemeArtimliYedekOlustur` | String veri, int parcaBoyutu | Metin | Veriyi SHA-256 parçalarına ayirip yalnızca yeni parçaları şifreli saklar; manifest yolu döndürür. |
 | `OtomatikYedeklemeArtimliYedegiGeriKur` | String manifestYolu | Metin | Artımlı yedeği doğrulayarak özgün veriyi tür-korumalı metin belgesi olarak verir. |
 | `OtomatikYedeklemeTasinabilirArtimliPaketiOlustur` | String manifestYolu, String hedefYolu, String parola | Olay/sonuç üzerinden | Artımlı HCA manifestini HCA3 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile parola korumalı tek dosyaya paketler. Eski HCA2 paketleri açılmaya devam eder. |
 | `OtomatikYedeklemeParolaylaKilitle` | String kaynakYolu, String hedefYolu, String parola | Olay/sonuç üzerinden | HCA yedeğini HAYDUTLAR-HCA-LOCK-2 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile kilitler. Eski LOCK-1 yedekleri de açılabilir; parola en az 12 karakter olmalıdır. |
 | `OtomatikYedeklemeKilidiniAc` | String kilitliYol, String parola, String hedefYol | Olay/sonuç üzerinden | HCA3/LOCK-2 ve geriye dönük HCA2/LOCK-1 parola korumalı paketlerini doğrulayarak açar. |
-| `OtomatikYedeklemeSHA256Getir` | String dosyaYolu | Metin | HCA dosyasının veya içerik URI'sinin SHA-256 özetini verir; 100 MB üzeri girdiler reddedilir. |
 
 ### Bildirimler (8)
 
@@ -205,15 +199,14 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `DinamikTemayiEtkinlestir` | boolean etkin | Olay/sonuç üzerinden | Otomatik yerel gündüz/gece temasını açar veya kapatır. |
 | `GunduzGeceModuAyarla` | String mod | Olay/sonuç üzerinden | Tema modunu otomatik, gündüz veya gece olarak ayarlar. |
 
-## Olaylar (20)
+## Olaylar (25)
 
 | Olay | Parametreler | Açıklama |
 |---|---|---|
-| `AgIstatistikleriHazir` | String baglantiTuru, String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt, String toplamDonemTrafikBayt, String wifiGonderilenBayt, String wifiAlinanBayt, String mobilGonderilenBayt, String mobilAlinanBayt, String gunlukGonderilenBayt, String gunlukAlinanBayt, String gunlukToplamTrafikBayt, String gunlukWifiGonderilenBayt, String gunlukWifiAlinanBayt, String gunlukMobilGonderilenBayt, String gunlukMobilAlinanBayt, String aylikGonderilenBayt, String aylikAlinanBayt, String aylikToplamTrafikBayt, String aylikWifiGonderilenBayt, String aylikWifiAlinanBayt, String aylikMobilGonderilenBayt, String aylikMobilAlinanBayt, String sonOlcumBilgisi | Bu uygulamanın UID ağ trafiğini birimiyle birlikte okunabilir metin olarak verir; cihazdaki diğer uygulamalar dahil değildir. Tüm trafik alanları otomatik olarak B, KB, MB, GB, TB, PB veya EB biçiminde sunulur. Son ölçüm bilgisi tam tarih-saat ve geçen süreyi içerir. Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır; aradaki geçişler toplamda kalır ancak alt kategoriye atanmaz. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır. |
+| `AgIstatistikleriHazir` | String baglantiTuru, String toplamDonemGonderilenBayt, String toplamDonemAlinanBayt, String toplamDonemTrafikBayt, String wifiGonderilenBayt, String wifiAlinanBayt, String mobilGonderilenBayt, String mobilAlinanBayt, String gunlukGonderilenBayt, String gunlukAlinanBayt, String gunlukToplamTrafikBayt, String gunlukWifiGonderilenBayt, String gunlukWifiAlinanBayt, String gunlukMobilGonderilenBayt, String gunlukMobilAlinanBayt, String aylikGonderilenBayt, String aylikAlinanBayt, String aylikToplamTrafikBayt, String aylikWifiGonderilenBayt, String aylikWifiAlinanBayt, String aylikMobilGonderilenBayt, String aylikMobilAlinanBayt, String sonOlcumBilgisi | Bu uygulamanın UID ağ trafiğini birimiyle birlikte okunabilir metin olarak verir. Tüm toplam, Wi-Fi, mobil, günlük ve aylık trafik alanları otomatik olarak B, KB, MB, GB, TB, PB veya EB biçiminde sunulur. Cihazdaki diğer uygulamalar dahil değildir; Wi-Fi/mobil alt toplamlar yalnızca art arda iki ölçümde bağlantı türü aynıysa sınıflandırılır. Android ölçüm aralıkları nedeniyle değerler yaklaşıktır. |
 | `IslemSonucu` | String islem, boolean basarili, String mesaj | Komut bloğu olarak çalıştırılan işlemin adını, başarısını ve sonuç mesajını bildirir. |
-| `YedeklemeKlasoruSecildi` | boolean basarili, String mesaj | Otomatik yedekleme klasörü seçimi ve kalıcı izin sonucu. |
 | `OrtakDepolamaSonucu` | boolean basarili, String mesaj | Ortak depolama izni ve klasör hazırlık sonucunu bildirir. |
-| `GelenMedyaKaydedildi` | final boolean basarili, final String mesaj, final String kayitKonumu | Gelen medya kaydetme işleminin sonucunu ve kayıt konumunu bildirir. |
+| `GelenMedyaKaydedildi` | boolean basarili, String mesaj, String kayitKonumu | Gelen medya kaydetme işleminin sonucunu ve kayıt konumunu bildirir. |
 | `MedyaSecildi` | String medyaTuru, String dosyaAdi, String kayitKonumu, String kaynakUri | Seçilen medyanın türünü, adını, kayıt konumunu ve kaynak URI bilgisini bildirir. |
 | `ResimlerSecildi` | String dosyaYollari, String uriListesi, int adet | Ortak depolamaya kaydedilen resim konumlarını (dosya yolu veya content URI) ve kaynak URI değerlerini satır satır verir. |
 | `ResimSecildi` | String dosyaYolu, String uri | Tek bir seçilen resmin ortak depolama konumunu (dosya yolu veya content URI) ve kaynak URI değerini verir. |
@@ -226,8 +219,14 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `RehberListesiHazir` | com.google.appinventor.components.runtime.util.YailList kisiler, int kisiSayisi | Rehber kayıtlarını [isim, telefon] alt listeleri halinde verir; her telefon numarası ayrı satırdır ve kişiSayısı satır sayısıdır. |
 | `KonumIzniSonucu` | boolean verildi | Konum izni isteğinin sonucunu bildirir. |
 | `KonumVeIPKonumSonucu` | boolean cihazKonumuBasarili, double enlem, double boylam, String adres, String cihazSehri, String cihazUlkesi, String cihazPostaKodu, boolean ipKonumuBasarili, String ip, String ipUlkesi, String ipUlkeKodu, String ipSehri, String ipBolgesi, String ipPostaKodu, String ipServisSaglayici, String ipSaatDilimi, String cihazKonumHatasi, String ipKonumHatasi | KonumuGetir işleminin cihaz ve IP konumu sonuçlarını birlikte bildirir. IP konumu genel ağ çıkışına göre tahminidir. |
-| `OtomatikYedeklemeSonucu` | boolean basarili, String mesaj, String dosyaYolu, long zaman | Otomatik TXT yedek görevinin sonucunu, dosya yolunu ve zamanını bildirir. |
+| `OtomatikYedeklemeParolasiHazirlandi` | boolean basarili, String parola, String mesaj | Otomatik yedekleme parolasının hazırlanma sonucunu bildirir. Parola yalnızca başarılı işlemde verilir. |
+| `OtomatikYedeklemeDurumuHazir` | String sorguID, boolean basarili, String genelDurum, boolean etkin, boolean yedeklemeDevamEdiyor, String sonIslemDurumu, String sonIslemID, int bekleyenGorevSayisi, int calisanGorevSayisi, int tamamlananGorevSayisi, int basarisizGorevSayisi, int ilerlemeYuzdesi, String islenenDosya, String sonHataKodu, String sonHataAciklamasi, long bosDepolamaBayt, long gerekliDepolamaBayt, String parolaDurumu, String anahtarDurumu, boolean anahtarErisilebilir, boolean anahtarDogrulanabilir, boolean anahtarKurtarilabilir, String anahtarKimligi, int anahtarSurumu, String kurtarmaPaketiDurumu, String kurtarmaPaketiYolu, long sonrakiYedeklemeZamani, long sonBasariliYedeklemeZamani, long sonDegisiklikZamani, long sonGuncellemeZamani, long durumSorgulamaZamani, String veriGuncelligi, long planlananYedeklemeZamani, long gercekBaslamaZamani, long zamanlamaSapmasiMs, String zamanlamaGecikmeNedeni, String androidArkaPlanZamanlamaDurumu, int kacirilanYedekSayisi, long sonDogrulamaZamani, String sonDogrulamaSonucu, String dogrulananYedekID, String dogrulamaHataKodu, int yenidenDenemeBekleyenGorevSayisi, String geriYuklemeDurumu, String sonKayitliDurum, String canliDurum, long sonCanliKontrolZamani, String sonrakiIslem, boolean takiliGorevVar, String takiliGorevID, long beklemeSuresiMs, String beklemeNedeni, long sonIlerlemeZamani, String izinDurumu, String snapshotID, String hataKodu, String mesaj | OtomatikYedeklemeDurumunuGetir çağrısının tek ve tutarlı durum snapshot'ını döndürür. Alanlar sırasıyla sorgu/sonuç, sistem ve kuyruk, depolama, parola-anahtar-kurtarma, zamanlama, bütünlük, geri yükleme, canlı durum, takılı görev ve izin bilgileridir. Gizli parola veya anahtar malzemesi içermez. |
+| `OtomatikYedeklemeSonucu` | boolean basarili, String islemID, String yedeklemeID, String durum, String yedeklemeTuru, String dosyaAdi, String dosyaYolu, String dosyaURI, long dosyaBoyutu, int islenenKayitSayisi, int ilerlemeYuzdesi, long baslamaZamani, long bitisZamani, long sureMs, String butunlukDurumu, String anahtarKimligi, String hataKodu, String mesaj | Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; anahtarın yalnızca kimliğini verir. |
+| `OtomatikYedeklemeyeDevamEdildi` | boolean basarili, String durum, int kuyrukSayisi, int tamamlananSayisi, int basarisizSayisi, String mesaj | Durdurulmuş otomatik yedekleme sisteminin güvenli biçimde devam ettirilmesini ve kaçırılmış görev kuyruğunun özetini bildirir. |
+| `OtomatikYedeklemeVeriGuncellemeSonucu` | boolean basarili, String islemID, String durum, int islenenKayitSayisi, int bekleyenKayitSayisi, int basarisizKayitSayisi, int ilerlemeYuzdesi, String hataKodu, String mesaj | Arka plandaki otomatik veri güncellemesinin ilerleme ve sonuç bilgisini bildirir. |
 | `TemaTercihiDegisti` | String tema, boolean basarili, String mesaj | Uygulama tema tercihi değiştirildiğinde sonucunu bildirir. |
+| `OtomatikYedeklemeDegisiklikKontrolSonucu` | boolean basarili, boolean degisiklikVar, String islemID, int yeniKayitSayisi, int degisenKayitSayisi, int silinenKayitSayisi, int kuyrugaEklenenSayisi, int bekleyenKayitSayisi, int basarisizKayitSayisi, String durum, String hataKodu, String mesaj | Altı veri kategorisindeki değişiklik kontrolünün sonucunu ve 10. bloğa aktarılan kayıt sayılarını bildirir. |
+| `OtomatikYedeklemeVeriOzetiHazir` | boolean basarili, String ozetID, String veriSurumu, long toplamKayitSayisi, long toplamVeriBoyutu, int bekleyenKayitSayisi, int basarisizKayitSayisi, String kategoriOzeti, long olusturulmaZamani, String hataKodu, String mesaj | Otomatik yedekleme deposundaki altı veri kategorisinin salt okunur özetini bildirir. |
 | `HavaEfektiDegisti` | String kosul | Yerel hava efekti seçimi değiştiğinde tetiklenir. |
 
 ## Test kapsamı ve sınırlar

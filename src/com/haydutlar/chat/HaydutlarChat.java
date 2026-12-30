@@ -4528,8 +4528,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private static void otomatikYedekBildirimGoster(Context c,int id,String title,String message){
     try{
-      if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
       NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(manager==null)return;
+      if(id!=74111)manager.cancel(74111);
+      if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
       String channel="haydutlar_auto_backup";
       if(Build.VERSION.SDK_INT>=26&&manager.getNotificationChannel(channel)==null){
         NotificationChannel ch=new NotificationChannel(channel,"Otomatik yedekleme",NotificationManager.IMPORTANCE_DEFAULT);
@@ -5160,14 +5161,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       JSONArray queue=new JSONArray(p.getString("pendingO2Results","[]"));int sent=0;
       while(queue.length()>0&&sent<100){
         JSONObject item=queue.getJSONObject(0);
-        OtomatikYedeklemeSonucu(item.optBoolean("basarili",false),item.optString("islemID",""),
+        boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",
+          item.optBoolean("basarili",false),item.optString("islemID",""),
           item.optString("yedeklemeID",""),item.optString("durum","Basarisiz"),item.optString("yedeklemeTuru","tam"),
           item.optString("dosyaAdi",""),item.optString("dosyaYolu",""),item.optString("dosyaURI",""),
           item.optLong("dosyaBoyutu",0L),item.optInt("islenenKayitSayisi",0),item.optInt("ilerlemeYuzdesi",0),
           item.optLong("baslamaZamani",0L),item.optLong("bitisZamani",0L),item.optLong("sureMs",0L),
           item.optString("butunlukDurumu",""),item.optString("anahtarKimligi",""),
           item.optString("hataKodu",""),item.optString("mesaj",""));
-        queue.remove(0);p.edit().putString("pendingO2Results",queue.toString()).commit();sent++;
+        if(!delivered)break;
+        queue.remove(0);
+        if(!p.edit().putString("pendingO2Results",queue.toString()).commit()){
+          android.util.Log.e("HaydutlarChat","O2 teslim kaydi kalici yazilamadi",new IOException("pendingO2Results commit failed"));
+          break;
+        }
+        sent++;
       }
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen O2 sonuc olaylari gonderilemedi",e);}
   }
@@ -5661,7 +5669,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         else if(ok)otomatikYedekBildirimGoster(c,74112,"Otomatik yedekleme kontrolü tamamlandı","Verilerde değişiklik bulunmadı; yeni yedek dosyası oluşturulmadı.");
         else if(!cancelled)otomatikYedekBildirimGoster(c,74113,"Otomatik yedekleme başarısız",msg.length()==0?"Yedekleme işlemi tamamlanamadı.":msg);
         txtGecmisiEkleDurum(c,now,cancelled?"IPTAL":(ok?"BASARILI":"BASARISIZ"),msg,created?path:"");
-        final boolean fOk=ok;final boolean fCreated=created;final boolean fCancelled=cancelled;final String fMsg=msg;final String fPath=path;
+        final boolean fOk=ok;final boolean fCreated=created;final boolean fCancelled=cancelled;
+        boolean notificationUnavailable=Build.VERSION.SDK_INT>=33&&
+          c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED;
+        final String fMsg=msg+(notificationUnavailable?(msg.length()>0?" ":"")+
+          "Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.":"");
+        final String fPath=path;
         final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
         final long fFinished=System.currentTimeMillis();final long fDuration=Math.max(0L,fFinished-fNow);
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
@@ -5690,8 +5703,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             pending.put("butunlukDurumu",fIntegrity);pending.put("anahtarKimligi",fKeyIdentity);
             pending.put("hataKodu",fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"));pending.put("mesaj",fMsg);
             JSONArray pendingQueue=new JSONArray(p.getString("pendingO2Results","[]"));pendingQueue.put(pending);
-            while(pendingQueue.length()>1000)pendingQueue.remove(0);
-            p.edit().putString("pendingO2Results",pendingQueue.toString()).commit();
+            if(!p.edit().putString("pendingO2Results",pendingQueue.toString()).commit())
+              throw new IOException("O2 sonucu kalici kuyruga kaydedilemedi");
           }catch(Exception pendingError){android.util.Log.e("HaydutlarChat","O2 sonucu kalici kuyruga yazilamadi",pendingError);}
         }
         if(fOk&&p.getBoolean("enabled",false)){
