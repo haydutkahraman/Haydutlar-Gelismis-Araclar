@@ -69,7 +69,7 @@ for signature in (
     "public void OtomatikYedeklemeZamanla()",
     "public void OtomatikYedeklemeTakvimiAyarla()",
     "public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)",
-    "public void OtomatikYedeklemeTakviminiJSONIleAyarla(String takvim)",
+    "public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim)",
 ):
     if signature not in source:
         fail("time/calendar picker API signature missing: " + signature)
