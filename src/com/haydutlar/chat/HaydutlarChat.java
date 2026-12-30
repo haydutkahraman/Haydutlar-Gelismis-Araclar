@@ -5545,13 +5545,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         String deferredBootId=deferredState==null?"":deferredState.optString("bootSessionId","");
         boolean deferredMarkerMatches=scheduledAt>0L&&scheduledAt==deferredRetryAt&&
           deferredOriginalAt>0L&&deferredOriginalAt<deferredRetryAt;
+        boolean deferralScheduleFailed=false;
         // Saat geriye alındıysa ertelenmiş 03:00 alarmını yeniden kur; erken çalıştırma yapma.
         if(deferredMarkerMatches&&now<deferredRetryAt){
           if(otomatikYedekIsiniPlanlaAt(c,deferredRetryAt)){jobFinished(params,false);return;}
-          p.edit().remove("deferredBackupState").putString("lastErrorCode","DEFERRED_RETRY_SCHEDULE_FAILED")
+          p.edit().remove("deferredBackupState").putLong("nextScheduledAt",deferredOriginalAt)
+            .putString("lastErrorCode","DEFERRED_RETRY_SCHEDULE_FAILED")
             .putString("lastError","03:00 ertelenmiş yedekleme alarmı yeniden kurulamadı; yedekleme mevcut oturumda başlatılıyor.")
             .commit();
+          scheduledAt=deferredOriginalAt;
           deferredMarkerMatches=false;deferredOriginalAt=0L;deferredRetryAt=0L;deferredBootId="";
+          deferralScheduleFailed=true;
         }
         String currentBootId=OtomatikYedeklemeTakvimMotoru.bootOturumKimliginiGetir(c);
         boolean deferredRetryValid=deferredMarkerMatches&&
@@ -5560,8 +5564,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         boolean recentUserInput=KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(
           c,now,KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS);
         String schedulerWarning="";
-        if(p.getBoolean("enabled",false)&&OtomatikYedeklemeTakvimMotoru.ertelemeGerekliMi(
-            scheduledMinute,localNow,otomatikUygulamaOnPlandaMi(c),recentUserInput)){
+        if(!deferredMarkerMatches&&!deferralScheduleFailed&&p.getBoolean("enabled",false)&&
+            OtomatikYedeklemeTakvimMotoru.ertelemeGerekliMi(
+              scheduledMinute,localNow,otomatikUygulamaOnPlandaMi(c),recentUserInput)){
           Calendar deferred=(Calendar)localNow.clone();
           deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);
           deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
@@ -5573,14 +5578,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             boolean saved=p.edit().putString("deferredBackupState",state.toString()).commit();
             if(saved&&otomatikYedekIsiniPlanlaAt(c,retryAt)){jobFinished(params,false);return;}
           }catch(Exception ignored){}
-          p.edit().remove("deferredBackupState").putString("lastErrorCode","DEFERRED_RETRY_SCHEDULE_FAILED")
+          p.edit().remove("deferredBackupState").putLong("nextScheduledAt",originalTargetAt)
+            .putString("lastErrorCode","DEFERRED_RETRY_SCHEDULE_FAILED")
             .putString("lastError","03:00 ertelenmiş yedekleme alarmı kurulamadı; veri kaybını önlemek için yedekleme gecikmeden başlatıldı.")
             .commit();
+          scheduledAt=originalTargetAt;
           schedulerWarning="03:00 erteleme alarmı kurulamadığından yedekleme gecikmeden başlatıldı.";
           deferredRetryValid=false;deferredOriginalAt=0L;
         }
         boolean ok=false,created=false,cancelled=false;String msg="";String path="";final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
-        long plannedAt=deferredRetryValid?deferredOriginalAt:scheduledAt;
+        long plannedAt=deferredMarkerMatches?deferredOriginalAt:scheduledAt;
         long delayMs=Math.max(0L,now-plannedAt);
         synchronized(HaydutlarChat.hcaIslemKilidi){
           if(p.getBoolean("backupRunning",false)){
