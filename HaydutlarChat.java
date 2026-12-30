@@ -8978,7 +8978,7 @@ synchronized(hcaIslemKilidi){
     }
   }
 
-  @SimpleFunction(description="Genel yedek dosyasını akış tabanlı HCA4 biçiminde GZIP + PBKDF2-HMAC-SHA256 600.000 iterasyon + AES-256-GCM ile kilitler. Kaynak ve hedef aynı dosya olamaz; çıktı yazım sonrası SHA-256 ile doğrulanır; eski LOCK-1/2 paketleriyle uyumludur.")
+  @SimpleFunction(description="HCA4 akışlı genel yedek kilidi; GZIP + PBKDF2-HMAC-SHA256 600.000 iterasyon + AES-256-GCM kullanır. Kaynak ve hedef aynı dosya olamaz; çıktı yazım sonrası SHA-256 ile doğrulanır; eski LOCK-1/2 paketleriyle uyumludur.")
   public void OtomatikYedeklemeParolaylaKilitle(String kaynakYolu,String hedefYolu,String parola) {
     boolean sonuc = OtomatikYedeklemeParolaylaKilitleSonuc(kaynakYolu, hedefYolu, parola);
     IslemSonucu("OtomatikYedeklemeParolaylaKilitle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
