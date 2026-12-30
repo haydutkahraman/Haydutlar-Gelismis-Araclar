@@ -93,6 +93,60 @@ public final class OtomatikYedeklemeTakvimMotoruTest {
       planned,planned+OtomatikYedeklemeTakvimMotoru.GECIKME_TOLERANSI_MS+1L));
   }
 
+  @Test public void deferredThreeAMRetryIsNotMissedWhenAndroidDeliversItLateInSameBoot() {
+    long original=at(2027,5,10,2,3);
+    long retry=at(2027,5,10,3,0);
+    long now=retry+8L*60L*1000L;
+    long bootTime=at(2027,5,9,23,0);
+    boolean valid=OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+      retry,retry,original,"boot-A","boot-A",bootTime,now);
+    assertTrue(valid);
+    assertFalse(OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(original,now,bootTime,valid));
+  }
+
+  @Test public void deferredThreeAMRetrySurvivesRebootBeforeRetryTime() {
+    long original=at(2027,5,10,2,3);
+    long retry=at(2027,5,10,3,0);
+    long bootTime=at(2027,5,10,2,50);
+    long now=retry+7L*60L*1000L;
+    boolean valid=OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+      retry,retry,original,"boot-before","boot-after",bootTime,now);
+    assertTrue(valid);
+    assertFalse(OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(original,now,bootTime,valid));
+  }
+
+  @Test public void deferredThreeAMRetryBecomesMissedAfterRebootPastRetryAndGrace() {
+    long original=at(2027,5,10,2,3);
+    long retry=at(2027,5,10,3,0);
+    long bootTime=retry+1L*60L*1000L;
+    long now=retry+8L*60L*1000L;
+    boolean valid=OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+      retry,retry,original,"boot-before","boot-after",bootTime,now);
+    assertFalse(valid);
+    assertTrue(OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(original,now,bootTime,valid));
+  }
+
+  @Test public void deferredThreeAMRetryAllowsShortPostRebootDeliveryGrace() {
+    long original=at(2027,5,10,2,3);
+    long retry=at(2027,5,10,3,0);
+    long bootTime=retry+1L*60L*1000L;
+    long now=retry+4L*60L*1000L;
+    assertTrue(OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+      retry,retry,original,"boot-before","boot-after",bootTime,now));
+  }
+
+  @Test public void mismatchedOrNextDayDeferredMarkerCannotHideMissedSchedule() {
+    long original=at(2027,5,10,2,3);
+    long retry=at(2027,5,10,3,0);
+    long now=at(2027,5,11,3,8);
+    long bootTime=at(2027,5,9,23,0);
+    assertFalse(OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+      retry+60000L,retry,original,"boot-A","boot-A",bootTime,now));
+    assertFalse(OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+      retry,retry,original,"boot-A","boot-A",bootTime,now));
+    assertTrue(OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(original,now,bootTime,false));
+  }
+
   @Test public void twoAMThreeMinuteRunDefersOnlyForRecentForegroundUseAndNeverDefersAtThreeAM() {
     Calendar now=Calendar.getInstance();
     now.set(Calendar.HOUR_OF_DAY,2);now.set(Calendar.MINUTE,3);
