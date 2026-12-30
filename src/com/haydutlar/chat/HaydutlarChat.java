@@ -4418,7 +4418,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     try{
       if(dosyaYolu==null||dosyaYolu.length()==0)return "";
       String raw=txtYedekDosyaMetniniOku(c,dosyaYolu);
-      if(!raw.startsWith("HAYDUTLAR-TXT-BACKUP-1\\n"))return "";
+      if(!raw.startsWith("HAYDUTLAR-TXT-BACKUP-1"))return "";
       String[] lines=raw.split("\\n");
       String version=txtAlan(lines,"VERSION="),kdf=txtAlan(lines,"KDF=");
       String iterations=txtAlan(lines,"ITERATIONS="),cipherName=txtAlan(lines,"CIPHER=");
