@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 114
-EXPECTED_EVENTS = 25
+EXPECTED_FUNCTIONS = 116
+EXPECTED_EVENTS = 27
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -65,12 +65,22 @@ if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
 if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
+for signature in (
+    "public void OtomatikYedeklemeZamanla()",
+    "public void OtomatikYedeklemeTakvimiAyarla()",
+    "public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)",
+    "public void OtomatikYedeklemeTakviminiJSONIleAyarla(String takvim)",
+):
+    if signature not in source:
+        fail("time/calendar picker API signature missing: " + signature)
 if "public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" not in source:
     fail("backup history must expose page and page-size parameters")
 for required_event in (
     "OtomatikYedeklemeVeriGuncellemeSonucu",
     "OtomatikYedeklemeDegisiklikKontrolSonucu",
     "OtomatikYedeklemeVeriOzetiHazir",
+    "OtomatikYedeklemeZamanlandi",
+    "OtomatikYedeklemeTakvimiHazirlandi",
 ):
     if required_event not in source_events:
         fail("approved automatic backup result event is missing: " + required_event)
