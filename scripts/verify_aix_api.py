@@ -350,8 +350,8 @@ with zipfile.ZipFile(aix_path) as aix:
             ),
             None,
         )
-        if write_permission is None or write_permission.get(NS + "maxSdkVersion") != "29":
-            fail("AAR WRITE_EXTERNAL_STORAGE permission is not capped at API 29")
+        if write_permission is None or write_permission.get(NS + "maxSdkVersion") is not None:
+            fail("AAR WRITE_EXTERNAL_STORAGE permission must remain available for legacy-target Android 11+")
         if "res/xml/com_haydutlar_chat_data_extraction_rules.xml" not in aar.namelist():
             fail("AAR data extraction rules resource is missing")
         rules = ET.fromstring(aar.read("res/xml/com_haydutlar_chat_data_extraction_rules.xml"))
