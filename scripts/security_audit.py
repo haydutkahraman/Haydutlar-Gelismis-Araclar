@@ -703,7 +703,7 @@ for marker in (
     "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
     "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
     "VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
-    "secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String klasor)throws Exception)",
+    "private OrtakMedyaKopyasi secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String klasor)throws Exception)",
     "secilenMedyaImzasindanMimeTurunuGetir(Uri kaynak)",
     "secilenMedyaDetaylariniGonder",
     "MedyaSecimDetaylari",
