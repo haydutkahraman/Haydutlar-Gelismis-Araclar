@@ -1218,7 +1218,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private long secilenMedyaBoyutunuGetir(Uri kaynak){
     Cursor c=null;try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.SIZE},null,null,null);
-      if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(OpenableColumns.SIZE);if(ix>=0&&!c.isNull(ix)){long n=c.getLong(ix);if(n>=0)return n;}}
+      if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(OpenableColumns.SIZE);if(ix>=0&&!c.isNull(ix)){long n=c.getLong(ix);if(n>0)return n;}}
     }catch(Exception e){android.util.Log.d("HaydutlarChat","OpenableColumns.SIZE alınamadı.",e);}
     finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
     android.content.res.AssetFileDescriptor afd=null;try{afd=context.getContentResolver().openAssetFileDescriptor(kaynak,"r");if(afd!=null&&afd.getLength()>=0)return afd.getLength();}
