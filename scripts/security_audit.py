@@ -49,10 +49,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 116 and len(set(method_names)) == 116,
-        "Public API must contain exactly 116 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 27 and len(set(event_names)) == 27,
-        "Public API must contain exactly 27 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 122 and len(set(method_names)) == 122,
+        "Public API must contain exactly 122 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 32 and len(set(event_names)) == 32,
+        "Public API must contain exactly 32 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -262,6 +262,35 @@ require('txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu)' in source,
 require('String keyIdentity=txtYedekAnahtarKimliginiGetir(c,fPath);' in source and
         'task.put("anahtarKimligi",success?txtYedekAnahtarKimliginiGetir(c,path):"");' in source,
         "O2 must identify the per-file PBKDF2/AES-GCM TXT key context, not the unrelated incremental-package key ring.")
+require('private void txtYedekDosyasiniAkislaCoz(Context c,String path,String password,File output,String operationId)' in source and
+        'android.util.Base64InputStream' in source and
+        'CipherInputStream(decoded,cipher)' in source and
+        'new GZIPInputStream(new BufferedInputStream(new FileInputStream(compressedTemp)))' in source,
+        "TXT read block must decrypt and decompress through bounded streaming temporary files.")
+require('txtDogrulamaBaglamindanParolaGetir(context,source,password)' in source and
+        'txtDogrulamaBaglamindanParolaGetir(context,source,null)' in source,
+        "Background TXT reader must be bound to the exact file and successful block-20 verification context.")
+require('public void OtomatikYedeklemeTXTParolaDogrulamaSonucu(' in source and
+        'PAROLA_VEYA_BUTUNLUK_HATASI' in source and
+        'FORMAT_DESTEKLENMIYOR' in source and 'ERISIM_ENGELLENDI' in source,
+        "Block 20 must report distinguishable file, access, format and authenticated-decryption result codes.")
+require('private final java.util.concurrent.ExecutorService otomatikYedekOkumaExecutor' in source and
+        'otomatikYedekOkumaExecutor.execute' in source and
+        'public boolean OtomatikYedeklemeOkumaIsleminiDurdur(String islemID)' in source and
+        'public boolean OtomatikYedeklemeOkumasiniSurdur(String islemID)' in source,
+        "Blocks 21/22/24 must use a serial background reader with safe cancellation and recovery.")
+require('otomatikOkumaDurumunuYaz(context,state)' in source and
+        'sonucOlayiGonderildi' in source and
+        'otomatikOkumaBekleyenSonuclariniGonder()' in source and
+        'payloadSha256' in source and 'txtYerelSifrele(context,plain)' in source,
+        "Reader progress, terminal events and encrypted content results must survive app restart.")
+require('private String otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId)' in source and
+        'otomatikOkumaIptaliIsteniyor(operationId)' in source and
+        'ParcaDogrulandi_' in source,
+        "Block 24 must support cancellable, per-chunk verified background decompression.")
+require('Kodular uygulamasinin guncel veri anlik goruntusunu alir' in source and
+        'Kodular uygulamasinin gonderdigi guncel veri anlik goruntusunu' in source,
+        "Blocks 10/11 must explain that the host application supplies the latest six-category data snapshot.");
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
@@ -626,5 +655,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 116 unique methods and 27 unique events.")
+print("PUBLIC API VERIFIED: 122 unique methods and 32 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
