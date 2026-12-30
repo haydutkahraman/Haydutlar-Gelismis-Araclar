@@ -23,17 +23,21 @@ android {
   testOptions { animationsDisabled true }
 
   sourceSets {
-    main.java.srcDir("$buildDir/generated/productionTracker")
+    main.java.srcDir("$buildDir/generated/productionHelpers")
   }
 }
 
-def productionTracker = rootProject.file("../../src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java")
-def generatedTrackerDir = layout.buildDirectory.dir("generated/productionTracker/com/haydutlar/chat")
-tasks.register("copyProductionTracker", Copy) {
-  from(productionTracker)
-  into(generatedTrackerDir)
+def helperSources = [
+  rootProject.file("../../src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java"),
+  rootProject.file("../../src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java"),
+  rootProject.file("../../src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java")
+]
+def generatedHelpersDir = layout.buildDirectory.dir("generated/productionHelpers/com/haydutlar/chat")
+tasks.register("copyProductionHelpers", Copy) {
+  from(helperSources)
+  into(generatedHelpersDir)
 }
-tasks.named("preBuild").configure { dependsOn(tasks.named("copyProductionTracker")) }
+tasks.named("preBuild").configure { dependsOn(tasks.named("copyProductionHelpers")) }
 
 dependencies {
   androidTestImplementation "androidx.test:runner:1.6.2"
