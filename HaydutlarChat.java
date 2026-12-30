@@ -99,6 +99,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static File otomatikOrtakYedekDizini(Context c) throws IOException {
     if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
       throw new IOException("ALL_FILES_ACCESS_REQUIRED");
+    if (Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy()))
+      throw new IOException("ANDROID10_LEGACY_STORAGE_UNAVAILABLE: Android 10 sabit ortak klasör erişimi için uygulama targetSdkVersion 29 veya altı ve requestLegacyExternalStorage=true gerektirir.");
     if (Build.VERSION.SDK_INT < 29 &&
         c.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
       throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
@@ -5661,7 +5663,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
       else if(enabled&&(!allFilesAccess||!exactAlarmPermission||!folderAccessible))generalStatus="IzinBekleniyor";
       nextAction=running?"Devam eden yedeklemeyi tamamla":
-        (Build.VERSION.SDK_INT==29&&!folderAccessible?"Android 10 SAF yedek klasörünü yeniden seç":
+        (Build.VERSION.SDK_INT==29&&!folderAccessible?"Android 10 için uygulama targetSdkVersion 29 ve requestLegacyExternalStorage ayarını doğrula": 
         (enabled&&(!allFilesAccess||!exactAlarmPermission||!folderAccessible)?"Gerekli Android erişimlerini ver":
         (enabled?"Sonraki yedekleme zamanını bekle":"Kullanıcı başlatması bekleniyor")));
       dataFreshness=lastChange<=0L?"Bilinmiyor":(now-lastChange<=24L*60L*60L*1000L?"Guncel":"Eski");
@@ -6964,10 +6966,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         "\nSALT="+android.util.Base64.encodeToString(salt,2)+"\nIV="+android.util.Base64.encodeToString(iv,2)+
         "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
       String exportPath;
-      if(Build.VERSION.SDK_INT==29){
-        String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date());
-        exportPath=OtomatikYedeklemeSafDeposu.dosyaYaz(context,"Haydutlar-Anahtar-Yedegi_"+stamp+".hkey",packageText.getBytes("UTF-8"),2L*1024L*1024L);
-      }else{File packageFile=new File(otomatikOrtakYedekDizini(context),"Haydutlar-Anahtar-Yedegi.hkey");
+      {File packageFile=new File(otomatikOrtakYedekDizini(context),"Haydutlar-Anahtar-Yedegi.hkey");
         dosyayiAtomikYaz(packageFile,packageText.getBytes("UTF-8"));exportPath=packageFile.getAbsolutePath();}
       String writtenPackage=dosyaYolundanMetinOku(context,exportPath,2L*1024L*1024L);
       if(!packageText.equals(writtenPackage))throw new IOException("HKEY dosyası yazım sonrası doğrulamadan geçemedi");
