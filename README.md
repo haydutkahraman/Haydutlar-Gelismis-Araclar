@@ -4,7 +4,7 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 
 ## Güncel paket kapsamı
 
-- Güncel AIX sürümü: v8
+- Güncel AIX sürümü: v8.0.11
 - Blok sayısı: 120 fonksiyon ve 33 olay (toplam 153 blok)
 - Android minimum sürümü: 5.0 (API 21)
 - Hava efektleri: yerel Android Canvas çizimi; HTML/WebView yolu yok
