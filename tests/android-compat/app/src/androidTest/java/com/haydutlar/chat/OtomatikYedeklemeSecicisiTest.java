@@ -94,6 +94,18 @@ public final class OtomatikYedeklemeSecicisiTest {
     instrumentation.waitForIdleSync();
   }
 
+  private static android.widget.TimePicker findTimePicker(android.view.View view) {
+    if(view instanceof android.widget.TimePicker)return (android.widget.TimePicker)view;
+    if(view instanceof android.view.ViewGroup){
+      android.view.ViewGroup group=(android.view.ViewGroup)view;
+      for(int i=0;i<group.getChildCount();i++){
+        android.widget.TimePicker found=findTimePicker(group.getChildAt(i));
+        if(found!=null)return found;
+      }
+    }
+    return null;
+  }
+
   @Test public void timePickerOpensAndReturns24HourSelection() {
     final AtomicReference<TimePickerDialog> dialog=new AtomicReference<TimePickerDialog>();
     final AtomicReference<String> selected=new AtomicReference<String>();
@@ -110,8 +122,10 @@ public final class OtomatikYedeklemeSecicisiTest {
     assertNotNull(dialog.get());
     instrumentation.runOnMainSync(new Runnable(){
       @Override public void run(){
-        dialog.get().getTimePicker().setCurrentHour(Integer.valueOf(15));
-        dialog.get().getTimePicker().setCurrentMinute(Integer.valueOf(45));
+        android.widget.TimePicker picker=findTimePicker(dialog.get().getWindow().getDecorView());
+        assertNotNull("Time picker widget must be present",picker);
+        picker.setCurrentHour(Integer.valueOf(15));
+        picker.setCurrentMinute(Integer.valueOf(45));
         dialog.get().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
       }
     });
