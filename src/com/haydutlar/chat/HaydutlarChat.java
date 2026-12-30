@@ -4073,87 +4073,70 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   private static JSONObject otomatikKayitHaritasi(Object value)throws Exception{
-    JSONObject map=new JSONObject();
-    if(value instanceof JSONObject){
-      JSONObject obj=(JSONObject)value;Iterator<String> keys=obj.keys();
-      while(keys.hasNext()){String key=keys.next();Object record=obj.get(key);
-        map.put(key,hexDizisi(MessageDigest.getInstance("SHA-256").digest(otomatikJsonKanonik(record).getBytes("UTF-8"))));}
-    }else if(value instanceof JSONArray){
-      JSONArray array=(JSONArray)value;
-      for(int i=0;i<array.length();i++){
-        Object record=array.get(i);String id="";
-        if(record instanceof JSONObject){
-          JSONObject row=(JSONObject)record;
-          String[] idKeys={"id","uid","key","kimlik","ID","userId","contactId"};
-          for(String k:idKeys)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}
-        }
-        String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(record).getBytes("UTF-8")));
-        if(id.length()==0)id=hash;
-        String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
-        map.put(key,hash);
-      }
-    }else{
-      String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(value).getBytes("UTF-8")));
-      map.put("__tekKayit__",hash);
-    }
-    return map;
+JSONObject map=new JSONObject();
+ if(value instanceof JSONObject){
+  JSONObject obj=(JSONObject)value;Iterator<String> keys=obj.keys();
+  while(keys.hasNext()){String key=keys.next();Object record=obj.get(key);
+   map.put(key,hexDizisi(MessageDigest.getInstance("SHA-256").digest(otomatikJsonKanonik(record).getBytes("UTF-8"))));}
+ }else if(value instanceof JSONArray){
+  JSONArray array=(JSONArray)value;
+  for(int i=0;i<array.length();i++){
+   Object record=array.get(i);String id="";
+   if(record instanceof JSONObject){JSONObject row=(JSONObject)record;String[] idKeys={"id","uid","key","kimlik","ID","userId","contactId"};
+    for(String k:idKeys)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}}
+   String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(otomatikJsonKanonik(record).getBytes("UTF-8")));
+   if(id.length()==0)id=hash;String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
+   map.put(key,hash);
+  }
+ }else{
+  String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(otomatikJsonKanonik(value).getBytes("UTF-8")));map.put("__tekKayit__",hash);
+ }
+ return map;
   }
   private static JSONObject otomatikJsonKarsilastir(String backupText,String currentText)throws Exception{
-    JSONObject backup=otomatikJsonNesnesiniCoz(backupText),current=otomatikJsonNesnesiniCoz(currentText);
-    String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
-      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
-    String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
-    JSONObject result=new JSONObject();JSONArray categories=new JSONArray();
-    long addTotal=0,changeTotal=0,deleteTotal=0,sameTotal=0;int comparableCount=0;
-    for(int i=0;i<aliases.length;i++){
-      Object b=null,c=null;boolean hb=false,hc=false;
-      for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
-        if(!hc&&current.has(aliases[i][j])){c=current.get(aliases[i][j]);hc=true;}}
-      JSONObject item=new JSONObject();item.put("kategori",labels[i]);
-      // Bir kategorinin iki snapshot'tan birinde bulunmaması geçerli boş kategori
-      // anlamına gelir; karşılaştırma yapılamadı diye sayıları bilinmez göstermeyiz.
-      {
-        comparableCount++;
-        JSONObject bm=hb?otomatikKayitHaritasi(b):new JSONObject();
-        JSONObject cm=hc?otomatikKayitHaritasi(c):new JSONObject();
-        long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
-        while(it.hasNext()){String key=it.next();if(!cm.has(key))del++;else if(bm.optString(key).equals(cm.optString(key)))same++;else change++;}
-        it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))add++;
-        item.put("durum",(!hb||!hc)?"BosKategoriyleKarsilastirildi":"Karsilastirildi");
-        item.put("eklenen",add);item.put("degisen",change);
-        item.put("silinen",del);item.put("degismeyen",same);
-        addTotal+=add;changeTotal+=change;deleteTotal+=del;sameTotal+=same;
-      }
-      categories.put(item);
-    }
-    result.put("karsilastirilabilir",comparableCount==6);result.put("karsilastirilanKategoriSayisi",comparableCount);result.put("kategoriFarklari",categories);
-    result.put("eklenenKayitSayisi",addTotal);result.put("degisenKayitSayisi",changeTotal);
-    result.put("silinenKayitSayisi",deleteTotal);result.put("degismeyenKayitSayisi",sameTotal);
-    return result;
+JSONObject backup=otomatikJsonNesnesiniCoz(backupText),current=otomatikJsonNesnesiniCoz(currentText);
+ String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+ String[] labels={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+ JSONObject result=new JSONObject();JSONArray categories=new JSONArray();
+ long addTotal=0,changeTotal=0,deleteTotal=0,sameTotal=0;int comparableCount=0;
+ for(int i=0;i<aliases.length;i++){
+  Object b=null,c=null;boolean hb=false,hc=false;
+  for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
+   if(!hc&&current.has(aliases[i][j])){c=current.get(aliases[i][j]);hc=true;}}
+  JSONObject item=new JSONObject();item.put("kategori",labels[i]);
+  if(!hb||!hc){item.put("durum","EksikKategori");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);categories.put(item);continue;}
+  JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
+  long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
+  while(it.hasNext()){String key=it.next();if(!cm.has(key))del++;else if(!bm.optString(key).equals(cm.optString(key)))change++;else same++;}
+  it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))add++;
+  item.put("durum","Karsilastirildi");item.put("eklenen",add);item.put("degisen",change);item.put("silinen",del);item.put("degismeyen",same);
+  categories.put(item);comparableCount++;addTotal+=add;changeTotal+=change;deleteTotal+=del;sameTotal+=same;
+ }
+ boolean allComparable=comparableCount==6;
+ result.put("karsilastirilabilir",allComparable);result.put("karsilastirilanKategoriSayisi",comparableCount);result.put("kategoriFarklari",categories);
+ result.put("eklenenKayitSayisi",allComparable?addTotal:-1);result.put("degisenKayitSayisi",allComparable?changeTotal:-1);
+ result.put("silinenKayitSayisi",allComparable?deleteTotal:-1);result.put("degismeyenKayitSayisi",allComparable?sameTotal:-1);
+ return result;
   }
 
 
   private static JSONObject otomatikDetayKayitHaritasi(Object value,String kind)throws Exception{
-    JSONObject map=new JSONObject();
-    if(value instanceof JSONObject){
-      JSONObject obj=(JSONObject)value;Iterator<String> it=obj.keys();int index=0;
-      while(it.hasNext()){String id=it.next();JSONObject item=new JSONObject();item.put("index",index++);item.put("value",obj.get(id));map.put(id,item);}
-    }else if(value instanceof JSONArray){
-      JSONArray arr=(JSONArray)value;
-      for(int i=0;i<arr.length();i++){
-        Object record=arr.get(i);String id="";
-        if(record instanceof JSONObject){
-          JSONObject row=(JSONObject)record;String[] ids={"id","uid","key","kimlik","ID","userId","contactId"};
-          for(String k:ids)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}
-        }
-        if(id.length()==0)id=hexDizisi(MessageDigest.getInstance("SHA-256").digest(String.valueOf(record).getBytes("UTF-8")));
-        String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
-        JSONObject item=new JSONObject();item.put("index",i);item.put("value",record);map.put(key,item);
-      }
-    }else{
-      JSONObject item=new JSONObject();item.put("index",0);item.put("value",value);map.put("__tekKayit__",item);
-    }
-    return map;
+JSONObject map=new JSONObject();
+ if(value instanceof JSONObject){
+  JSONObject obj=(JSONObject)value;Iterator<String> it=obj.keys();
+  while(it.hasNext()){String id=it.next();JSONObject item=new JSONObject();item.put("index",0);item.put("value",obj.get(id));map.put(id,item);}
+ }else if(value instanceof JSONArray){
+  JSONArray arr=(JSONArray)value;
+  for(int i=0;i<arr.length();i++){
+   Object record=arr.get(i);String id="";
+   if(record instanceof JSONObject){JSONObject row=(JSONObject)record;String[] ids={"id","uid","key","kimlik","ID","userId","contactId"};
+    for(String k:ids)if(row.has(k)&&!row.isNull(k)){id=String.valueOf(row.get(k));break;}}
+   if(id.length()==0)id=hexDizisi(MessageDigest.getInstance("SHA-256").digest(otomatikJsonKanonik(record).getBytes("UTF-8")));
+   String key=id;int suffix=1;while(map.has(key))key=id+"#"+(suffix++);
+   JSONObject item=new JSONObject();item.put("index",i);item.put("value",record);map.put(key,item);
+  }
+ }else{JSONObject item=new JSONObject();item.put("index",0);item.put("value",value);map.put("__tekKayit__",item);}
+ return map;
   }
   private static JSONObject otomatikKayitDeltaOlustur(String newer,String older,String baseId,String previousId,int chainIndex)throws Exception{
     JSONObject now=new JSONObject(newer),before=new JSONObject(older),delta=new JSONObject();
@@ -4180,8 +4163,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!oldMap.has(id))added.put(new JSONObject().put("id",id).put("index",next.optInt("index",0)).put("value",next.get("value")));
         else{
           JSONObject prior=oldMap.getJSONObject(id);
-          if(!String.valueOf(prior.get("value")).equals(String.valueOf(next.get("value")))||
-            prior.optInt("index",0)!=next.optInt("index",0))
+          if(!otomatikJsonKanonik(prior.get("value")).equals(otomatikJsonKanonik(next.get("value")))||
+            ("array".equals(kind)&&prior.optInt("index",0)!=next.optInt("index",0)))
             updated.put(new JSONObject().put("id",id).put("index",next.optInt("index",0)).put("value",next.get("value")));
           else same++;
         }
@@ -4197,7 +4180,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(String[] group:aliases)for(String alias:group)known.add(alias);
     Iterator<String> it=now.keys();while(it.hasNext()){String k=it.next();if(!known.contains(k))newMeta.put(k,now.get(k));}
     it=before.keys();while(it.hasNext()){String k=it.next();if(!known.contains(k))oldMeta.put(k,before.get(k));}
-    boolean metaChanged=!newMeta.toString().equals(oldMeta.toString());
+    boolean metaChanged=!otomatikJsonKanonik(newMeta).equals(otomatikJsonKanonik(oldMeta));
     delta.put("format","HAYDUTLAR-RECORD-DELTA-1");delta.put("version",1);
     delta.put("anaYedeklemeID",baseId);delta.put("oncekiArtimliYedeklemeID",previousId);
     delta.put("zincirIndeksi",chainIndex);delta.put("kategoriDegisiklikleri",categoryDeltas);
@@ -4287,7 +4270,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String baseId=target.getString("anaYedeklemeID");
     JSONObject baseRecord=otomatikTamamlananKaydiIDGetir(c,baseId);
     if(baseRecord==null||!"tam".equals(baseRecord.optString("yedeklemeTuru","")))throw new IOException("Tam temel yedek bulunamadi");
-    String snapshot=txtYedekCoz(c,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(c));
+    String snapshot=otomatikTamYedekIceriginiAc(c,baseRecord.getString("dosyaYolu"));
     ArrayList<JSONObject> chain=new ArrayList<JSONObject>();JSONObject cursor=target;
     int expected=target.optInt("zincirIndeksi",-1);String previousId=target.optString("yedeklemeID","");
     while(true){
@@ -4310,30 +4293,37 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return snapshot;
   }
   private JSONObject otomatikTamSnapshotManifestHazirla(String sourceManifestPath)throws Exception{
-    JSONObject source=new JSONObject(dosyaYolundanMetinOku(context,sourceManifestPath,90L*1024L*1024L));
-    String snapshot=otomatikArtimliTamSnapshotGetir(context,sourceManifestPath);
-    int chunk=Math.max(16384,Math.min(262144,source.optInt("chunkSize",65536)));
-    String keyId=otomatikYedekAnahtarKimligi(context,true);
-    File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())throw new IOException("Parca klasoru olusturulamadi");
-    byte[] all=snapshot.getBytes("UTF-8");JSONArray refs=new JSONArray();MessageDigest digest=MessageDigest.getInstance("SHA-256");
-    try{
-      for(int off=0;off<all.length;off+=chunk){
-        byte[] part=Arrays.copyOfRange(all,off,Math.min(all.length,off+chunk));
-        try{
-          String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,otomatikChunkDosyaAdi(hash,keyId));
-          boolean valid=false;
-          if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L));
-            try{valid=Arrays.equals(old,part);}finally{Arrays.fill(old,(byte)0);}}catch(Exception ignored){}
-          if(!valid){String enc=otomatikChunkSifrele(context,keyId,part);dosyayiAtomikYaz(f,enc.getBytes("UTF-8"));}
-          refs.put(hash);digest.update(part);
-        }finally{Arrays.fill(part,(byte)0);}
-      }
-      JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);
-      m.put("timestamp",System.currentTimeMillis());m.put("chunkSize",chunk);m.put("totalBytes",all.length);
-      m.put("chunkCount",refs.length());m.put("chunks",refs);m.put("contentHash",hexDizisi(digest.digest()));
-      m.put("keyVersion",2);m.put("keyId",keyId);m.put("portableStandalone",true);
-      m.put("artimYontemi","portable-full-snapshot");return m;
-    }finally{Arrays.fill(all,(byte)0);}
+JSONObject source=new JSONObject(dosyaYolundanMetinOku(context,sourceManifestPath,90L*1024L*1024L));
+ String snapshot=otomatikArtimliTamSnapshotGetir(context,sourceManifestPath);
+ int chunk=Math.max(16384,Math.min(262144,source.optInt("chunkSize",65536)));
+ String keyId=otomatikYedekAnahtarKimligi(context,true);
+ File root=new File(context.getFilesDir(),"haydutlar_auto_chunks");if(!root.exists()&&!root.mkdirs())throw new IOException("Parça klasörü oluşturulamadı");
+ byte[] all=snapshot.getBytes("UTF-8");JSONArray refs=new JSONArray();MessageDigest digest=MessageDigest.getInstance("SHA-256");
+ try{
+  for(int off=0;off<all.length;off+=chunk){
+   byte[] part=Arrays.copyOfRange(all,off,Math.min(all.length,off+chunk));
+   try{
+    String hash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(part));File f=new File(root,otomatikChunkDosyaAdi(hash,keyId));boolean valid=false;
+    if(f.isFile())try{byte[] old=otomatikChunkAc(context,dosyaOkuSinirli(f,1024L*1024L));try{valid=Arrays.equals(old,part);}finally{Arrays.fill(old,(byte)0);}}catch(Exception ignored){}
+    if(!valid){String enc=otomatikChunkSifrele(context,keyId,part);byte[] encoded=enc.getBytes("UTF-8");try{dosyayiAtomikYaz(f,encoded);}finally{Arrays.fill(encoded,(byte)0);}}
+    refs.put(hash);digest.update(part);
+   }finally{Arrays.fill(part,(byte)0);}
+  }
+  long created=System.currentTimeMillis();String sourceId=source.optString("yedeklemeID","");
+  JSONObject m=new JSONObject();m.put("format","HAYDUTLAR-HCA-DELTA-1");m.put("version",1);
+  m.put("timestamp",source.optLong("timestamp",created));m.put("chunkSize",chunk);m.put("totalBytes",all.length);
+  m.put("chunkCount",refs.length());m.put("chunks",refs);m.put("contentHash",hexDizisi(digest.digest()));
+  m.put("keyVersion",2);m.put("keyId",keyId);m.put("portableStandalone",true);m.put("artimYontemi","portable-full-snapshot");
+  m.put("yedeklemeID",sourceId);m.put("kaynakYedeklemeID",sourceId);
+  m.put("kaynakYedeklemeTuru",source.optString("yedeklemeTuru","artimli"));
+  m.put("kaynakYedeklemeZamani",source.optLong("timestamp",0L));
+  m.put("kaynakAnaYedeklemeID",source.optString("anaYedeklemeID",""));
+  m.put("kaynakOncekiArtimliYedeklemeID",source.optString("oncekiArtimliYedeklemeID",""));
+  m.put("kaynakZincirIndeksi",source.optInt("zincirIndeksi",0));
+  m.put("kaynakAnahtarKimligi",source.optString("keyId",""));
+  m.put("portablePackageId",UUID.randomUUID().toString());m.put("portableCreatedAt",created);
+  return m;
+ }finally{Arrays.fill(all,(byte)0);}
   }
 
 
@@ -4382,32 +4372,45 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     txtDogrulamaBaglaminiKaydet(c,path,password,previewId,txtYedekDosyaParmakizi(c,path));
   }
   private static void txtDogrulamaBaglaminiKaydet(Context c,String path,String password,String previewId,String fingerprint)throws Exception{
-    if(fingerprint==null||fingerprint.length()!=64)throw new IOException("Yedek dosya parmak izi gecersiz");
-    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
-    String passwordBlob=txtYerelSifrele(c,password);
-    if(!p.edit().putString("validatedTxtPathHash",pathHash).putString("validatedTxtFingerprint",fingerprint)
-      .putString("validatedTxtPasswordBlob",passwordBlob).putString("validatedTxtPreviewId",previewId==null?"":previewId)
-      .putLong("validatedTxtAt",System.currentTimeMillis()).putLong("validatedTxtExpiresAt",System.currentTimeMillis()+15L*60L*1000L).commit())
-      throw new IOException("Yedek dogrulama baglami saklanamadi");
+if(fingerprint==null||fingerprint.length()!=64||password==null||password.length()==0)throw new IOException("Yedek dosya parmak izi veya parola geçersiz");
+ SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+ String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
+ String passwordBlob=txtYerelSifrele(c,password);long now=System.currentTimeMillis(),expires=now+15L*60L*1000L;
+ JSONObject contexts=new JSONObject(p.getString("validatedTxtContexts","{}"));
+ ArrayList<String> expired=new ArrayList<String>();Iterator<String> ids=contexts.keys();
+ while(ids.hasNext()){String id=ids.next();JSONObject old=contexts.optJSONObject(id);if(old==null||now>old.optLong("expiresAt",0L))expired.add(id);}
+ for(String id:expired)contexts.remove(id);
+ JSONObject entry=new JSONObject();entry.put("fingerprint",fingerprint);entry.put("passwordBlob",passwordBlob);
+ entry.put("previewId",previewId==null?"":previewId);entry.put("validatedAt",now);entry.put("expiresAt",expires);contexts.put(pathHash,entry);
+ while(contexts.length()>20){
+  String oldestId=null;long oldest=Long.MAX_VALUE;Iterator<String> it=contexts.keys();
+  while(it.hasNext()){String id=it.next();JSONObject old=contexts.optJSONObject(id);long at=old==null?0L:old.optLong("validatedAt",0L);if(at<oldest){oldest=at;oldestId=id;}}
+  if(oldestId==null)break;contexts.remove(oldestId);
+ }
+ SharedPreferences.Editor edit=p.edit();edit.putString("validatedTxtContexts",contexts.toString());
+ edit.putString("validatedTxtPathHash",pathHash).putString("validatedTxtFingerprint",fingerprint)
+  .putString("validatedTxtPasswordBlob",passwordBlob).putString("validatedTxtPreviewId",previewId==null?"":previewId)
+  .putString("validatedTxtType","TXT").putLong("validatedTxtAt",now).putLong("validatedTxtExpiresAt",expires);
+ if(!edit.commit())throw new IOException("Yedek doğrulama bağlamı saklanamadı");
   }
   private static String txtDogrulamaBaglamindanParolaGetir(Context c,String path,String suppliedPassword)throws Exception{
-    SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-    long now=System.currentTimeMillis();
-    if(path==null||path.trim().length()==0)throw new SecurityException("Yedek dosya yolu bos");
-    if(now>p.getLong("validatedTxtExpiresAt",0L))throw new SecurityException("Yedek dogrulama suresi doldu");
-    String expectedPath=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
-    if(!expectedPath.equals(p.getString("validatedTxtPathHash","")))throw new SecurityException("Dogrulama baska bir dosyaya ait");
-    String current=txtYedekDosyaParmakizi(c,path);
-    if(!current.equals(p.getString("validatedTxtFingerprint","")))throw new SecurityException("Yedek dogrulamadan sonra degisti");
-    String password=txtYerelCoz(c,p.getString("validatedTxtPasswordBlob",null));
-    if(suppliedPassword!=null){
-      byte[] expected=password.getBytes("UTF-8"),provided=suppliedPassword.getBytes("UTF-8");
-      try{
-        if(!MessageDigest.isEqual(expected,provided))throw new SecurityException("Verilen parola 20 numarali blokta dogrulanan parola ile ayni degil");
-      }finally{Arrays.fill(expected,(byte)0);Arrays.fill(provided,(byte)0);}
-    }
-    return password;
+SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);long now=System.currentTimeMillis();
+ if(path==null||path.trim().length()==0)throw new SecurityException("Yedek dosya yolu boş");
+ String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
+ String fingerprint="",passwordBlob="";long expires=0L;
+ JSONObject contexts=new JSONObject(p.getString("validatedTxtContexts","{}"));JSONObject entry=contexts.optJSONObject(pathHash);
+ if(entry!=null){fingerprint=entry.optString("fingerprint","");passwordBlob=entry.optString("passwordBlob","");expires=entry.optLong("expiresAt",0L);}
+ else if(pathHash.equals(p.getString("validatedTxtPathHash",""))){
+  fingerprint=p.getString("validatedTxtFingerprint","");passwordBlob=p.getString("validatedTxtPasswordBlob","");expires=p.getLong("validatedTxtExpiresAt",0L);
+ }else throw new SecurityException("Bu dosya 20. blokta doğrulanmadı");
+ if(now>expires||passwordBlob.length()==0)throw new SecurityException("Yedek doğrulama süresi doldu");
+ String current=txtYedekDosyaParmakizi(c,path);if(!current.equals(fingerprint))throw new SecurityException("Yedek doğrulamadan sonra değişti");
+ String password=txtYerelCoz(c,passwordBlob);
+ if(password==null||password.length()==0)throw new SecurityException("Doğrulanan parola güvenli kasadan alınamadı");
+ if(suppliedPassword!=null){byte[] expected=password.getBytes("UTF-8"),provided=suppliedPassword.getBytes("UTF-8");
+  try{if(!MessageDigest.isEqual(expected,provided))throw new SecurityException("Verilen parola 20. blokta doğrulanan parola ile aynı değil");}
+  finally{Arrays.fill(expected,(byte)0);Arrays.fill(provided,(byte)0);}}
+ return password;
   }
   private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path)throws Exception{
     return txtDogrulamaBaglamindanIcerikGetir(c,path,null);
@@ -4416,6 +4419,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     String password=txtDogrulamaBaglamindanParolaGetir(c,path,suppliedPassword);
     return txtYedekCoz(c,path,password);
   }
+
+
+  private static void txtDogrulamaBaglaminiOnizlemeIcinYenile(Context c,String path,String previewId)throws Exception{
+    String previouslyValidatedPassword=txtDogrulamaBaglamindanParolaGetir(c,path,null);
+    String fingerprint=txtYedekDosyaParmakizi(c,path);
+    txtDogrulamaBaglaminiKaydet(c,path,previouslyValidatedPassword,previewId,fingerprint);
+  }
+
+  private static String otomatikTamYedekIceriginiAc(Context c,String path)throws Exception{
+    try{return txtDogrulamaBaglamindanIcerikGetir(c,path);}
+    catch(Exception noFileBoundCredential){return txtYedekCoz(c,path,txtYedekParolasiniGetir(c));}
+  }
+
 
   private static long txtYedekDosyaBoyutunuGetir(Context c,String dosyaYolu){
     if(dosyaYolu==null||dosyaYolu.trim().length()==0)return -1L;
@@ -7895,7 +7911,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(raw!=null)Arrays.fill(raw,(byte)0);
     }
   }
-  @SimpleFunction(description="İki şifreli yedeği altı veri kategorisi ve kayıt kimlikleri üzerinden karşılaştırır; içerik verisini dışarı çıkarmaz.")
+  @SimpleFunction(description="İki şifreli yedeği altı veri kategorisinde karşılaştırır; eksik kategorileri boş sayıp silinmiş kayıt olarak göstermez. TXT yedeklerini önce 20. blokla ayrı ayrı doğrulayabilirsin.")
   public String OtomatikYedekleriKarsilastir(String ilkDosya,String ikinciDosya){
     JSONObject out=new JSONObject();
     try{
@@ -7923,79 +7939,115 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     }
     return out.toString();
   }
-  @SimpleFunction(description="Şifreli TXT yedeğini doğrular, altı kategori için geri yükleme farklarını ve risk özetini verir; uygulama verisini değiştirmez.")
-  public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
-    JSONObject out=new JSONObject();
+  @SimpleFunction(description="Doğrulanmış yedek için altı kategori ön izlemesi ve geri yükleme riskini verir; eski dosya parolasını korur, gerçek yedekleme kimliğini katalogdan/manifestten okur ve uygulama verisini değiştirmez.")
+
+  private static JSONObject hca2AcikPaketManifestiniOku(Context c,String path)throws Exception{
+    InputStream raw=dosyaYolundanAkisAc(c,path);if(raw==null)throw new IOException("HCA2 dosyası açılamadı");
+    DataInputStream in=new DataInputStream(new BufferedInputStream(raw));byte[] magic=new byte[8],manifestBytes=null;
     try{
-      boolean txt=false;String raw="",detectedFormat="Bilinmiyor";
-      boolean hca4Locked=hca2DosyaMagicMi(dosyaYolu,HCA4_LOCK_MAGIC);
-      boolean hcaLegacyLocked=hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
-      if(hca4Locked||hcaLegacyLocked){
-        out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
-        out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","PASSWORD_UNLOCK_REQUIRED");
-        out.put("mesaj","Parola korumali HCA paketi once 32. OtomatikYedeklemeKilidiniAc bloguyla acilmalidir.");
-        return out.toString();
-      }
-      boolean hcaBinary=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)||hca4Locked||hcaLegacyLocked;
-      if(!hcaBinary){
-        raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
-        txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1");
-        if(txt)detectedFormat="HAYDUTLAR-TXT-BACKUP-1";
-        else try{JSONObject header=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));detectedFormat=header.optString("format","Bilinmiyor");}catch(Exception ignored){}
-      }else detectedFormat=hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC)?"HCA3-LOCK":
-        (hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)?"HCA2-LOCK":"HCA2-PLAIN");
-      String plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
-      if(plain==null||plain.length()==0)throw new IOException("Yedek icerigi okunamadi");
-      String previewId=UUID.randomUUID().toString();long createdAt=0L;
-      if(txt){
-        String password=txtYedekParolasiniGetir(context);
-        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,password,previewId);
-        try{createdAt=Long.parseLong(txtAlan(raw.split("\\n"),"CREATED="));}catch(Exception ignored){}
-      }else{
-        genelYedekDogrulamaBaglaminiKaydet(context,dosyaYolu,previewId);
-        try{JSONObject manifest=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));createdAt=manifest.optLong("timestamp",0L);}catch(Exception ignored){}
-      }
-      JSONObject data=otomatikJsonNesnesiniCoz(plain);
-      JSONObject currentDiff=null;
-      try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
-      String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
-      String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
-      JSONArray categories=new JSONArray();long total=0;
-      for(int i=0;i<names.length;i++){
-        Object value=null;for(int j=0;j<aliases[i].length;j++)if(data.has(aliases[i][j])){value=data.get(aliases[i][j]);break;}
-        JSONObject item=new JSONObject();item.put("kategori",names[i]);
-        if(value==null){item.put("kayitSayisi",-1);item.put("durum","Mevcut degil");}
-        else{int count=value instanceof JSONArray?((JSONArray)value).length():(value instanceof JSONObject?((JSONObject)value).length():1);
-          item.put("kayitSayisi",count);item.put("durum","Dogrulandi");total+=count;}
-        categories.put(item);
-      }
-      out.put("gecerli",true);out.put("basarili",true);out.put("onizlemeID",previewId);
-      out.put("yedeklemeID",previewId);out.put("format",detectedFormat);
-      out.put("formatSurumu",detectedFormat.startsWith("HAYDUTLAR-TXT")?1:(detectedFormat.startsWith("HCA3")?3:2));
-      out.put("olusturulmaZamani",createdAt);
-      out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));
-      out.put("toplamKayitSayisi",total);out.put("kategoriOzeti",categories);
-      out.put("karsilastirma",currentDiff==null?new JSONObject():currentDiff);
-      boolean currentComparable=currentDiff!=null&&currentDiff.optBoolean("karsilastirilabilir",false);
-      out.put("eklenecekKayitSayisi",currentComparable?currentDiff.optLong("eklenenKayitSayisi",-1):-1);
-      out.put("degistirilecekKayitSayisi",currentComparable?currentDiff.optLong("degisenKayitSayisi",-1):-1);
-      out.put("silinecekKayitSayisi",currentComparable?currentDiff.optLong("silinenKayitSayisi",-1):-1);
-      boolean rollbackReady=false;
-      try{rollbackReady=txtYedekOnbellekGetir(context).length()>0;txtYedekParolasiniGetir(context);}
-      catch(Exception ignored){}
-      SharedPreferences statusPrefs=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt);
-      out.put("geriDonusNoktasiHazir",statusPrefs.getLong("lastRollbackAt",0L)>0);
-      out.put("geriDonusNoktasiOlusturulabilir",rollbackReady);
-      out.put("uygulamaVerisineDokunuldu",false);
-      out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);out.put("hataKodu","");
-      out.put("mesaj","Onizleme ve dosya dogrulamasi tamamlandi; geri yukleme uygulanmadi");
-    }catch(Exception e){
-      try{out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
-        out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","RESTORE_PREVIEW_FAILED");
-        out.put("mesaj","Parola yanlis, dosya bozuk, zincir eksik veya format uyumsuz");}catch(Exception ignored){}
+      in.readFully(magic);if(!"HCAP2RAW".equals(new String(magic,"US-ASCII")))throw new IOException("HCA2 paket başlığı geçersiz");
+      int length=in.readInt();if(length<2||length>4*1024*1024)throw new IOException("HCA2 manifest boyutu geçersiz");
+      manifestBytes=new byte[length];in.readFully(manifestBytes);return new JSONObject(new String(manifestBytes,"UTF-8"));
+    }finally{if(manifestBytes!=null)Arrays.fill(manifestBytes,(byte)0);Arrays.fill(magic,(byte)0);try{in.close();}catch(Exception ignored){}}
+  }
+
+  private static JSONObject otomatikTamamlananKaydiDosyaYolundanGetir(Context c,String path)throws Exception{
+    if(path==null||path.length()==0)return null;File catalog=otomatikTamamlananKatalogDosyasi(c);if(!catalog.isFile())return null;
+    JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+    for(int i=0;i<records.length();i++){
+      JSONObject item=records.getJSONObject(i);if(!otomatikYedekYollariAyni(item.optString("dosyaYolu",""),path))continue;
+      String expected=item.optString("sha256","");
+      if(expected.length()==64&&!expected.equalsIgnoreCase(otomatikYedekDosyaSha256(c,path)))return null;
+      return item;
     }
-    return out.toString();
+    return null;
+  }
+
+
+  public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
+JSONObject out=new JSONObject();
+ try{
+  if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("Yedek dosya yolu boş");
+  boolean txt=false;String raw="",detectedFormat="Bilinmiyor",actualBackupId="";int detectedVersion=-1;long createdAt=0L;
+  JSONObject outerManifest=null;
+  boolean hca4Locked=hca2DosyaMagicMi(dosyaYolu,HCA4_LOCK_MAGIC);
+  boolean hcaLegacyLocked=hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
+  if(hca4Locked||hcaLegacyLocked){
+   out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
+   out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","PASSWORD_UNLOCK_REQUIRED");
+   out.put("mesaj","Parola korumalı HCA paketi önce 32. OtomatikYedeklemeKilidiniAc bloğuyla açılmalıdır.");return out.toString();
+  }
+  boolean hcaPlain=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC);
+  if(hcaPlain){
+   detectedFormat="HCA2-PLAIN";outerManifest=hca2AcikPaketManifestiniOku(context,dosyaYolu);
+   detectedVersion=outerManifest.optInt("version",-1);
+   actualBackupId=outerManifest.optString("yedeklemeID",outerManifest.optString("kaynakYedeklemeID",""));
+   createdAt=outerManifest.optLong("timestamp",outerManifest.optLong("kaynakYedeklemeZamani",0L));
+  }else{
+   raw=txtYedekDosyaMetniniOku(context,dosyaYolu);txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1");
+   if(txt){
+    detectedFormat="HAYDUTLAR-TXT-BACKUP-1";String[] headerLines=raw.split("\\n");
+    try{detectedVersion=Integer.parseInt(txtAlan(headerLines,"VERSION="));}catch(Exception ignored){}
+    try{createdAt=Long.parseLong(txtAlan(headerLines,"CREATED="));}catch(Exception ignored){}
+   }else{
+    outerManifest=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
+    detectedFormat=outerManifest.optString("format","Bilinmiyor");detectedVersion=outerManifest.optInt("version",-1);
+    actualBackupId=outerManifest.optString("yedeklemeID",outerManifest.optString("kaynakYedeklemeID",""));
+    createdAt=outerManifest.optLong("timestamp",0L);
+   }
+  }
+  String plain=OtomatikYedeklemeIceriginiGetir(dosyaYolu);
+  if(plain==null||plain.length()==0)throw new IOException("Yedek içeriği okunamadı veya doğrulama bağlamı geçersiz");
+  String previewId=UUID.randomUUID().toString();
+  if(txt)txtDogrulamaBaglaminiOnizlemeIcinYenile(context,dosyaYolu,previewId);
+  else genelYedekDogrulamaBaglaminiKaydet(context,dosyaYolu,previewId);
+  if(actualBackupId.length()==0){
+   try{JSONObject record=otomatikTamamlananKaydiDosyaYolundanGetir(context,dosyaYolu);if(record!=null)actualBackupId=record.optString("yedeklemeID","");}
+   catch(Exception ignored){}
+  }
+  JSONObject data=otomatikJsonNesnesiniCoz(plain);JSONObject currentDiff=null;
+  try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
+  String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+  String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+  JSONArray categories=new JSONArray();long total=0;boolean allSix=true;
+  for(int i=0;i<names.length;i++){
+   Object value=null;for(int j=0;j<aliases[i].length;j++)if(data.has(aliases[i][j])){value=data.get(aliases[i][j]);break;}
+   JSONObject item=new JSONObject();item.put("kategori",names[i]);
+   if(value==null){allSix=false;item.put("kayitSayisi",-1);item.put("durum","Eksik kategori");}
+   else{int count=value instanceof JSONArray?((JSONArray)value).length():(value instanceof JSONObject?((JSONObject)value).length():1);
+    item.put("kayitSayisi",count);item.put("durum","Dogrulandi");total+=count;}
+   categories.put(item);
+  }
+  out.put("gecerli",true);out.put("basarili",allSix);out.put("onizlemeID",previewId);out.put("yedeklemeID",actualBackupId);
+  out.put("format",detectedFormat);out.put("formatSurumu",detectedVersion);out.put("olusturulmaZamani",createdAt);
+  out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));out.put("toplamKayitSayisi",total);
+  out.put("kategoriOzeti",categories);out.put("kategoriSemasiTam",allSix);
+  out.put("karsilastirma",currentDiff==null?new JSONObject():currentDiff);
+  boolean currentComparable=currentDiff!=null&&currentDiff.optBoolean("karsilastirilabilir",false);
+  out.put("eklenecekKayitSayisi",currentComparable?currentDiff.optLong("eklenenKayitSayisi",-1):-1);
+  out.put("degistirilecekKayitSayisi",currentComparable?currentDiff.optLong("degisenKayitSayisi",-1):-1);
+  out.put("silinecekKayitSayisi",currentComparable?currentDiff.optLong("silinenKayitSayisi",-1):-1);
+  boolean rollbackCanBeCreated=false;
+  try{rollbackCanBeCreated=txtYedekOnbellekGetir(context).length()>0;txtYedekParolasiniGetir(context);}catch(Exception ignored){}
+  SharedPreferences statusPrefs=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);boolean rollbackExists=false;
+  try{
+   String rollbackId=statusPrefs.getString("lastRollbackBackupId","");
+   JSONObject rollback=otomatikTamamlananKaydiIDGetir(context,rollbackId);
+   rollbackExists=rollback!=null&&"geri_donus".equals(rollback.optString("yedeklemeTuru",""))&&
+    otomatikYedekYollariAyni(rollback.optString("dosyaYolu",""),statusPrefs.getString("lastRollbackPath",""));
+  }catch(Exception ignored){}
+  out.put("butunlukDurumu","Dogrulandi");out.put("parolaGerekli",txt);
+  out.put("geriDonusNoktasiHazir",rollbackExists);out.put("geriDonusNoktasiOlusturulabilir",rollbackCanBeCreated);
+  out.put("uygulamaVerisineDokunuldu",false);out.put("ilerlemeYuzdesi",100);out.put("tamamlandi",true);
+  out.put("hataKodu",allSix?"":"CATEGORY_SCHEMA_INCOMPLETE");
+  out.put("mesaj",allSix?"Ön izleme ve dosya doğrulaması tamamlandı; geri yükleme uygulanmadı":
+   "Dosya bütünlüğü doğrulandı ancak altı veri kategorisinin tamamı yok; geri yükleme öncesi şema uyumluluğunu kontrol edin.");
+ }catch(Exception e){
+  try{out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
+   out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","RESTORE_PREVIEW_FAILED");
+   out.put("mesaj","Parola/doğrulama bağlamı geçersiz, dosya bozuk, zincir eksik veya biçim uyumsuz");}catch(Exception ignored){}
+ }
+ return out.toString();
   }
   private static boolean isJsonMetin(String s){try{new JSONObject(s);return true;}catch(Exception e){try{new JSONArray(s);return true;}catch(Exception x){return false;}}}
   // Dahili servis yanitlarini blok kullanicisina ham veri bicimini gostermeden okunabilir metne cevirir.
@@ -8286,10 +8338,10 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
             previousSnapshot=OtomatikYedeklemeArtimliYedegiGeriKurDahili(previousPath);
           }else{
             previousId="";previousPath="";chainIndex=1;
-            previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
+            previousSnapshot=otomatikTamYedekIceriginiAc(context,baseRecord.getString("dosyaYolu"));
           }
         }else{
-          previousSnapshot=txtYedekCoz(context,baseRecord.getString("dosyaYolu"),txtYedekParolasiniGetir(context));
+          previousSnapshot=otomatikTamYedekIceriginiAc(context,baseRecord.getString("dosyaYolu"));
         }
         if(previousSnapshot==null||previousSnapshot.length()==0)throw new IOException("Onceki yedek snapshot'i dogrulanamadi");
         JSONObject recordDelta=otomatikKayitDeltaOlustur(icerik,previousSnapshot,baseBackupId,previousId,chainIndex);
@@ -8535,17 +8587,16 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         android.util.Log.w("HaydutlarChat","Basarisiz HCA aktarimindan kalan yeni parca silinemedi: "+chunk.getName());
     }
   }
-  @SimpleFunction(description="Artımlı yedeği doğrulayarak özgün veriyi tür-korumalı metin belgesi olarak verir.")
+  @SimpleFunction(description="Artımlı yedek zincirini ve parçalarını doğrulayarak özgün snapshot içeriğini döndürür; uygulama verisine yazmaz ve otomatik geri dönüş yedeği oluşturmaz.")
   public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
-    synchronized(hcaIslemKilidi){
-      if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
-      try{
-        String restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
-        if(restored==null||restored.length()==0)return "";
-        otomatikGeriDonusNoktasiOlustur(context);
-        return restored;
-      }catch(Exception e){android.util.Log.e("HaydutlarChat","Artimli geri kurma icin geri donus noktasi olusturulamadi",e);return "";}
-    }
+synchronized(hcaIslemKilidi){
+  if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
+  try{
+   String restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
+   if(restored==null||restored.length()==0)return "";
+   return restored;
+  }catch(Exception e){android.util.Log.e("HaydutlarChat","Artımlı geri kurma başarısız",e);return "";}
+ }
   }
 
 
@@ -8572,6 +8623,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     File temp=null;byte[] salt=new byte[16],iv=new byte[12],key=null,manifestBytes=null;
     DataOutputStream data=null;DataOutputStream header=null;
     try{
+      if(otomatikYedekYollariAyni(manifestYolu,hedefYolu))throw new IOException("SOURCE_TARGET_SAME: Manifest ve çıktı aynı dosya olamaz");
       if(parola==null||parola.length()<12||parola.length()>256)return false;
       String manifestText=dosyaYolundanMetinOku(context,manifestYolu,4L*1024L*1024L);
       JSONObject manifest=new JSONObject(manifestText);
@@ -8616,6 +8668,10 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         throw new IOException("HCA toplam SHA-256 dogrulamasi basarisiz");
       data.close();data=null;header=null;
       dosyaYolundanYolaKopyala(context,temp.getAbsolutePath(),hedefYolu,64L*1024L*1024L);
+      String stagedHash=otomatikYedekDosyaSha256(context,temp.getAbsolutePath());
+      String targetHash=otomatikYedekDosyaSha256(context,hedefYolu);
+      if(!stagedHash.equals(targetHash))throw new IOException("HCA3 çıktı dosyası yazım sonrası SHA-256 doğrulamasından geçemedi");
+      hcaYetimParcalariTemizle(new File(context.getFilesDir(),"haydutlar_auto_backups"),root);
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Akisli HCA2 paketleme basarisiz",e);return false;}
     finally{
@@ -8660,6 +8716,9 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       }
       gzip.close();gzip=null;out.flush();out.getFD().sync();out.close();out=null;
       dosyaYolundanYolaKopyala(context,temp.getAbsolutePath(),hedefYol,100L*1024L*1024L);
+      String stagedHash=otomatikYedekDosyaSha256(context,temp.getAbsolutePath());
+      String targetHash=otomatikYedekDosyaSha256(context,hedefYol);
+      if(!stagedHash.equals(targetHash))throw new IOException("HCA4 açılmış dosya hedef yazım sonrası SHA-256 doğrulamasından geçemedi");
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA4 yedek kilidi acilamadi",e);return false;}
     finally{
@@ -8737,6 +8796,9 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(expected.length()>0&&!expected.equals(hexDizisi(digest.digest())))throw new IOException("HCA2 toplam SHA-256 doğrulaması başarısız");
       out.flush();out.close();out=null;
       dosyaYolundanYolaKopyala(context,temp.getAbsolutePath(),hedefYol,64L*1024L*1024L);
+      String stagedHash=otomatikYedekDosyaSha256(context,temp.getAbsolutePath());
+      String targetHash=otomatikYedekDosyaSha256(context,hedefYol);
+      if(!stagedHash.equals(targetHash))throw new IOException("HCA2 açılmış dosya hedef yazım sonrası SHA-256 doğrulamasından geçemedi");
       return true;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","HCA2 paket kilidi acilamadi",e);return false;}
     finally{
@@ -8762,7 +8824,12 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       int manifestLen=in.readInt();
       if(manifestLen<2||manifestLen>4*1024*1024)return "";
       manifestBytes=new byte[manifestLen];in.readFully(manifestBytes);
-      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));manifest.put("portableStandalone",true);manifestBytes=manifest.toString().getBytes("UTF-8");
+      JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));String sourceKeyId=manifest.optString("keyId","");
+      String localKeyId=otomatikYedekAnahtarKimligi(context,true);
+      if(localKeyId==null||localKeyId.length()==0)throw new IOException("Bu cihaz için yerel HCA anahtarı hazırlanamadı");
+      manifest.put("kaynakAnahtarKimligi",sourceKeyId);manifest.put("keyId",localKeyId);
+      manifest.put("keyVersion",2);manifest.put("portableStandalone",true);
+      manifestBytes=manifest.toString().getBytes("UTF-8");
       if(!"HAYDUTLAR-HCA-DELTA-1".equals(manifest.optString("format"))||manifest.optInt("version",-1)!=1)return "";
       JSONArray refs=manifest.getJSONArray("chunks");int chunkSize=manifest.optInt("chunkSize",0);
       int count=in.readInt();
@@ -8783,8 +8850,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
           total+=len;if(total>48L*1024L*1024L)throw new IOException("HCA2 toplam veri siniri asildi");
           digest.update(part);
           if(seen.add(hash)){
-            String encrypted=otomatikChunkSifrele(context,manifest.optString("keyId",""),part);
-            dosyayiAtomikYaz(new File(stageRoot,otomatikChunkDosyaAdi(hash,manifest.optString("keyId",""))),encrypted.getBytes("UTF-8"));
+            String encrypted=otomatikChunkSifrele(context,localKeyId,part);
+            dosyayiAtomikYaz(new File(stageRoot,otomatikChunkDosyaAdi(hash,localKeyId)),encrypted.getBytes("UTF-8"));
           }
         }finally{Arrays.fill(part,(byte)0);Arrays.fill(hashBytes,(byte)0);}
       }
@@ -8823,7 +8890,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     return hca2TasinabilirPaketOlustur(manifestYolu,hedefYolu,parola);
   }
 
-  @SimpleFunction(description="Artımlı HCA manifestini HCA3 biçiminde PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM ile parola korumalı tek dosyaya paketler. Eski HCA2 paketleri açılmaya devam eder.")
+  @SimpleFunction(description="Artımlı yedek zincirini bağımsız HCA3 pakete aktarır; kaynak kimliği/zaman metadatasını korur, PBKDF2-HMAC-SHA256 600.000 iterasyon ve AES-256-GCM kullanır. Başka cihazda açıldığında parçalar o cihazın yerel anahtarına yeniden bağlanır.")
   public void OtomatikYedeklemeTasinabilirArtimliPaketiOlustur(String manifestYolu,String hedefYolu,String parola) {
     boolean sonuc=false;
     synchronized(hcaIslemKilidi){
@@ -8848,6 +8915,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     File temp=null;InputStream in=null;FileOutputStream rawOut=null;DataOutputStream header=null;
     byte[] salt=new byte[16],iv=new byte[12],key=null,buffer=new byte[32768];
     try{
+      if(otomatikYedekYollariAyni(kaynakYolu,hedefYolu))throw new IOException("SOURCE_TARGET_SAME: Kaynak ve hedef aynı dosya olamaz");
       if(parola==null||parola.length()<12||parola.length()>256)return false;
       in=dosyaYolundanAkisAc(context,kaynakYolu);
       if(in==null)return false;
@@ -8887,12 +8955,13 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     }
   }
 
-  @SimpleFunction(description="Genel yedek dosyasını akış tabanlı HCA4 biçiminde GZIP + PBKDF2-HMAC-SHA256 600.000 iterasyon + AES-256-GCM ile kilitler. Büyük dosyayı belleğe tamamen yüklemez; eski LOCK-1/2 paketleriyle uyumludur.")
+  @SimpleFunction(description="Genel yedek dosyasını akış tabanlı HCA4 biçiminde GZIP + PBKDF2-HMAC-SHA256 600.000 iterasyon + AES-256-GCM ile kilitler. Kaynak ve hedef aynı dosya olamaz; çıktı yazım sonrası SHA-256 ile doğrulanır; eski LOCK-1/2 paketleriyle uyumludur.")
   public void OtomatikYedeklemeParolaylaKilitle(String kaynakYolu,String hedefYolu,String parola) {
     boolean sonuc = OtomatikYedeklemeParolaylaKilitleSonuc(kaynakYolu, hedefYolu, parola);
     IslemSonucu("OtomatikYedeklemeParolaylaKilitle", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
   private boolean OtomatikYedeklemeKilidiniAcSonuc(String kilitliYol,String parola,String hedefYol){
+    if(otomatikYedekYollariAyni(kilitliYol,hedefYol))return false;
     if(hca2DosyaMagicMi(kilitliYol,HCA4_LOCK_MAGIC))
       return hca4KilitliPaketiAc(kilitliYol,hedefYol,parola);
     if(hca2DosyaMagicMi(kilitliYol,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(kilitliYol,HCA3_LOCK_MAGIC))
@@ -8939,7 +9008,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(compressed!=null)Arrays.fill(compressed,(byte)0);if(encrypted!=null)Arrays.fill(encrypted,(byte)0);}
   }
 
-  @SimpleFunction(description="HCA4 akışlı, HCA3/LOCK-2 ve geriye dönük HCA2/LOCK-1 parola korumalı paketlerini doğrulayarak açar.")
+  @SimpleFunction(description="HCA4, HCA3/LOCK-2 ve geriye dönük HCA2/LOCK-1 parola korumalı paketlerini doğrulayarak açar. Kaynak/hedef aynı olamaz; çıktı yazım sonrası SHA-256 ile doğrulanır. AES-GCM parola ve bozulma hataları ortak bildirilir.")
   public void OtomatikYedeklemeKilidiniAc(String kilitliYol,String parola,String hedefYol) {
     boolean sonuc = OtomatikYedeklemeKilidiniAcSonuc(kilitliYol, parola, hedefYol);
     IslemSonucu("OtomatikYedeklemeKilidiniAc", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
