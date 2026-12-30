@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 120
-EXPECTED_EVENTS = 30
+EXPECTED_EVENTS = 33
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -172,9 +172,18 @@ for required_event in (
     "OtomatikYedeklemeZamanlandi",
     "OtomatikYedeklemeTakvimiHazirlandi",
     "ResimSecildi",
+    "DosyaSecildi",
+    "SesSecildi",
+    "MuzikSecildi",
+    "VideoSecildi",
 ):
     if required_event not in source_events:
         fail("approved automatic backup result event is missing: " + required_event)
+for required_media_event in ("DosyaSecildi","SesSecildi","MuzikSecildi","VideoSecildi"):
+    if required_media_event not in source_events:
+        fail("independent media picker event is missing: " + required_media_event)
+if "MedyaSecildi" in source_events or "medyaSeciciAc(" in source:
+    fail("legacy shared media picker API remains exposed")
 if "otomatikVeriGuncellemeExecutor.execute" not in source:
     fail("automatic data update blocks must use the serial background executor")
 if "otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v)" not in source:
