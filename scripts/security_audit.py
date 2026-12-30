@@ -156,11 +156,12 @@ require("registerForActivityResult(this)" in source and "startActivityForResult(
 require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source,
         "Android 12+ exact-alarm access check/request is missing.")
 # API 29 uses an explicit persisted SAF tree grant; revoked/missing access stops scheduling.
+saf_storage_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java").read_text(encoding="utf-8")
 require("ACTION_OPEN_DOCUMENT_TREE" in source and
         "takePersistableUriPermission(tree,rw)" in source and
         "AUTO_BACKUP_SAF_TREE_URI" in source and
-        "getPersistedUriPermissions()" in source and
-        "SAF_TREE_PERMISSION_REQUIRED" in source,
+        "getPersistedUriPermissions()" in saf_storage_helper and
+        "SAF_TREE_PERMISSION_REQUIRED" in source+saf_storage_helper,
         "Android 10 must request a persistent SAF tree grant and fail closed when it is absent.")
 require("if(Build.VERSION.SDK_INT==29&&!otomatikSafErisiminiDogrula(c))" in source and
         "SAF_YenidenSecilmeli" in source and
