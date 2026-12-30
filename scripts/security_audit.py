@@ -51,8 +51,8 @@ method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 require(len(method_names) == 120 and len(set(method_names)) == 120,
         "Public API must contain exactly 120 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 33 and len(set(event_names)) == 33,
-        "Public API must contain exactly 33 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(event_names) == 34 and len(set(event_names)) == 34,
+        "Public API must contain exactly 34 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
