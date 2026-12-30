@@ -708,6 +708,25 @@ require("public void ResimSecildi(String dosyaYollari,String uriListesi,String d
 require("resimUriTarihiniGetir" in source and "MediaStore.MediaColumns.DATE_MODIFIED" in source and
         "dd.MM.yyyy HH:mm:ss" in source and "agBaytMetniniBicimlendir(boyut)" in source,
         "Image date metadata must support document-provider milliseconds and MediaStore seconds, with byte-size formatting.")
+require('MediaStore.Images.Media.getContentUri("external")' in source,
+        "Android 10+ image copies must be published through the MediaStore Images collection.")
+for marker in (
+    "private String resimMimeTurunuGetir(Uri kaynak,String ad)throws IOException",
+    "private String resimDosyaImzasindanMimeTurunuGetir(Uri kaynak)",
+    "private String resimUzantisiniGetir(String mime)",
+    "MAKS_RESIM_KAYIT_BAYT",
+    "MAKS_RESIM_SECIM_ADET",
+    "final ArrayList<String> kopyalananKonumlar=new ArrayList<String>();",
+    "for(String konum:kopyalananKonumlar)ortakResimKonumunuSil(konum)",
+    "ResimSecimi tamamlanamadi",
+):
+    require(marker in source, "Image picker hardening marker is missing: " + marker)
+require("private static final long MAKS_RESIM_KAYIT_BAYT = 100L * 1024L * 1024L;" in source and
+        "kopyalaSinirli(in,out,20L*1024L*1024L)" not in source,
+        "Image picker must permit larger photos while keeping the aggregate copy cap at 100 MB.")
+require('IslemSonucu("ResimSec",false,"Resim seçimi iptal edildi veya Android bir sonuç döndürmedi.")' in source,
+        "Image picker cancellation must reset its state and report the cancellation.")
+
 
 if errors:
     print("SECURITY AUDIT FAILED")
