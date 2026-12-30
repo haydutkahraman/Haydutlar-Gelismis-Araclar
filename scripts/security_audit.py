@@ -246,7 +246,8 @@ require("new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(n
         "Pending O2 and missed-task results must be delivered automatically after app startup.")
 require('haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler")' not in source,
         "Do not create a misleading app-specific automatic-backup fallback directory.")
-require("dosyayiAtomikYaz(new File(outputDir,\"sikistirilmis_\"" in source and
+require('File target=new File(outputDir,"sikistirilmis_"' in source and
+        "dosyayiAtomikKopyala(temp,target" in source and
         "String restoredPath=temp.getAbsolutePath();" in source and
         "The verified plaintext stays in app-private cache" in source and
         "temp=null;" in source,
