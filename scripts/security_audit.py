@@ -710,8 +710,12 @@ require("resimUriTarihiniGetir" in source and "MediaStore.MediaColumns.DATE_MODI
         "Image date metadata must support document-provider milliseconds and MediaStore seconds, with byte-size formatting.")
 require("context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)" in source and
         'new File(new File(kok,"Haydutlar Chat"),"Resimler")' in source and
-        "return new OrtakResimKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),boyut)" in source,
-        "Image picker must return a real app-accessible absolute file path on Android 10+ instead of a content URI.")
+        "long gercekDosyaBoyutu=hedefFile.length()" in source and
+        "gercekDosyaBoyutu!=boyut" in source and
+        "return new OrtakResimKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),gercekDosyaBoyutu)" in source and
+        "long boyut=kaydedilenResim.length()" in source and
+        "boyut!=kopya.boyut" in source,
+        "Image picker must return a real app-accessible absolute file path and derive byte size from the verified saved file.")
 for marker in (
     "private String resimMimeTurunuGetir(Uri kaynak,String ad)throws IOException",
     "private String resimDosyaImzasindanMimeTurunuGetir(Uri kaynak)",
