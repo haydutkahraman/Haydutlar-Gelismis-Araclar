@@ -1892,7 +1892,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(istek!=resimKodu)return;
     if(sonuc!=Activity.RESULT_OK){
       resimSecimiDevamEdiyor=false;
-      IslemSonucu("ResimSec",false,"Resim secimi iptal edildi veya Android RESULT_OK dondurmedi (sonuc="+sonuc+").");
+      android.util.Log.w("HaydutlarChat","Resim secimi iptal edildi/sonuc basarisiz; resultCode="+sonuc);
+      IslemSonucu("ResimSec",false,"Resim seçimi iptal edildi veya Android bir sonuç döndürmedi.");
       return;
     }
     final ArrayList<Uri> secimler=new ArrayList<Uri>();
