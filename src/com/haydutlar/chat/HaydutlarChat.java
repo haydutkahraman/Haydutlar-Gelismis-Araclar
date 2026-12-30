@@ -4987,7 +4987,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     String fileName=path==null||path.length()==0?"":(path.startsWith("content://")?Uri.parse(path).getLastPathSegment():new File(path).getName());
     String uri=path!=null&&path.startsWith("content://")?path:"";
     task.put("yedeklemeID",success?backupId:"");task.put("dosyaAdi",fileName);
-    task.put("dosyaYolu",success?path:"");task.put("dosyaURI",success?uri:"");
+    task.put("dosyaYolu",success?(path!=null&&path.startsWith("content://")?"":path):"");task.put("dosyaURI",success?uri:"");
     task.put("dosyaBoyutu",success?size:0L);task.put("islenenKayitSayisi",success?recordCount:0);
     task.put("ilerlemeYuzdesi",success?100:Math.max(0,Math.min(99,task.optInt("ilerlemeYuzdesi",0))));
     task.put("baslamaZamani",actualStart);
@@ -5796,7 +5796,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
           pending.put("yedeklemeID",fBackupId);
           pending.put("durum",fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"));
           pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":otomatikYedekDosyaAdi(c,fPath));
-          pending.put("dosyaYolu",fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
+          pending.put("dosyaYolu",fPath.startsWith("content://")?"":fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
           pending.put("islenenKayitSayisi",fRecords);pending.put("ilerlemeYuzdesi",fProgress);
           pending.put("baslamaZamani",fNow);pending.put("bitisZamani",fFinished);pending.put("sureMs",fDuration);
           pending.put("butunlukDurumu",fIntegrity);pending.put("anahtarKimligi",fKeyIdentity);
