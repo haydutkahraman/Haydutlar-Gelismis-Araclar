@@ -267,6 +267,21 @@ require('private void txtYedekDosyasiniAkislaCoz(Context c,String path,String pa
         'CipherInputStream(decoded,cipher)' in source and
         'new GZIPInputStream(new BufferedInputStream(new FileInputStream(compressedTemp)))' in source,
         "TXT read block must decrypt and decompress through bounded streaming temporary files.")
+require("HAYDUTLAR-TXT-BACKUP-2" in source and
+        "txtYedekParolasiV2Dogrula" in source and
+        "Mac.getInstance(\"HmacSHA256\")" in source and
+        "pbkdf2HmacSha256(chars,salt,TXT_YEDEK_ITERASYON,512)" in source,
+        "New TXT backups must use a separate PBKDF2-derived password-verification key and constant-time HMAC check.")
+require("TXT_PASSWORD_VERIFICATION_FAILED" in source and
+        "TXT_DATA_INTEGRITY_FAILED" in source and
+        "PAROLA_VEYA_BUTUNLUK_HATASI" in source,
+        "New TXT v2 must report wrong-password verification separately from AES-GCM ciphertext integrity, while preserving legacy v1 classification.")
+require("MessageDigest.isEqual(expected,provided)" in source and
+        "txtYedekAadV2(created,saltText,ivText,verifyB64)" in source,
+        "TXT v2 password verifier must use constant-time comparison and authenticate its verifier in AES-GCM AAD.")
+require('"HAYDUTLAR-TXT-BACKUP-1".equals(lines[0])' in source and
+        'txtYedekBasligiMi(header)' in source,
+        "Existing TXT v1 backups must remain readable after introducing TXT v2.")
 require('txtDogrulamaBaglamindanParolaGetir(context,source,password)' in source and
         'txtDogrulamaBaglamindanParolaGetir(context,source,null)' in source,
         "Background TXT reader must be bound to the exact file and successful block-20 verification context.")
