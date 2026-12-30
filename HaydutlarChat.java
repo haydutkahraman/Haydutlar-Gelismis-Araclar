@@ -1903,7 +1903,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return;
     }
     final ArrayList<Uri> secimler=new ArrayList<Uri>();
-    if(veri.getClipData()!=null){
+    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
       android.content.ClipData clip=veri.getClipData();
       if(clip.getItemCount()>MAKS_RESIM_SECIM_ADET){
         resimSecimiDevamEdiyor=false;
@@ -1914,9 +1914,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         Uri secilen=clip.getItemAt(n).getUri();
         if(secilen!=null)secimler.add(secilen);
       }
-    }else if(veri.getData()!=null){
-      secimler.add(veri.getData());
     }
+    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
     if(secimler.isEmpty()){
       resimSecimiDevamEdiyor=false;
       IslemSonucu("ResimSec",false,"Android seçilen resimler için geçerli URI döndürmedi.");
