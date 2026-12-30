@@ -7509,6 +7509,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       android.util.Log.e("HaydutlarChat","Akışlı dosya açma başarısız",e);
       try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
         .putInt("compressionFileRestoreProgress",0).putString("compressionFileRestoreLastError","DECOMPRESSION_FILE_FAILED").commit();}catch(Exception ignored){}
+      if(operationId!=null&&operationId.length()>0)
+        throw new IllegalStateException(e.getMessage()==null?"DECOMPRESSION_FILE_FAILED":e.getMessage(),e);
       return "";
     }finally{
       if(in!=null)try{in.close();}catch(Exception ignored){}
