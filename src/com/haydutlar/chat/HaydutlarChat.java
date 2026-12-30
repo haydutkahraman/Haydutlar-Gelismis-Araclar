@@ -4706,7 +4706,6 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     }
   }
 
-  }
 
   private static String txtAlan(String[] lines,String prefix)throws IOException{
     for(String line:lines)if(line.startsWith(prefix))return line.substring(prefix.length()).trim();
