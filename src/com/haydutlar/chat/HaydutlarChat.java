@@ -1323,7 +1323,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
    private void secilenMedyaDetaylariniGonder(String tur,Uri kaynak,SeciliMedyaBilgisi bilgi){
     if(bilgi!=null)MedyaSecimDetaylari(tur,bilgi.dosyaYolu,bilgi.kaynakUri,bilgi.dosyaAdi,bilgi.mimeTuru,
-      bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):\"\",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
+      bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):"",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
   }
    
    @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, mutlak dosya yolunu, kaynak URI'yi, dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir.")
