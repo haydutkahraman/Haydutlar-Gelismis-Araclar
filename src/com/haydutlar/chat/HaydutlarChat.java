@@ -6117,7 +6117,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC))return firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(dosyaYolu));
       String raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
       if(raw.startsWith("HAYDUTLAR-TXT-BACKUP-1"))
-        return firebaseMetniniNormalizeEt(txtYedekCoz(context,dosyaYolu,txtYedekParolasiniGetir(context)));
+        return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu));
       JSONObject j=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
       String fmt=j.optString("format");if(j.optInt("version",-1)!=1)return "";
       if("HAYDUTLAR-AUTO-1".equals(fmt))return firebaseMetniniNormalizeEt(aesCoz(AUTO_BACKUP_ALIAS,j.getString("payload")));
@@ -6287,6 +6287,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
       JSONObject j;
       String paketMetni=paket==null?"":paket.trim();
+      // Block 03 returns a path/URI; accept that value directly as well as inline HKEY text.
+      if(paketMetni.startsWith("content://")||paketMetni.startsWith("file://")||new File(paketMetni).isFile())
+        paketMetni=dosyaYolundanMetinOku(context,paketMetni,2L*1024L*1024L).trim();
       if(paketMetni.startsWith("HAYDUTLAR-HKEY-2")){
         String[] lines=paketMetni.split("\\r?\\n");
         if(lines.length!=12||!"2".equals(txtAlan(lines,"KEY_VERSION="))||
@@ -6920,9 +6923,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       int count=in.readInt();if(expectedSize<0||expectedSize>64L*1024L*1024L||expectedHash.length()!=64||
         keyId.length()==0||count<0||count>4096||count!=chunks.length()||count!=manifest.optInt("chunkCount",-1))
         throw new IOException("Sıkıştırılmış dosya başlık alanları geçersiz");
-      if((Build.VERSION.SDK_INT!=29&&otomatikOrtakYedekDizini(context).getUsableSpace()<expectedSize+1024L*1024L)||
-         context.getCacheDir().getUsableSpace()<expectedSize+1024L*1024L)
-        throw new IOException("Açma işlemi için yeterli geçici/hedef depolama alanı yok");
+      if(context.getCacheDir().getUsableSpace()<expectedSize+1024L*1024L)
+        throw new IOException("Açma işlemi için uygulama özelindeki geçici alanda yeterli depolama yok");
       temp=File.createTempFile("hcz_restore_"," .tmp".trim(),context.getCacheDir());
       out=new FileOutputStream(temp,false);MessageDigest digest=MessageDigest.getInstance("SHA-256");
       long restoredTotal=0L;buffer=new byte[32768];
@@ -6951,10 +6953,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(restoredTotal!=expectedSize||!MessageDigest.isEqual(actualHash.getBytes("US-ASCII"),expectedHash.getBytes("US-ASCII")))
         throw new IOException("Açılan dosyanın boyut veya SHA-256 bütünlüğü doğrulanamadı");
       out.flush();out.getFD().sync();out.close();out=null;in.close();in=null;raw=null;
-      String restoredPath;
-      if(Build.VERSION.SDK_INT==29)restoredPath=OtomatikYedeklemeSafDeposu.dosyaYaz(context,"acilmis_"+UUID.randomUUID().toString()+".json",temp,70L*1024L*1024L);
-      else{File outputDir=otomatikOrtakYedekDizini(context);File target=new File(outputDir,"acilmis_"+UUID.randomUUID().toString()+".json");
-        dosyayiAtomikKopyala(temp,target,70L*1024L*1024L);restoredPath=target.getAbsolutePath();}
+      // The verified plaintext stays in app-private cache until the restore flow consumes it.
+      // Never export decompressed sensitive backup contents into shared storage by default.
+      String restoredPath=temp.getAbsolutePath();
+      temp=null;
       JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",restoredPath);
       result.put("acilanVeriBoyutu",restoredTotal);result.put("sha256",actualHash);
       result.put("ilerlemeYuzdesi",100);result.put("tamamlandi",true);result.put("butunlukDurumu","Dogrulandi");result.put("anahtarKimligi",keyId);
