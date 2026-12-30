@@ -97,7 +97,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // Kullaniciya acik otomatik yedek dosyalari yalnizca sabit ortak klasore yazilir.
   // Dahili onbellek, kuyruk, snapshot ve kataloglar uygulama-ozel alanda kalir.
   private static File otomatikOrtakYedekDizini(Context c) throws IOException {
-    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy() && !Environment.isExternalStorageLegacy())
+    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy())
       throw new IOException("ALL_FILES_ACCESS_REQUIRED");
     if (Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy()))
       throw new IOException("ANDROID10_LEGACY_STORAGE_UNAVAILABLE: Android 10 sabit ortak klasör erişimi için uygulama targetSdkVersion 29 veya altı ve requestLegacyExternalStorage=true gerektirir.");
