@@ -51,8 +51,8 @@ method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 require(len(method_names) == 120 and len(set(method_names)) == 120,
         "Public API must contain exactly 120 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 30 and len(set(event_names)) == 30,
-        "Public API must contain exactly 30 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(event_names) == 33 and len(set(event_names)) == 30,
+        "Public API must contain exactly 33 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -676,15 +676,25 @@ require("connectedDebugAndroidTest" in compat_workflow and
         "OtomatikYedeklemeSecicisiTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeSecicisiTest.java").read_text(encoding="utf-8"),
         "The multi-API emulator workflow must run production interaction, calendar engine and native picker instrumentation tests.")
 
-require("private int medyaKodu=0;" in source and "medyaKodu=form.registerForActivityResult(this)" in source and
-        "medyaTuruBekliyor" in source and "medyaSecimiDevamEdiyor" in source and
-        "medyaIstekleri" not in source,
-        "Generic file/audio/video pickers must use one cached activity-result registration and an explicit pending-selection state.")
+require("private int dosyaSecimIstekKodu=0,sesSecimIstekKodu=0,muzikSecimIstekKodu=0,videoSecimIstekKodu=0;" in source and
+        "private int medyaKodu=0;" not in source and "medyaSeciciAc(" not in source and
+        "medyaTuruBekliyor" not in source and "MedyaSecildi(" not in source,
+        "File/audio/music/video pickers must not share a generic picker, pending type, request code, or result event.")
+for marker in (
+    "if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu&&dosyaSecimiDevamEdiyor)",
+    "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu&&sesSecimiDevamEdiyor)",
+    "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu&&muzikSecimiDevamEdiyor)",
+    "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu&&videoSecimiDevamEdiyor)",
+    "DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+):
+    require(marker in source, "Independent media result routing/event dispatch is missing: " + marker)
 require("medyaKayitKoleksiyonunuGetir(klasor,mime)" in source and
         "MediaStore.Audio.Media.getContentUri(\"external\")" in source and
-        "MediaStore.Video.Media.getContentUri(\"external\")" in source and
-        "MedyaSecildi(secimTuru,k.ad,k.konum,kaynakUriler.get(n))" in source,
-        "Audio/video picker results must be saved to media-specific collections and emitted with all four values.")
+        "MediaStore.Video.Media.getContentUri(\"external\")" in source,
+        "Audio/video picker results must be saved to media-specific collections.");
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
         "ResimBilgisi(" not in source and "ResimlerSecildi(" not in source,
         "Single/multiple image selection must emit one list-aligned metadata event instead of three separate events.")
@@ -698,5 +708,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 120 unique methods and 30 unique events.")
+print("PUBLIC API VERIFIED: 120 unique methods and 33 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
