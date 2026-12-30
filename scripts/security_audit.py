@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC_PATH = ROOT / "src/com/haydutlar/chat/HaydutlarChat.java"
 MIRROR_PATH = ROOT / "HaydutlarChat.java"
 HELPER_PATH = ROOT / "HaydutlarGelismisAraclar.java"
+TRACKER_PATH = ROOT / "src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java"
 WORKFLOW_PATH = ROOT / ".github/workflows/aix.yml"
+COMPAT_WORKFLOW_PATH = ROOT / ".github/workflows/android-compat.yml"
 BUILD_WORKFLOW_PATH = ROOT / ".github/workflows/build-aix.yml"
 PATCH_AIX_MANIFEST_PATH = ROOT / "scripts/patch_aix_manifest.py"
 MANIFEST_PATH = ROOT / "src/AndroidManifest.xml"
@@ -29,7 +31,9 @@ def require(condition, message):
 source = SRC_PATH.read_text(encoding="utf-8")
 mirror = MIRROR_PATH.read_text(encoding="utf-8")
 helper = HELPER_PATH.read_text(encoding="utf-8")
+tracker = TRACKER_PATH.read_text(encoding="utf-8")
 workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+compat_workflow = COMPAT_WORKFLOW_PATH.read_text(encoding="utf-8")
 build_workflow = BUILD_WORKFLOW_PATH.read_text(encoding="utf-8")
 patcher = PATCH_AIX_MANIFEST_PATH.read_text(encoding="utf-8")
 combined = source + "\n" + helper
@@ -507,6 +511,39 @@ require("persist-credentials: false" in workflow and "persist-credentials: false
         "Checkout credentials are not disabled after checkout.")
 for path in ["HaydutlarChat.java", "HaydutlarGelismisAraclar.java", "scripts/**", "docs/**", "AndroidManifest-permissions.xml"]:
     require(path in workflow, "CI push path filter does not include: " + path)
+
+# The 02:00-03:00 guard requires recent real input, not just foreground process state.
+require('KullaniciEtkilesimTakipcisi.baslat((Application) applicationContext, (Activity) container.$form())' in source,
+        "The extension must register the activity-wide user interaction tracker.")
+require('KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(' in source and
+        'KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS' in source and
+        'otomatikUygulamaOnPlandaMi(c)&&recentUserInput' in source,
+        "The 02:00-03:00 deferral must require recent real input and a foreground app.")
+require('onActivityResumed(Activity a)' in tracker and 'window.setCallback(proxy)' in tracker and
+        'dispatchTouchEvent' in tracker and 'MotionEvent.ACTION_DOWN' in tracker,
+        "The production tracker must attach to resumed Activity windows and record touch-down input.")
+require('dispatchKeyEvent' in tracker and 'KeyEvent.ACTION_DOWN' in tracker,
+        "Real keyboard interaction must count as user activity.")
+require('lastUserInteractionAt' in tracker and 'lastUserInteractionType' in tracker and
+        'getUnicodeChar' not in tracker and 'getCharacters' not in tracker,
+        "Only interaction time/type may be retained; input content must never be collected.")
+require('now-last<=maxAge' in tracker,
+        "The inactivity window must expire rather than treating an old tap as current activity.")
+for api_level in [21, 23, 28, 29, 30, 32, 33, 35]:
+    require('api-level: ' + str(api_level) in compat_workflow,
+            "Android emulator compatibility matrix is missing API " + str(api_level) + ".")
+for action_sha in [
+    "d23441a48e516b6c34aea4fa41551a30e30af803",
+    "d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+    "e8fca55a592a1b6a1217db26eec54c8faaf5aceb",
+    "be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd",
+    "a421e43855164a8197daf9d8d40fe71c6996bb0d",
+]:
+    require(action_sha in compat_workflow,
+            "Android emulator workflow must pin actions to reviewed commit SHAs: " + action_sha[:8])
+require("connectedDebugAndroidTest" in compat_workflow and
+        "KullaniciEtkilesimTakipcisiTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/KullaniciEtkilesimTakipcisiTest.java").read_text(encoding="utf-8"),
+        "The multi-API emulator workflow must run the production interaction tracker instrumentation tests.")
 
 if errors:
     print("SECURITY AUDIT FAILED")

@@ -1,0 +1,43 @@
+plugins {
+  id "com.android.application"
+}
+
+android {
+  namespace "com.haydutlar.chat.compat"
+  compileSdk 35
+
+  defaultConfig {
+    applicationId "com.haydutlar.chat.compat"
+    minSdk 21
+    targetSdk 35
+    versionCode 1
+    versionName "1.0"
+    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_1_8
+    targetCompatibility JavaVersion.VERSION_1_8
+  }
+
+  testOptions { animationsDisabled true }
+
+  sourceSets {
+    main.java.srcDir("$buildDir/generated/productionTracker")
+  }
+}
+
+def productionTracker = rootProject.file("../../src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java")
+def generatedTrackerDir = layout.buildDirectory.dir("generated/productionTracker/com/haydutlar/chat")
+tasks.register("copyProductionTracker", Copy) {
+  from(productionTracker)
+  into(generatedTrackerDir)
+}
+tasks.named("preBuild").configure { dependsOn(tasks.named("copyProductionTracker")) }
+
+dependencies {
+  androidTestImplementation "androidx.test:runner:1.6.2"
+  androidTestImplementation "androidx.test:rules:1.6.1"
+  androidTestImplementation "androidx.test:ext:junit:1.2.1"
+  androidTestImplementation "junit:junit:4.13.2"
+}
