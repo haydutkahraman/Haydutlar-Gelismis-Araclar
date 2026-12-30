@@ -682,8 +682,19 @@ require("private int medyaKodu=0;" in source and "medyaKodu=form.registerForActi
         "Generic file/audio/video pickers must use one cached activity-result registration and an explicit pending-selection state.")
 require("MediaStore.Audio.Media.getContentUri(\"external\")" in source and
         "MediaStore.Video.Media.getContentUri(\"external\")" in source and
-        "MedyaSecildi(secimTuru,k.ad,k.konum,kaynakUriler.get(n))" in source,
-        "Audio/video picker results must be saved to media-specific collections and emitted with all four values.")
+        "medyaScopedRelativePath(klasor)" in source and
+        "MedyaSecildi(secimTuru,k.ad,k.konum,secimler.get(i).toString())" in source,
+        "Audio/video picker results must use scoped-storage-safe directories and emit all four values, including the original URI.")
+require("medyaYazimiIcinTamDosyaErisimiVar()" in source and
+        "Environment.isExternalStorageManager()" in source and
+        'Environment.DIRECTORY_PICTURES+"/Haydutlar Chat/Resimler/"' in source and
+        'Environment.DIRECTORY_MOVIES+"/Haydutlar Chat/Gönderilen/Videolar/"' in source and
+        'Environment.DIRECTORY_MUSIC+"/Haydutlar Chat/Gönderilen/"+klasor+"/"' in source and
+        'Environment.DIRECTORY_DOCUMENTS+"/Haydutlar Chat/Gönderilen/Dosyalar/"' in source,
+        "The extension must use the exact custom root only with legacy/all-files access and legal standard media folders otherwise.")
+require('values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Resimler/")' not in source and
+        'v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Gönderilen/"+klasor+"/")' not in source,
+        "Scoped storage must not attempt to insert media under an unsupported custom top-level directory.")
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
         "ResimBilgisi(" not in source and "ResimlerSecildi(" not in source,
         "Single/multiple image selection must emit one list-aligned metadata event instead of three separate events.")
