@@ -77,8 +77,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private File bekleyenIndirme;
   private String bekleyenIndirmeAdi = "";
   private final ArrayList<Uri> secilenResimler = new ArrayList<Uri>();
-  private int medyaKodu=0;
-  private String medyaTuruBekliyor="",medyaKlasoruBekliyor="";
+  private int dosyaSecimIstekKodu=0,sesSecimIstekKodu=0,muzikSecimIstekKodu=0,videoSecimIstekKodu=0;
+  private boolean dosyaSecimiDevamEdiyor=false,sesSecimiDevamEdiyor=false,muzikSecimiDevamEdiyor=false,videoSecimiDevamEdiyor=false;
+  // Bu iki eski bayrak yalnızca resim seçicinin mevcut karşılıklı-dışlama davranışını korumak için tutulur.
   private boolean medyaSecimiDevamEdiyor=false,medyaIzniIsteniyor=false;
   private static volatile HaydutlarChat etkinBilesen;
   private static final Object hcaIslemKilidi = new Object();
@@ -1045,17 +1046,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       EventDispatcher.dispatchEvent(HaydutlarChat.this,"GelenMedyaKaydedildi",basarili,mesaj,kayitKonumu);
     }});
   }
-  @SimpleFunction(description = "Sistem dosya seçicisini açar. Seçilen dosyanın türü, adı, kayıt konumu ve kaynak URI bilgisi MedyaSecildi olayında verilir.")
-  public void DosyaSec(){medyaSeciciAc("Dosya","Dosyalar","*/*",false);}
-  @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen sesin bilgileri MedyaSecildi olayında verilir.")
-  public void SesSec(){medyaSeciciAc("Ses","Sesler","audio/*",false);}
-  @SimpleFunction(description = "Sistem müzik seçicisini açar. Seçilen müziğin bilgileri MedyaSecildi olayında verilir.")
-  public void MuzikSec(){medyaSeciciAc("Müzik","Müzikler","audio/*",false);}
-  @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen videonun bilgileri MedyaSecildi olayında verilir.")
-  public void VideoSec(){medyaSeciciAc("Video","Videolar","video/*",false);}
-  private void medyaSeciciAc(final String tur,final String klasor,final String mime,final boolean coklu){
+  @SimpleFunction(description = "Sistem dosya seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayında verilir.")
+  public void DosyaSec(){
     if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
-      IslemSonucu("MedyaSec",false,"Başka bir medya/resim seçimi zaten devam ediyor.");return;
+      IslemSonucu("DosyaSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
     }
     if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
         context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
@@ -1064,24 +1058,348 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         public void HandlePermissionResponse(String izin,boolean verildi){
           medyaIzniIsteniyor=false;
           if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            medyaSeciciAc(tur,klasor,mime,coklu);
-          else IslemSonucu("MedyaSec",false,"Ortak depolama izni verilmedi; medya seçimi başlatılmadı.");
+            DosyaSec();
+          else IslemSonucu("DosyaSec",false,"Ortak depolama izni verilmedi; dosya seçimi başlatılmadı.");
         }
       });
       return;
     }
     try{
-      if(medyaKodu==0)medyaKodu=form.registerForActivityResult(this);
-      medyaTuruBekliyor=tur;medyaKlasoruBekliyor=klasor;medyaSecimiDevamEdiyor=true;
-      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);
-      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,coklu);
+      if(dosyaSecimIstekKodu==0)dosyaSecimIstekKodu=form.registerForActivityResult(this);
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("*/*");
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      form.startActivityForResult(i,medyaKodu);
+      dosyaSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
+      form.startActivityForResult(i,dosyaSecimIstekKodu);
     }catch(Exception e){
-      medyaTuruBekliyor="";medyaKlasoruBekliyor="";medyaSecimiDevamEdiyor=false;
-      android.util.Log.e("HaydutlarChat","Medya secici acilamadi",e);
-      IslemSonucu("MedyaSec",false,"Seçici açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+      dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      android.util.Log.e("HaydutlarChat","DosyaSec secici acilamadi",e);
+      IslemSonucu("DosyaSec",false,"DosyaSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
+  }
+  private void dosyaSecimSonucunuIsle(final Intent veri){
+    final ArrayList<Uri> secimler=new ArrayList<Uri>();
+    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
+      android.content.ClipData clip=veri.getClipData();
+      if(clip.getItemCount()>20){
+        dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("DosyaSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
+      }
+      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
+    }
+    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    if(secimler.isEmpty()){
+      dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      IslemSonucu("DosyaSec",false,"Android seçilen öğe için URI döndürmedi.");return;
+    }
+    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    for(Uri secilen:secimler){
+      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı dosya URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
+      }
+    }
+    new Thread(new Runnable(){public void run(){
+      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
+      final ArrayList<String> kaynakUriler=new ArrayList<String>();
+      long toplamBayt=0L;
+      try{
+        for(Uri u:secimler){
+          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Dosyalar");
+          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
+            ortakResimKonumunuSil(kopya.konum);
+            throw new IOException("Tek seçimdeki toplam dosya boyutu 100 MB sınırını aştı");
+          }
+          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
+        }
+        form.runOnUiThread(new Runnable(){public void run(){
+          try{
+            for(int n=0;n<kopyalar.size();n++){
+              OrtakMedyaKopyasi k=kopyalar.get(n);
+              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
+              DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+            }
+            IslemSonucu("DosyaSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayına aktarıldı.");
+          }finally{dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
+        }});
+      }catch(final Exception e){
+        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
+        android.util.Log.e("HaydutlarChat","DosyaSec secimi/kaydetme tamamlanamadi",e);
+        form.runOnUiThread(new Runnable(){public void run(){
+          IslemSonucu("DosyaSec",false,"DosyaSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+          dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        }});
+      }
+    }}).start();
+  }
+
+  @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayında verilir.")
+  public void SesSec(){
+    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
+      IslemSonucu("SesSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
+    }
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      medyaIzniIsteniyor=true;
+      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String izin,boolean verildi){
+          medyaIzniIsteniyor=false;
+          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            SesSec();
+          else IslemSonucu("SesSec",false,"Ortak depolama izni verilmedi; ses seçimi başlatılmadı.");
+        }
+      });
+      return;
+    }
+    try{
+      if(sesSecimIstekKodu==0)sesSecimIstekKodu=form.registerForActivityResult(this);
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("audio/*");
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      sesSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
+      form.startActivityForResult(i,sesSecimIstekKodu);
+    }catch(Exception e){
+      sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      android.util.Log.e("HaydutlarChat","SesSec secici acilamadi",e);
+      IslemSonucu("SesSec",false,"SesSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+    }
+  }
+  private void sesSecimSonucunuIsle(final Intent veri){
+    final ArrayList<Uri> secimler=new ArrayList<Uri>();
+    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
+      android.content.ClipData clip=veri.getClipData();
+      if(clip.getItemCount()>20){
+        sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("SesSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
+      }
+      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
+    }
+    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    if(secimler.isEmpty()){
+      sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      IslemSonucu("SesSec",false,"Android seçilen öğe için URI döndürmedi.");return;
+    }
+    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    for(Uri secilen:secimler){
+      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı ses URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
+      }
+    }
+    new Thread(new Runnable(){public void run(){
+      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
+      final ArrayList<String> kaynakUriler=new ArrayList<String>();
+      long toplamBayt=0L;
+      try{
+        for(Uri u:secimler){
+          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Sesler");
+          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
+            ortakResimKonumunuSil(kopya.konum);
+            throw new IOException("Tek seçimdeki toplam ses boyutu 100 MB sınırını aştı");
+          }
+          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
+        }
+        form.runOnUiThread(new Runnable(){public void run(){
+          try{
+            for(int n=0;n<kopyalar.size();n++){
+              OrtakMedyaKopyasi k=kopyalar.get(n);
+              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
+              SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+            }
+            IslemSonucu("SesSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayına aktarıldı.");
+          }finally{sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
+        }});
+      }catch(final Exception e){
+        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
+        android.util.Log.e("HaydutlarChat","SesSec secimi/kaydetme tamamlanamadi",e);
+        form.runOnUiThread(new Runnable(){public void run(){
+          IslemSonucu("SesSec",false,"SesSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+          sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        }});
+      }
+    }}).start();
+  }
+
+  @SimpleFunction(description = "Sistem müzik seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayında verilir.")
+  public void MuzikSec(){
+    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
+      IslemSonucu("MuzikSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
+    }
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      medyaIzniIsteniyor=true;
+      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String izin,boolean verildi){
+          medyaIzniIsteniyor=false;
+          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            MuzikSec();
+          else IslemSonucu("MuzikSec",false,"Ortak depolama izni verilmedi; müzik seçimi başlatılmadı.");
+        }
+      });
+      return;
+    }
+    try{
+      if(muzikSecimIstekKodu==0)muzikSecimIstekKodu=form.registerForActivityResult(this);
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("audio/*");
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      muzikSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
+      form.startActivityForResult(i,muzikSecimIstekKodu);
+    }catch(Exception e){
+      muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      android.util.Log.e("HaydutlarChat","MuzikSec secici acilamadi",e);
+      IslemSonucu("MuzikSec",false,"MuzikSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+    }
+  }
+  private void muzikSecimSonucunuIsle(final Intent veri){
+    final ArrayList<Uri> secimler=new ArrayList<Uri>();
+    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
+      android.content.ClipData clip=veri.getClipData();
+      if(clip.getItemCount()>20){
+        muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("MuzikSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
+      }
+      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
+    }
+    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    if(secimler.isEmpty()){
+      muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      IslemSonucu("MuzikSec",false,"Android seçilen öğe için URI döndürmedi.");return;
+    }
+    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    for(Uri secilen:secimler){
+      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı müzik URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
+      }
+    }
+    new Thread(new Runnable(){public void run(){
+      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
+      final ArrayList<String> kaynakUriler=new ArrayList<String>();
+      long toplamBayt=0L;
+      try{
+        for(Uri u:secimler){
+          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Müzikler");
+          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
+            ortakResimKonumunuSil(kopya.konum);
+            throw new IOException("Tek seçimdeki toplam müzik boyutu 100 MB sınırını aştı");
+          }
+          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
+        }
+        form.runOnUiThread(new Runnable(){public void run(){
+          try{
+            for(int n=0;n<kopyalar.size();n++){
+              OrtakMedyaKopyasi k=kopyalar.get(n);
+              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
+              MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+            }
+            IslemSonucu("MuzikSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayına aktarıldı.");
+          }finally{muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
+        }});
+      }catch(final Exception e){
+        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
+        android.util.Log.e("HaydutlarChat","MuzikSec secimi/kaydetme tamamlanamadi",e);
+        form.runOnUiThread(new Runnable(){public void run(){
+          IslemSonucu("MuzikSec",false,"MuzikSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+          muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        }});
+      }
+    }}).start();
+  }
+
+  @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayında verilir.")
+  public void VideoSec(){
+    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
+      IslemSonucu("VideoSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
+    }
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      medyaIzniIsteniyor=true;
+      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String izin,boolean verildi){
+          medyaIzniIsteniyor=false;
+          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            VideoSec();
+          else IslemSonucu("VideoSec",false,"Ortak depolama izni verilmedi; video seçimi başlatılmadı.");
+        }
+      });
+      return;
+    }
+    try{
+      if(videoSecimIstekKodu==0)videoSecimIstekKodu=form.registerForActivityResult(this);
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(Intent.CATEGORY_OPENABLE);
+      i.setType("video/*");
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      videoSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
+      form.startActivityForResult(i,videoSecimIstekKodu);
+    }catch(Exception e){
+      videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      android.util.Log.e("HaydutlarChat","VideoSec secici acilamadi",e);
+      IslemSonucu("VideoSec",false,"VideoSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+    }
+  }
+  private void videoSecimSonucunuIsle(final Intent veri){
+    final ArrayList<Uri> secimler=new ArrayList<Uri>();
+    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
+      android.content.ClipData clip=veri.getClipData();
+      if(clip.getItemCount()>20){
+        videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("VideoSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
+      }
+      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
+    }
+    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    if(secimler.isEmpty()){
+      videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      IslemSonucu("VideoSec",false,"Android seçilen öğe için URI döndürmedi.");return;
+    }
+    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    for(Uri secilen:secimler){
+      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı video URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
+      }
+    }
+    new Thread(new Runnable(){public void run(){
+      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
+      final ArrayList<String> kaynakUriler=new ArrayList<String>();
+      long toplamBayt=0L;
+      try{
+        for(Uri u:secimler){
+          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Videolar");
+          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
+            ortakResimKonumunuSil(kopya.konum);
+            throw new IOException("Tek seçimdeki toplam video boyutu 100 MB sınırını aştı");
+          }
+          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
+        }
+        form.runOnUiThread(new Runnable(){public void run(){
+          try{
+            for(int n=0;n<kopyalar.size();n++){
+              OrtakMedyaKopyasi k=kopyalar.get(n);
+              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
+              VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+            }
+            IslemSonucu("VideoSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayına aktarıldı.");
+          }finally{videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
+        }});
+      }catch(final Exception e){
+        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
+        android.util.Log.e("HaydutlarChat","VideoSec secimi/kaydetme tamamlanamadi",e);
+        form.runOnUiThread(new Runnable(){public void run(){
+          IslemSonucu("VideoSec",false,"VideoSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
+          videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        }});
+      }
+    }}).start();
   }
   private static final class OrtakMedyaKopyasi{
     final String konum,ad;final long boyut;
@@ -1130,7 +1448,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
      }
      return mime==null||mime.trim().length()==0?"application/octet-stream":mime;
    }
-   private OrtakMedyaKopyasi secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String tur,String klasor)throws Exception{
+   private OrtakMedyaKopyasi secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String klasor)throws Exception{
      if(kaynak==null)throw new IOException("Secilen medya URI bilgisi bos");
      String ad=secilenMedyaAdiniGetir(kaynak);
      String mime=secilenMedyaMimeTurunuGetir(kaynak,ad);
@@ -1178,9 +1496,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;}
     finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
   }
-  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, dosya adını, kayıt konumunu ve kaynak URI bilgisini verir. Her seçilen öğe için bir kez tetiklenir.")
-  public void MedyaSecildi(String medyaTuru,String dosyaAdi,String kayitKonumu,String kaynakUri){
-    EventDispatcher.dispatchEvent(this,"MedyaSecildi",medyaTuru==null?"":medyaTuru,dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri);
+  @SimpleEvent(description = "DosyaSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  public void DosyaSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
+    EventDispatcher.dispatchEvent(this,"DosyaSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
+  }
+  @SimpleEvent(description = "SesSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  public void SesSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
+    EventDispatcher.dispatchEvent(this,"SesSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
+  }
+  @SimpleEvent(description = "MuzikSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  public void MuzikSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
+    EventDispatcher.dispatchEvent(this,"MuzikSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
+  }
+  @SimpleEvent(description = "VideoSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  public void VideoSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
+    EventDispatcher.dispatchEvent(this,"VideoSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
   private void haydutlarOrtakKlasorleriHazirla(Context c)throws Exception{
     String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Müzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Müzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Geçmişi"};
@@ -1430,60 +1760,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }}).start();
       return;
     }
-    if(medyaKodu!=0&&istek==medyaKodu&&medyaSecimiDevamEdiyor){
-      final String secimTuru=medyaTuruBekliyor;
-      final String hedefKlasor=medyaKlasoruBekliyor;
-      medyaTuruBekliyor="";medyaKlasoruBekliyor="";
+    if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu&&dosyaSecimiDevamEdiyor){
       if(sonuc!=Activity.RESULT_OK||veri==null){
-        medyaSecimiDevamEdiyor=false;
-        IslemSonucu("MedyaSec",false,"Medya seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
+        dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("DosyaSec",false,"DosyaSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
-      final ArrayList<Uri> secimler=new ArrayList<Uri>();
-      if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
-        android.content.ClipData clip=veri.getClipData();
-        if(clip.getItemCount()>20){medyaSecimiDevamEdiyor=false;IslemSonucu("MedyaSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;}
-        for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
+      dosyaSecimSonucunuIsle(veri);return;
+    }
+    if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu&&sesSecimiDevamEdiyor){
+      if(sonuc!=Activity.RESULT_OK||veri==null){
+        sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("SesSec",false,"SesSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
-      if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
-      if(secimler.isEmpty()){medyaSecimiDevamEdiyor=false;IslemSonucu("MedyaSec",false,"Android seçilen medya için URI döndürmedi.");return;}
-      int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-      for(Uri secilen:secimler){
-        if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
-          try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-          catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı medya URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
-        }
+      sesSecimSonucunuIsle(veri);return;
+    }
+    if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu&&muzikSecimiDevamEdiyor){
+      if(sonuc!=Activity.RESULT_OK||veri==null){
+        muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("MuzikSec",false,"MuzikSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
-      new Thread(new Runnable(){public void run(){
-        final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
-        final ArrayList<String> kaynakUriler=new ArrayList<String>();
-        long toplamBayt=0L;
-        try{
-          for(Uri u:secimler){
-            OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,secimTuru,hedefKlasor);
-            if(toplamBayt+kopya.boyut>100L*1024L*1024L){
-              ortakResimKonumunuSil(kopya.konum);
-              throw new IOException("Tek seçimdeki toplam medya boyutu 100 MB sınırını aştı");
-            }
-            toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
-          }
-          form.runOnUiThread(new Runnable(){public void run(){
-            try{
-              for(int n=0;n<kopyalar.size();n++){
-                OrtakMedyaKopyasi k=kopyalar.get(n);
-                MedyaSecildi(secimTuru,k.ad,k.konum,kaynakUriler.get(n));
-              }
-              IslemSonucu("MedyaSec",true,kopyalar.size()+" medya öğesi kaydedildi; tür, ad, kayıt konumu ve kaynak URI MedyaSecildi olayına aktarıldı.");
-            }finally{medyaSecimiDevamEdiyor=false;}
-          }});
-        }catch(final Exception e){
-          for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
-          android.util.Log.e("HaydutlarChat","Medya secimi/kaydetme tamamlanamadi",e);
-          form.runOnUiThread(new Runnable(){public void run(){
-            IslemSonucu("MedyaSec",false,"Medya kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
-            medyaSecimiDevamEdiyor=false;
-          }});
-        }
-      }}).start();return;
+      muzikSecimSonucunuIsle(veri);return;
+    }
+    if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu&&videoSecimiDevamEdiyor){
+      if(sonuc!=Activity.RESULT_OK||veri==null){
+        videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+        IslemSonucu("VideoSec",false,"VideoSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
+      }
+      videoSecimSonucunuIsle(veri);return;
     }
     if(istek!=resimKodu)return;
     resimSecimiDevamEdiyor=false;
