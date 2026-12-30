@@ -4478,6 +4478,11 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     if(ch==-1&&out.size()==0)throw new EOFException("TXT_HEADER_TRUNCATED");
     return out.toString("US-ASCII");
   }
+  private static String txtYedekHeaderDegerOku(InputStream in,String prefix)throws Exception{
+    String line=txtYedekSatiriniAkistanOku(in,512);
+    if(!line.startsWith(prefix))throw new IOException("CORRUPT_TXT_HEADER");
+    return line.substring(prefix.length()).trim();
+  }
   private void txtYedekDosyasiniAkislaCoz(Context c,String path,String password,File output,String operationId)throws Exception{
     InputStream raw=null,decoded=null,cipherStream=null,gzip=null;
     File compressedTemp=null;FileOutputStream compressedOut=null,plainOut=null;
@@ -4487,14 +4492,14 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       raw=dosyaYolundanAkisAc(c,path);
       String header=txtYedekSatiriniAkistanOku(raw,256);
       if(!"HAYDUTLAR-TXT-BACKUP-1".equals(header))throw new IOException("UNSUPPORTED_TXT_FORMAT");
-      String version=txtYedekSatiriniAkistanOku(raw,256).replace("VERSION=","");
-      String createdText=txtYedekSatiriniAkistanOku(raw,256).replace("CREATED=","");
-      String kdf=txtYedekSatiriniAkistanOku(raw,256).replace("KDF=","");
-      String iterations=txtYedekSatiriniAkistanOku(raw,256).replace("ITERATIONS=","");
-      String cipherName=txtYedekSatiriniAkistanOku(raw,256).replace("CIPHER=","");
-      String compression=txtYedekSatiriniAkistanOku(raw,256).replace("COMPRESSION=","");
-      String saltText=txtYedekSatiriniAkistanOku(raw,256).replace("SALT=","");
-      String ivText=txtYedekSatiriniAkistanOku(raw,256).replace("IV=","");
+      String version=txtYedekHeaderDegerOku(raw,"VERSION=");
+      String createdText=txtYedekHeaderDegerOku(raw,"CREATED=");
+      String kdf=txtYedekHeaderDegerOku(raw,"KDF=");
+      String iterations=txtYedekHeaderDegerOku(raw,"ITERATIONS=");
+      String cipherName=txtYedekHeaderDegerOku(raw,"CIPHER=");
+      String compression=txtYedekHeaderDegerOku(raw,"COMPRESSION=");
+      String saltText=txtYedekHeaderDegerOku(raw,"SALT=");
+      String ivText=txtYedekHeaderDegerOku(raw,"IV=");
       if(!"1".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||
           !String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||
           !"AES-256-GCM".equals(cipherName)||!"GZIP".equals(compression))
