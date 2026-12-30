@@ -336,8 +336,8 @@ jobs:
                   "secimUriListesiniGetir(veri)",
                   "Intent.ACTION_GET_CONTENT",
                   "Intent.ACTION_OPEN_DOCUMENT",
-                  "i.setType(\\"video/*\\")",
-                  "i.setType(\\"audio/*\\")",
+                  'i.setType("video/*")',
+                  'i.setType("audio/*")',
                   "muzikDosyaFormatiDestekleniyor(u)"
               ]:
                   if marker not in source: raise SystemExit("Bağımsız medya seçici denetimi eksik: "+marker)
