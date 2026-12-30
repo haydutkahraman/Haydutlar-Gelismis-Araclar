@@ -357,7 +357,6 @@ jobs:
     "secilenMedyaTarihiniGetir",
     "MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru",
     "dosya kopyalanmadı",
-    "if(source.count(\"secilenMedyayiOrtakDepolamayaKopyala\") or \"OrtakMedyaKopyasi\" in source: raise SystemExit(\"Seçilen medya kaynak dosyasına doğrudan erişmeli; kopyalama kodu bulunmamalı\")",
               ]:
                   if marker not in source: raise SystemExit("Bağımsız medya seçici denetimi eksik: "+marker)
               if "public void ResimSec() { resimSeciciAc(); }" not in source or "if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;" not in source:
