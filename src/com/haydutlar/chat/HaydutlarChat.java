@@ -6051,7 +6051,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   }
   private void otomatikOkumaKesilenleriniIsaretle(Context c){
     try{
-      File dir=otomatikOkumaDizini(c);File[] items=dir.listFiles();if(items==null)return;
+      File dir=otomatikOkumaDizini(c);File[] items=dir.listFiles();if(items==null){return;}
       long now=System.currentTimeMillis();
       for(File file:items)if(file.isFile()&&file.getName().endsWith(".json")&&file.length()<=65536L){
         try{
