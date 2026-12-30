@@ -20,6 +20,18 @@ Bu rehber, **30 Aralık 2026 tarihli güncel AIX kaynak hattından** oluşturulm
 - Dosya işlemlerinde uygulamaya özel dosya alanı ile kullanıcı tarafından seçilen ortak depolama klasörünü birbirinden ayır.
 - Bazı büyük yedekleme, hash ve şifreleme fonksiyonları senkrondur; büyük girdilerde arayüzü meşgul edebilir. Bu rehber bunları test ederken küçük veri kullan.
 
+## Otomatik yedekleme saatini ve takvimini ayarlama
+
+Normal kullanımda kullanıcı saat ve takvim değerlerini kendisi yazmaz. İki ayrı blok ilgili Android seçicilerini otomatik açar:
+
+1. `OtomatikYedeklemeZamanla` bloğunu çağır. Android'in 24 saatli saat seçicisi açılır. Kullanıcı saat ve dakikayı seçip onaylar; sonuç `OtomatikYedeklemeZamanlandi` olayından alınır.
+2. `OtomatikYedeklemeTakvimiAyarla` bloğunu çağır. Önce Günlük/Haftalık/Aylık tekrarı seçtirir; başlangıç tarihi için tarih seçiciyi açar. Ardından bitiş tarihi veya süresiz devam seçeneği gelir. Haftalıkta gün listesi, aylıkta 1-31 gün seçicisi açılır. Seçim özeti onaylanınca sonuç `OtomatikYedeklemeTakvimiHazirlandi` olayından alınır.
+3. Parola henüz hazırlanmamışsa `OtomatikYedeklemeParolasiniAyarla` bloğunu çağır; oluşturulan parola yalnızca `OtomatikYedeklemeParolasiHazirlandi` olayında verilir. Bu bloğun parametresi yoktur.
+4. Güncel uygulama verisini `OtomatikYedeklemeVerisiniGuncelle` bloğuna JSON metni olarak ver ve `OtomatikYedeklemeVeriGuncellemeSonucu` olayından başarılı güncelleme sonucunu bekle.
+5. `OtomatikYedeklemeSisteminiBaslat` bloğunu parametresiz çağır. Daha önce kaydedilmiş parola, veri, saat ve takvimi kullanır; kullanıcıdan saat/tarih metni istemez. Gerekli Android özel izinleri eksikse uygun sistem ayar ekranı açılır. İzin verilmeden otomatik yedekleme etkinleştirilmiş sayılmaz.
+
+Saat seçimi ile tarih/tekrar takvimi bilerek ayrı tutulur: 04 numaralı blok yalnızca günlük çalışma saatini, 06 numaralı blok tekrar türünü ve tarih aralığını ayarlar.
+
 ## Fonksiyonlar
 
 ### Ağ istatistikleri (3)
@@ -84,19 +96,20 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `HcbKurtarmaKopyalariniYenidenUygula` | Yok | Sayı | Daha önce SAF sağlayıcısı erişilemediği için tamamlanamayan HCB geri alma işlemlerini yeniden dener. Sağlayıcı ve klasör izni erişilebilir olmalıdır; başarılı kayıtlar temizlenir. |
 | `MesajlariYedekle` | final String mesajlar, final String parola | Olay/sonuç üzerinden | Mesajları ve Haydutlar Chat klasöründeki dosyaları tek bir şifreli HCB arşivinde yedekler. Yeni HCHAT02 biçimi PBKDF2-HMAC-SHA256 (310.000 iterasyon) ve AES-256-GCM kullanır. Yeni parola 12-48 karakter uzunluğunda olmalıdır. |
 | `YedegiGeriYukle` | final String parola | Olay/sonuç üzerinden | HCHAT02 (PBKDF2-HMAC-SHA256) yedeklerini ve geriye dönük uyumluluk için eski HCHAT01 (PBKDF2-HMAC-SHA1) yedeklerini parola ile geri yükler. |
-| `OtomatikYedeklemeParolasiniAyarla` | String parola | Olay/sonuç üzerinden | Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore AES anahtarıyla korunur; Android 5.0-5.1 cihazlarda AES anahtarı Android Keystore RSA-2048 özel anahtarıyla sarılır. RSA anahtarının donanım destekli olması cihaz tarafından garanti edilmez. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir. |
+| `OtomatikYedeklemeParolasiniAyarla` | Yok | Olay/sonuç üzerinden | Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore AES anahtarıyla korunur; Android 5.0-5.1 cihazlarda AES anahtarı Android Keystore RSA-2048 özel anahtarıyla sarılır. RSA anahtarının donanım destekli olması cihaz tarafından garanti edilmez. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir. |
 | `OtomatikYedeklemeZamanla` | Yok | Olay/sonuç üzerinden | Android'in 24 saatli saat seçicisini otomatik açar. Seçilen saat kalıcı saklanır ve 06 numaralı takvimle birlikte kullanılır. Sonuç `OtomatikYedeklemeZamanlandi` olayıyla bildirilir. Sayısal dakika ayarı `OtomatikYedeklemeDakikasiniAyarla` bloğundadır. |
-| `OtomatikYedeklemeSisteminiBaslat` | String veri, String siklik, int ozelAralikDakika | Olay/sonuç üzerinden | Yerel TXT otomatik yedeklemeyi kullanıcının seçtiği 15 dakika, saatlik, günlük, haftalık, aylık veya özel aralıkla başlatır. Özel aralık 15 ile 525600 dakika arasındadır. |
+| `OtomatikYedeklemeSisteminiBaslat` | Yok | Olay/sonuç üzerinden | Daha önce belirlenmiş parola, veri, saat ve takvimi kullanarak otomatik yedeklemeyi başlatır. Ayarları değiştirmez. Eksik Android özel izinleri için sistem ayar ekranları açılır. |
 | `OtomatikYedeklemeyiDurdur` | Yok | Olay/sonuç üzerinden | TXT otomatik yedekleme görevini duraklatır; oluşturulmuş dosyalar ve geçmiş korunur. |
 | `OtomatikYedeklemeyeDevamEt` | Yok | Olay/sonuç üzerinden | Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir. |
-| `OtomatikYedeklemeDurumunuGetir` | Yok | Metin | Otomatik TXT yedekleme durumunu etkin, duraklatıldı veya tanımlanmadı olarak verir. |
-| `OtomatikYedeklemeGecmisiGetir` | Yok | Metin | TXT otomatik yedekleme geçmişini sekmeyle ayrılmış düz metin satırları olarak verir. |
+| `OtomatikYedeklemeDurumunuGetir` | Yok | Olay/sonuç üzerinden | Tutarlı durum anlık görüntüsünü `OtomatikYedeklemeDurumuHazir` olayında verir; kuyruk, depolama, anahtar, izin, gecikme, bütünlük ve geri yükleme alanlarını içerir. |
+| `OtomatikYedeklemeGecmisiGetir` | int sayfa, int sayfaBoyutu | Metin | Otomatik yedekleme geçmişinin istenen sayfasını ve sayfa boyutunu döndürür. |
 | `OtomatikYedeklemeTXTiceriginiGetir` | String dosyaYolu, String parola | Metin | Parola kullanarak taşınabilir TXT yedeğini açar ve özgün veri metnini verir. Dosya başka cihazda da aynı parola ile açılabilir. |
 | `OtomatikYedeklemeTXTParolaylaDogrula` | String dosyaYolu, String parola | Mantıksal | Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür. |
 | `OtomatikYedeklemeVerisiniGuncelle` | String veri | Olay/sonuç üzerinden | Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller. |
 | `OtomatikYedeklemeIceriginiGetir` | String dosyaYolu | Metin | Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu. |
 | `OtomatikYedeklemeSonDosyaYolunuGetir` | Yok | Metin | Tamamlanmış otomatik yedek kataloğundaki en son erişilebilir dosyanın gerçek dosya yolunu verir; geçersiz veya artık bulunmayan dosya yolunu döndürmez. |
 | `OtomatikYedeklemeTakvimiAyarla` | Yok | Olay/sonuç üzerinden | Takvim sihirbazını açar. Günlük/haftalık/aylık tekrar, başlangıç ve isteğe bağlı bitiş tarihi; haftalık ISO günleri; aylık 1-31 gün seçilir. Android tarih seçicileri ve seçim pencereleri otomatik açılır. Olmayan aylık gün o ayın son gününe çekilir. Gelişmiş JSON ayarı `OtomatikYedeklemeTakvimMetniniAyarla` ile yapılır. Sonuç `OtomatikYedeklemeTakvimiHazirlandi` olayıyla bildirilir. |
+| `OtomatikYedeklemeTakvimMetniniAyarla` | String takvim | Olay/sonuç üzerinden | Gelişmiş kullanım için günlük/haftalık/aylık takvim tanımını JSON metni olarak kaydeder. Normal kullanıcı akışında bunun yerine seçicileri açan `OtomatikYedeklemeTakvimiAyarla` bloğunu kullanın. |
 | `OtomatikYedeklemeDegisiklikVarsaGuncelle` | String veri | Olay/sonuç üzerinden | Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder. |
 | `OtomatikYedekVerisiniSikistir` | String veri | Metin | Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez. |
 | `OtomatikYedekVerisiniAc` | String base64 | Metin | GZIP sıkıştırmalı yedek verisini Base64 girdisinden açar; açılan veri en fazla 64 MB. |
