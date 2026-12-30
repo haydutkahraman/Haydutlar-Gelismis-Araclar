@@ -5,6 +5,7 @@ import android.app.DatePickerDialog;
 import android.app.Dialog;
 import android.app.TimePickerDialog;
 import android.content.DialogInterface;
+import android.widget.ListView;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.haydutlar.chat.compat.CompatHostActivity;
@@ -39,14 +40,58 @@ public final class OtomatikYedeklemeSecicisiTest {
     }
   }
 
-  private void chooseRow(AlertDialog dialog,int index) {
-    dialog.getListView().performItemClick(dialog.getListView().getChildAt(index),index,
-      dialog.getListView().getAdapter().getItemId(index));
+  private void openWizard(final AtomicReference<Dialog> active,final AtomicReference<String> result) {
+    instrumentation.runOnMainSync(new Runnable(){
+      @Override public void run(){
+        OtomatikYedeklemeSecicisi.takvimSec(activity,"{}",new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
+          @Override public void secildi(String json){result.set(json);}
+          @Override public void iptalEdildi(String message){result.set("CANCEL:"+message);}
+        },new OtomatikYedeklemeSecicisi.DialogObserver(){
+          @Override public void acildi(Dialog dialog){active.set(dialog);}
+        });
+      }
+    });
+    instrumentation.waitForIdleSync();
   }
 
-  private void accept(Dialog dialog) {
-    assertTrue(dialog instanceof AlertDialog);
-    ((AlertDialog)dialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+  private void chooseRow(final Dialog dialog,final int index) {
+    instrumentation.runOnMainSync(new Runnable(){
+      @Override public void run(){
+        assertTrue("Expected an AlertDialog list at stage "+index,dialog instanceof AlertDialog);
+        ListView list=((AlertDialog)dialog).getListView();
+        assertNotNull("Native choice list must be available after the dialog is shown",list);
+        assertNotNull("Choice adapter must be available",list.getAdapter());
+        assertTrue("Choice index out of range",index>=0&&index<list.getAdapter().getCount());
+        // The AlertController's listener consumes the selected position; a null row view
+        // avoids relying on a particular emulator's list layout timing.
+        list.performItemClick(null,index,list.getAdapter().getItemId(index));
+      }
+    });
+    instrumentation.waitForIdleSync();
+  }
+
+  private void accept(final Dialog dialog) {
+    instrumentation.runOnMainSync(new Runnable(){
+      @Override public void run(){
+        assertTrue(dialog instanceof AlertDialog);
+        AlertDialog alert=(AlertDialog)dialog;
+        assertNotNull(alert.getButton(DialogInterface.BUTTON_POSITIVE));
+        alert.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+      }
+    });
+    instrumentation.waitForIdleSync();
+  }
+
+  private void setDateAndAccept(final Dialog dialog,final int year,final int month,final int day) {
+    instrumentation.runOnMainSync(new Runnable(){
+      @Override public void run(){
+        assertTrue(dialog instanceof DatePickerDialog);
+        DatePickerDialog date=(DatePickerDialog)dialog;
+        date.getDatePicker().updateDate(year,month,day);
+        date.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+      }
+    });
+    instrumentation.waitForIdleSync();
   }
 
   @Test public void timePickerOpensAndReturns24HourSelection() {
@@ -61,10 +106,16 @@ public final class OtomatikYedeklemeSecicisiTest {
         }));
       }
     });
+    instrumentation.waitForIdleSync();
     assertNotNull(dialog.get());
     instrumentation.runOnMainSync(new Runnable(){
-      @Override public void run(){dialog.get().updateTime(15,45);dialog.get().getButton(DialogInterface.BUTTON_POSITIVE).performClick();}
+      @Override public void run(){
+        dialog.get().getTimePicker().setCurrentHour(Integer.valueOf(15));
+        dialog.get().getTimePicker().setCurrentMinute(Integer.valueOf(45));
+        dialog.get().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+      }
     });
+    instrumentation.waitForIdleSync();
     assertEquals("15:45",selected.get());
     assertFalse(cancelled.get());
   }
@@ -72,24 +123,14 @@ public final class OtomatikYedeklemeSecicisiTest {
   @Test public void dailyWizardAutomaticallyOpensStartAndEndDatePickers() throws Exception {
     final AtomicReference<Dialog> active=new AtomicReference<Dialog>();
     final AtomicReference<String> result=new AtomicReference<String>();
-    instrumentation.runOnMainSync(new Runnable(){
-      @Override public void run(){
-        OtomatikYedeklemeSecicisi.takvimSec(activity,"{}",new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
-          @Override public void secildi(String json){result.set(json);}
-          @Override public void iptalEdildi(String message){result.set("CANCEL:"+message);}
-        },new OtomatikYedeklemeSecicisi.DialogObserver(){@Override public void acildi(Dialog d){active.set(d);}});
-        chooseRow((AlertDialog)active.get(),0);
-        assertTrue(active.get() instanceof DatePickerDialog);
-        DatePickerDialog start=(DatePickerDialog)active.get();
-        start.getDatePicker().updateDate(2027,0,3);
-        start.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-        assertTrue(active.get() instanceof AlertDialog);
-        chooseRow((AlertDialog)active.get(),1); // Süresiz devam et
-        assertTrue(active.get() instanceof AlertDialog); // confirm
-        accept(active.get());
-      }
-    });
-    assertNotNull(result.get());
+    openWizard(active,result);
+    chooseRow(active.get(),0); // Günlük
+    assertTrue(active.get() instanceof DatePickerDialog);
+    setDateAndAccept(active.get(),2027,0,3);
+    assertTrue(active.get() instanceof AlertDialog);
+    chooseRow(active.get(),1); // Süresiz
+    assertTrue(active.get() instanceof AlertDialog); // confirmation
+    accept(active.get());
     JSONObject json=new JSONObject(result.get());
     assertEquals("gunluk",json.getString("tur"));
     assertEquals("2027-01-03",json.getString("baslangicTarihi"));
@@ -99,55 +140,44 @@ public final class OtomatikYedeklemeSecicisiTest {
   @Test public void weeklyWizardReturnsIsoDaysAndDateRange() throws Exception {
     final AtomicReference<Dialog> active=new AtomicReference<Dialog>();
     final AtomicReference<String> result=new AtomicReference<String>();
+    openWizard(active,result);
+    chooseRow(active.get(),1); // Haftalık
+    setDateAndAccept(active.get(),2027,0,4); // Monday, ISO=1
+    chooseRow(active.get(),0); // Bitiş tarihi belirle
+    setDateAndAccept(active.get(),2027,0,31);
+    AlertDialog days=(AlertDialog)active.get();
+    assertNotNull(days.getListView());
     instrumentation.runOnMainSync(new Runnable(){
       @Override public void run(){
-        OtomatikYedeklemeSecicisi.takvimSec(activity,"{}",new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
-          @Override public void secildi(String json){result.set(json);}
-          @Override public void iptalEdildi(String message){result.set("CANCEL:"+message);}
-        },new OtomatikYedeklemeSecicisi.DialogObserver(){@Override public void acildi(Dialog d){active.set(d);}});
-        chooseRow((AlertDialog)active.get(),1); // Haftalık
-        DatePickerDialog start=(DatePickerDialog)active.get();start.getDatePicker().updateDate(2027,0,4);
-        start.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-        chooseRow((AlertDialog)active.get(),0); // Bitiş tarihi belirle
-        DatePickerDialog end=(DatePickerDialog)active.get();end.getDatePicker().updateDate(2027,0,31);
-        end.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-        AlertDialog days=(AlertDialog)active.get();
-        days.getListView().performItemClick(days.getListView().getChildAt(0),0,days.getListView().getAdapter().getItemId(0));
-        days.getListView().performItemClick(days.getListView().getChildAt(4),4,days.getListView().getAdapter().getItemId(4));
-        accept(days);
-        accept(active.get()); // confirmation
+        days.getListView().performItemClick(null,4,days.getListView().getAdapter().getItemId(4)); // add Friday
       }
     });
+    instrumentation.waitForIdleSync();
+    accept(active.get()); // confirm weekly weekdays
+    accept(active.get()); // final confirm
     JSONObject json=new JSONObject(result.get());
     assertEquals("haftalik",json.getString("tur"));
     assertEquals("2027-01-04",json.getString("baslangicTarihi"));
     assertEquals("2027-01-31",json.getString("bitisTarihi"));
-    JSONArray days=json.getJSONArray("haftaninGunleri");
-    assertEquals(2,days.length());
-    assertEquals(1,days.getInt(0));
-    assertEquals(5,days.getInt(1));
+    JSONArray selected=json.getJSONArray("haftaninGunleri");
+    assertEquals(2,selected.length());
+    assertEquals(1,selected.getInt(0));
+    assertEquals(5,selected.getInt(1));
   }
 
   @Test public void monthlyWizardOffersDay31AndEndOfMonthPolicy() throws Exception {
     final AtomicReference<Dialog> active=new AtomicReference<Dialog>();
     final AtomicReference<String> result=new AtomicReference<String>();
-    instrumentation.runOnMainSync(new Runnable(){
-      @Override public void run(){
-        OtomatikYedeklemeSecicisi.takvimSec(activity,"{}",new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
-          @Override public void secildi(String json){result.set(json);}
-          @Override public void iptalEdildi(String message){result.set("CANCEL:"+message);}
-        },new OtomatikYedeklemeSecicisi.DialogObserver(){@Override public void acildi(Dialog d){active.set(d);}});
-        chooseRow((AlertDialog)active.get(),2); // Aylık
-        DatePickerDialog start=(DatePickerDialog)active.get();start.getDatePicker().updateDate(2027,0,1);
-        start.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-        chooseRow((AlertDialog)active.get(),1); // Süresiz
-        AlertDialog day=(AlertDialog)active.get();
-        android.widget.NumberPicker picker=findNumberPicker(day.getWindow().getDecorView());
-        assertNotNull(picker);picker.setValue(31);
-        accept(day);
-        accept(active.get()); // confirmation
-      }
-    });
+    openWizard(active,result);
+    chooseRow(active.get(),2); // Aylık
+    setDateAndAccept(active.get(),2027,0,1);
+    chooseRow(active.get(),1); // Süresiz
+    AlertDialog day=(AlertDialog)active.get();
+    android.widget.NumberPicker picker=findNumberPicker(day.getWindow().getDecorView());
+    assertNotNull(picker);
+    instrumentation.runOnMainSync(new Runnable(){@Override public void run(){picker.setValue(31);}});
+    accept(day);
+    accept(active.get()); // final confirm
     JSONObject json=new JSONObject(result.get());
     assertEquals("aylik",json.getString("tur"));
     assertEquals(31,json.getInt("ayinGunu"));
