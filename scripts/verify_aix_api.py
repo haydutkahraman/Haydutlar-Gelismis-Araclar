@@ -133,6 +133,13 @@ for marker in (
     'latest.put("sonucOlayiGonderildi",true)',
     "otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId)",
     "otomatikOkumaIptaliIsteniyor(operationId)",
+    "decompressionCheckpointChunks",
+    "decompressionSourceSha256",
+    "otoSikistirmaCheckpointDogrula(checkpointDir,chunks,candidate)",
+    "otoSikistirmaKaynakAtla(in,storedLength)",
+    "dosyayiAtomikYaz(otoSikistirmaOkumaCheckpointDosyasi(checkpointDir,i),checkpointBytes)",
+    "txtYerelSifrele(context,encoded)",
+    "otomatikOkumaCheckpointTemizle(c,expiredId)",
 ):
     if marker not in source:
         fail("asynchronous backup reader validation/cancellation/checkpoint marker is missing: " + marker)
