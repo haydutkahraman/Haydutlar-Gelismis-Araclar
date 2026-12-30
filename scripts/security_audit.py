@@ -437,9 +437,10 @@ require('otomatikYedekBildirimGoster(c,74110' not in source and
         "Automatic backup background task must not show notifications.")
 
 # Every O2 path is durable before dispatch and is acknowledged only after a handler receives it.
-require('final String fUri="";\n        try{\n          JSONObject pending=new JSONObject();' in source and
+require('final String fUri=fPath.startsWith("content://")?fPath:"";' in source and
+        'pending.put("dosyaAdi",fPath.length()==0?"":otomatikYedekDosyaAdi(c,fPath))' in source and
         'active.otomatikBekleyenO2SonuclariniGonder();' in source,
-        "Current O2 outcomes must be persisted before live UI delivery.")
+        "Current O2 outcomes must persist the selected SAF URI and provider-backed filename before live UI delivery.")
 require('boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",success' in source and
         'if(!delivered)break;' in source,
         "Missed-task O2 events must remain pending until a handler receives them.")

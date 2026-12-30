@@ -5763,12 +5763,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String fIntegrity=fCreated?"Dogrulandi":(fOk?"Uygulanmadi":(fCancelled?"Iptal":"Basarisiz"));
         String keyIdentity="";try{keyIdentity=otomatikYedekAnahtarKimligi(c,false);}catch(Exception ignored){}
         final String fKeyIdentity=keyIdentity;
-        final String fUri="";
+        final String fUri=fPath.startsWith("content://")?fPath:"";
         try{
           JSONObject pending=new JSONObject();pending.put("basarili",fOk);pending.put("islemID",fOperationId);
           pending.put("yedeklemeID",fBackupId);
           pending.put("durum",fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"));
-          pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":new File(fPath).getName());
+          pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":otomatikYedekDosyaAdi(c,fPath));
           pending.put("dosyaYolu",fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
           pending.put("islenenKayitSayisi",fRecords);pending.put("ilerlemeYuzdesi",fProgress);
           pending.put("baslamaZamani",fNow);pending.put("bitisZamani",fFinished);pending.put("sureMs",fDuration);
