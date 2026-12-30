@@ -684,7 +684,7 @@ require("private boolean medyaSecimiDevamEdiyor=false,medyaIzniIsteniyor=false;"
 for marker in (
     "private boolean dosyaSecimiDevamEdiyor=false,sesSecimiDevamEdiyor=false,muzikSecimiDevamEdiyor=false,videoSecimiDevamEdiyor=false;",
     "private boolean dosyaSecimIzniIsteniyor=false,sesSecimIzniIsteniyor=false,muzikSecimIzniIsteniyor=false,videoSecimIzniIsteniyor=false;",
-    "i.setType(\\"audio/*\\")",
+    "audio/*",
     "Intent.ACTION_GET_CONTENT",
     "private boolean muzikDosyaFormatiDestekleniyor(Uri kaynak)",
     "if(!muzikDosyaFormatiDestekleniyor(u))",
