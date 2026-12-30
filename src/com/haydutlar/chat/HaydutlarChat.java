@@ -7481,6 +7481,53 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(temp!=null&&temp.exists())temp.delete();
     }
   }
+  private File otoSikistirmaOkumaCheckpointDizini(String operationId)throws Exception{
+    String safeId=otomatikOkumaDosyaKimligi(operationId);
+    File root=new File(context.getFilesDir(),"haydutlar_auto_read_chunks");
+    if(!root.exists()&&!root.mkdirs())throw new IOException("CHECKPOINT_ROOT_CREATE_FAILED");
+    File dir=new File(root,safeId);
+    String rootPath=root.getCanonicalPath()+File.separator;
+    if(!dir.getCanonicalPath().startsWith(rootPath))throw new SecurityException("CHECKPOINT_PATH_ESCAPE");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("CHECKPOINT_DIR_CREATE_FAILED");
+    return dir;
+  }
+  private static File otoSikistirmaOkumaCheckpointDosyasi(File dir,int index){
+    return new File(dir,String.format(Locale.US,"chunk_%06d.enc",index));
+  }
+  private static void otoSikistirmaCheckpointTemizle(File dir){
+    if(dir==null||!dir.isDirectory())return;
+    File[] files=dir.listFiles();
+    if(files!=null)for(File file:files)if(file.isFile()&&file.getName().matches("chunk_[0-9]{6}\\.enc"))file.delete();
+    dir.delete();
+  }
+  private static void otoSikistirmaKaynakAtla(DataInputStream in,int length)throws IOException{
+    int remaining=length;byte[] discard=new byte[8192];
+    try{
+      while(remaining>0){
+        int n=in.read(discard,0,Math.min(discard.length,remaining));
+        if(n<0)throw new EOFException("CHECKPOINT_SOURCE_TRUNCATED");
+        remaining-=n;
+      }
+    }finally{Arrays.fill(discard,(byte)0);}
+  }
+  private boolean otoSikistirmaCheckpointDogrula(File dir,JSONArray chunks,int count){
+    if(count<0||count>chunks.length())return false;
+    for(int i=0;i<count;i++){
+      File saved=otoSikistirmaOkumaCheckpointDosyasi(dir,i);String wrapped=null,encoded=null;byte[] raw=null;
+      try{
+        if(!saved.isFile()||saved.length()<=0L||saved.length()>1024L*1024L)return false;
+        wrapped=dosyaOkuStatik(saved,1024L*1024L);
+        encoded=txtYerelCoz(context,wrapped);
+        raw=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+        JSONObject meta=chunks.getJSONObject(i);
+        long expected=meta.optLong("originalSize",-1L);
+        if(expected<0||expected>262144L||raw.length!=expected||
+            !sha256Hex(raw).equals(meta.optString("sha256","")))return false;
+      }catch(Exception invalid){return false;}
+      finally{if(raw!=null)Arrays.fill(raw,(byte)0);wrapped=null;encoded=null;}
+    }
+    return true;
+  }
   private String otoSikistirmaDosyasiniAc(String kaynakYolu){return otoSikistirmaDosyasiniAc(kaynakYolu,"");}
   private String otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId){
     File temp=null;InputStream raw=null;DataInputStream in=null;FileOutputStream out=null;
