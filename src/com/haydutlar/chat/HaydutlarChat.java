@@ -5874,8 +5874,12 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         // 20 numarali blokta dogrulanmis ayni dosya ve 15 dakikalik baglam zorunludur.
         String password=txtDogrulamaBaglamindanParolaGetir(context,source,null);
         File staged=File.createTempFile("haydut_txt_read_"," .tmp".trim(),context.getCacheDir());
-        try{txtYedekDosyasiniAkislaCoz(context,source,password,staged,id);plain=dosyaOkuStatik(staged,TXT_YEDEK_MAKS_ACIK_BAYT);}
-        finally{if(staged.exists())staged.delete();}
+        try{
+          txtYedekDosyasiniAkislaCoz(context,source,password,staged,id);
+          plain=dosyaOkuStatik(staged,TXT_YEDEK_MAKS_ACIK_BAYT);
+          // Re-check the same URI/path fingerprint after streaming to prevent a source swap.
+          txtDogrulamaBaglamindanParolaGetir(context,source,password);
+        }finally{if(staged.exists())staged.delete();}
       }else if("GENEL".equals(type)){
         if(hca2DosyaMagicMi(source,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(source,HCA3_LOCK_MAGIC)||
             hca2DosyaMagicMi(source,HCA4_LOCK_MAGIC))
@@ -5906,7 +5910,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(plain==null||plain.length()==0)throw new IOException("EMPTY_BACKUP_CONTENT");
       state.put("kontrolNoktasi","KaynakOkundu");state.put("guncellemeZamani",System.currentTimeMillis());
       otomatikOkumaDurumunuYaz(context,state);
-      otomatikOkumaIlerlemesiniGonder(id,type,70,totalBytes,totalBytes,"VeriOkundu");
+      long parsedBytes=plain.getBytes("UTF-8").length;
+      otomatikOkumaIlerlemesiniGonder(id,type,70,parsedBytes,parsedBytes,"VeriOkundu");
       JSONObject summary=otomatikYedekKategoriOzetiGetir(plain);
       JSONObject root=otomatikJsonNesnesiniCoz(plain);
       if(root.length()==0)throw new IOException("EMPTY_BACKUP_SCHEMA");
@@ -7665,8 +7670,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         throw new IOException("Yedeklerden biri ortak doğrulama/şifre çözme altyapısıyla açılamadı");
       JSONObject diff=otomatikJsonKarsilastir(first,second);
       out.put("basarili",diff.optBoolean("karsilastirilabilir",false));
-      out.put("ilkYedeklemeDosyasi",new File(ilkDosya).getName());
-      out.put("ikinciYedeklemeDosyasi",new File(ikinciDosya).getName());
+      out.put("ilkYedeklemeDosyasi",otomatikYedekDosyaAdi(context,ilkDosya));
+      out.put("ikinciYedeklemeDosyasi",otomatikYedekDosyaAdi(context,ikinciDosya));
       out.put("ilkYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ilkDosya));
       out.put("ikinciYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ikinciDosya));
       out.put("kategoriFarklari",diff.optJSONArray("kategoriFarklari"));
@@ -7688,8 +7693,15 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     JSONObject out=new JSONObject();
     try{
       boolean txt=false;String raw="",detectedFormat="Bilinmiyor";
-      boolean hcaBinary=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)||
-        hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
+      boolean hca4Locked=hca2DosyaMagicMi(dosyaYolu,HCA4_LOCK_MAGIC);
+      boolean hcaLegacyLocked=hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
+      if(hca4Locked||hcaLegacyLocked){
+        out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
+        out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","PASSWORD_UNLOCK_REQUIRED");
+        out.put("mesaj","Parola korumali HCA paketi once 32. OtomatikYedeklemeKilidiniAc bloguyla acilmalidir.");
+        return out.toString();
+      }
+      boolean hcaBinary=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)||hca4Locked||hcaLegacyLocked;
       if(!hcaBinary){
         raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
         txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1");
@@ -7708,7 +7720,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         genelYedekDogrulamaBaglaminiKaydet(context,dosyaYolu,previewId);
         try{JSONObject manifest=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));createdAt=manifest.optLong("timestamp",0L);}catch(Exception ignored){}
       }
-      JSONObject data=new JSONObject(plain);
+      JSONObject data=otomatikJsonNesnesiniCoz(plain);
       JSONObject currentDiff=null;
       try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
       String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
