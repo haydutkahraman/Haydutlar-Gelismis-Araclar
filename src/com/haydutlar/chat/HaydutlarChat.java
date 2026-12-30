@@ -99,8 +99,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static File otomatikOrtakYedekDizini(Context c) throws IOException {
     if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
       throw new IOException("ALL_FILES_ACCESS_REQUIRED");
-    if (Build.VERSION.SDK_INT == 29)
-      throw new IOException("SAF_TREE_PERMISSION_REQUIRED");
+    if (Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy()))
+      throw new IOException("ANDROID10_LEGACY_STORAGE_UNAVAILABLE: Android 10 sabit ortak klasör erişimi için uygulama targetSdkVersion 29 veya altı ve requestLegacyExternalStorage=true gerektirir.");
     if (Build.VERSION.SDK_INT < 29 &&
         c.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
       throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
@@ -140,8 +140,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
 
-  private static boolean otomatikSafEtkin(Context c){return Build.VERSION.SDK_INT==29;}
-  private static boolean otomatikSafErisiminiDogrula(Context c){return !otomatikSafEtkin(c)||OtomatikYedeklemeSafDeposu.izinVar(c);}
+  private static boolean otomatikSafEtkin(Context c){return false;}
+  private static boolean otomatikSafErisiminiDogrula(Context c){return true;}
   private static void otomatikYedeklemeHedefiniDogrula(Context c)throws Exception{
     if(otomatikSafEtkin(c)){OtomatikYedeklemeSafDeposu.erisimDogrula(c);return;}
     File d=otomatikOrtakYedekDizini(c);if(!d.isDirectory()||!d.canRead()||!d.canWrite())throw new IOException("Otomatik yedekleme klasörüne erişilemiyor");
@@ -201,17 +201,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         otomatikYedeklemeAyarEkraniniAc(i,1);
         return false;
       }
-      if (Build.VERSION.SDK_INT == 29) {
-        try{if(!OtomatikYedeklemeSafDeposu.izinVar(context))throw new SecurityException("SAF_TREE_PERMISSION_REQUIRED");OtomatikYedeklemeSafDeposu.erisimDogrula(context);}
-        catch(Exception safError){
-          Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-          picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-          IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Android 10 için otomatik yedekleme klasörünü seçin; yedekler yalnızca seçtiğiniz yere yazılır.");
-          otomatikYedeklemeAyarEkraniniAc(picker,3);return false;
-        }
-      }
-      if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29 &&
+      if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 29 &&
           context.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
         form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, new PermissionResultHandler(){
           public void HandlePermissionResponse(String permission,boolean granted){
@@ -3706,8 +3696,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         "\nDATA="+android.util.Base64.encodeToString(encrypted,android.util.Base64.NO_WRAP)+"\n";
       byte[] outputBytes=fileText.getBytes("UTF-8");String targetPath;
       try{
-        if(Build.VERSION.SDK_INT==29)targetPath=OtomatikYedeklemeSafDeposu.dosyaYaz(c,fileName,outputBytes,TXT_YEDEK_MAKS_DOSYA_BAYT);
-        else{File target=new File(otomatikOrtakYedekDizini(c),fileName);dosyayiAtomikYaz(target,outputBytes);targetPath=target.getAbsolutePath();}
+        File target=new File(otomatikOrtakYedekDizini(c),fileName);dosyayiAtomikYaz(target,outputBytes);targetPath=target.getAbsolutePath();
       }finally{Arrays.fill(outputBytes,(byte)0);}
       progressStore.edit().putInt("progress",85).putLong("lastProgressAt",System.currentTimeMillis()).commit();
       if(progressTask!=null)progressTask.put("ilerlemeYuzdesi",85);
@@ -5593,11 +5582,9 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       stuckReason=stuck?"Son ilerleme zamanindan beri kayit guncellenmedi":(otoDurumBoolean(snap,"jobTemporarilyPaused",false)?"Android gorevi gecici duraklatti":"Takili gorev yok");
       requiredBytes=otoDurumSayisi(snap,"estimatedRequiredBytes",-1L);
       File backupDir=null;boolean safFolderAccessible=false;
-      try{if(Build.VERSION.SDK_INT==29){if(OtomatikYedeklemeSafDeposu.izinVar(context)){OtomatikYedeklemeSafDeposu.yedekDizini(context);safFolderAccessible=true;}}
-        else backupDir=otomatikOrtakYedekDizini(context);}
+      try{backupDir=otomatikOrtakYedekDizini(context);}
       catch(Exception storageAccessError){if(errorCode.length()==0)errorCode=storageAccessError.getMessage()==null?"SHARED_FOLDER_UNAVAILABLE":storageAccessError.getMessage();}
-      if(Build.VERSION.SDK_INT==29)freeBytes=-1L;
-      else{File storageProbe=backupDir!=null?backupDir:Environment.getExternalStorageDirectory();freeBytes=storageProbe.getUsableSpace();if(freeBytes<0L)freeBytes=-1L;}
+      {File storageProbe=backupDir!=null?backupDir:Environment.getExternalStorageDirectory();freeBytes=storageProbe.getUsableSpace();if(freeBytes<0L)freeBytes=-1L;}
       String catalogText="";
       File catalog=otomatikTamamlananKatalogDosyasi(context);
       if(catalog.isFile()){
@@ -5641,7 +5628,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       keyStatus=keyId.length()==0?"Mevcut degil":(keyAccessible?"Erisilebilir":"Erisilemiyor");
       JSONObject keyRing=new JSONObject(otoDurumMetni(snap,"backupDataKeyRing","{}"));
       keyRecoverable=keyId.length()>0&&keyRing.has(keyId)&&keyAccessible;
-      if(Build.VERSION.SDK_INT==29){recoveryPath=otoDurumMetni(snap,"lastHkeyExportPath","");
+      if(false){recoveryPath=otoDurumMetni(snap,"lastHkeyExportPath","");
         recoveryStatus=otomatikYedekDosyasiVar(context,recoveryPath)&&otomatikYedekDosyaBoyutu(context,recoveryPath)>0L?"Hazır":
           (otoDurumSayisi(snap,"lastHkeyExportAt",0L)>0L?"Kayıtlı ancak dosya bulunamadı":"Mevcut değil");}
       else{File recoveryFile=backupDir==null?null:new File(backupDir,"Haydutlar-Anahtar-Yedegi.hkey");
@@ -5661,7 +5648,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       }
       String batteryOptimizationStatus=Build.VERSION.SDK_INT<23?"Uygulanamaz":
         (batteryOptimizationExempt?"Muaf":"Etkin; Android veya üretici erteleyebilir");
-      boolean folderAccessible=Build.VERSION.SDK_INT==29?safFolderAccessible:(backupDir!=null&&backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite());
+      boolean folderAccessible=backupDir!=null&&backupDir.isDirectory()&&backupDir.canRead()&&backupDir.canWrite();
       backgroundStatus=(alarmScheduled?"Kesin alarm kayitli":(enabled?"Kesin alarm kayitli degil":"Devre disi"))+
         "; Pil optimizasyonu: "+batteryOptimizationStatus;
       permissionsSummary="Bildirim izni: "+(notificationPermission?"Açık":"Kapalı")
@@ -5676,7 +5663,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
       else if(enabled&&(!allFilesAccess||!exactAlarmPermission||!folderAccessible))generalStatus="IzinBekleniyor";
       nextAction=running?"Devam eden yedeklemeyi tamamla":
-        (Build.VERSION.SDK_INT==29&&!folderAccessible?"Android 10 SAF yedek klasörünü yeniden seç":
+        (Build.VERSION.SDK_INT==29&&!folderAccessible?"Android 10 için uygulama targetSdkVersion 29 ve requestLegacyExternalStorage ayarını doğrula": 
         (enabled&&(!allFilesAccess||!exactAlarmPermission||!folderAccessible)?"Gerekli Android erişimlerini ver":
         (enabled?"Sonraki yedekleme zamanını bekle":"Kullanıcı başlatması bekleniyor")));
       dataFreshness=lastChange<=0L?"Bilinmiyor":(now-lastChange<=24L*60L*60L*1000L?"Guncel":"Eski");
@@ -6979,10 +6966,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         "\nSALT="+android.util.Base64.encodeToString(salt,2)+"\nIV="+android.util.Base64.encodeToString(iv,2)+
         "\nDATA="+android.util.Base64.encodeToString(encrypted,2);
       String exportPath;
-      if(Build.VERSION.SDK_INT==29){
-        String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date());
-        exportPath=OtomatikYedeklemeSafDeposu.dosyaYaz(context,"Haydutlar-Anahtar-Yedegi_"+stamp+".hkey",packageText.getBytes("UTF-8"),2L*1024L*1024L);
-      }else{File packageFile=new File(otomatikOrtakYedekDizini(context),"Haydutlar-Anahtar-Yedegi.hkey");
+      {File packageFile=new File(otomatikOrtakYedekDizini(context),"Haydutlar-Anahtar-Yedegi.hkey");
         dosyayiAtomikYaz(packageFile,packageText.getBytes("UTF-8"));exportPath=packageFile.getAbsolutePath();}
       String writtenPackage=dosyaYolundanMetinOku(context,exportPath,2L*1024L*1024L);
       if(!packageText.equals(writtenPackage))throw new IOException("HKEY dosyası yazım sonrası doğrulamadan geçemedi");
@@ -7588,8 +7572,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       String verifiedPath=verification.optString("dosyaYolu","");if(verifiedPath.length()>0&&!otomatikYedekDosyasiniSil(context,verifiedPath))
         android.util.Log.w("HaydutlarChat","Geçici doğrulama dosyası silinemedi");
       String targetPath;
-      if(Build.VERSION.SDK_INT==29)targetPath=OtomatikYedeklemeSafDeposu.dosyaYaz(context,"sikistirilmis_"+UUID.randomUUID().toString()+".hcz",temp,100L*1024L*1024L);
-      else{File outputDir=otomatikOrtakYedekDizini(context);
+      {File outputDir=otomatikOrtakYedekDizini(context);
         if(outputDir.getUsableSpace()<temp.length()+1024L*1024L)throw new IOException("Nihai yedek için hedef depolama alanı yetersiz");
         File target=new File(outputDir,"sikistirilmis_"+UUID.randomUUID().toString()+".hcz");dosyayiAtomikKopyala(temp,target,100L*1024L*1024L);targetPath=target.getAbsolutePath();}
       otoSikistirmaGeciciTemizle(checkpointDir);checkpointDir=null;
