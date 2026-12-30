@@ -57,7 +57,7 @@ source = SOURCE.read_text(encoding="utf-8")
 for marker in (
     'private static final String AUTO_BACKUP_SHARED_FOLDER = "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler";',
     'Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())',
-    'Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 29',
+    'Build.VERSION.SDK_INT >= 23 &&\n          (Build.VERSION.SDK_INT <= 29 || (context.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy()))',
     'form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE',
     'dosyayiAtomikYaz(target,outputBytes)',
     'Environment.isExternalStorageManager()',
