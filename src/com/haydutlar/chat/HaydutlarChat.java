@@ -1051,33 +1051,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   @SimpleFunction(description = "Sistem dosya seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayında verilir.")
   public void DosyaSec(){
-    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
-      IslemSonucu("DosyaSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
-    }
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
-        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-      dosyaSecimIzniIsteniyor=true;medyaIzniIsteniyor=true;
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
-        public void HandlePermissionResponse(String izin,boolean verildi){
-          dosyaSecimIzniIsteniyor=false;medyaIzniIsteniyor=false;
-          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            DosyaSec();
-          else IslemSonucu("DosyaSec",false,"Ortak depolama izni verilmedi; dosya seçimi başlatılmadı.");
-        }
-      });
-      return;
-    }
+    if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("DosyaSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     try{
       if(dosyaSecimIstekKodu==0)dosyaSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-      i.addCategory(Intent.CATEGORY_OPENABLE);
-      i.setType("*/*");
+      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      dosyaSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
-      form.startActivityForResult(i,dosyaSecimIstekKodu);
-    }catch(Exception e){
-      dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      dosyaSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;form.startActivityForResult(i,dosyaSecimIstekKodu);
+    }catch(Exception e){dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       android.util.Log.e("HaydutlarChat","DosyaSec secici acilamadi",e);
       IslemSonucu("DosyaSec",false,"DosyaSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
@@ -1086,37 +1067,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayında verilir.")
   public void SesSec(){
-    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
-      IslemSonucu("SesSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
-    }
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
-        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-      sesSecimIzniIsteniyor=true;medyaIzniIsteniyor=true;
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
-        public void HandlePermissionResponse(String izin,boolean verildi){
-          sesSecimIzniIsteniyor=false;medyaIzniIsteniyor=false;
-          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            SesSec();
-          else IslemSonucu("SesSec",false,"Ortak depolama izni verilmedi; ses seçimi başlatılmadı.");
-        }
-      });
-      return;
-    }
+    if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("SesSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     try{
       if(sesSecimIstekKodu==0)sesSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_PICK);
-      i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
-      if(i.resolveActivity(context.getPackageManager())==null){
-        i=new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("audio/*");
-      }
-      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
-      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      sesSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
-      form.startActivityForResult(i,sesSecimIstekKodu);
-    }catch(Exception e){
-      sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      Intent i=new Intent(Intent.ACTION_PICK);i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
+      if(i.resolveActivity(context.getPackageManager())==null){i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("audio/*");}
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      sesSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;form.startActivityForResult(i,sesSecimIstekKodu);
+    }catch(Exception e){sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       android.util.Log.e("HaydutlarChat","SesSec secici acilamadi",e);
       IslemSonucu("SesSec",false,"SesSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
@@ -1125,37 +1083,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Sistem müzik seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayında verilir.")
   public void MuzikSec(){
-    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
-      IslemSonucu("MuzikSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
-    }
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
-        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-      muzikSecimIzniIsteniyor=true;medyaIzniIsteniyor=true;
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
-        public void HandlePermissionResponse(String izin,boolean verildi){
-          muzikSecimIzniIsteniyor=false;medyaIzniIsteniyor=false;
-          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            MuzikSec();
-          else IslemSonucu("MuzikSec",false,"Ortak depolama izni verilmedi; müzik seçimi başlatılmadı.");
-        }
-      });
-      return;
-    }
+    if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("MuzikSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     try{
       if(muzikSecimIstekKodu==0)muzikSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_PICK);
-      i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
-      if(i.resolveActivity(context.getPackageManager())==null){
-        i=new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("audio/*");
-      }
-      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
-      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      muzikSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
-      form.startActivityForResult(i,muzikSecimIstekKodu);
-    }catch(Exception e){
-      muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      Intent i=new Intent(Intent.ACTION_PICK);i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
+      if(i.resolveActivity(context.getPackageManager())==null){i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("audio/*");}
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      muzikSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;form.startActivityForResult(i,muzikSecimIstekKodu);
+    }catch(Exception e){muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       android.util.Log.e("HaydutlarChat","MuzikSec secici acilamadi",e);
       IslemSonucu("MuzikSec",false,"MuzikSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
@@ -1177,43 +1112,18 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayında verilir.")
   public void VideoSec(){
-    if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
-      IslemSonucu("VideoSec",false,"Başka bir dosya, medya veya resim seçimi zaten devam ediyor.");return;
-    }
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
-        context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-      videoSecimIzniIsteniyor=true;medyaIzniIsteniyor=true;
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
-        public void HandlePermissionResponse(String izin,boolean verildi){
-          videoSecimIzniIsteniyor=false;medyaIzniIsteniyor=false;
-          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            VideoSec();
-          else IslemSonucu("VideoSec",false,"Ortak depolama izni verilmedi; video seçimi başlatılmadı.");
-        }
-      });
-      return;
-    }
+    if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("VideoSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     try{
       if(videoSecimIstekKodu==0)videoSecimIstekKodu=form.registerForActivityResult(this);
       Intent i;
-      if(Build.VERSION.SDK_INT>=33){
-        i=new Intent(MediaStore.ACTION_PICK_IMAGES);
-        i.setType("video/*");
-      }else{
-        i=new Intent(Intent.ACTION_PICK);
-        i.setDataAndType(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,"video/*");
-        if(i.resolveActivity(context.getPackageManager())==null){
-          i=new Intent(Intent.ACTION_GET_CONTENT);
-          i.addCategory(Intent.CATEGORY_OPENABLE);
-          i.setType("video/*");
-        }
+      if(Build.VERSION.SDK_INT>=33){i=new Intent(MediaStore.ACTION_PICK_IMAGES);i.setType("video/*");}
+      else{
+        i=new Intent(Intent.ACTION_PICK);i.setDataAndType(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,"video/*");
+        if(i.resolveActivity(context.getPackageManager())==null){i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("video/*");}
       }
-      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
-      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      videoSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
-      form.startActivityForResult(i,videoSecimIstekKodu);
-    }catch(Exception e){
-      videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      videoSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;form.startActivityForResult(i,videoSecimIstekKodu);
+    }catch(Exception e){videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       android.util.Log.e("HaydutlarChat","VideoSec secici acilamadi",e);
       IslemSonucu("VideoSec",false,"VideoSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
