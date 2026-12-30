@@ -50,7 +50,7 @@ import javax.crypto.*;
 import javax.crypto.spec.*;
 
 @Extension(description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; Android 5.0-5.1 cihazlarda AES anahtarları Android Keystore RSA-2048 anahtarıyla sarılır; donanım destekli koruma cihaz tarafından garanti edilmez.")
-@DesignerComponent(version = 7, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; IP konumunda önce ipapi.co, hata veya eksik alanlarda ipwho.is yedek sağlayıcı olarak kullanılır.",
+@DesignerComponent(version = 8, description = "Haydutlar Sohbet için ağ, cihaz anahtarlı AES, yerel yedekleme, dosya ve sistem araçları. Android 5.0+; IP konumunda önce ipapi.co, hata veya eksik alanlarda ipwho.is yedek sağlayıcı olarak kullanılır.",
     category = ComponentCategory.EXTENSION, nonVisible = true, iconName = "images/extension.png")
 @SimpleObject(external = true)
 @UsesPermissions(permissionNames = "android.permission.WRITE_EXTERNAL_STORAGE,android.permission.MANAGE_EXTERNAL_STORAGE,android.permission.SCHEDULE_EXACT_ALARM,android.permission.POST_NOTIFICATIONS")
@@ -4550,58 +4550,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek bildirimi gosterilemedi",e);}
   }
 
-  private static int otomatikIsoHaftaGunu(Calendar value){int day=value.get(Calendar.DAY_OF_WEEK);return day==Calendar.SUNDAY?7:day-1;}
-  private static long otomatikSonrakiCalisma(Context c,long after){
-    try{
-      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      String type=p.getString("scheduleType","gunluk");int minute=p.getInt("backupMinuteOfDay",120);
-      if(minute<0||minute>1439)return 0L;
-      Calendar base=Calendar.getInstance();base.setTimeInMillis(Math.max(after,System.currentTimeMillis()));
-      Calendar candidate=(Calendar)base.clone();candidate.set(Calendar.HOUR_OF_DAY,minute/60);
-      candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
-      if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
-      JSONObject cfg=new JSONObject(p.getString("calendarConfig","{}"));
-      long start=otomatikTakvimTarihleriniCoz(cfg.optString("baslangicTarihi",""),false);
-      long end=otomatikTakvimTarihleriniCoz(cfg.optString("bitisTarihi",""),true);
-      if(start>0&&candidate.getTimeInMillis()<start){
-        candidate.setTimeInMillis(start);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
-        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
-      }
-      JSONArray weekdays=cfg.optJSONArray("haftaninGunleri");
-      int monthDay=cfg.optInt("ayinGunu",p.getInt("monthAnchorDay",1));
-      for(int tries=0;tries<370;tries++){
-        if("haftalik".equals(type)||"haftalık".equals(type)){
-          if(weekdays!=null&&weekdays.length()>0){
-            boolean match=false;for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate))match=true;
-            if(!match)candidate.add(Calendar.DAY_OF_MONTH,1);
-            else if(!candidate.after(base))candidate.add(Calendar.DAY_OF_MONTH,1);
-          }else if(otomatikIsoHaftaGunu(candidate)!=p.getInt("weekday",1))candidate.add(Calendar.DAY_OF_MONTH,1);
-        }else if("aylik".equals(type)||"aylık".equals(type)){
-          // Ayi gunu mevcut ayda gecmisse sonraki aya ilerle; olmayan gunu ayin son gunune sabitle.
-          int day=Math.max(1,Math.min(31,monthDay));
-          candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
-          if(!candidate.after(base)){
-            candidate.add(Calendar.MONTH,1);
-            candidate.set(Calendar.DAY_OF_MONTH,Math.min(day,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
-          }
-        }else if("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type)){
-          int interval=Math.max(15,Math.min(525600,p.getInt("interval",1440)));
-          long last=p.getLong("lastTime",0L);long next=(last>0?last:System.currentTimeMillis())+interval*60L*1000L;
-          if(next<=after)next=after+interval*60L*1000L;
-          return (end>0&&next>end)?0L:next;
-        }
-        long value=candidate.getTimeInMillis();
-        if((start==0||value>=start)&&(end==0||value<=end)&&value>after)return value;
-        if(end>0&&value>end)return 0L;
-        candidate.add(Calendar.DAY_OF_MONTH,1);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
-        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
-      }
-      return 0L;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Sonraki otomatik yedek zamani hesaplanamadi",e);return 0L;}
-  }
-  private static long otomatikTakvimTarihleriniCoz(String value,boolean endOfDay){
-    try{return otomatikTakvimTarihiniCoz(value,endOfDay);}catch(Exception e){return 0L;}
-  }
+  private static int otomatikIsoHaftaGunu(Calendar value){return OtomatikYedeklemeTakvimMotoru.isoHaftaGunu(value);}
+  private static long otomatikSonrakiCalisma(Context c,long after){return OtomatikYedeklemeTakvimMotoru.sonrakiCalisma(c,after);}
+  private static long otomatikTakvimTarihleriniCoz(String value,boolean endOfDay){return OtomatikYedeklemeTakvimMotoru.tarihiCoz(value,endOfDay);}
   private static final String AUTO_BACKUP_ALARM_ACTION="com.haydutlar.chat.AUTO_BACKUP_ALARM";
   private static PendingIntent otomatikYedekAlarmBeklentisi(Context c){
     Intent alarm=new Intent(c,OtomatikYedekAlarmAlicisi.class);alarm.setAction(AUTO_BACKUP_ALARM_ACTION);
@@ -4801,10 +4752,38 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void OtomatikYedeklemeParolasiHazirlandi(boolean basarili,String parola,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeParolasiHazirlandi",basarili,parola,mesaj);
   }
-  @SimpleFunction(description="Günlük yedekleme saatini gün içi dakika değeriyle ayarlar (00:00=0, 02:00=120, 23:59=1439). Tekrarlama türü 06 numaralı takvim bloğunda belirlenir.")
-  public void OtomatikYedeklemeZamanla(int saatDakika){
+  @SimpleFunction(description="Android'in 24 saat biçimli saat seçicisini otomatik açar. Seçilen saat kalıcı olarak kaydedilir; takvim 06 numaralı bloktan alınır.")
+  public void OtomatikYedeklemeZamanla(){
+    final SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    final int currentMinute=Math.max(0,Math.min(1439,p.getInt("backupMinuteOfDay",120)));
+    try{
+      OtomatikYedeklemeSecicisi.saatSec((Activity)form,currentMinute/60,currentMinute%60,
+        new OtomatikYedeklemeSecicisi.SaatDinleyici(){
+          @Override public void secildi(int saat,int dakika){
+            int minute=saat*60+dakika; boolean ok=OtomatikYedeklemeZamanlaSonuc(minute);
+            String formatted=String.format(Locale.US,"%02d:%02d",saat,dakika);
+            String message=ok?"Otomatik yedekleme saati "+formatted+" olarak kaydedildi.":"Saat kaydedilemedi; önceki geçerli zamanlama korundu.";
+            OtomatikYedeklemeZamanlandi(ok,formatted,message);IslemSonucu("OtomatikYedeklemeZamanla",ok,message);
+          }
+          @Override public void iptalEdildi(){OtomatikYedeklemeZamanlandi(false,"","Saat seçimi iptal edildi; önceki ayar değiştirilmedi.");}
+        });
+    }catch(Exception e){
+      String message="Saat seçicisi açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage());
+      OtomatikYedeklemeZamanlandi(false,"",message);IslemSonucu("OtomatikYedeklemeZamanla",false,message);
+    }
+  }
+
+  @SimpleFunction(description="Eski sayısal dakika ayarıyla saat belirler (00:00=0, 02:00=120, 23:59=1439). Normal kullanımda 24 saatli saat seçicisi açan OtomatikYedeklemeZamanla bloğunu kullanın.")
+  public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika){
     boolean sonuc=OtomatikYedeklemeZamanlaSonuc(saatDakika);
-    IslemSonucu("OtomatikYedeklemeZamanla",sonuc,sonuc?"Otomatik yedek saati kaydedildi. Sayisal deger gun icinde dakika (00:00=0, 02:00=120).":"Saat 0-1439 araliginda olmali ve zamanlama kaydi kaydedilebilmeli.");
+    String formatted=sonuc?String.format(Locale.US,"%02d:%02d",saatDakika/60,saatDakika%60):"";
+    String message=sonuc?"Otomatik yedekleme saati "+formatted+" olarak kaydedildi.":"Saat 0-1439 aralığında olmalı.";
+    OtomatikYedeklemeZamanlandi(sonuc,formatted,message);IslemSonucu("OtomatikYedeklemeDakikasiniAyarla",sonuc,message);
+  }
+
+  @SimpleEvent(description="04 numaralı saat seçicisinin sonucunu bildirir. Tarih alanı içermez; tarih aralığı 06 numaralı takvim bloğunda ayarlanır.")
+  public void OtomatikYedeklemeZamanlandi(boolean basarili,String saat,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeZamanlandi",basarili,saat,mesaj);
   }
   private boolean OtomatikYedeklemeSisteminiBaslatSonuc(){
     synchronized(hcaIslemKilidi){
@@ -4893,51 +4872,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return result;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Kesilen otomatik yedekleme kurtarma kaydi yazilamadi",e);return null;}
   }
-  private static long otomatikTarihselSonrakiCalisma(Context c,long after){
-    try{
-      SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-      String type=p.getString("scheduleType","gunluk");int minute=p.getInt("backupMinuteOfDay",120);
-      if(minute<0||minute>1439)return 0L;
-      JSONObject cfg=new JSONObject(p.getString("calendarConfig","{}"));
-      long start=otomatikTakvimTarihleriniCoz(cfg.optString("baslangicTarihi",""),false);
-      long end=otomatikTakvimTarihleriniCoz(cfg.optString("bitisTarihi",""),true);
-      if("ozel".equals(type)||"özel".equals(type)||"aralik".equals(type)){
-        int interval=Math.max(15,Math.min(525600,p.getInt("interval",1440)));
-        long next=after+interval*60L*1000L;return end>0&&next>end?0L:next;
-      }
-      Calendar candidate=Calendar.getInstance();candidate.setTimeInMillis(after);
-      candidate.set(Calendar.HOUR_OF_DAY,minute/60);candidate.set(Calendar.MINUTE,minute%60);
-      candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
-      if(candidate.getTimeInMillis()<=after)candidate.add(Calendar.DAY_OF_MONTH,1);
-      if(start>0&&candidate.getTimeInMillis()<start){
-        candidate.setTimeInMillis(start);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
-        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
-      }
-      JSONArray weekdays=cfg.optJSONArray("haftaninGunleri");
-      int monthDay=Math.max(1,Math.min(31,cfg.optInt("ayinGunu",p.getInt("monthAnchorDay",1))));
-      for(int tries=0;tries<4000;tries++){
-        if("aylik".equals(type)||"aylık".equals(type)){
-          candidate.set(Calendar.DAY_OF_MONTH,Math.min(monthDay,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
-          if(candidate.getTimeInMillis()<=after){
-            candidate.add(Calendar.MONTH,1);
-            candidate.set(Calendar.DAY_OF_MONTH,Math.min(monthDay,candidate.getActualMaximum(Calendar.DAY_OF_MONTH)));
-          }
-        }else if("haftalik".equals(type)||"haftalık".equals(type)){
-          boolean match=false;
-          if(weekdays!=null&&weekdays.length()>0){
-            for(int i=0;i<weekdays.length();i++)if(weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate))match=true;
-          }else match=otomatikIsoHaftaGunu(candidate)==p.getInt("weekday",1);
-          if(!match){candidate.add(Calendar.DAY_OF_MONTH,1);continue;}
-        }
-        long value=candidate.getTimeInMillis();
-        if((start==0L||value>=start)&&(end==0L||value<=end)&&value>after)return value;
-        if(end>0L&&value>end)return 0L;
-        candidate.add(Calendar.DAY_OF_MONTH,1);candidate.set(Calendar.HOUR_OF_DAY,minute/60);
-        candidate.set(Calendar.MINUTE,minute%60);candidate.set(Calendar.SECOND,0);candidate.set(Calendar.MILLISECOND,0);
-      }
-      return 0L;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Tarihsel yedek gorevleri hesaplanamadi",e);return 0L;}
-  }
+  private static long otomatikTarihselSonrakiCalisma(Context c,long after){return OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after);}
   private static File otomatikGecmisGorevKuyruguDosyasi(Context c)throws IOException{
     File dir=new File(c.getFilesDir(),"haydutlar_auto_backups");
     if(!dir.exists()&&!dir.mkdirs())throw new IOException("Gecmis gorev kuyruk klasoru olusturulamadi");
@@ -5597,8 +5532,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         // 02:00-03:00 ertelemesi son iki dakikadaki gercek kullanici girdisine dayanir.
         boolean recentUserInput=KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(
           c,System.currentTimeMillis(),KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS);
-        if(p.getBoolean("enabled",false)&&scheduledMinute>=120&&scheduledMinute<180&&
-            localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)&&recentUserInput){
+        if(p.getBoolean("enabled",false)&&OtomatikYedeklemeTakvimMotoru.ertelemeGerekliMi(
+            scheduledMinute,localNow,otomatikUygulamaOnPlandaMi(c),recentUserInput)){
           Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
           otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
         }
@@ -5612,17 +5547,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             if(interrupted==null){jobFinished(params,true);return;}
           }
         }
-        if(plannedAt>0L&&plannedAt<bootTime-60000L){
+        if(OtomatikYedeklemeTakvimMotoru.gecikmisZamanlamaMi(plannedAt,now)){
           try{
             JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
-            p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",true)
+            int missedFailures=missed.optInt("yeniBasarisizSayisi",0);
+            int missedPending=missed.optInt("bekleyenSayisi",0);
+            p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",missedPending>0)
               .putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missed.optInt("yeniGorevSayisi",0))
-              .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missed.optInt("yeniBasarisizSayisi",0))
-              .putString("lastOperationStatus","GecmisVeriYok")
-              .putString("lastErrorCode","HISTORICAL_SNAPSHOT_UNAVAILABLE")
-              .putString("lastError",missed.optString("mesaj","Geçmiş snapshot bulunamadı."))
+              .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedFailures)
+              .putInt("missedBackupPendingCount",missedPending).putLong("lastMissedTargetAt",plannedAt)
+              .putString("lastOperationStatus",missedFailures>0?"GecmisVeriYok":(missedPending>0?"GecmisYenidenDenenecek":"GecmisGorevlerIslendi"))
+              .putString("lastErrorCode",missedFailures>0?"HISTORICAL_SNAPSHOT_UNAVAILABLE":"")
+              .putString("lastError",missedFailures>0?missed.optString("mesaj","Geçmiş snapshot bulunamadı."): "")
               .putLong("lastOperationFinishedAt",now).commit();
-            otomatikYedekBildirimGoster(c,74113,"Kaçırılan yedekler tamamlanamadı",missed.optString("mesaj","Geçmiş veriler bulunamadı."));
+            if(missedFailures>0)otomatikYedekBildirimGoster(c,74113,"Kaçırılan yedekler tamamlanamadı",missed.optString("mesaj","Geçmiş veriler bulunamadı."));
           }catch(Exception missedError){
             p.edit().putBoolean("catchUpPending",true).putString("lastErrorCode","MISSED_QUEUE_PROCESSING_FAILED")
               .putString("lastError",missedError.getMessage()==null?"Kaçırılan görev kuyruğu işlenemedi":missedError.getMessage()).commit();
@@ -5730,7 +5668,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           active.otomatikBekleyenO2SonuclariniGonder();
         }});
         if(fOk&&p.getBoolean("enabled",false)){
-          p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
+          p.edit().remove("nextScheduledAt")
+            .putBoolean("catchUpPending",p.getInt("missedBackupPendingCount",0)>0).commit();
           otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
         }
         // Kalici hata durumunda JobScheduler sonsuz tekrar yapmasin:
@@ -6521,10 +6460,43 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return false;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
-  @SimpleFunction(description="Otomatik yedekleme takvimini günlük, haftalık veya aylık olarak ayarlar. Ayrıntılı takvim metniyle haftanın günleri, ayın günü ve başlangıç/bitiş tarihleri belirtilebilir.")
-  public void OtomatikYedeklemeTakvimiAyarla(String takvim) {
-    boolean sonuc = OtomatikYedeklemeTakvimiAyarlaSonuc(takvim);
-    IslemSonucu("OtomatikYedeklemeTakvimiAyarla", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
+  @SimpleFunction(description="Günlük, haftalık veya aylık takvim sihirbazını açar. Başlangıç/bitiş tarihleri için Android tarih seçicisini, haftalık seçim için gün listesini ve aylık seçim için gün seçicisini otomatik açar.")
+  public void OtomatikYedeklemeTakvimiAyarla(){
+    final SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
+    final String saved=p.getString("calendarConfig","{}");
+    try{
+      OtomatikYedeklemeSecicisi.takvimSec((Activity)form,saved,
+        new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
+          @Override public void secildi(String json){
+            boolean ok=OtomatikYedeklemeTakvimiAyarlaSonuc(json);
+            String type="",start="",end="";
+            try{JSONObject cfg=new JSONObject(json);type=cfg.optString("tur","gunluk");start=cfg.optString("baslangicTarihi","");end=cfg.optString("bitisTarihi","");}catch(Exception ignored){}
+            String message=ok?"Otomatik yedekleme takvimi kaydedildi.":"Takvim kaydedilemedi; önceki geçerli takvim korundu.";
+            OtomatikYedeklemeTakvimiHazirlandi(ok,type,start,end,message);
+            IslemSonucu("OtomatikYedeklemeTakvimiAyarla",ok,message);
+          }
+          @Override public void iptalEdildi(String message){OtomatikYedeklemeTakvimiHazirlandi(false,"","","",message);}
+        });
+    }catch(Exception e){
+      String message="Takvim seçicisi açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage());
+      OtomatikYedeklemeTakvimiHazirlandi(false,"","","",message);
+      IslemSonucu("OtomatikYedeklemeTakvimiAyarla",false,message);
+    }
+  }
+
+  @SimpleFunction(description="Takvim sihirbazı yerine JSON takvim tanımını doğrudan kaydeder. tur=gunluk/haftalik/aylik; baslangicTarihi ve isteğe bağlı bitisTarihi yyyy-MM-dd; haftalik için haftaninGunleri ISO 1-7; aylik için ayinGunu 1-31.")
+  public void OtomatikYedeklemeTakviminiJSONIleAyarla(String takvim){
+    boolean sonuc=OtomatikYedeklemeTakvimiAyarlaSonuc(takvim);
+    String type="",start="",end="";
+    try{JSONObject cfg=new JSONObject(takvim);type=cfg.optString("tur","gunluk");start=cfg.optString("baslangicTarihi","");end=cfg.optString("bitisTarihi","");}catch(Exception ignored){}
+    String message=sonuc?"Otomatik yedekleme takvimi kaydedildi.":"Takvim geçersiz; önceki ayar korunuyor.";
+    OtomatikYedeklemeTakvimiHazirlandi(sonuc,type,start,end,message);
+    IslemSonucu("OtomatikYedeklemeTakviminiJSONIleAyarla",sonuc,message);
+  }
+
+  @SimpleEvent(description="06 numaralı takvim sihirbazı veya JSON takvim ayarının sonucunu bildirir.")
+  public void OtomatikYedeklemeTakvimiHazirlandi(boolean basarili,String tekrarTuru,String baslangicTarihi,String bitisTarihi,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeTakvimiHazirlandi",basarili,tekrarTuru,baslangicTarihi,bitisTarihi,mesaj);
   }
   private boolean OtomatikYedeklemeDegisiklikVarsaGuncelleSonuc(String veri){
     synchronized(hcaIslemKilidi){
