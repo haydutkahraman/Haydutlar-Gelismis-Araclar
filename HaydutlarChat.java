@@ -1097,7 +1097,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       IslemSonucu("DosyaSec",false,"Android seçilen öğe için URI döndürmedi.");return;
     }
-    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    int izinBayraklari=veri==null?0:veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     for(Uri secilen:secimler){
       if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
         try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
@@ -1682,34 +1682,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       in=context.getContentResolver().openInputStream(kaynak);
       if(in==null)throw new IOException("Secilen resim okunamadi");
       long boyut;
-      if(Build.VERSION.SDK_INT>=29){
-        ContentValues values=new ContentValues();
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);
-        values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Resimler/");
-        values.put(MediaStore.MediaColumns.IS_PENDING,1);
-        hedefUri=context.getContentResolver().insert(MediaStore.Images.Media.getContentUri("external"),values);
-        if(hedefUri==null)throw new IOException("Ortak Resimler klasorunde dosya olusturulamadi");
-        out=context.getContentResolver().openOutputStream(hedefUri,"w");
-        if(out==null)throw new IOException("Ortak resim dosyasi yazmaya acilamadi");
-        boyut=kopyalaSinirli(in,out,MAKS_RESIM_KAYIT_BAYT);
-        if(boyut<=0)throw new IOException("Bos resim dosyasi kaydedilemez");
-        out.flush();out.close();out=null;
-        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
-        if(context.getContentResolver().update(hedefUri,done,null,null)!=1)
-          throw new IOException("Resim ortak depolamada yayimlanamadi");
-        Cursor verify=null;
-        try{
-          verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
-          if(verify!=null&&verify.moveToFirst()){
-            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
-            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)
-              throw new IOException("Ortak resim kopyasi boyut dogrulamasindan gecemedi");
-          }
-        }finally{if(verify!=null)try{verify.close();}catch(Exception ignored){}}
-        return new OrtakResimKopyasi(hedefUri.toString(),ad,boyut);
-      }
-      File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Resimler");
+      // dosyaYollari her Android surumunde uygulamanin File API'siyle acabilecegi
+      // mutlak dosya yolu tasir. Android 10+ content:// URI'si yol diye verilmez.
+      File kok=Build.VERSION.SDK_INT>=29?context.getExternalFilesDir(Environment.DIRECTORY_PICTURES):Environment.getExternalStorageDirectory();
+      if(kok==null)kok=context.getFilesDir();
+      File dir=new File(new File(kok,"Haydutlar Chat"),"Resimler");
       if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak Resimler klasoru olusturulamadi");
       hedefFile=haydutlarBenzersizDosya(dir,ad);
       out=new FileOutputStream(hedefFile);
@@ -1737,26 +1714,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.w("HaydutlarChat","Yarim resim kopyasi temizlenemedi",e);}
   }
 
-  // Android 13+ sistem Photo Picker'i; Android 11-12'de varsa Google Play
-  // sistem bileşeninin geri taşınmış Photo Picker'ini tercih et. Eski cihazlarda
-  // ACTION_PICK ile doğrudan galeri sağlayıcısını aç; Dosyalar'a sessiz geçiş yapma.
+  // Android 13+ yerel Photo Picker kullanilir. Android 11-12'de geri tasinmis
+  // Photo Picker bazi cihazlarda Kodular Activity sonucunu teslim etmeyebildigi
+  // icin dogrudan galeri ACTION_PICK akisi tercih edilir.
   private Intent resimSeciciIntentiniHazirla() throws Exception {
-    if (Build.VERSION.SDK_INT >= 30) {
+    if (Build.VERSION.SDK_INT >= 33) {
       Intent photoPicker = new Intent("android.provider.action.PICK_IMAGES");
       photoPicker.setType("image/*");
       photoPicker.putExtra("android.provider.extra.PICK_IMAGES_MAX", MAKS_RESIM_SECIM_ADET);
       photoPicker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
       if (photoPicker.resolveActivity(context.getPackageManager()) != null) return photoPicker;
     }
-
     Intent galeri = new Intent(Intent.ACTION_PICK);
     galeri.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
     galeri.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
     galeri.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     if (galeri.resolveActivity(context.getPackageManager()) != null) return galeri;
-
-    throw new ActivityNotFoundException(
-        "Bu cihazda ACTION_PICK_IMAGES veya ACTION_PICK destekleyen bir sistem fotoğraf galerisi bulunamadı.");
+    throw new ActivityNotFoundException("Bu cihazda secim yapabilen bir sistem fotoğraf galerisi bulunamadı.");
   }
 
   private void resimSeciciAc() {
@@ -1916,34 +1890,46 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       videoSecimSonucunuIsle(veri);return;
     }
     if(istek!=resimKodu)return;
-    if(sonuc!=Activity.RESULT_OK||veri==null){
+    if(sonuc!=Activity.RESULT_OK){
       resimSecimiDevamEdiyor=false;
+      android.util.Log.w("HaydutlarChat","Resim secimi iptal edildi/sonuc basarisiz; resultCode="+sonuc);
       IslemSonucu("ResimSec",false,"Resim seçimi iptal edildi veya Android bir sonuç döndürmedi.");
       return;
     }
     final ArrayList<Uri> secimler=new ArrayList<Uri>();
-    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
+    if(veri!=null&&veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
       android.content.ClipData clip=veri.getClipData();
       if(clip.getItemCount()>MAKS_RESIM_SECIM_ADET){
         resimSecimiDevamEdiyor=false;
-        IslemSonucu("ResimSec",false,"Tek seferde en fazla "+MAKS_RESIM_SECIM_ADET+" resim seçilebilir.");
+        IslemSonucu("ResimSec",false,"Tek seferde en fazla "+MAKS_RESIM_SECIM_ADET+" resim secilebilir.");
         return;
       }
       for(int n=0;n<clip.getItemCount();n++){
         Uri secilen=clip.getItemAt(n).getUri();
-        if(secilen!=null)secimler.add(secilen);
+        if(secilen!=null&&!secimler.contains(secilen))secimler.add(secilen);
       }
     }
-    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    if(veri!=null&&veri.getData()!=null&&!secimler.contains(veri.getData()))secimler.add(veri.getData());
+    if(veri!=null){
+      try{
+        android.os.Parcelable stream=veri.getParcelableExtra(Intent.EXTRA_STREAM);
+        if(stream instanceof Uri&&!secimler.contains((Uri)stream))secimler.add((Uri)stream);
+      }catch(Exception e){android.util.Log.w("HaydutlarChat","EXTRA_STREAM URI okunamadi",e);}
+      try{
+        ArrayList<Uri> streams=veri.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+        if(streams!=null)for(Uri u:streams)if(u!=null&&!secimler.contains(u))secimler.add(u);
+      }catch(Exception e){android.util.Log.w("HaydutlarChat","EXTRA_STREAM listesi okunamadi",e);}
+    }
     if(secimler.isEmpty()){
       resimSecimiDevamEdiyor=false;
-      IslemSonucu("ResimSec",false,"Android seçilen resimler için geçerli URI döndürmedi.");
+      android.util.Log.e("HaydutlarChat","RESULT_OK dondu ancak resim URI yok; veriNull="+(veri==null));
+      IslemSonucu("ResimSec",false,"Android RESULT_OK dondurdu ancak secilen resim URI'si vermedi.");
       return;
     }
     int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     for(Uri secilen:secimler){
       if("content".equalsIgnoreCase(secilen.getScheme())&&
-          (veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0&&
+          veri!=null&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0&&
           (izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0){
         try{context.getContentResolver().takePersistableUriPermission(secilen,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
         catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı resim URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
@@ -2010,28 +1996,39 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private long resimUriTarihiniGetir(Uri uri){
     if(uri==null)return 0L;
+    if("file".equalsIgnoreCase(uri.getScheme())){
+      try{File f=new File(uri.getPath());if(f.isFile()&&f.lastModified()>0L)return f.lastModified();}catch(Exception ignored){}
+    }
     Cursor c=null;
     try{
       c=context.getContentResolver().query(uri,new String[]{DocumentsContract.Document.COLUMN_LAST_MODIFIED},null,null,null);
       if(c!=null&&c.moveToFirst()){
         int index=c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
-        if(index>=0&&!c.isNull(index)){
-          long value=c.getLong(index);
-          if(value>0L)return value<100000000000L?value*1000L:value;
-        }
+        if(index>=0&&!c.isNull(index)){long value=c.getLong(index);if(value>0L)return value<100000000000L?value*1000L:value;}
       }
-    }catch(Exception ignored){}finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    }catch(Exception e){android.util.Log.d("HaydutlarChat","Document LAST_MODIFIED yok: "+e.getMessage());}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
     c=null;
     try{
       c=context.getContentResolver().query(uri,new String[]{MediaStore.MediaColumns.DATE_MODIFIED},null,null,null);
       if(c!=null&&c.moveToFirst()){
         int index=c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
+        if(index>=0&&!c.isNull(index)){long value=c.getLong(index);if(value>0L)return value*1000L;}
+      }
+    }catch(Exception e){android.util.Log.d("HaydutlarChat","MediaStore DATE_MODIFIED yok: "+e.getMessage());}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    c=null;
+    try{
+      c=context.getContentResolver().query(uri,new String[]{MediaStore.Images.Media.DATA},null,null,null);
+      if(c!=null&&c.moveToFirst()){
+        int index=c.getColumnIndex(MediaStore.Images.Media.DATA);
         if(index>=0&&!c.isNull(index)){
-          long value=c.getLong(index);
-          if(value>0L)return value*1000L;
+          String path=c.getString(index);
+          if(path!=null&&path.length()>0){File f=new File(path);if(f.isFile()&&f.lastModified()>0L)return f.lastModified();}
         }
       }
-    }catch(Exception ignored){}finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    }catch(Exception e){android.util.Log.d("HaydutlarChat","MediaStore DATA yolu yok: "+e.getMessage());}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
     return 0L;
   }
   private static final class ResimSecimBilgisi{
@@ -2047,7 +2044,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(boyut<0L)boyut=resimUriBoyutunuGetir(Uri.parse(kopya.konum));
     long tarih=resimUriTarihiniGetir(kaynak);
     String tarihKaynagi="Kaynak dosyanın son değiştirilme tarihi";
-    if(tarih<=0L){tarih=resimUriTarihiniGetir(Uri.parse(kopya.konum));tarihKaynagi="Kaydedilen resmin medya kayıt tarihi";}
     if(tarih<=0L){
       File saved=new File(kopya.konum);
       if(saved.isFile()){
