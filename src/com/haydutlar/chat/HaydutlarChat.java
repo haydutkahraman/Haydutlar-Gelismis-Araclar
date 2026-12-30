@@ -1611,28 +1611,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
        String mime=secilenMedyaMimeTurunuGetir(kaynak,kopya.ad);
        String boyutMetni=agBaytMetniniBicimlendir(boyut);
        String tarihSaat=new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.ROOT).format(new Date(tarih));
-       if("Dosya".equals(tur))DosyaSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
-       else if("Ses".equals(tur))SesSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
-       else if("Muzik".equals(tur))MuzikSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
-       else if("Video".equals(tur))VideoSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
+       MedyaSecimDetaylari(tur,kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
      }catch(Exception e){android.util.Log.e("HaydutlarChat","Secilen medya ayrintilari olusturulamadi; tur="+tur,e);IslemSonucu(tur+"Sec",false,"Medya kaydedildi ancak ayrintili dosya bilgileri olusturulamadi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));}
    }
    
-   @SimpleEvent(description = "DosyaSecildi olayına ek olarak dosyanın mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
-   public void DosyaSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
-     EventDispatcher.dispatchEvent(this,"DosyaSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
-   }
-   @SimpleEvent(description = "SesSecildi olayına ek olarak ses dosyasının mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
-   public void SesSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
-     EventDispatcher.dispatchEvent(this,"SesSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
-   }
-   @SimpleEvent(description = "MuzikSecildi olayına ek olarak müzik dosyasının mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
-   public void MuzikSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
-     EventDispatcher.dispatchEvent(this,"MuzikSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
-   }
-   @SimpleEvent(description = "VideoSecildi olayına ek olarak video dosyasının mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
-   public void VideoSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
-     EventDispatcher.dispatchEvent(this,"VideoSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
+   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, mutlak dosya yolunu, kaynak URI'yi, dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir.")
+   public void MedyaSecimDetaylari(String medyaTuru,String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
+     EventDispatcher.dispatchEvent(this,"MedyaSecimDetaylari",medyaTuru,dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
    }
 
    @SimpleEvent(description = "DosyaSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
