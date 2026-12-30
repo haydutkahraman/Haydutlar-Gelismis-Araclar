@@ -6063,8 +6063,10 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
             state.put("guncellemeZamani",now);otomatikOkumaDurumunuYaz(c,state);
           }
           if(now-state.optLong("guncellemeZamani",now)>OTO_OKUMA_MAKS_SURE_MS){
-            File payload=otomatikOkumaIcerikDosyasi(c,state.optString("islemID",""));
-            if(payload.isFile())payload.delete();file.delete();
+            String expiredId=state.optString("islemID","");
+            File payload=otomatikOkumaIcerikDosyasi(c,expiredId);
+            if(payload.isFile())payload.delete();
+            otomatikOkumaCheckpointTemizle(c,expiredId);file.delete();
           }
         }catch(Exception ignored){}
       }
@@ -7499,6 +7501,16 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     File[] files=dir.listFiles();
     if(files!=null)for(File file:files)if(file.isFile()&&file.getName().matches("chunk_[0-9]{6}\\.enc"))file.delete();
     dir.delete();
+  }
+  private static void otomatikOkumaCheckpointTemizle(Context c,String operationId){
+    if(operationId==null||operationId.length()==0)return;
+    try{
+      String id=UUID.fromString(operationId).toString();
+      File root=new File(c.getFilesDir(),"haydutlar_auto_read_chunks");
+      File dir=new File(root,id);
+      String rootPath=root.getCanonicalPath()+File.separator;
+      if(dir.getCanonicalPath().startsWith(rootPath))otoSikistirmaCheckpointTemizle(dir);
+    }catch(Exception ignored){}
   }
   private static void otoSikistirmaKaynakAtla(DataInputStream in,int length)throws IOException{
     int remaining=length;byte[] discard=new byte[8192];
