@@ -186,7 +186,8 @@ require("otomatikYedekEskiZamanlamayiGeriKur" in source and
         "otomatikYedekEskiZamanlamayiGeriKur(context,oldNext)" in source and
         "otomatikYedekEskiZamanlamayiGeriKur(context,previousNext)" in source,
         "Failed schedule changes and resume operations must restore the previous alarm.")
-require("weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate)" in source,
+require("weekdays.optInt(i,-1)==iso" in calendar_engine and
+        "return day==Calendar.SUNDAY?7:day-1;" in calendar_engine,
         "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("OtomatikYedekAlarmAlicisi" in source and "OtomatikYedekBaslatmaAlicisi" in source,
         "Exact-alarm and reboot/time-change receivers are missing.")
