@@ -4113,21 +4113,23 @@ JSONObject backup=otomatikJsonNesnesiniCoz(backupText),current=otomatikJsonNesne
   for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
    if(!hc&&current.has(aliases[i][j])){c=current.get(aliases[i][j]);hc=true;}}
   JSONObject item=new JSONObject();item.put("kategori",labels[i]);
-  if(!hb||!hc){
-   item.put("durum","EksikKategori");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);
-   categories.put(item);continue;
+  if(hb&&hc){
+   String backupType=otomatikVeriKategorisiTuru(b),currentType=otomatikVeriKategorisiTuru(c);
+   item.put("yedekVeriTipi",backupType);item.put("guncelVeriTipi",currentType);
+   if(!backupType.equals(currentType)){
+    item.put("durum","TurUyusmazligi");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);
+    categories.put(item);continue;
+   }
   }
-  String backupType=otomatikVeriKategorisiTuru(b),currentType=otomatikVeriKategorisiTuru(c);
-  item.put("yedekVeriTipi",backupType);item.put("guncelVeriTipi",currentType);
-  if(!backupType.equals(currentType)){
-   item.put("durum","TurUyusmazligi");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);
-   categories.put(item);continue;
-  }
-  JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
+  // An absent category is an empty category. This lets full-category removal
+  // be counted as deleted records instead of hiding its tombstones.
+  JSONObject bm=hb?otomatikKayitHaritasi(b):new JSONObject();
+  JSONObject cm=hc?otomatikKayitHaritasi(c):new JSONObject();
   long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
   while(it.hasNext()){String key=it.next();if(!cm.has(key))del++;else if(!bm.optString(key).equals(cm.optString(key)))change++;else same++;}
   it=cm.keys();while(it.hasNext())if(!bm.has(it.next()))add++;
-  item.put("durum","Karsilastirildi");item.put("eklenen",add);item.put("degisen",change);item.put("silinen",del);item.put("degismeyen",same);
+  item.put("durum",!hb?(hc?"KategoriEklendi":"BosKategori"):(!hc?"KategoriSilindi":"Karsilastirildi"));
+  item.put("eklenen",add);item.put("degisen",change);item.put("silinen",del);item.put("degismeyen",same);
   categories.put(item);comparableCount++;addTotal+=add;changeTotal+=change;deleteTotal+=del;sameTotal+=same;
  }
  boolean allComparable=comparableCount==6;
@@ -7959,8 +7961,6 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     }
     return out.toString();
   }
-  @SimpleFunction(description="Doğrulanmış yedek için altı kategori ön izlemesi ve geri yükleme riskini verir; eski dosya parolasını korur, gerçek yedekleme kimliğini katalogdan/manifestten okur ve uygulama verisini değiştirmez.")
-
   private static JSONObject hca2AcikPaketManifestiniOku(Context c,String path)throws Exception{
     InputStream raw=dosyaYolundanAkisAc(c,path);if(raw==null)throw new IOException("HCA2 dosyası açılamadı");
     DataInputStream in=new DataInputStream(new BufferedInputStream(raw));byte[] magic=new byte[8],manifestBytes=null;
@@ -7984,6 +7984,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   }
 
 
+  @SimpleFunction(description="Doğrulanmış yedek için altı kategori ön izlemesi ve geri yükleme riskini verir; eski dosya parolasını korur, gerçek yedekleme kimliğini katalogdan/manifestten okur ve uygulama verisini değiştirmez.")
   public String OtomatikYedeklemeGeriYuklemeOnizle(String dosyaYolu){
 JSONObject out=new JSONObject();
  try{
