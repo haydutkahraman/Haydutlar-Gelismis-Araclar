@@ -4414,6 +4414,25 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private static String txtYedekDosyaMetniniOku(Context c,String dosyaYolu)throws Exception{
     return dosyaYolundanMetinOku(c,dosyaYolu,TXT_YEDEK_MAKS_DOSYA_BAYT);
   }
+private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
+    try{
+      if(dosyaYolu==null||dosyaYolu.length()==0)return "";
+      String raw=txtYedekDosyaMetniniOku(c,dosyaYolu);
+      if(!raw.startsWith("HAYDUTLAR-TXT-BACKUP-1\\n"))return "";
+      String[] lines=raw.split("\\n");
+      String version=txtAlan(lines,"VERSION="),kdf=txtAlan(lines,"KDF=");
+      String iterations=txtAlan(lines,"ITERATIONS="),cipherName=txtAlan(lines,"CIPHER=");
+      String saltB64=txtAlan(lines,"SALT=");
+      byte[] salt=android.util.Base64.decode(saltB64,android.util.Base64.DEFAULT);
+      try{
+        if(salt.length!=16||!"1".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||
+            !String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||!"AES-256-GCM".equals(cipherName))return "";
+        String descriptor="HAYDUTLAR-TXT-KEY-ID-1|"+version+"|"+kdf+"|"+iterations+"|"+cipherName+"|"+saltB64;
+        String digest=hexDizisi(MessageDigest.getInstance("SHA-256").digest(descriptor.getBytes("UTF-8")));
+        return "TXT-PBKDF2-SHA256-"+digest.substring(0,32);
+      }finally{Arrays.fill(salt,(byte)0);}
+    }catch(Exception e){return "";}
+  }
   private static String txtYedekCoz(Context c,String dosyaYolu,String parola)throws Exception{
     String raw=txtYedekDosyaMetniniOku(c,dosyaYolu);
     String[] lines=raw.split("\\n");
@@ -4961,7 +4980,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     catch(Exception e){if(out!=null)atomic.failWrite(out);throw e;}
     finally{Arrays.fill(data,(byte)0);}
   }
-  private static void otomatikGecmisGorevO2SonucAyarla(JSONObject task,boolean success,String errorCode,
+  private static void otomatikGecmisGorevO2SonucAyarla(Context c,JSONObject task,boolean success,String errorCode,
       String message,String backupId,String path,long size,int recordCount,long finishedAt)throws Exception{
     long target=task.optLong("hedefYedeklemeZamani",0L);
     long actualStart=task.optLong("gercekBaslamaZamani",target);
@@ -4974,7 +4993,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     task.put("baslamaZamani",actualStart);
     task.put("bitisZamani",finishedAt);task.put("sureMs",Math.max(0L,finishedAt-actualStart));
     task.put("butunlukDurumu",success?"Dogrulandi":"Dogrulanamadi");
-    task.put("anahtarKimligi","");task.put("hataKodu",errorCode==null?"":errorCode);
+    task.put("anahtarKimligi",success?txtYedekAnahtarKimliginiGetir(c,path):"");task.put("hataKodu",errorCode==null?"":errorCode);
     task.put("mesaj",message==null?"":message);task.put("pendingO2Event",true);
     task.put("o2EventDeliveredAt",0L);
   }
@@ -5030,11 +5049,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(!snapshot.getPath().startsWith(snapshotRootPath)||!snapshot.getName().equals(taskId+".txt")){
         long failedAt=System.currentTimeMillis();String failMessage="Geçmiş snapshot yolu görev kimliğiyle eşleşmedi; dosya kullanılmadı.";
         task.put("durum","Basarisiz");task.put("sonucZamani",failedAt);failed++;newFailedCount++;
-        otomatikGecmisGorevO2SonucAyarla(task,false,"HISTORICAL_SNAPSHOT_INVALID_PATH",failMessage,"","",0L,0,failedAt);
+        otomatikGecmisGorevO2SonucAyarla(c,task,false,"HISTORICAL_SNAPSHOT_INVALID_PATH",failMessage,"","",0L,0,failedAt);
       }else if(!snapshot.isFile()||!snapshot.canRead()||snapshot.length()==0L){
         long failedAt=System.currentTimeMillis();String failMessage="Hedef zamana ait gerçek geçmiş veri görüntüsü bulunamadı; güncel veri geçmiş tarihli yedek olarak kullanılmadı.";
         task.put("durum","Basarisiz");task.put("sonucZamani",failedAt);failed++;newFailedCount++;
-        otomatikGecmisGorevO2SonucAyarla(task,false,"HISTORICAL_SNAPSHOT_UNAVAILABLE",failMessage,"","",0L,0,failedAt);
+        otomatikGecmisGorevO2SonucAyarla(c,task,false,"HISTORICAL_SNAPSHOT_UNAVAILABLE",failMessage,"","",0L,0,failedAt);
       }else{
         String outputPath="";
         try{
@@ -5065,7 +5084,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           task.put("durum","Tamamlandi");task.put("gercekOlusturulmaZamani",created);
           task.put("butunlukDurumu","Dogrulandi");task.put("hataKodu","");task.put("mesaj",successMessage);
           task.put("islenenKayitSayisi",restoredRecords);
-          otomatikGecmisGorevO2SonucAyarla(task,true,"",successMessage,backupId,outputPath,otomatikYedekDosyaBoyutu(c,outputPath),restoredRecords,created);
+          otomatikGecmisGorevO2SonucAyarla(c,task,true,"",successMessage,backupId,outputPath,otomatikYedekDosyaBoyutu(c,outputPath),restoredRecords,created);
           completed++;
         }catch(Exception snapshotError){
           if(outputPath.length()>0)otomatikYedekDosyasiniSil(c,outputPath);
@@ -5080,7 +5099,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           }else{
             long failedAt=System.currentTimeMillis();String failMessage="Geçmiş snapshot açılamadı veya doğrulanamadı; yedek oluşturulmadı.";
             task.put("durum","Basarisiz");
-            otomatikGecmisGorevO2SonucAyarla(task,false,"HISTORICAL_SNAPSHOT_INVALID",failMessage,"","",0L,0,failedAt);
+            otomatikGecmisGorevO2SonucAyarla(c,task,false,"HISTORICAL_SNAPSHOT_INVALID",failMessage,"","",0L,0,failedAt);
             failed++;newFailedCount++;
           }
           task.put("sonucZamani",System.currentTimeMillis());
@@ -5578,7 +5597,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return total;
     }catch(Exception e){return 0;}
   }
-  @SimpleEvent(description="Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; anahtarın yalnızca kimliğini verir.")
+  @SimpleEvent(description="Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; TXT yedeklerinde parola türetme bağlamı kimliğini, anahtarlı paketlerde anahtar kimliğini verir.")
   public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum,
       String yedeklemeTuru,String dosyaAdi,String dosyaYolu,String dosyaURI,long dosyaBoyutu,
       int islenenKayitSayisi,int ilerlemeYuzdesi,long baslamaZamani,long bitisZamani,long sureMs,
@@ -5769,7 +5788,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         int recordCount=0;try{recordCount=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(c));}catch(Exception ignored){}
         final int fRecords=recordCount;
         final String fIntegrity=fCreated?"Dogrulandi":(fOk?"Uygulanmadi":(fCancelled?"Iptal":"Basarisiz"));
-        String keyIdentity="";try{keyIdentity=otomatikYedekAnahtarKimligi(c,false);}catch(Exception ignored){}
+        String keyIdentity=txtYedekAnahtarKimliginiGetir(c,fPath);
         final String fKeyIdentity=keyIdentity;
         final String fUri=fPath.startsWith("content://")?fPath:"";
         try{
