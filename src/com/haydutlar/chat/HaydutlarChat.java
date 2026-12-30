@@ -5724,17 +5724,21 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     String m=e.getMessage()==null?"":e.getMessage().toUpperCase(Locale.ROOT);
     if(m.contains("PAROLA_BOS"))return "PAROLA_BOS";
     if(m.contains("DOSYA_YOLU_BOS"))return "DOSYA_YOLU_BOS";
-    if(m.contains("DESTEKLENMEYEN")||m.contains("UYUMSUZ")||m.contains("FORMAT"))return "FORMAT_DESTEKLENMIYOR";
-    if(m.contains("SALT/IV")||m.contains("EKSİK TXT")||m.contains("BASE64")||m.contains("DOSYA_ICERIGI_BOS"))return "DOSYA_BOZUK";
-    if(m.contains("IZIN")||m.contains("ERISIM")||m.contains("PERMISSION"))return "ERISIM_ENGELLENDI";
-    if(m.contains("GZIP")||m.contains("ZIP")||m.contains("SIKISTIR"))return "SIKISTIRILMIS_VERI_BOZUK";
+    if(m.contains("DESTEKLENMEYEN")||m.contains("UNSUPPORTED")||m.contains("UYUMSUZ")||m.contains("FORMAT")||m.contains("SCHEMA"))return "FORMAT_DESTEKLENMIYOR";
+    if(m.contains("SIKISTIRILMIS_VERI_BOZUK")||m.contains("GZIP")||m.contains("ZIP")||m.contains("SIKISTIR"))return "SIKISTIRILMIS_VERI_BOZUK";
+    if(m.contains("DOSYA_YOK")||m.contains("FILE_NOT_FOUND"))return "DOSYA_BULUNAMADI";
+    if(m.contains("IZIN")||m.contains("ERISIM")||m.contains("PERMISSION")||m.contains("READ_TEMP_DIR_FAILED"))return "ERISIM_ENGELLENDI";
+    if(m.contains("BOYUT_LIMIT")||m.contains("SIZE_LIMIT"))return "BOYUT_SINIRI_ASILDI";
+    if(m.contains("CORRUPT")||m.contains("TRUNCATED")||m.contains("SALT/IV")||m.contains("EKSİK TXT")||
+        m.contains("BASE64")||m.contains("DOSYA_ICERIGI_BOS")||m.contains("EMPTY_BACKUP_CONTENT"))return "DOSYA_BOZUK";
     return "DOSYA_DOGRULANAMADI";
   }
   private static String txtYedekDogrulamaMesaji(String code){
     if("DOSYA_BULUNAMADI".equals(code))return "TXT yedek dosyasi bulunamadi.";
     if("ERISIM_ENGELLENDI".equals(code))return "Dosyayi okumak icin depolama veya SAF erisimi yok.";
-    if("FORMAT_DESTEKLENMIYOR".equals(code))return "TXT yedek surumu veya sifreleme bicimi desteklenmiyor.";
-    if("DOSYA_BOZUK".equals(code)||"DOSYA_EKSIK_VEYA_KESILMIS".equals(code))return "TXT dosyasi eksik, kesilmis veya bozuk.";
+    if("FORMAT_DESTEKLENMIYOR".equals(code))return "TXT yedek surumu, baslik veya veri semasi desteklenmiyor.";
+    if("BOYUT_SINIRI_ASILDI".equals(code))return "Dosya, acik veri veya gecici alan boyut sinirini asti.";
+    if("DOSYA_BOZUK".equals(code)||"DOSYA_EKSIK_VEYA_KESILMIS".equals(code))return "TXT dosyasi eksik, kesilmis, gecersiz baslikli veya bozuk.";
     if("SIKISTIRILMIS_VERI_BOZUK".equals(code))return "Sifreli icerik acildi ancak GZIP verisi bozuk.";
     if("PAROLA_VEYA_BUTUNLUK_HATASI".equals(code))return "AES-GCM dogrulamasi basarisiz. Yanlis parola ile parola dogru olsa bile degistirilmis sifreli veri bu formatta birbirinden ayirt edilemez.";
     if("PAROLA_BOS".equals(code))return "Parola bos birakilamaz.";
