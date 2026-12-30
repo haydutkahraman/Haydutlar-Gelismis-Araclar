@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 116
-EXPECTED_EVENTS = 27
+EXPECTED_FUNCTIONS = 122
+EXPECTED_EVENTS = 32
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -106,6 +106,37 @@ if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != 
     fail(f"source function count/uniqueness mismatch: {len(source_functions)}")
 if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
+for required in (
+    "OtomatikYedeklemeTXTiceriginiArkaPlandaGetir",
+    "OtomatikYedeklemeIceriginiArkaPlandaGetir",
+    "OtomatikYedekVerisiniAcArkaPlandaGetir",
+    "OtomatikYedeklemeOkumaIceriginiGetir",
+    "OtomatikYedeklemeOkumaIsleminiDurdur",
+    "OtomatikYedeklemeOkumasiniSurdur",
+):
+    if required not in source_functions:
+        fail("asynchronous backup reader function is missing: " + required)
+for required in (
+    "OtomatikYedeklemeTXTParolaDogrulamaSonucu",
+    "OtomatikYedeklemeOkumaIlerlemesi",
+    "OtomatikYedeklemeTXTicerigiHazir",
+    "OtomatikYedeklemeIcerigiHazir",
+    "OtomatikYedekVerisiAcSonucu",
+):
+    if required not in source_events:
+        fail("asynchronous backup reader event is missing: " + required)
+for marker in (
+    "txtYedekDosyasiniAkislaCoz(Context c,String path,String password,File output,String operationId)",
+    "android.util.Base64InputStream",
+    "txtDogrulamaBaglamindanParolaGetir(context,source,password)",
+    "otomatikOkumaBekleyenSonuclariniGonder()",
+    'latest.put("sonucOlayiGonderildi",true)',
+    "otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId)",
+    "otomatikOkumaIptaliIsteniyor(operationId)",
+):
+    if marker not in source:
+        fail("asynchronous backup reader validation/cancellation/checkpoint marker is missing: " + marker)
+
 if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 for signature in (
