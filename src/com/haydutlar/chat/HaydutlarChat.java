@@ -199,7 +199,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             "Android 10'da klasör seçmeden sabit Haydutlar Chat konumuna yazmak için Kodular uygulamasının Target SDK değeri 29 veya daha düşük olmalı; requestLegacyExternalStorage etkin olmalı.");
         return false;
       }
-      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy()) {
+      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy() && !Environment.isExternalStorageLegacy()) {
         Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             Uri.parse("package:" + context.getPackageName()));
         IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
@@ -1310,7 +1310,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(otomatikYedekAyarIstekKodu!=0&&istek==otomatikYedekAyarIstekKodu){
       int asama=otomatikYedekAyarAsamasi;
       otomatikYedekAyarIstekKodu=0;otomatikYedekAyarAsamasi=0;
-      if(asama==1&&Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){
+      if(asama==1&&Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()&&!Environment.isExternalStorageLegacy()){
         IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Tum Dosyalara Erisim izni verilmedi; otomatik yedekleme baslatilmadi.");return;
       }
       if(asama==2&&Build.VERSION.SDK_INT>=31){
@@ -4891,7 +4891,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     try{
       if(when<=0L)return false;
       if(Build.VERSION.SDK_INT==29&&!otomatikSafErisiminiDogrula(c))return false;
-      if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return false;
+      if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()&&!Environment.isExternalStorageLegacy())return false;
       if(Build.VERSION.SDK_INT>=31){
         AlarmManager check=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if(check==null||!check.canScheduleExactAlarms())return false;
@@ -4933,7 +4933,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         p.edit().putString("lastKnownStatus","SAF_YenidenSecilmeli").putString("lastErrorCode","SAF_TREE_PERMISSION_REQUIRED").commit();return;
       }
       if(!p.getBoolean("enabled",false))return;
-      if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return;
+      if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()&&!Environment.isExternalStorageLegacy())return;
       if(Build.VERSION.SDK_INT>=31){
         AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if(am==null||!am.canScheduleExactAlarms())return;
@@ -4963,7 +4963,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         p.edit().putString("lastKnownStatus","SAF_YenidenSecilmeli").putString("lastErrorCode","SAF_TREE_PERMISSION_REQUIRED").commit();return;
       }
       if(!p.getBoolean("enabled",false))return;
-      if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return;
+      if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()&&!Environment.isExternalStorageLegacy())return;
       if(Build.VERSION.SDK_INT>=31){
         AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if(am==null||!am.canScheduleExactAlarms())return;
@@ -5621,7 +5621,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);exactAlarmPermission=am!=null&&am.canScheduleExactAlarms();}
       boolean notificationPermission=Build.VERSION.SDK_INT<33||
         context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-      boolean allFilesAccess=Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
+      boolean allFilesAccess=Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager()||Environment.isExternalStorageLegacy();
       boolean batteryOptimizationExempt=Build.VERSION.SDK_INT<23;
       if(Build.VERSION.SDK_INT>=23){
         android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
@@ -5638,7 +5638,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         +"; Kesin alarm: "+(alarmScheduled?"Planlı":"Planlı değil")
         +"; Pil optimizasyonu: "+batteryOptimizationStatus
         +"; Yedekleme klasörü: "+(folderAccessible?"Erişilebilir":"Erişilemiyor")
-        +"; Android 10 eski depolama uyumluluğu: "+(Build.VERSION.SDK_INT==29?(folderAccessible?"Etkin":"Target SDK/legacy ayarı uygun değil"):"Uygulanamaz");
+        +"; Eski depolama uyumluluğu: "+(Build.VERSION.SDK_INT==29?(folderAccessible?"Etkin":"Target SDK/legacy ayarı uygun değil"):"Uygulanamaz");
       lastError=lastError.length()==0?"":lastError;
       generalStatus=running?"Devam ediyor":(enabled?"Etkin":"Duraklatildi");
       if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
