@@ -429,7 +429,7 @@ require('OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli
 require('pending.put("basarili",fOk)' in source and
         'pending.put("islemID",fOperationId)' in source and
         'pending.put("yedeklemeID",fBackupId)' in source and
-        'pending.put("dosyaYolu",fPath)' in source and
+        'pending.put("dosyaYolu",fPath.startsWith("content://")?"":fPath)' in source and
         'pending.put("dosyaURI",fUri)' in source and
         'pending.put("dosyaBoyutu",fSize)' in source and
         'pending.put("islenenKayitSayisi",fRecords)' in source and
