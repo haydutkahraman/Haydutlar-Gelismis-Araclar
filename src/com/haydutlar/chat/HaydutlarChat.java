@@ -5678,11 +5678,23 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     try{
       if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("DOSYA_YOLU_BOS");
       if(parola==null||parola.length()==0)throw new SecurityException("PAROLA_BOS");
-      String plain=txtYedekCoz(context,dosyaYolu,parola);
-      if(plain==null||plain.length()==0)throw new IOException("DOSYA_ICERIGI_BOS");
-      otomatikJsonNesnesiniCoz(plain);
-      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,resultId);
-      ok=true;status="Dogrulandi";message="Dosya yapisi, parola kimlik dogrulamasi ve veri semasi dogrulandi.";
+      File staged=File.createTempFile("haydut_txt_verify_"," .tmp".trim(),context.getCacheDir());
+      try{
+        txtYedekDosyasiniAkislaCoz(context,dosyaYolu,parola,staged,"");
+        BufferedReader reader=new BufferedReader(new InputStreamReader(new FileInputStream(staged),"UTF-8"));
+        String firstLine="";
+        try{
+          String line;
+          while((line=reader.readLine())!=null){
+            if(line.trim().length()>0){firstLine=line.trim();break;}
+          }
+        }finally{reader.close();}
+        if(!"HAYDUTLAR-TEXT-1".equals(firstLine)&&!firstLine.startsWith("{")&&!firstLine.startsWith("["))
+          throw new IOException("UNSUPPORTED_BACKUP_SCHEMA");
+        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,resultId);
+        // Fingerprint is bound after decryption and checked again on every read.
+        ok=true;status="Dogrulandi";message="Dosya, parola kimlik dogrulamasi, sifreli akis ve GZIP butunlugu dogrulandi.";
+      }finally{if(staged.exists())staged.delete();}
     }catch(Exception e){
       errorCode=txtYedekDogrulamaHataKodu(e);
       status="Dogrulanamadi";message=txtYedekDogrulamaMesaji(errorCode);
