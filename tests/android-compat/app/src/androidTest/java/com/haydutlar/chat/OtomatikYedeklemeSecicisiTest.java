@@ -106,7 +106,7 @@ public final class OtomatikYedeklemeSecicisiTest {
           @Override public void iptalEdildi(String message){result.set("CANCEL:"+message);}
         },new OtomatikYedeklemeSecicisi.DialogObserver(){@Override public void acildi(Dialog d){active.set(d);}});
         chooseRow((AlertDialog)active.get(),1); // Haftalık
-        DatePickerDialog start=(DatePickerDialog)active.get();start.getDatePicker().updateDate(2027,0,1);
+        DatePickerDialog start=(DatePickerDialog)active.get();start.getDatePicker().updateDate(2027,0,4);
         start.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
         chooseRow((AlertDialog)active.get(),0); // Bitiş tarihi belirle
         DatePickerDialog end=(DatePickerDialog)active.get();end.getDatePicker().updateDate(2027,0,31);
@@ -120,7 +120,7 @@ public final class OtomatikYedeklemeSecicisiTest {
     });
     JSONObject json=new JSONObject(result.get());
     assertEquals("haftalik",json.getString("tur"));
-    assertEquals("2027-01-01",json.getString("baslangicTarihi"));
+    assertEquals("2027-01-04",json.getString("baslangicTarihi"));
     assertEquals("2027-01-31",json.getString("bitisTarihi"));
     JSONArray days=json.getJSONArray("haftaninGunleri");
     assertEquals(2,days.length());
