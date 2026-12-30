@@ -6484,17 +6484,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description="Takvim sihirbazı yerine JSON takvim tanımını doğrudan kaydeder. tur=gunluk/haftalik/aylik; baslangicTarihi ve isteğe bağlı bitisTarihi yyyy-MM-dd; haftalik için haftaninGunleri ISO 1-7; aylik için ayinGunu 1-31.")
-  public void OtomatikYedeklemeTakviminiJSONIleAyarla(String takvim){
+  @SimpleFunction(description="Gelişmiş takvim bilgisini metin olarak kaydeder. Günlük/haftalık/aylık tekrar, başlangıç-bitiş tarihi, ISO haftanın günleri ve ayın günü ayarlanabilir.")
+  public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim){
     boolean sonuc=OtomatikYedeklemeTakvimiAyarlaSonuc(takvim);
     String type="",start="",end="";
     try{JSONObject cfg=new JSONObject(takvim);type=cfg.optString("tur","gunluk");start=cfg.optString("baslangicTarihi","");end=cfg.optString("bitisTarihi","");}catch(Exception ignored){}
     String message=sonuc?"Otomatik yedekleme takvimi kaydedildi.":"Takvim geçersiz; önceki ayar korunuyor.";
     OtomatikYedeklemeTakvimiHazirlandi(sonuc,type,start,end,message);
-    IslemSonucu("OtomatikYedeklemeTakviminiJSONIleAyarla",sonuc,message);
+    IslemSonucu("OtomatikYedeklemeTakvimMetniniAyarla",sonuc,message);
   }
 
-  @SimpleEvent(description="06 numaralı takvim sihirbazı veya JSON takvim ayarının sonucunu bildirir.")
+  @SimpleEvent(description="06 numaralı takvim sihirbazının sonucunu bildirir.")
   public void OtomatikYedeklemeTakvimiHazirlandi(boolean basarili,String tekrarTuru,String baslangicTarihi,String bitisTarihi,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeTakvimiHazirlandi",basarili,tekrarTuru,baslangicTarihi,bitisTarihi,mesaj);
   }
