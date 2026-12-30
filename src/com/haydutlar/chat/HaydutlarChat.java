@@ -1003,12 +1003,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String gelenAkisiOrtakDepolamayaYaz(InputStream in,String ad,String mime,String tur)throws Exception{
     Uri uri=null;File file=null;OutputStream out=null;
     try{
-      // dosyaYollari her surumde uygulamanin File API'siyle acabilecegi
-      // mutlak dosya yolu tasir. Android 10+ content:// URI'si yol diye verilmez.
-      File kok=Build.VERSION.SDK_INT>=29?context.getExternalFilesDir(Environment.DIRECTORY_PICTURES):Environment.getExternalStorageDirectory();
-      if(kok==null)kok=context.getFilesDir();
-      File dir=new File(new File(kok,"Haydutlar Chat"),"Resimler");
-      File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Alınan/"+tur);
+      if(Build.VERSION.SDK_INT>=29){
+        ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);v.put(MediaStore.MediaColumns.MIME_TYPE,mime);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Alınan/"+tur+"/");v.put(MediaStore.MediaColumns.IS_PENDING,1);
+        uri=context.getContentResolver().insert(MediaStore.Files.getContentUri("external"),v);
+        if(uri==null)throw new IOException("Alinan ortak klasorunde dosya olusturulamadi");
+        out=context.getContentResolver().openOutputStream(uri,"w");
+      }else{
+        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Alınan/"+tur);
         if(!dir.exists()&&!dir.mkdirs())throw new IOException("Alinan klasoru olusturulamadi");
         file=new File(dir,ad);int n=1;while(file.exists())file=new File(dir,(n++)+"_"+ad);
         out=new FileOutputStream(file);
@@ -1680,34 +1682,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       in=context.getContentResolver().openInputStream(kaynak);
       if(in==null)throw new IOException("Secilen resim okunamadi");
       long boyut;
-      if(Build.VERSION.SDK_INT>=29){
-        ContentValues values=new ContentValues();
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);
-        values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Resimler/");
-        values.put(MediaStore.MediaColumns.IS_PENDING,1);
-        hedefUri=context.getContentResolver().insert(MediaStore.Images.Media.getContentUri("external"),values);
-        if(hedefUri==null)throw new IOException("Ortak Resimler klasorunde dosya olusturulamadi");
-        out=context.getContentResolver().openOutputStream(hedefUri,"w");
-        if(out==null)throw new IOException("Ortak resim dosyasi yazmaya acilamadi");
-        boyut=kopyalaSinirli(in,out,MAKS_RESIM_KAYIT_BAYT);
-        if(boyut<=0)throw new IOException("Bos resim dosyasi kaydedilemez");
-        out.flush();out.close();out=null;
-        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
-        if(context.getContentResolver().update(hedefUri,done,null,null)!=1)
-          throw new IOException("Resim ortak depolamada yayimlanamadi");
-        Cursor verify=null;
-        try{
-          verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
-          if(verify!=null&&verify.moveToFirst()){
-            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
-            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)
-              throw new IOException("Ortak resim kopyasi boyut dogrulamasindan gecemedi");
-          }
-        }finally{if(verify!=null)try{verify.close();}catch(Exception ignored){}}
-        return new OrtakResimKopyasi(hedefUri.toString(),ad,boyut);
-      }
-      File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Resimler");
+      // dosyaYollari her Android surumunde uygulamanin File API'siyle acabilecegi
+      // mutlak dosya yolu tasir. Android 10+ content:// URI'si yol diye verilmez.
+      File kok=Build.VERSION.SDK_INT>=29?context.getExternalFilesDir(Environment.DIRECTORY_PICTURES):Environment.getExternalStorageDirectory();
+      if(kok==null)kok=context.getFilesDir();
+      File dir=new File(new File(kok,"Haydutlar Chat"),"Resimler");
       if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak Resimler klasoru olusturulamadi");
       hedefFile=haydutlarBenzersizDosya(dir,ad);
       out=new FileOutputStream(hedefFile);
