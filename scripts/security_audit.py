@@ -683,7 +683,7 @@ require("private int medyaKodu=0;" in source and "medyaKodu=form.registerForActi
 require("MediaStore.Audio.Media.getContentUri(\"external\")" in source and
         "MediaStore.Video.Media.getContentUri(\"external\")" in source and
         "medyaScopedRelativePath(klasor)" in source and
-        "MedyaSecildi(secimTuru,k.ad,k.konum,secimler.get(i).toString())" in source,
+        "MedyaSecildi(secimTuru,k.ad,k.konum,secimler.get(n).toString())" in source,
         "Audio/video picker results must use scoped-storage-safe directories and emit all four values, including the original URI.")
 require("medyaYazimiIcinTamDosyaErisimiVar()" in source and
         "Environment.isExternalStorageManager()" in source and
