@@ -2,6 +2,9 @@ package com.haydutlar.chat;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.SystemClock;
+import android.provider.Settings;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.text.ParsePosition;
@@ -47,6 +50,51 @@ public final class OtomatikYedeklemeTakvimMotoru {
 
   public static boolean gecikmisZamanlamaMi(long plannedAt,long now) {
     return plannedAt>0L && now>plannedAt && now-plannedAt>GECIKME_TOLERANSI_MS;
+  }
+
+  /**
+   * Cihazın bu açılış oturumunda aynı kalıp kalmadığını belirleyen kimlik.
+   * API 24+ Android BOOT_COUNT kullanır; API 21-23 için açılış epoch'u yedek kimliktir.
+   */
+  public static String bootOturumKimliginiGetir(Context context) {
+    if(context!=null && Build.VERSION.SDK_INT>=24) {
+      try {
+        int count=Settings.Global.getInt(context.getContentResolver(),Settings.Global.BOOT_COUNT,-1);
+        if(count>=0)return "boot-count:"+count;
+      } catch(Exception ignored) {}
+    }
+    long bootEpoch=System.currentTimeMillis()-SystemClock.elapsedRealtime();
+    return "boot-epoch:"+ (bootEpoch/1000L);
+  }
+
+  /** 03:00 için ertelenmiş görevin aynı yerel gün içinde son kontrol olarak geçerli kalmasını sağlar. */
+  public static boolean ertelenmisYenidenDenemeGecerliMi(long scheduledAt,long retryAt,
+      long originalTargetAt,String scheduledBootId,String currentBootId,long bootTime,long now) {
+    if(scheduledAt<=0L || retryAt<=0L || scheduledAt!=retryAt ||
+        originalTargetAt<=0L || originalTargetAt>=retryAt || now<retryAt ||
+        scheduledBootId==null || scheduledBootId.length()==0 ||
+        currentBootId==null || currentBootId.length()==0 || !ayniYerelGunMu(retryAt,now))return false;
+    if(scheduledBootId.equals(currentBootId))return true;
+    // Telefon 03:00'dan önce yeniden açıldıysa görev, Android geciktirse bile
+    // aynı takvim çalışmasının son kontrolüdür; 03:00'dan sonra açıldıysa kaçırılmıştır.
+    if(bootTime>0L && bootTime<retryAt)return true;
+    // Yeniden açılıştan sonraki ilk beş dakika normal Android teslim toleransıdır.
+    return now-retryAt<=GECIKME_TOLERANSI_MS;
+  }
+
+  /** Ertelenmiş 03:00 son kontrolü dışındaki gerçek kaçırılmış görevleri belirler. */
+  public static boolean kacirilanZamanlamaMi(long plannedAt,long now,long bootTime,
+      boolean deferredRetryValid) {
+    if(deferredRetryValid)return false;
+    boolean missedByReboot=plannedAt>0L && bootTime>0L && plannedAt<bootTime-60000L;
+    return missedByReboot || gecikmisZamanlamaMi(plannedAt,now);
+  }
+
+  private static boolean ayniYerelGunMu(long first,long second) {
+    Calendar a=Calendar.getInstance(),b=Calendar.getInstance();
+    a.setTimeInMillis(first);b.setTimeInMillis(second);
+    return a.get(Calendar.YEAR)==b.get(Calendar.YEAR) &&
+      a.get(Calendar.DAY_OF_YEAR)==b.get(Calendar.DAY_OF_YEAR);
   }
 
   /** 02:00-02:59 aralığında, yalnızca ön planda ve son iki dakikada gerçek girdi varsa erteler. */
