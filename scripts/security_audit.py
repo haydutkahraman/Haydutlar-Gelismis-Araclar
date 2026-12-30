@@ -686,6 +686,10 @@ for marker in (
     "private boolean dosyaSecimIzniIsteniyor=false,sesSecimIzniIsteniyor=false,muzikSecimIzniIsteniyor=false,videoSecimIzniIsteniyor=false;",
     "audio/*",
     "Intent.ACTION_GET_CONTENT",
+    "Intent.ACTION_PICK",
+    "MediaStore.ACTION_PICK_IMAGES",
+    "MediaStore.Video.Media.EXTERNAL_CONTENT_URI",
+    "MediaStore.Audio.Media.EXTERNAL_CONTENT_URI",
     "private boolean muzikDosyaFormatiDestekleniyor(Uri kaynak)",
     "if(!muzikDosyaFormatiDestekleniyor(u))",
 ):
