@@ -68,6 +68,16 @@ for marker in (
 ):
     if marker not in source:
         fail("SAF URI grant cleanup is missing: " + marker)
+for marker in (
+    'if(paketMetni.startsWith("content://")||paketMetni.startsWith("file://")||new File(paketMetni).isFile())',
+    'dosyaYolundanMetinOku(context,paketMetni,2L*1024L*1024L)',
+    'txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu)',
+    'String restoredPath=temp.getAbsolutePath();',
+    'The verified plaintext stays in app-private cache',
+):
+    if marker not in source:
+        fail("HKEY path import / private restore-output safety guard is missing: " + marker)
+
 source_functions = re.findall(
     r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\].]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
     source,
