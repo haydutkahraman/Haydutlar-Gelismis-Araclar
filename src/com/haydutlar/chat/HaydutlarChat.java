@@ -4093,6 +4093,15 @@ JSONObject map=new JSONObject();
  }
  return map;
   }
+
+  private static String otomatikVeriKategorisiTuru(Object value){
+    if(value instanceof JSONObject)return "object";
+    if(value instanceof JSONArray)return "array";
+    if(value==null||value==JSONObject.NULL)return "null";
+    return "scalar";
+  }
+
+
   private static JSONObject otomatikJsonKarsilastir(String backupText,String currentText)throws Exception{
 JSONObject backup=otomatikJsonNesnesiniCoz(backupText),current=otomatikJsonNesnesiniCoz(currentText);
  String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},{"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
@@ -4104,7 +4113,16 @@ JSONObject backup=otomatikJsonNesnesiniCoz(backupText),current=otomatikJsonNesne
   for(int j=0;j<aliases[i].length;j++){if(!hb&&backup.has(aliases[i][j])){b=backup.get(aliases[i][j]);hb=true;}
    if(!hc&&current.has(aliases[i][j])){c=current.get(aliases[i][j]);hc=true;}}
   JSONObject item=new JSONObject();item.put("kategori",labels[i]);
-  if(!hb||!hc){item.put("durum","EksikKategori");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);categories.put(item);continue;}
+  if(!hb||!hc){
+   item.put("durum","EksikKategori");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);
+   categories.put(item);continue;
+  }
+  String backupType=otomatikVeriKategorisiTuru(b),currentType=otomatikVeriKategorisiTuru(c);
+  item.put("yedekVeriTipi",backupType);item.put("guncelVeriTipi",currentType);
+  if(!backupType.equals(currentType)){
+   item.put("durum","TurUyusmazligi");item.put("eklenen",-1);item.put("degisen",-1);item.put("silinen",-1);item.put("degismeyen",-1);
+   categories.put(item);continue;
+  }
   JSONObject bm=otomatikKayitHaritasi(b),cm=otomatikKayitHaritasi(c);
   long add=0,change=0,del=0,same=0;Iterator<String> it=bm.keys();
   while(it.hasNext()){String key=it.next();if(!cm.has(key))del++;else if(!bm.optString(key).equals(cm.optString(key)))change++;else same++;}
@@ -4152,7 +4170,9 @@ JSONObject map=new JSONObject();
       }
       if(!hasNew||!hasOld)allSix=false;
       if(!hasNew)continue;
-      String kind=newValue instanceof JSONArray?"array":(newValue instanceof JSONObject?"object":"scalar");
+      String kind=otomatikVeriKategorisiTuru(newValue);
+      if(hasOld&&!kind.equals(otomatikVeriKategorisiTuru(oldValue)))
+        throw new IOException("Kategori veri tipi değişti; güvenli delta üretilemedi: "+labels[i]);
       JSONObject newMap=otomatikDetayKayitHaritasi(newValue,kind);
       JSONObject oldMap=hasOld?otomatikDetayKayitHaritasi(oldValue,kind):new JSONObject();
       JSONArray added=new JSONArray(),updated=new JSONArray(),deleted=new JSONArray();
@@ -7968,7 +7988,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
 JSONObject out=new JSONObject();
  try{
   if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("Yedek dosya yolu boş");
-  boolean txt=false;String raw="",detectedFormat="Bilinmiyor",actualBackupId="";int detectedVersion=-1;long createdAt=0L;
+  boolean txt=false;String raw="",detectedFormat="Bilinmiyor",actualBackupId="";int detectedVersion=-1,manifestVersion=-1;long createdAt=0L;
   JSONObject outerManifest=null;
   boolean hca4Locked=hca2DosyaMagicMi(dosyaYolu,HCA4_LOCK_MAGIC);
   boolean hcaLegacyLocked=hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
@@ -7980,7 +8000,7 @@ JSONObject out=new JSONObject();
   boolean hcaPlain=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC);
   if(hcaPlain){
    detectedFormat="HCA2-PLAIN";outerManifest=hca2AcikPaketManifestiniOku(context,dosyaYolu);
-   detectedVersion=outerManifest.optInt("version",-1);
+   detectedVersion=2;manifestVersion=outerManifest.optInt("version",-1);
    actualBackupId=outerManifest.optString("yedeklemeID",outerManifest.optString("kaynakYedeklemeID",""));
    createdAt=outerManifest.optLong("timestamp",outerManifest.optLong("kaynakYedeklemeZamani",0L));
   }else{
@@ -7991,7 +8011,7 @@ JSONObject out=new JSONObject();
     try{createdAt=Long.parseLong(txtAlan(headerLines,"CREATED="));}catch(Exception ignored){}
    }else{
     outerManifest=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));
-    detectedFormat=outerManifest.optString("format","Bilinmiyor");detectedVersion=outerManifest.optInt("version",-1);
+    detectedFormat=outerManifest.optString("format","Bilinmiyor");detectedVersion=outerManifest.optInt("version",-1);manifestVersion=detectedVersion;
     actualBackupId=outerManifest.optString("yedeklemeID",outerManifest.optString("kaynakYedeklemeID",""));
     createdAt=outerManifest.optLong("timestamp",0L);
    }
@@ -8019,7 +8039,7 @@ JSONObject out=new JSONObject();
    categories.put(item);
   }
   out.put("gecerli",true);out.put("basarili",allSix);out.put("onizlemeID",previewId);out.put("yedeklemeID",actualBackupId);
-  out.put("format",detectedFormat);out.put("formatSurumu",detectedVersion);out.put("olusturulmaZamani",createdAt);
+  out.put("format",detectedFormat);out.put("formatSurumu",detectedVersion);out.put("manifestSurumu",manifestVersion);out.put("olusturulmaZamani",createdAt);
   out.put("dosyaBoyutu",txtYedekDosyaBoyutunuGetir(context,dosyaYolu));out.put("toplamKayitSayisi",total);
   out.put("kategoriOzeti",categories);out.put("kategoriSemasiTam",allSix);
   out.put("karsilastirma",currentDiff==null?new JSONObject():currentDiff);
@@ -8587,15 +8607,17 @@ JSONObject out=new JSONObject();
         android.util.Log.w("HaydutlarChat","Basarisiz HCA aktarimindan kalan yeni parca silinemedi: "+chunk.getName());
     }
   }
-  @SimpleFunction(description="Artımlı yedek zincirini ve parçalarını doğrulayarak özgün snapshot içeriğini döndürür; uygulama verisine yazmaz ve otomatik geri dönüş yedeği oluşturmaz.")
+  @SimpleFunction(description="Artımlı yedek zincirini ve parçalarını doğrular, mevcut yerel verinin geri dönüş noktasını oluşturur ve özgün snapshot içeriğini döndürür; uygulama verisine kendiliğinden yazmaz.")
   public String OtomatikYedeklemeArtimliYedegiGeriKur(String manifestYolu){
 synchronized(hcaIslemKilidi){
   if(context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).getBoolean("backupRunning",false))return "";
   try{
    String restored=firebaseMetniniNormalizeEt(OtomatikYedeklemeArtimliYedegiGeriKurDahili(manifestYolu));
    if(restored==null||restored.length()==0)return "";
+   // Preserve the established safety behavior: checkpoint the current local data before returning restored content.
+   otomatikGeriDonusNoktasiOlustur(context);
    return restored;
-  }catch(Exception e){android.util.Log.e("HaydutlarChat","Artımlı geri kurma başarısız",e);return "";}
+  }catch(Exception e){android.util.Log.e("HaydutlarChat","Artımlı geri kurma veya geri dönüş noktası oluşturma başarısız",e);return "";}
  }
   }
 
