@@ -5993,9 +5993,9 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   private void otomatikOkumaIcerikDosyasiTemizle(String id){
     try{File f=otomatikOkumaIcerikDosyasi(context,id);if(f.isFile())f.delete();}catch(Exception ignored){}
   }
-  @SimpleFunction(description="TXT yedegini 20. blokta ayni dosya icin basarili parola dogrulamasi yapildiktan sonra arka planda okur. Islem kimligini hemen dondurur; ayrintili sonuc olayla bildirilir.")
+  @SimpleFunction(description="20. blokta ayni TXT dosyasi icin parola dogrulamasi zorunludur. Dosya GCM ve GZIP akisiyla uygulama-ozel gecici alana acilir; altı kategori arka planda incelenir, ilerleme ve terminal sonuc olayla bildirilir.")
   public String OtomatikYedeklemeTXTiceriginiArkaPlandaGetir(String dosyaYolu){return otomatikOkumaIslemiBaslat(dosyaYolu,"TXT");}
-  @SimpleFunction(description="Desteklenen genel otomatik yedek formatlarini arka planda okur ve altı kategoriyi salt okunur olarak ozetler. Kilitli parola paketleri once 32. blokla acilmalidir.")
+  @SimpleFunction(description="Desteklenen genel otomatik yedek formatlarini arka planda okur, dosya surumu ve butunlugunu denetler, altı kategoriyi salt okunur ozetler. Parola korumali HCA paketleri once 32. blokla acilmalidir.")
   public String OtomatikYedeklemeIceriginiArkaPlandaGetir(String dosyaYolu){return otomatikOkumaIslemiBaslat(dosyaYolu,"GENEL");}
   @SimpleFunction(description="GZIP/Zstandard tabanli sikistirilmis yedegi arka planda acar; acilan veri dogrulanmis uygulama-ozel alanda tutulur.")
   public String OtomatikYedekVerisiniAcArkaPlandaGetir(String dosyaYolu){return otomatikOkumaIslemiBaslat(dosyaYolu,"SIKISTIRMA_AC");}
@@ -6588,7 +6588,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       islenenKayitSayisi,bekleyenKayitSayisi,basarisizKayitSayisi,ilerlemeYuzdesi,hataKodu,mesaj);
   }
 
-  @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü tek iş parçacıklı arka plan kuyruğunda şifreli yerel önbelleğe günceller.")
+  @SimpleFunction(description="Kodular uygulamasinin guncel veri anlik goruntusunu alir; sohbet, kisi, profil, kullanici, medya ve ayar kategorilerini yerel WAL ve sifreli onbellege aktarir. Uygulama bu bloga guncel veriyi parametreyle vermelidir.")
   public void OtomatikYedeklemeVerisiniGuncelle(final String veri) {
     try{
       otomatikVeriGuncellemeExecutor.execute(new Runnable(){public void run(){
@@ -7192,7 +7192,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       basarisizKayitSayisi,durum,hataKodu,mesaj);
   }
 
-  @SimpleFunction(description="Altı veri kategorisindeki değişiklikleri arka plan kuyruğunda denetler ve yalnızca değişen kayıtları 10. bloğun yerel WAL altyapısına aktarır.")
+  @SimpleFunction(description="Kodular uygulamasinin gonderdigi guncel veri anlik goruntusunu onceki sifreli yerel snapshot ile karsilastirir; yalnizca degisen kategori ve kayitlari yerel WAL altyapisina aktarir.")
   public void OtomatikYedeklemeDegisiklikVarsaGuncelle(final String veri) {
     try{
       otomatikVeriGuncellemeExecutor.execute(new Runnable(){public void run(){
@@ -7397,7 +7397,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(temp!=null&&temp.exists())temp.delete();
     }
   }
-  private String otoSikistirmaDosyasiniAc(String kaynakYolu){
+  private String otoSikistirmaDosyasiniAc(String kaynakYolu){return otoSikistirmaDosyasiniAc(kaynakYolu,"");}
+  private String otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId){
     File temp=null;InputStream raw=null;DataInputStream in=null;FileOutputStream out=null;
     byte[] manifestBytes=null,storedBytes=null,compressed=null,part=null,buffer=null;
     try{
@@ -7420,6 +7421,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       out=new FileOutputStream(temp,false);MessageDigest digest=MessageDigest.getInstance("SHA-256");
       long restoredTotal=0L;buffer=new byte[32768];
       for(int i=0;i<count;i++){
+        if(operationId!=null&&operationId.length()>0&&otomatikOkumaIptaliIsteniyor(operationId))
+          throw new IOException("OPERATION_CANCELLED");
         JSONObject meta=chunks.getJSONObject(i);if(meta.optInt("index",-1)!=i)throw new IOException("Parça sırası bozuk");
         int storedLength=in.readInt();long expectedStored=meta.optLong("storedSize",-1L);
         if(storedLength<=0||storedLength>1024*1024||storedLength!=expectedStored)throw new IOException("Şifreli parça boyutu geçersiz");
@@ -7436,8 +7439,11 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         out.write(part);digest.update(part);
         Arrays.fill(storedBytes,(byte)0);storedBytes=null;Arrays.fill(compressed,(byte)0);compressed=null;
         Arrays.fill(part,(byte)0);part=null;
+        int chunkProgress=count==0?100:(i+1)*100/count;
         context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-          .putInt("compressionFileRestoreProgress",count==0?100:(i+1)*100/count).putLong("compressionFileRestoreUpdatedAt",System.currentTimeMillis()).commit();
+          .putInt("compressionFileRestoreProgress",chunkProgress).putLong("compressionFileRestoreUpdatedAt",System.currentTimeMillis()).commit();
+        if(operationId!=null&&operationId.length()>0)
+          otomatikOkumaIlerlemesiniGonder(operationId,"SIKISTIRMA_AC",10+(chunkProgress*80/100),restoredTotal,expectedSize,"ParcaDogrulandi_"+(i+1));
       }
       if(in.read()!=-1)throw new IOException("Sıkıştırılmış dosyada beklenmeyen ek veri var");
       String actualHash=hexDizisi(digest.digest());
@@ -7450,6 +7456,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       temp=null;
       JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",restoredPath);
       result.put("acilanVeriBoyutu",restoredTotal);result.put("sha256",actualHash);
+      result.put("sikistirmaAlgoritmasi",manifest.optString("requestedAlgorithm",manifest.optString("algorithm","CHUNKED")));
       result.put("ilerlemeYuzdesi",100);result.put("tamamlandi",true);result.put("butunlukDurumu","Dogrulandi");result.put("anahtarKimligi",keyId);
       result.put("yedeklemeID",manifest.optJSONObject("metadata")==null?"":manifest.getJSONObject("metadata").optString("yedeklemeID",""));
       result.put("kategoriOzeti",manifest.optJSONObject("metadata")==null?new JSONArray():manifest.getJSONObject("metadata").optJSONArray("kategoriler"));
