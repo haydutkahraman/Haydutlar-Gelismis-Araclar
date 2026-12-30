@@ -101,7 +101,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       throw new IOException("ALL_FILES_ACCESS_REQUIRED");
     if (Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy()))
       throw new IOException("ANDROID10_LEGACY_STORAGE_UNAVAILABLE: Android 10 sabit ortak klasör erişimi için uygulama targetSdkVersion 29 veya altı ve requestLegacyExternalStorage=true gerektirir.");
-    if (Build.VERSION.SDK_INT < 29 &&
+    if (Build.VERSION.SDK_INT <= 29 &&
         c.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
       throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
     File base = Environment.getExternalStorageDirectory();
