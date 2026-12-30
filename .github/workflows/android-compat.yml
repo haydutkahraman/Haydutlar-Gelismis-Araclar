@@ -74,5 +74,4 @@ jobs:
           arch: ${{ matrix.arch }}
           profile: Nexus 5
           disable-animations: true
-          script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
-        working-directory: tests/android-compat
+          script: cd tests/android-compat && gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
