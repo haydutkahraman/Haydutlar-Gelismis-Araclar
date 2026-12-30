@@ -529,7 +529,7 @@ require("public void OtomatikYedeklemeZamanla()" in source and
         "public void OtomatikYedeklemeTakvimiAyarla()" in source,
         "The primary 04 and 06 blocks must open native Android pickers without caller parameters.")
 require("public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)" in source and
-        "public void OtomatikYedeklemeTakviminiJSONIleAyarla(String takvim)" in source,
+        "public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim)" in source,
         "Advanced minute and JSON scheduling setters must remain available separately.")
 require("TimePickerDialog" in picker_helper and "DatePickerDialog" in picker_helper and
         "setMinDate(start.getTimeInMillis())" in picker_helper and
