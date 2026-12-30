@@ -5,7 +5,7 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 ## Güncel paket kapsamı
 
 - Güncel AIX sürümü: v8
-- Blok sayısı: 116 fonksiyon ve 27 olay (toplam 143 blok)
+- Blok sayısı: 120 fonksiyon ve 33 olay (toplam 153 blok)
 - Android minimum sürümü: 5.0 (API 21)
 - Hava efektleri: yerel Android Canvas çizimi; HTML/WebView yolu yok
 - Bileşen: `com.haydutlar.chat.HaydutlarChat`
@@ -14,6 +14,21 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 - Derleme: `.github/workflows/aix.yml`
 
 **Önemli:** Kodular'a yüklenen AIX'in blok paleti, kullanılabilir blokların kesin kaynağıdır. Bu README eski geliştirme notlarını ve artık pakette bulunmayan NFC/RSA/başka aktarım bloklarını güncel özellik olarak listelemez. Geçmiş sürüm notları güncel blok varlığı veya davranışı için kanıt değildir.
+
+## Bağımsız dosya ve medya seçicileri
+
+Dört seçici ayrı Android istek kodu, ayrı bekleyen-seçim durumu, ayrı sonuç işleyicisi ve ayrı olay kullanır. Bir seçicinin seçimi, iptali veya hatası başka bir seçicinin olayını tetiklemez.
+
+| Başlatma bloğu | Sonuç olayı | Seçim filtresi | Kayıt klasörü |
+|---|---|---|---|
+| `DosyaSec` | `DosyaSecildi` | Her tür dosya (`*/*`) | `Gönderilen/Dosyalar` |
+| `SesSec` | `SesSecildi` | Tüm ses türleri (`audio/*`) | `Gönderilen/Sesler` |
+| `MuzikSec` | `MuzikSecildi` | Yaygın müzik biçimleri için MIME/uzantı beyaz listesi | `Gönderilen/Müzikler` |
+| `VideoSec` | `VideoSecildi` | Video (`video/*`) | `Gönderilen/Videolar` |
+
+Her yeni sonuç olayı dört metin parametresi döndürür: `dosyaAdi`, `kayitKonumu`, `kaynakUri`, `mimeTuru`. Dosya seçici filtresizdir; ses seçici konuşma kayıtları dâhil tüm ses türlerini kabul eder. Müzik seçici ise MP3, M4A, AAC, FLAC, OGG, OPUS, WAV, WMA, AIFF, ALAC ve MIDI gibi yaygın biçimlerle sınırlandırılır; sistem belge sağlayıcısının MIME bilgisini eksik vermesi durumunda dosya uzantısı da doğrulanır.
+
+Eski ortak `MedyaSecildi` olayı kaldırılmıştır. Bu olayı kullanan eski Kodular projelerinde ilgili akış, kullandığı seçiciye karşılık gelen yeni olaya taşınmalıdır. Mevcut `ResimSec` / `ResimSecildi` akışı ve resim metadata parametreleri bu düzenlemenin kapsamı dışındadır ve aynen korunur.
 
 ## Güvenlik ve veri işleme
 
