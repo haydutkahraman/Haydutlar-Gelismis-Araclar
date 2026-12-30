@@ -21,6 +21,7 @@ APP_ATTRS = {
     ANDROID + "fullBackupContent": "false",
     ANDROID + "usesCleartextTraffic": "false",
     ANDROID + "dataExtractionRules": "@xml/com_haydutlar_chat_data_extraction_rules",
+    ANDROID + "requestLegacyExternalStorage": "true",
 }
 
 
@@ -57,8 +58,8 @@ def validate_manifest(data, aar_names, info_data):
         fail("SCHEDULE_EXACT_ALARM missing from nested AAR manifest")
     perms = [x for x in root.findall("uses-permission")
              if x.get(ANDROID + "name") == "android.permission.WRITE_EXTERNAL_STORAGE"]
-    if len(perms) != 1 or perms[0].get(ANDROID + "maxSdkVersion") != "28":
-        fail("WRITE_EXTERNAL_STORAGE must have maxSdkVersion=28 exactly once")
+    if len(perms) != 1 or perms[0].get(ANDROID + "maxSdkVersion") != "29":
+        fail("WRITE_EXTERNAL_STORAGE must have maxSdkVersion=29 exactly once")
     app = root.find("application")
     if app is None:
         fail("application element missing")
@@ -98,7 +99,7 @@ def patch_manifest(data):
         perms = [node]
     for duplicate in perms[1:]:
         root.remove(duplicate)
-    perms[0].set(ANDROID + "maxSdkVersion", "28")
+    perms[0].set(ANDROID + "maxSdkVersion", "29")
     app = root.find("application")
     if app is None:
         app = ET.SubElement(root, "application")
@@ -148,7 +149,7 @@ def process(path, verify_only):
     if verify_only:
         validate_manifest(manifest, names, info_data)
         print("AAR manifest verified: backup disabled, cleartext traffic disabled, "
-              "dataExtractionRules linked, WRITE_EXTERNAL_STORAGE maxSdkVersion=28.")
+              "dataExtractionRules linked, WRITE_EXTERNAL_STORAGE maxSdkVersion=29 and Android 10 legacy storage enabled.")
         return
     updated = patch_manifest(manifest)
     validate_manifest(updated, names, info_data)
