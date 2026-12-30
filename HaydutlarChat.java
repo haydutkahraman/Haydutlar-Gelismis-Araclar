@@ -97,11 +97,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // Kullaniciya acik otomatik yedek dosyalari yalnizca sabit ortak klasore yazilir.
   // Dahili onbellek, kuyruk, snapshot ve kataloglar uygulama-ozel alanda kalir.
   private static File otomatikOrtakYedekDizini(Context c) throws IOException {
-    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
+    if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy())
       throw new IOException("ALL_FILES_ACCESS_REQUIRED");
     if (Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy()))
       throw new IOException("ANDROID10_LEGACY_STORAGE_UNAVAILABLE: Android 10 sabit ortak klasör erişimi için uygulama targetSdkVersion 29 veya altı ve requestLegacyExternalStorage=true gerektirir.");
-    if (Build.VERSION.SDK_INT <= 29 &&
+    if ((Build.VERSION.SDK_INT <= 29 || (c.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy())) &&
         c.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
       throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
     File base = Environment.getExternalStorageDirectory();
@@ -199,7 +199,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             "Android 10'da klasör seçmeden sabit Haydutlar Chat konumuna yazmak için Kodular uygulamasının Target SDK değeri 29 veya daha düşük olmalı; requestLegacyExternalStorage etkin olmalı.");
         return false;
       }
-      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy()) {
         Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             Uri.parse("package:" + context.getPackageName()));
         IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
@@ -207,7 +207,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         otomatikYedeklemeAyarEkraniniAc(i,1);
         return false;
       }
-      if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 29 &&
+      if (Build.VERSION.SDK_INT >= 23 &&
+          (Build.VERSION.SDK_INT <= 29 || (context.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy())) &&
           context.checkCallingOrSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
         form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, new PermissionResultHandler(){
           public void HandlePermissionResponse(String permission,boolean granted){
