@@ -1083,16 +1083,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
   private void dosyaSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=new ArrayList<Uri>();
-    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
-      android.content.ClipData clip=veri.getClipData();
-      if(clip.getItemCount()>20){
-        dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        IslemSonucu("DosyaSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
-      }
-      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
-    }
-    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
     if(secimler.isEmpty()){
       dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       IslemSonucu("DosyaSec",false,"Android seçilen öğe için URI döndürmedi.");return;
@@ -1158,7 +1149,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try{
       if(sesSecimIstekKodu==0)sesSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      Intent i=new Intent(Intent.ACTION_GET_CONTENT);
       i.addCategory(Intent.CATEGORY_OPENABLE);
       i.setType("audio/*");
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
@@ -1172,16 +1163,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
   private void sesSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=new ArrayList<Uri>();
-    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
-      android.content.ClipData clip=veri.getClipData();
-      if(clip.getItemCount()>20){
-        sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        IslemSonucu("SesSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
-      }
-      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
-    }
-    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
     if(secimler.isEmpty()){
       sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       IslemSonucu("SesSec",false,"Android seçilen öğe için URI döndürmedi.");return;
@@ -1247,14 +1229,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try{
       if(muzikSecimIstekKodu==0)muzikSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      Intent i=new Intent(Intent.ACTION_GET_CONTENT);
       i.addCategory(Intent.CATEGORY_OPENABLE);
-      i.setType("*/*");
-      i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{
-        "audio/mpeg","audio/mp4","audio/x-m4a","audio/aac","audio/flac",
-        "audio/ogg","audio/opus","audio/wav","audio/x-wav","audio/x-ms-wma",
-        "audio/aiff","audio/x-aiff","audio/midi","audio/x-midi","audio/alac"
-      });
+      i.setType("audio/*");
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       muzikSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
@@ -1279,16 +1256,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return false;
   }
   private void muzikSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=new ArrayList<Uri>();
-    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
-      android.content.ClipData clip=veri.getClipData();
-      if(clip.getItemCount()>20){
-        muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        IslemSonucu("MuzikSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
-      }
-      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
-    }
-    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
     if(secimler.isEmpty()){
       muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       IslemSonucu("MuzikSec",false,"Android seçilen öğe için URI döndürmedi.");return;
@@ -1356,7 +1324,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try{
       if(videoSecimIstekKodu==0)videoSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+      Intent i=new Intent(Intent.ACTION_GET_CONTENT);
       i.addCategory(Intent.CATEGORY_OPENABLE);
       i.setType("video/*");
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
@@ -1370,16 +1338,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
   private void videoSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=new ArrayList<Uri>();
-    if(veri.getClipData()!=null&&veri.getClipData().getItemCount()>0){
-      android.content.ClipData clip=veri.getClipData();
-      if(clip.getItemCount()>20){
-        videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        IslemSonucu("VideoSec",false,"Tek seferde en fazla 20 öğe seçilebilir.");return;
-      }
-      for(int i=0;i<clip.getItemCount();i++){Uri secilen=clip.getItemAt(i).getUri();if(secilen!=null)secimler.add(secilen);}
-    }
-    if(secimler.isEmpty()&&veri.getData()!=null)secimler.add(veri.getData());
+    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
     if(secimler.isEmpty()){
       videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       IslemSonucu("VideoSec",false,"Android seçilen öğe için URI döndürmedi.");return;
@@ -1424,6 +1383,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }
     }}).start();
   }
+  private ArrayList<Uri> secimUriListesiniGetir(Intent veri){
+    ArrayList<Uri> secimler=new ArrayList<Uri>();
+    if(veri==null)return secimler;
+    try{
+      android.content.ClipData clip=veri.getClipData();
+      if(clip!=null){
+        for(int i=0;i<clip.getItemCount();i++){
+          Uri u=clip.getItemAt(i).getUri();
+          if(u!=null&&!secimler.contains(u))secimler.add(u);
+        }
+      }
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","ClipData URI listesi okunamadi",e);}
+    try{
+      Uri data=veri.getData();
+      if(data!=null&&!secimler.contains(data))secimler.add(data);
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Secim data URI okunamadi",e);}
+    try{
+      android.os.Parcelable stream=veri.getParcelableExtra(Intent.EXTRA_STREAM);
+      if(stream instanceof Uri&&!secimler.contains((Uri)stream))secimler.add((Uri)stream);
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","EXTRA_STREAM URI okunamadi",e);}
+    try{
+      ArrayList<Uri> streams=veri.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+      if(streams!=null)for(Uri u:streams)if(u!=null&&!secimler.contains(u))secimler.add(u);
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","EXTRA_STREAM URI listesi okunamadi",e);}
+    return secimler;
+  }
+
   private static final class OrtakMedyaKopyasi{
     final String konum,ad;final long boyut;
     OrtakMedyaKopyasi(String k,String a,long b){konum=k;ad=a;boyut=b;}
@@ -1866,28 +1852,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }}).start();
       return;
     }
-    if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu&&dosyaSecimiDevamEdiyor){
+    if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu){
       if(sonuc!=Activity.RESULT_OK||veri==null){
         dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("DosyaSec",false,"DosyaSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
       dosyaSecimSonucunuIsle(veri);return;
     }
-    if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu&&sesSecimiDevamEdiyor){
+    if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu){
       if(sonuc!=Activity.RESULT_OK||veri==null){
         sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("SesSec",false,"SesSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
       sesSecimSonucunuIsle(veri);return;
     }
-    if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu&&muzikSecimiDevamEdiyor){
+    if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu){
       if(sonuc!=Activity.RESULT_OK||veri==null){
         muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("MuzikSec",false,"MuzikSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
       muzikSecimSonucunuIsle(veri);return;
     }
-    if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu&&videoSecimiDevamEdiyor){
+    if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu){
       if(sonuc!=Activity.RESULT_OK||veri==null){
         videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("VideoSec",false,"VideoSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
