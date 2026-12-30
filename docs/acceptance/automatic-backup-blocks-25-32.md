@@ -5,6 +5,20 @@ Kaynak dalı: `feature/automatic-backup-25-32-audit-fixes-2026-12-30`
 
 Bu doküman, `Yapıştırılan metin.txt` içindeki 25–32. blok satırlarını davranışsal kabul testlerine dönüştürür. Kaynak notta bu sekiz blok için 20–24. bloklardaki ayrıntı düzeyinde kabul senaryoları yoktur. Aşağıdaki testler mevcut arayüzler, veri modeli, şifreleme biçimleri ve geri yükleme güvenliği esas alınarak tamamlayıcı şartname olarak oluşturulmuştur.
 
+## TXT parola doğrulaması — v2 davranışı
+
+Yeni oluşturulan otomatik TXT yedekleri `HAYDUTLAR-TXT-BACKUP-2` biçimini kullanır. PBKDF2-HMAC-SHA256 çıktısı iki ayrı anahtara bölünür: AES-256-GCM şifreleme anahtarı ve HMAC-SHA256 parola doğrulama anahtarı. Doğrulama etiketi sabit zamanda karşılaştırılır ve AES-GCM AAD alanına da bağlanır.
+
+| Test | Beklenen sonuç |
+|---|---|
+| V2 dosyasında yanlış parola | `PAROLA_DOGRULANAMADI`; GCM açma aşamasına geçilmez. |
+| V2 dosyasında doğru parola, DATA/ciphertext değiştirilmiş | Parola doğrulayıcısı geçer; AES-GCM etiketi başarısız olur ve `DOSYA_BUTUNLUK_HATASI` verilir. |
+| V2 dosyasında doğru parola, GZIP içeriği bozuk ama GCM etiketi geçerli | `SIKISTIRILMIS_VERI_BOZUK`. |
+| V1 eski dosyada yanlış parola veya ciphertext değiştirilmiş | Eski biçimde parola doğrulayıcı alanı yoktur; geriye dönük uyumluluk için `PAROLA_VEYA_BUTUNLUK_HATASI` korunur. |
+| V2 VERIFY alanı veya parola metaverisi değiştirilmiş | `PAROLA_DOGRULANAMADI`; mesaj, parola yanlışlığı ile VERIFY/üstbilgi bozulmasının bu durumda kesin ayrıştırılamadığını açıklar. |
+
+Bu ayrım yeni TXT v2 dosyalarında yanlış parola ile şifreli DATA gövdesinin bozulmasını ayırır. V1 dosyalarına geriye dönük format dönüşümü yapılmaz ve eski yedeklerin baytları değiştirilmez. AES-GCM etiketi yine nihai şifreli veri bütünlüğü kontrolüdür.
+
 ## Ortak kurallar
 
 - Altı kategori: `sohbetler`, `kisiler`, `profiller`, `kullaniciBilgileri`, `medyaKayitlari`, `uygulamaAyarlari`. Türkçe ve desteklenen İngilizce takma adları kabul edilir.
