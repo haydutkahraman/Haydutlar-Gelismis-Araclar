@@ -155,21 +155,18 @@ require("registerForActivityResult(this)" in source and "startActivityForResult(
         "Android special-access setup must resume and re-check permissions after returning from settings.")
 require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source,
         "Android 12+ exact-alarm access check/request is missing.")
-# API 29 uses an explicit persisted SAF tree grant; revoked/missing access stops scheduling.
-saf_storage_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java").read_text(encoding="utf-8")
-require("ACTION_OPEN_DOCUMENT_TREE" in source and
-        "takePersistableUriPermission(tree,rw)" in source and
-        "AUTO_BACKUP_SAF_TREE_URI" in source and
-        "getPersistedUriPermissions()" in saf_storage_helper and
-        "SAF_TREE_PERMISSION_REQUIRED" in source+saf_storage_helper,
-        "Android 10 must request a persistent SAF tree grant and fail closed when it is absent.")
-require("if(Build.VERSION.SDK_INT==29&&!otomatikSafErisiminiDogrula(c))" in source and
-        "SAF_YenidenSecilmeli" in source and
-        "Android 10 SAF yedek klasörünü yeniden seç" in source,
-        "Android 10 alarm restoration and status must reflect a revoked/missing SAF grant.")
-require("OtomatikYedeklemeSafDeposu.erisimDogrula(context)" in source and
-        "OtomatikYedeklemeSafDeposu.erisimDogrula(c)" in source,
-        "Android 10 setup must verify selected SAF write/read/delete access.")
+# Android 10 fixed-path access requires the host app to run the legacy storage model.
+require("Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())" in source,
+        "Android 10 fixed-path access must fail closed unless legacy storage is actually active.")
+require("Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 29" in source and
+        "form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE" in source,
+        "Android 6-10 must request runtime write permission before using the fixed shared path.")
+require('ANDROID + "requestLegacyExternalStorage": "true"' in patcher and
+        'maxSdkVersion=29' in patcher,
+        "AAR manifest must enable Android 10 legacy storage and cap WRITE_EXTERNAL_STORAGE at API 29.")
+require("private static boolean otomatikSafEtkin(Context c){return false;}" in source and
+        "ACTION_OPEN_DOCUMENT_TREE" not in source,
+        "Automatic backup must not launch a user folder picker.")
 require("private static long otomatikTarihselSonrakiCalisma" in source,
         "Historical next-run adapter is missing.")
 require("OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after)" in source,
@@ -232,11 +229,11 @@ require("task.optInt(\"ilerlemeYuzdesi\",0)" in source and "gercekBaslamaZamani"
         "Historical missed-task O2 results must report their real progress and actual start time.")
 require("txtYedekOlustur(c,plain,password,task)" in source and "progressTask.put(\"ilerlemeYuzdesi\",95)" in source,
         "Historical O2 progress must include the TXT encryption/write/verification checkpoints.")
-require("OtomatikYedeklemeSafDeposu.dosyaYaz(c,fileName,outputBytes" in source and
-        "OtomatikYedeklemeSafDeposu.dosyaYaz(context" in source and
+require("File target=new File(otomatikOrtakYedekDizini(c),fileName);dosyayiAtomikYaz(target,outputBytes)" in source and
+        "new File(otomatikOrtakYedekDizini(context),\"Haydutlar-Anahtar-Yedegi.hkey\")" in source and
         "otomatikOrtakYedekDizini(c)" in source and
         "otomatikOrtakYedekDizini(context)" in source,
-        "Automatic TXT/HKEY outputs must use the SAF tree on API 29 and the established shared folder on other supported APIs.")
+        "Automatic TXT/HKEY outputs must use the same fixed shared folder on every supported Android version.")
 require("OtomatikYedeklemeSafDeposu.erisimDogrula" in source and
         "HAYDUTLAR-SAF-TEST-" in (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java").read_text(encoding="utf-8") and
         "MessageDigest.isEqual" in (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java").read_text(encoding="utf-8"),
@@ -249,11 +246,11 @@ require("new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(n
         "Pending O2 and missed-task results must be delivered automatically after app startup.")
 require('haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler")' not in source,
         "Do not create a misleading app-specific automatic-backup fallback directory.")
-require("OtomatikYedeklemeSafDeposu.dosyaYaz(context,\"sikistirilmis_\"" in source and
+require("dosyayiAtomikYaz(new File(outputDir,\"sikistirilmis_\"" in source and
         "String restoredPath=temp.getAbsolutePath();" in source and
         "The verified plaintext stays in app-private cache" in source and
         "temp=null;" in source,
-        "Compressed outputs may use the selected backup folder, but decompressed plaintext must remain in app-private temporary storage.")
+        "Compressed outputs must use the fixed shared backup folder, while decompressed plaintext remains in app-private temporary storage.")
 require('if(paketMetni.startsWith("content://")||paketMetni.startsWith("file://")||new File(paketMetni).isFile())' in source and
         'dosyaYolundanMetinOku(context,paketMetni,2L*1024L*1024L)' in source,
         "HKEY restore must accept the SAF URI or file path returned by the key-package export block.")
