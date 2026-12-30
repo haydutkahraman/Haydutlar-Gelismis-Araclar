@@ -1090,7 +1090,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     int izinBayraklari=veri==null?0:veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     for(Uri secilen:secimler){
-      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+      if(veri!=null&&"content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
         try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
         catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı dosya URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
       }
@@ -1113,7 +1113,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Dosya",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("DosyaSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayına aktarıldı.");
           }finally{dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1174,7 +1174,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     for(Uri secilen:secimler){
-      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+      if(veri!=null&&"content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
         try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
         catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı ses URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
       }
@@ -1197,7 +1197,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Ses",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("SesSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayına aktarıldı.");
           }finally{sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1296,7 +1296,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Muzik",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("MuzikSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayına aktarıldı.");
           }finally{muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1386,7 +1386,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Video",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("VideoSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayına aktarıldı.");
           }finally{videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1618,6 +1618,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
      }catch(Exception e){android.util.Log.e("HaydutlarChat","Secilen medya ayrintilari olusturulamadi; tur="+tur,e);throw new RuntimeException(e);}
    }
    
+   @SimpleEvent(description = "DosyaSecildi olayına ek olarak dosyanın mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
+   public void DosyaSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
+     EventDispatcher.dispatchEvent(this,"DosyaSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
+   }
+   @SimpleEvent(description = "SesSecildi olayına ek olarak ses dosyasının mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
+   public void SesSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
+     EventDispatcher.dispatchEvent(this,"SesSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
+   }
+   @SimpleEvent(description = "MuzikSecildi olayına ek olarak müzik dosyasının mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
+   public void MuzikSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
+     EventDispatcher.dispatchEvent(this,"MuzikSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
+   }
+   @SimpleEvent(description = "VideoSecildi olayına ek olarak video dosyasının mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
+   public void VideoSecildiDetayli(String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
+     EventDispatcher.dispatchEvent(this,"VideoSecildiDetayli",dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
+   }
+
    @SimpleEvent(description = "DosyaSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
   public void DosyaSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"DosyaSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
