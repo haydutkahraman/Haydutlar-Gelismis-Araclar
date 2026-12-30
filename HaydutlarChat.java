@@ -1312,6 +1312,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Kesin alarm erisimi verilmedi; otomatik yedekleme baslatilmadi.");return;
         }
       }
+    }
     if (indirmeKodu != 0 && istek == indirmeKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
         indirmeDevamEdiyor.set(false);
