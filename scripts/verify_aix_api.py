@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 120
-EXPECTED_EVENTS = 32
+EXPECTED_EVENTS = 30
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -158,6 +158,11 @@ if "private boolean OtomatikYedeklemeZamanlaSonuc(int saatDakika)" not in source
     fail("shared time validation/persistence engine was removed")
 if "private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String takvim)" not in source:
     fail("shared calendar validation/persistence engine was removed")
+for removed_image_event in ("ResimBilgisi","ResimlerSecildi"):
+    if removed_image_event in source_events:
+        fail("duplicate image result event remains exposed: " + removed_image_event)
+if "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari," not in source:
+    fail("unified image picker result event is missing its aligned metadata lists")
 if "public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" not in source:
     fail("backup history must expose page and page-size parameters")
 for required_event in (
@@ -166,6 +171,7 @@ for required_event in (
     "OtomatikYedeklemeVeriOzetiHazir",
     "OtomatikYedeklemeZamanlandi",
     "OtomatikYedeklemeTakvimiHazirlandi",
+    "ResimSecildi",
 ):
     if required_event not in source_events:
         fail("approved automatic backup result event is missing: " + required_event)
