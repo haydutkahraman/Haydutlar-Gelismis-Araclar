@@ -678,8 +678,11 @@ require("connectedDebugAndroidTest" in compat_workflow and
 
 require("private boolean medyaOrtakDepolamaIzinGerekliMi()" in source and
         "private boolean medyaOrtakDepolamaIzinEksikMi()" in source and
-        source.count("if(medyaOrtakDepolamaIzinEksikMi())") == 3,
-        "Incoming, generic-media and image selectors must request WRITE only for legacy direct-storage modes.")
+        source.count("if(medyaOrtakDepolamaIzinEksikMi())") == 4,
+        "Incoming media, generic media, image selection and HTTPS download must request WRITE only for legacy direct-storage modes.")
+require("public void DosyaIndir(final String adres)" in source and
+        "if(medyaOrtakDepolamaIzinEksikMi())" in source[source.index("public void DosyaIndir(final String adres)"):source.index("@SimpleEvent(description = \"Dosya indirme",source.index("public void DosyaIndir(final String adres)"))],
+        "HTTPS download must use the same legacy-only storage permission gate.")
 require("medyaScopedRelativePath(klasor)" in source and
         'Environment.DIRECTORY_PICTURES+"/Haydutlar Chat/Resimler/"' in source and
         'MediaStore.Images.Media.getContentUri("external")' in source,

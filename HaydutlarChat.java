@@ -2504,9 +2504,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       IndirmeDurumu(false, "Gecerli HTTPS URL girilmeli", ""); return;
     }
 
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+    if(medyaOrtakDepolamaIzinEksikMi()){
+      form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
-          if(verildi)DosyaIndir(adres);else IndirmeDurumu(false,"Ortak depolama izni verilmedi.","");
+          if(verildi&&!medyaOrtakDepolamaIzinEksikMi())DosyaIndir(adres);
+          else IndirmeDurumu(false,"Ortak depolama yazma izni verilmedi.","");
         }
       });
       return;
