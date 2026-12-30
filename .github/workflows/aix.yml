@@ -342,7 +342,7 @@ jobs:
               for marker in [
                   "private String resimMimeTurunuGetir(Uri kaynak,String ad)throws IOException",
                   "private String resimDosyaImzasindanMimeTurunuGetir(Uri kaynak)",
-                  "MediaStore.Images.Media.getContentUri(\\"external\\")",
+                  'MediaStore.Images.Media.getContentUri("external")',
                   "MAKS_RESIM_KAYIT_BAYT",
                   "MAKS_RESIM_SECIM_ADET",
                   "final ArrayList<String> kopyalananKonumlar=new ArrayList<String>();",
