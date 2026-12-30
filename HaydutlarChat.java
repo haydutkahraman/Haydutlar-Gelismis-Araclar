@@ -1312,33 +1312,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Kesin alarm erisimi verilmedi; otomatik yedekleme baslatilmadi.");return;
         }
       }
-      if(asama==3&&Build.VERSION.SDK_INT==29){
-        if(sonuc!=Activity.RESULT_OK||veri==null||veri.getData()==null){IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"SAF klasör seçimi iptal edildi; yedekleme başlatılmadı.");return;}
-        Uri tree=veri.getData();int rw=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        if(!DocumentsContract.isTreeUri(tree)||(rw&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0||(rw&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0||
-           (veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)==0){
-          IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Seçilen klasör kalıcı okuma/yazma izni vermedi; işlem durduruldu.");return;
-        }
-        SharedPreferences sp=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
-        String old=sp.getString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,"");
-        boolean newGrantTaken=false;
-        try{context.getContentResolver().takePersistableUriPermission(tree,rw);newGrantTaken=true;
-          if(!sp.edit().putString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,tree.toString()).commit())throw new IOException("SAF URI kaydedilemedi");
-          OtomatikYedeklemeSafDeposu.erisimDogrula(context);
-        }catch(Exception e){
-          if(old.length()>0)sp.edit().putString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,old).commit();
-          else sp.edit().remove(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI).commit();
-          if(newGrantTaken&&!tree.toString().equals(old))try{context.getContentResolver().releasePersistableUriPermission(tree,rw);}catch(Exception ignored){}
-          IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Seçilen klasörde yazma, okuma ve silme testi başarısız; başka klasör seçin.");return;
-        }
-        if(old.length()>0&&!tree.toString().equals(old)){
-          try{context.getContentResolver().releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}
-          catch(Exception oldGrantCleanupError){android.util.Log.w("HaydutlarChat","Önceki SAF klasör izni bırakılamadı",oldGrantCleanupError);}
-        }
-        IslemSonucu("OtomatikYedeklemeSisteminiBaslat",true,"Android 10 SAF klasörü kalıcı erişimle doğrulandı.");
-      }
-      OtomatikYedeklemeSisteminiBaslat();return;
-    }
     if (indirmeKodu != 0 && istek == indirmeKodu) {
       if (sonuc != Activity.RESULT_OK || veri == null || veri.getData() == null) {
         indirmeDevamEdiyor.set(false);
@@ -5657,7 +5630,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         +"; Kesin alarm: "+(alarmScheduled?"Planlı":"Planlı değil")
         +"; Pil optimizasyonu: "+batteryOptimizationStatus
         +"; Yedekleme klasörü: "+(folderAccessible?"Erişilebilir":"Erişilemiyor")
-        +"; Android 10 SAF izni: "+(Build.VERSION.SDK_INT==29?(folderAccessible?"Açık":"Yeniden seçilmeli"):"Uygulanamaz");
+        +"; Android 10 eski depolama uyumluluğu: "+(Build.VERSION.SDK_INT==29?(folderAccessible?"Etkin":"Target SDK/legacy ayarı uygun değil"):"Uygulanamaz");
       lastError=lastError.length()==0?"":lastError;
       generalStatus=running?"Devam ediyor":(enabled?"Etkin":"Duraklatildi");
       if(passwordStatus.equals("Mevcut degil"))generalStatus="Kurulum gerekli";
