@@ -939,7 +939,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void GelenMedyayiKaydet(final String kaynakUriVeyaUrl,final String dosyaAdi,final String medyaTuru){
     if(kaynakUriVeyaUrl==null||kaynakUriVeyaUrl.trim().length()==0){GelenMedyaKaydedildi(false,"Kaynak URI veya HTTPS adresi gerekli.","");return;}
     if(!("Resimler".equals(medyaTuru)||"Videolar".equals(medyaTuru)||"Sesler".equals(medyaTuru)||"Müzikler".equals(medyaTuru)||"Dosyalar".equals(medyaTuru))){GelenMedyaKaydedildi(false,"Gecersiz medya turu.","");return;}
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+    if(Build.VERSION.SDK_INT>=23&&(Build.VERSION.SDK_INT<29||(Build.VERSION.SDK_INT==29&&Environment.isExternalStorageLegacy()))&&
         context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
       form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
@@ -1053,11 +1053,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void MuzikSec(){medyaSeciciAc("Müzik","Müzikler","audio/*",false);}
   @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen videonun bilgileri MedyaSecildi olayında verilir.")
   public void VideoSec(){medyaSeciciAc("Video","Videolar","video/*",false);}
+  private boolean medyaYazimiIcinTamDosyaErisimiVar(){
+    int api=Build.VERSION.SDK_INT;
+    if(api<23)return true;
+    boolean writePermission=context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if(api<=28)return writePermission;
+    if(api==29)return Environment.isExternalStorageLegacy()&&context.getApplicationInfo().targetSdkVersion<=29&&writePermission;
+    if(Environment.isExternalStorageManager())return true;
+    return Environment.isExternalStorageLegacy()&&context.getApplicationInfo().targetSdkVersion<=29&&writePermission;
+  }
+  private String medyaScopedRelativePath(String klasor){
+    if("Resimler".equals(klasor))return Environment.DIRECTORY_PICTURES+"/Haydutlar Chat/Resimler/";
+    if("Videolar".equals(klasor))return Environment.DIRECTORY_MOVIES+"/Haydutlar Chat/Gönderilen/Videolar/";
+    if("Sesler".equals(klasor)||"Müzikler".equals(klasor))return Environment.DIRECTORY_MUSIC+"/Haydutlar Chat/Gönderilen/"+klasor+"/";
+    return Environment.DIRECTORY_DOCUMENTS+"/Haydutlar Chat/Gönderilen/Dosyalar/";
+  }
   private void medyaSeciciAc(final String tur,final String klasor,final String mime,final boolean coklu){
     if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
       IslemSonucu("MedyaSec",false,"Başka bir medya/resim seçimi zaten devam ediyor.");return;
     }
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+    if(Build.VERSION.SDK_INT>=23&&(Build.VERSION.SDK_INT<29||(Build.VERSION.SDK_INT==29&&Environment.isExternalStorageLegacy()))&&
         context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
       medyaIzniIsteniyor=true;
       form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
@@ -1131,54 +1146,53 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
      return mime==null||mime.trim().length()==0?"application/octet-stream":mime;
    }
    private OrtakMedyaKopyasi secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String tur,String klasor)throws Exception{
-     if(kaynak==null)throw new IOException("Secilen medya URI bilgisi bos");
+     if(kaynak==null)throw new IOException("Seçilen medya URI bilgisi boş.");
      String ad=secilenMedyaAdiniGetir(kaynak);
      String mime=secilenMedyaMimeTurunuGetir(kaynak,ad);
      InputStream in=null;OutputStream out=null;Uri hedefUri=null;File hedefFile=null;
-    try{
-      in=context.getContentResolver().openInputStream(kaynak);if(in==null)throw new IOException("Secilen medya okunamadi");
-      if(Build.VERSION.SDK_INT>=29){
-        ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);v.put(MediaStore.MediaColumns.MIME_TYPE,mime);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Gönderilen/"+klasor+"/");v.put(MediaStore.MediaColumns.IS_PENDING,1);
-        hedefUri=context.getContentResolver().insert(medyaKayitKoleksiyonunuGetir(klasor,mime),v);
-        if(hedefUri==null)throw new IOException("Ortak depolamada hedef dosya olusturulamadi");
-        out=context.getContentResolver().openOutputStream(hedefUri,"w");
-      }else{
-        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Gönderilen/"+klasor);
-        if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak klasor olusturulamadi: "+dir);
-        hedefFile=new File(dir,ad);int n=1;while(hedefFile.exists())hedefFile=new File(dir,(n++)+"_"+ad);
-        out=new FileOutputStream(hedefFile);
-      }
-      if(out==null)throw new IOException("Hedef dosya yazmaya acilamadi");
-      long boyut=kopyalaSinirli(in,out,100L*1024L*1024L);
-      if(boyut<=0)throw new IOException("Bos medya dosyasi kaydedilemez");
-      out.flush();
-      if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
-      out.close();out=null;in.close();in=null;
-      if(hedefUri!=null){
-        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
-        int yayinlanan=context.getContentResolver().update(hedefUri,done,null,null);
-        if(yayinlanan!=1)throw new IOException("Medya ortak depolamada yayımlanamadı");
-        Cursor verify=null;
-        try{
-          verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
-          if(verify!=null&&verify.moveToFirst()){
-            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
-            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)
-              throw new IOException("Secilen medya kopyasi boyut dogrulamasindan gecemedi");
-          }
-        }finally{if(verify!=null)verify.close();}
-      }
-      if(hedefFile!=null){
-        if(hedefFile.length()!=boyut)throw new IOException("Secilen medya kopyasi boyut dogrulamasindan gecemedi");
-        android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
-      }
-      final String path=hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath();
-      return new OrtakMedyaKopyasi(path,ad,boyut);
-    }catch(Exception e){if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;}
-    finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
-  }
-  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, dosya adını, kayıt konumunu ve kaynak URI bilgisini verir. Her seçilen öğe için bir kez tetiklenir.")
+     try{
+       in=context.getContentResolver().openInputStream(kaynak);if(in==null)throw new IOException("Seçilen medya okunamadı.");
+       long boyut;
+       if(medyaYazimiIcinTamDosyaErisimiVar()){
+         File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Gönderilen/"+klasor);
+         if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak klasör oluşturulamadı: "+dir.getAbsolutePath());
+         hedefFile=haydutlarBenzersizDosya(dir,ad);out=new FileOutputStream(hedefFile);
+       }else{
+         Uri collection=("Videolar".equals(klasor)?MediaStore.Video.Media.getContentUri("external"):
+           (("Sesler".equals(klasor)||"Müzikler".equals(klasor))?MediaStore.Audio.Media.getContentUri("external"):MediaStore.Files.getContentUri("external")));
+         ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);
+         v.put(MediaStore.MediaColumns.MIME_TYPE,mime);
+         v.put(MediaStore.MediaColumns.RELATIVE_PATH,medyaScopedRelativePath(klasor));
+         v.put(MediaStore.MediaColumns.IS_PENDING,1);
+         hedefUri=context.getContentResolver().insert(collection,v);
+         if(hedefUri==null)throw new IOException("Android medya kaydını oluşturamadı.");
+         out=context.getContentResolver().openOutputStream(hedefUri,"w");
+       }
+       if(out==null)throw new IOException("Medya hedef dosyası yazmaya açılamadı.");
+       boyut=kopyalaSinirli(in,out,100L*1024L*1024L);
+       if(boyut<=0)throw new IOException("Boş medya dosyası kaydedilemez.");
+       out.flush();if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
+       out.close();out=null;in.close();in=null;
+       if(hedefUri!=null){
+         ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
+         if(context.getContentResolver().update(hedefUri,done,null,null)!=1)throw new IOException("Medya kaydı yayımlanamadı.");
+         Cursor verify=null;
+         try{verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
+           if(verify!=null&&verify.moveToFirst()){int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
+             if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)throw new IOException("Medya kopyası boyut doğrulamasından geçemedi.");}
+         }finally{if(verify!=null)verify.close();}
+       }
+       if(hedefFile!=null){
+         if(hedefFile.length()!=boyut)throw new IOException("Medya kopyası boyut doğrulamasından geçemedi.");
+         android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
+       }
+       return new OrtakMedyaKopyasi(hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath(),ad,boyut);
+     }catch(Exception e){
+       if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}
+       if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;
+     }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
+   }
+  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, dosya adını, kayıt konumunu ve kaynak URI bilgisini verir. Her seçilen öğe için bir kez tetiklenir.")
   public void MedyaSecildi(String medyaTuru,String dosyaAdi,String kayitKonumu,String kaynakUri){
     EventDispatcher.dispatchEvent(this,"MedyaSecildi",medyaTuru==null?"":medyaTuru,dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri);
   }
@@ -1234,63 +1248,52 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return ad;
   }
   private OrtakResimKopyasi resmiOrtakKlasoreKopyala(Uri kaynak)throws Exception{
-    if(kaynak==null)throw new IOException("Resim URI bos");
+    if(kaynak==null)throw new IOException("Resim URI boş.");
     String mime=context.getContentResolver().getType(kaynak);
-    if(mime==null||!mime.toLowerCase(Locale.ROOT).startsWith("image/"))
-      throw new IOException("Secilen oge gecerli bir resim degil");
+    if(mime==null||!mime.toLowerCase(Locale.ROOT).startsWith("image/"))throw new IOException("Seçilen öğe geçerli bir resim değil.");
     String ad=ortakResimAdiniGetir(kaynak);
     InputStream in=null;OutputStream out=null;Uri hedefUri=null;File hedefFile=null;
     try{
-      in=context.getContentResolver().openInputStream(kaynak);
-      if(in==null)throw new IOException("Secilen resim okunamadi");
+      in=context.getContentResolver().openInputStream(kaynak);if(in==null)throw new IOException("Seçilen resim okunamadı.");
       long boyut;
-      if(Build.VERSION.SDK_INT>=29){
-        ContentValues values=new ContentValues();
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);
+      if(medyaYazimiIcinTamDosyaErisimiVar()){
+        File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Resimler");
+        if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak Resimler klasörü oluşturulamadı: "+dir.getAbsolutePath());
+        hedefFile=haydutlarBenzersizDosya(dir,ad);out=new FileOutputStream(hedefFile);
+      }else{
+        ContentValues values=new ContentValues();values.put(MediaStore.MediaColumns.DISPLAY_NAME,ad);
         values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Haydutlar Chat/Resimler/");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/Haydutlar Chat/Resimler/");
         values.put(MediaStore.MediaColumns.IS_PENDING,1);
-        hedefUri=context.getContentResolver().insert(MediaStore.Files.getContentUri("external"),values);
-        if(hedefUri==null)throw new IOException("Ortak Resimler klasorunde dosya olusturulamadi");
+        hedefUri=context.getContentResolver().insert(MediaStore.Images.Media.getContentUri("external"),values);
+        if(hedefUri==null)throw new IOException("Android ortak resim kaydını oluşturamadı.");
         out=context.getContentResolver().openOutputStream(hedefUri,"w");
-        if(out==null)throw new IOException("Ortak resim dosyasi yazmaya acilamadi");
-        boyut=kopyalaSinirli(in,out,20L*1024L*1024L);
-        if(boyut<=0)throw new IOException("Bos resim dosyasi kaydedilemez");
-        out.flush();out.close();out=null;
-        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
-        if(context.getContentResolver().update(hedefUri,done,null,null)!=1)
-          throw new IOException("Resim ortak depolamada yayimlanamadi");
-        Cursor verify=null;
-        try{
-          verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
-          if(verify!=null&&verify.moveToFirst()){
-            int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
-            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)
-              throw new IOException("Ortak resim kopyasi boyut dogrulamasindan gecemedi");
-          }
-        }finally{if(verify!=null)verify.close();}
-        return new OrtakResimKopyasi(hedefUri.toString(),ad,boyut);
       }
-      File dir=new File(new File(Environment.getExternalStorageDirectory(),"Haydutlar Chat"),"Resimler");
-      if(!dir.exists()&&!dir.mkdirs())throw new IOException("Ortak Resimler klasoru olusturulamadi");
-      hedefFile=haydutlarBenzersizDosya(dir,ad);
-      out=new FileOutputStream(hedefFile);
-      boyut=kopyalaSinirli(in,out,20L*1024L*1024L);
-      if(boyut<=0)throw new IOException("Bos resim dosyasi kaydedilemez");
+      if(out==null)throw new IOException("Resim hedef dosyası yazmaya açılamadı.");
+      boyut=kopyalaSinirli(in,out,100L*1024L*1024L);
+      if(boyut<=0)throw new IOException("Boş resim dosyası kaydedilemez.");
       out.flush();if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
-      out.close();out=null;
-      android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
-      return new OrtakResimKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),boyut);
+      out.close();out=null;in.close();in=null;
+      if(hedefUri!=null){
+        ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
+        if(context.getContentResolver().update(hedefUri,done,null,null)!=1)throw new IOException("Resim MediaStore kaydı yayımlanamadı.");
+        Cursor verify=null;
+        try{verify=context.getContentResolver().query(hedefUri,new String[]{MediaStore.MediaColumns.SIZE},null,null,null);
+          if(verify!=null&&verify.moveToFirst()){int ix=verify.getColumnIndex(MediaStore.MediaColumns.SIZE);
+            if(ix>=0&&!verify.isNull(ix)&&verify.getLong(ix)!=boyut)throw new IOException("Resim kopyası boyut doğrulamasından geçemedi.");}
+        }finally{if(verify!=null)verify.close();}
+      }
+      if(hedefFile!=null){
+        if(hedefFile.length()!=boyut)throw new IOException("Resim dosyası boyut doğrulamasından geçemedi.");
+        android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
+      }
+      return new OrtakResimKopyasi(hedefUri!=null?hedefUri.toString():hedefFile.getAbsolutePath(),hedefFile!=null?hedefFile.getName():ad,boyut);
     }catch(Exception e){
       if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}
-      if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();
-      throw e;
-    }finally{
-      if(in!=null)try{in.close();}catch(Exception ignored){}
-      if(out!=null)try{out.close();}catch(Exception ignored){}
-    }
+      if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;
+    }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
   }
-  private void ortakResimKonumunuSil(String konum){
+  private void ortakResimKonumunuSil(String konum){  private void ortakResimKonumunuSil(String konum){
     if(konum==null)return;
     try{
       Uri uri=Uri.parse(konum);
@@ -1301,7 +1304,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private void resimSeciciAc() {
     if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+    if(Build.VERSION.SDK_INT>=23&&(Build.VERSION.SDK_INT<29||(Build.VERSION.SDK_INT==29&&Environment.isExternalStorageLegacy()))&&
         context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
       resimIzniIsteniyor=true;
       form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
@@ -2504,7 +2507,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch (Exception gecersizAdres) {
       IndirmeDurumu(false, "Gecerli HTTPS URL girilmeli", ""); return;
     }
-    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
+    if(Build.VERSION.SDK_INT>=23&&(Build.VERSION.SDK_INT<29||(Build.VERSION.SDK_INT==29&&Environment.isExternalStorageLegacy()))&&
         context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
       form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
