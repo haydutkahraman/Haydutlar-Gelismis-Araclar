@@ -1149,9 +1149,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try{
       if(sesSecimIstekKodu==0)sesSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_GET_CONTENT);
-      i.addCategory(Intent.CATEGORY_OPENABLE);
-      i.setType("audio/*");
+      Intent i=new Intent(Intent.ACTION_PICK);
+      i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
+      if(i.resolveActivity(context.getPackageManager())==null){
+        i=new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("audio/*");
+      }
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       sesSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
@@ -1229,9 +1233,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try{
       if(muzikSecimIstekKodu==0)muzikSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_GET_CONTENT);
-      i.addCategory(Intent.CATEGORY_OPENABLE);
-      i.setType("audio/*");
+      Intent i=new Intent(Intent.ACTION_PICK);
+      i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
+      if(i.resolveActivity(context.getPackageManager())==null){
+        i=new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("audio/*");
+      }
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       muzikSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
@@ -1324,9 +1332,19 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     try{
       if(videoSecimIstekKodu==0)videoSecimIstekKodu=form.registerForActivityResult(this);
-      Intent i=new Intent(Intent.ACTION_GET_CONTENT);
-      i.addCategory(Intent.CATEGORY_OPENABLE);
-      i.setType("video/*");
+      Intent i;
+      if(Build.VERSION.SDK_INT>=33){
+        i=new Intent(MediaStore.ACTION_PICK_IMAGES);
+        i.setType("video/*");
+      }else{
+        i=new Intent(Intent.ACTION_PICK);
+        i.setDataAndType(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,"video/*");
+        if(i.resolveActivity(context.getPackageManager())==null){
+          i=new Intent(Intent.ACTION_GET_CONTENT);
+          i.addCategory(Intent.CATEGORY_OPENABLE);
+          i.setType("video/*");
+        }
+      }
       i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       videoSecimiDevamEdiyor=true;medyaSecimiDevamEdiyor=true;
