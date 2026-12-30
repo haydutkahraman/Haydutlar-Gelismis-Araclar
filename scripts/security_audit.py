@@ -45,10 +45,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 114 and len(set(method_names)) == 114,
-        "Public API must contain exactly 114 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 25 and len(set(event_names)) == 25,
-        "Public API must contain exactly 25 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 116 and len(set(method_names)) == 116,
+        "Public API must contain exactly 116 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 27 and len(set(event_names)) == 27,
+        "Public API must contain exactly 27 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -157,7 +157,9 @@ require("if(Build.VERSION.SDK_INT==29)" in source and "Android 10 desteklenmiyor
         'generalStatus="IzinBekleniyor"' in source,
         "Android 10 must not restore automatic alarms and missing permissions must be visible in status.")
 require("private static long otomatikTarihselSonrakiCalisma" in source and
-        "weekdays.optInt(i,-1)==otomatikIsoHaftaGunu(candidate)" in source,
+        "OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after)" in source and
+        "weekdays.optInt(i,-1)==iso" in calendar_engine and
+        "return day==Calendar.SUNDAY?7:day-1;" in calendar_engine,
         "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
 require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in source,
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
@@ -167,8 +169,10 @@ require("retryCount<3" in source and "AUTO_BACKUP_RETRIES_EXHAUSTED" in source,
         "Automatic backup retries must be bounded and advance the calendar after repeated failures.")
 require('putInt(\"retryCount\",0)' in source,
         "The retry counter must reset after an exhausted scheduled occurrence.")
-require("plannedAt>0L&&plannedAt<bootTime-60000L" in source and "if(recalculate&&(next<=0L||next>now))" in source,
-        "Delayed jobs and clock changes must preserve overdue tasks for missed-task processing.")
+require("OtomatikYedeklemeTakvimMotoru.gecikmisZamanlamaMi(plannedAt,now)" in source and
+        "GECIKME_TOLERANSI_MS" in calendar_engine and
+        "if(recalculate&&(next<=0L||next>now))" in source,
+        "Same-boot Android delays and clock changes must preserve overdue tasks for missed-task processing.")
 require("otomatikYedekAlarmiIptalEt(c);return false;" in source,
         "An expired/invalid calendar must not be reported as successfully scheduled.")
 require("otomatikYedekEskiZamanlamayiGeriKur" in source and
@@ -512,12 +516,32 @@ require("persist-credentials: false" in workflow and "persist-credentials: false
 for path in ["HaydutlarChat.java", "HaydutlarGelismisAraclar.java", "scripts/**", "docs/**", "AndroidManifest-permissions.xml"]:
     require(path in workflow, "CI push path filter does not include: " + path)
 
+# Native picker contract: primary Kodular blocks open dialogs instead of requiring encoded values.
+calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
+picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
+require("public void OtomatikYedeklemeZamanla()" in source and
+        "public void OtomatikYedeklemeTakvimiAyarla()" in source,
+        "The primary 04 and 06 blocks must open native Android pickers without caller parameters.")
+require("public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)" in source and
+        "public void OtomatikYedeklemeTakviminiJSONIleAyarla(String takvim)" in source,
+        "Advanced minute and JSON scheduling setters must remain available separately.")
+require("TimePickerDialog" in picker_helper and "DatePickerDialog" in picker_helper and
+        "setMinDate(start.getTimeInMillis())" in picker_helper and
+        "haftaninGunleri" in picker_helper and "NumberPicker" in picker_helper,
+        "Native time/date pickers, weekly weekday selection and monthly day selection are required.")
+require("OtomatikYedeklemeZamanlandi" in source and "OtomatikYedeklemeTakvimiHazirlandi" in source,
+        "Time/calendar picker result events are missing.")
+require("OtomatikYedeklemeTakvimMotoru.sonrakiCalisma(c,after)" in source and
+        "OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after)" in source,
+        "Normal and historical scheduling must use the same calendar engine.")
+
 # The 02:00-03:00 guard requires recent real input, not just foreground process state.
 require('KullaniciEtkilesimTakipcisi.baslat((Application) applicationContext, (Activity) container.$form())' in source,
         "The extension must register the activity-wide user interaction tracker.")
 require('KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(' in source and
         'KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS' in source and
-        'otomatikUygulamaOnPlandaMi(c)&&recentUserInput' in source,
+        'OtomatikYedeklemeTakvimMotoru.ertelemeGerekliMi(' in source and
+        'otomatikUygulamaOnPlandaMi(c),recentUserInput' in source,
         "The 02:00-03:00 deferral must require recent real input and a foreground app.")
 require('onActivityResumed(Activity a)' in tracker and 'w.setCallback(proxy)' in tracker and
         'dispatchTouchEvent' in tracker and 'MotionEvent.ACTION_DOWN' in tracker,
@@ -529,7 +553,7 @@ require('lastUserInteractionAt' in tracker and 'lastUserInteractionType' in trac
         "Only interaction time/type may be retained; input content must never be collected.")
 require('now-last<=maxAge' in tracker,
         "The inactivity window must expire rather than treating an old tap as current activity.")
-for api_level in [21, 23, 28, 29, 30, 32, 33, 35]:
+for api_level in [21, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]:
     require('api-level: ' + str(api_level) in compat_workflow,
             "Android emulator compatibility matrix is missing API " + str(api_level) + ".")
 for action_sha in [
@@ -542,8 +566,10 @@ for action_sha in [
     require(action_sha in compat_workflow,
             "Android emulator workflow must pin actions to reviewed commit SHAs: " + action_sha[:8])
 require("connectedDebugAndroidTest" in compat_workflow and
-        "KullaniciEtkilesimTakipcisiTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/KullaniciEtkilesimTakipcisiTest.java").read_text(encoding="utf-8"),
-        "The multi-API emulator workflow must run the production interaction tracker instrumentation tests.")
+        "KullaniciEtkilesimTakipcisiTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/KullaniciEtkilesimTakipcisiTest.java").read_text(encoding="utf-8") and
+        "OtomatikYedeklemeTakvimMotoruTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoruTest.java").read_text(encoding="utf-8") and
+        "OtomatikYedeklemeSecicisiTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeSecicisiTest.java").read_text(encoding="utf-8"),
+        "The multi-API emulator workflow must run production interaction, calendar engine and native picker instrumentation tests.")
 
 if errors:
     print("SECURITY AUDIT FAILED")
@@ -551,5 +577,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 114 unique methods and 25 unique events.")
+print("PUBLIC API VERIFIED: 116 unique methods and 27 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
