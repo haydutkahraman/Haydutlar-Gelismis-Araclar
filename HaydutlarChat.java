@@ -1578,7 +1578,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
      if("file".equalsIgnoreCase(kaynak.getScheme())){
        try{File f=new File(kaynak.getPath());if(f.isFile()&&f.lastModified()>0L)return f.lastModified();}catch(Exception ignored){}
      }
-     String[] kolonlar={DocumentsContract.Document.COLUMN_LAST_MODIFIED,MediaStore.MediaColumns.DATE_MODIFIED,OpenableColumns.LAST_MODIFIED};
+     String[] kolonlar={DocumentsContract.Document.COLUMN_LAST_MODIFIED,MediaStore.MediaColumns.DATE_MODIFIED};
      for(String kolon:kolonlar){
        Cursor c=null;
        try{
@@ -1588,9 +1588,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
            if(ix>=0&&!c.isNull(ix)){
              long value=c.getLong(ix);
              if(value>0L){
-               if(DocumentsContract.Document.COLUMN_LAST_MODIFIED.equals(kolon)||MediaStore.MediaColumns.DATE_MODIFIED.equals(kolon))
-                 return value<100000000000L?value*1000L:value;
-               return value;
+               return value<100000000000L?value*1000L:value;
              }
            }
          }
