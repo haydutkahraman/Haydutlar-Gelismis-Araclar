@@ -169,7 +169,7 @@ jobs:
                   raise SystemExit("Android 5-9 ortak depolama kok yolu eksik")
               if "MesajTurunuDosyaUzantisindanBelirle" in source:
                   raise SystemExit("Eski mesaj uzantisi siniflandirici kaldirilmadi")
-              if "private ResimSecimBilgisi resimSecimBilgisiniHazirla(Uri kaynak,OrtakResimKopyasi kopya)" not in source or "resimUriTarihiniGetir" not in source or "dd.MM.yyyy HH:mm:ss" not in source: raise SystemExit("Birleşik resim seçici için tarih/boyut metaverisi hazırlama motoru eksik")
+              if "public void ResimBilgisi(String dosyaYolu, long boyutBayt, String boyutMetni, String tarihSaat, String tarihKaynagi)" not in source: raise SystemExit("ResimBilgisi saat metni cikisina donusturulmedi")
               required_weather=["HavaEfektleriniEkranaUygula","HavaEfektleriniEkrandanKaldir","HavaKosulunuSec","KarEfektiniEtkinlestir","YagmurEfektiniEtkinlestir","SisEfektiniEtkinlestir","BulutEfektiniEtkinlestir","GunesEfektiniEtkinlestir","FirtinaEfektiniEtkinlestir","TumHavaEfektleriniKapat","EfektYogunluguAyarla","DinamikTemayiEtkinlestir","GunduzGeceModuAyarla"]
               missing_weather=set(required_weather)-all_methods
               if missing_weather: raise SystemExit("Eksik cevrimdisi hava blogu: "+", ".join(sorted(missing_weather)))

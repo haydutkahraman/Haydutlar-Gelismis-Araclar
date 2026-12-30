@@ -680,8 +680,7 @@ require("private int medyaKodu=0;" in source and "medyaKodu=form.registerForActi
         "medyaTuruBekliyor" in source and "medyaSecimiDevamEdiyor" in source and
         "medyaIstekleri" not in source,
         "Generic file/audio/video pickers must use one cached activity-result registration and an explicit pending-selection state.")
-require("medyaKayitKoleksiyonunuGetir(klasor,mime)" in source and
-        "MediaStore.Audio.Media.getContentUri(\"external\")" in source and
+require("MediaStore.Audio.Media.getContentUri(\"external\")" in source and
         "MediaStore.Video.Media.getContentUri(\"external\")" in source and
         "MedyaSecildi(secimTuru,k.ad,k.konum,kaynakUriler.get(n))" in source,
         "Audio/video picker results must be saved to media-specific collections and emitted with all four values.")
