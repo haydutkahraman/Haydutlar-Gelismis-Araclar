@@ -39,6 +39,8 @@ patcher = PATCH_AIX_MANIFEST_PATH.read_text(encoding="utf-8")
 combined = source + "\n" + helper
 calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
 picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
+calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
+picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
 
 # The AIX source and the repository's root mirror must never drift.
 require(source == mirror, "Root HaydutlarChat.java mirror differs from the compiled src source.")
