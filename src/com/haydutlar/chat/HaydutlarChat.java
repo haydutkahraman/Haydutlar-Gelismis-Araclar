@@ -1323,12 +1323,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         SharedPreferences sp=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
         String old=sp.getString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,"");
-        try{context.getContentResolver().takePersistableUriPermission(tree,rw);
+        boolean newGrantTaken=false;
+        try{context.getContentResolver().takePersistableUriPermission(tree,rw);newGrantTaken=true;
           if(!sp.edit().putString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,tree.toString()).commit())throw new IOException("SAF URI kaydedilemedi");
           OtomatikYedeklemeSafDeposu.erisimDogrula(context);
-        }catch(Exception e){if(old.length()>0)sp.edit().putString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,old).commit();
+        }catch(Exception e){
+          if(old.length()>0)sp.edit().putString(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI,old).commit();
           else sp.edit().remove(OtomatikYedeklemeSafDeposu.AUTO_BACKUP_SAF_TREE_URI).commit();
-          IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Seçilen klasörde yazma, okuma ve silme testi başarısız; başka klasör seçin.");return;}
+          if(newGrantTaken&&!tree.toString().equals(old))try{context.getContentResolver().releasePersistableUriPermission(tree,rw);}catch(Exception ignored){}
+          IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,"Seçilen klasörde yazma, okuma ve silme testi başarısız; başka klasör seçin.");return;
+        }
+        if(old.length()>0&&!tree.toString().equals(old)){
+          try{context.getContentResolver().releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}
+          catch(Exception oldGrantCleanupError){android.util.Log.w("HaydutlarChat","Önceki SAF klasör izni bırakılamadı",oldGrantCleanupError);}
+        }
         IslemSonucu("OtomatikYedeklemeSisteminiBaslat",true,"Android 10 SAF klasörü kalıcı erişimle doğrulandı.");
       }
       OtomatikYedeklemeSisteminiBaslat();return;
