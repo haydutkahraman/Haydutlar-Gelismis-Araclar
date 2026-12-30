@@ -367,7 +367,7 @@ jobs:
                   if marker not in source: raise SystemExit("Resim seçici doğrulama denetimi eksik: "+marker)
               if "kopyalaSinirli(in,out,20L*1024L*1024L)" in source:
                   raise SystemExit("Eski 20 MB resim sınırı kaldırılmadı")
-              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 33 olay; dört bağımsız medya seçici, sağlamlaştırılmış resim seçici ve önceki güvenlik kontrolleri.")
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 34 olay; dört bağımsız medya seçici, sağlamlaştırılmış resim seçici ve önceki güvenlik kontrolleri.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
