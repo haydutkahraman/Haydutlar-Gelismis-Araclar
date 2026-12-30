@@ -5,6 +5,8 @@ on:
     branches: [fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30]
     paths:
       - 'src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java'
+      - 'src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java'
+      - 'src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java'
       - 'tests/android-compat/**'
       - '.github/workflows/android-compat.yml'
   workflow_dispatch:
@@ -26,17 +28,27 @@ jobs:
             arch: x86
           - api-level: 23
             arch: x86
+          - api-level: 26
+            arch: x86
+          - api-level: 27
+            arch: x86
           - api-level: 28
             arch: x86
           - api-level: 29
             arch: x86_64
           - api-level: 30
             arch: x86_64
+          - api-level: 31
+            arch: x86_64
           - api-level: 32
             arch: x86_64
           - api-level: 33
             arch: x86_64
+          - api-level: 34
+            arch: x86_64
           - api-level: 35
+            arch: x86_64
+          - api-level: 36
             arch: x86_64
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -66,7 +78,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run production tracker and Android platform tests
+      - name: Run production interaction, calendar and Android platform tests
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: ${{ matrix.api-level }}
