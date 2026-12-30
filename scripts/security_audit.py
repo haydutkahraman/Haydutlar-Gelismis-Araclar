@@ -184,7 +184,8 @@ require("OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(plannedAt,now,bootTi
         "GECIKME_TOLERANSI_MS" in calendar_engine and
         "if(recalculate&&(next<=0L||next>now))" in source,
         "Same-boot delays, the one-time 03:00 retry, reboot timing, and clock changes must preserve the original target safely.")
-require("deferredThreeAMRetryIsNotMissedWhenAndroidDeliversItLateInSameBoot" in calendar_tests and
+require("bootSessionIdentityIsAvailableOnLegacyAndModernAndroid" in calendar_tests and
+        "deferredThreeAMRetryIsNotMissedWhenAndroidDeliversItLateInSameBoot" in calendar_tests and
         "deferredThreeAMRetrySurvivesRebootBeforeRetryTime" in calendar_tests and
         "deferredThreeAMRetryBecomesMissedAfterRebootPastRetryAndGrace" in calendar_tests and
         "deferredThreeAMRetryAllowsShortPostRebootDeliveryGrace" in calendar_tests and
