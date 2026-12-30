@@ -5717,7 +5717,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         if(!MessageDigest.isEqual(fingerprintBefore.getBytes("US-ASCII"),fingerprintAfter.getBytes("US-ASCII")))
           throw new SecurityException("FILE_CHANGED_DURING_VALIDATION");
         txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,resultId,fingerprintAfter);
-        ok=true;status="Dogrulandi";message="Dosya, parola kimlik dogrulamasi, sifreli akis ve GZIP butunlugu dogrulandi.";
+        ok=true;status="Dogrulandi";message="TXT basligi, parola, AES-GCM kimlik dogrulamasi ve GZIP butunlugu dogrulandi; tam JSON semasi 21/22 okuma adiminda ayrica ayrıştırılır.";
       }finally{if(staged.exists())staged.delete();}
     }catch(Exception e){
       errorCode=txtYedekDogrulamaHataKodu(e);
