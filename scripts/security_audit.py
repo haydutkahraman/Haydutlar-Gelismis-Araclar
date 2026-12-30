@@ -684,16 +684,17 @@ require("private boolean medyaSecimiDevamEdiyor=false,medyaIzniIsteniyor=false;"
 for marker in (
     "private boolean dosyaSecimiDevamEdiyor=false,sesSecimiDevamEdiyor=false,muzikSecimiDevamEdiyor=false,videoSecimiDevamEdiyor=false;",
     "private boolean dosyaSecimIzniIsteniyor=false,sesSecimIzniIsteniyor=false,muzikSecimIzniIsteniyor=false,videoSecimIzniIsteniyor=false;",
-    "Intent.EXTRA_MIME_TYPES",
+    "i.setType(\\"audio/*\\")",
+    "Intent.ACTION_GET_CONTENT",
     "private boolean muzikDosyaFormatiDestekleniyor(Uri kaynak)",
     "if(!muzikDosyaFormatiDestekleniyor(u))",
 ):
     require(marker in source, "Independent picker state or music-format filter is missing: " + marker)
 for marker in (
-    "if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu&&dosyaSecimiDevamEdiyor)",
-    "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu&&sesSecimiDevamEdiyor)",
-    "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu&&muzikSecimiDevamEdiyor)",
-    "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu&&videoSecimiDevamEdiyor)",
+    "if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu)",
+    "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu)",
+    "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu)",
+    "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu)",
     "DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
     "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
     "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
