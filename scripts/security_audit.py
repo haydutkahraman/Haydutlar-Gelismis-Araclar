@@ -155,11 +155,20 @@ require("registerForActivityResult(this)" in source and "startActivityForResult(
         "Android special-access setup must resume and re-check permissions after returning from settings.")
 require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source,
         "Android 12+ exact-alarm access check/request is missing.")
-require("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED" in source,
-        "Android 10 must fail closed rather than silently use another folder.")
-require("if(Build.VERSION.SDK_INT==29)" in source and "Android 10 desteklenmiyor" in source and
-        'generalStatus="IzinBekleniyor"' in source,
-        "Android 10 must not restore automatic alarms and missing permissions must be visible in status.")
+# API 29 uses an explicit persisted SAF tree grant; revoked/missing access stops scheduling.
+require("ACTION_OPEN_DOCUMENT_TREE" in source and
+        "takePersistableUriPermission(tree,rw)" in source and
+        "AUTO_BACKUP_SAF_TREE_URI" in source and
+        "getPersistedUriPermissions()" in source and
+        "SAF_TREE_PERMISSION_REQUIRED" in source,
+        "Android 10 must request a persistent SAF tree grant and fail closed when it is absent.")
+require("if(Build.VERSION.SDK_INT==29&&!otomatikSafErisiminiDogrula(c))" in source and
+        "SAF_YenidenSecilmeli" in source and
+        "Android 10 SAF yedek klasörünü yeniden seç" in source,
+        "Android 10 alarm restoration and status must reflect a revoked/missing SAF grant.")
+require("OtomatikYedeklemeSafDeposu.erisimDogrula(context)" in source and
+        "OtomatikYedeklemeSafDeposu.erisimDogrula(c)" in source,
+        "Android 10 setup must verify selected SAF write/read/delete access.")
 require("private static long otomatikTarihselSonrakiCalisma" in source,
         "Historical next-run adapter is missing.")
 require("OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after)" in source,
@@ -222,20 +231,27 @@ require("task.optInt(\"ilerlemeYuzdesi\",0)" in source and "gercekBaslamaZamani"
         "Historical missed-task O2 results must report their real progress and actual start time.")
 require("txtYedekOlustur(c,plain,password,task)" in source and "progressTask.put(\"ilerlemeYuzdesi\",95)" in source,
         "Historical O2 progress must include the TXT encryption/write/verification checkpoints.")
-require("File backupDir=otomatikOrtakYedekDizini(context);" in source
-        and "File dir=otomatikOrtakYedekDizini(c);" in source,
-        "Automatic TXT and HKEY files must use the fixed shared folder.")
-require("otomatikOrtakKlasorErisiminiDogrula(backupDir)" in source and "HAYDUTLAR-WRITE-TEST-" in source,
-        "Setup must perform a real write/read test in the fixed shared folder before enabling backups.")
-require("String writtenPackage=dosyaOkuStatik(packageFile" in source and "HKEY dosyasi yazim sonrasi dogrulamadan gecemedi" in source,
-        "HKEY export must be read back and verified after writing.")
+require("OtomatikYedeklemeSafDeposu.dosyaYaz(c,fileName,outputBytes" in source and
+        "OtomatikYedeklemeSafDeposu.dosyaYaz(context" in source and
+        "otomatikOrtakYedekDizini(c)" in source and
+        "otomatikOrtakYedekDizini(context)" in source,
+        "Automatic TXT/HKEY outputs must use the SAF tree on API 29 and the established shared folder on other supported APIs.")
+require("OtomatikYedeklemeSafDeposu.erisimDogrula" in source and
+        "HAYDUTLAR-SAF-TEST-" in (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java").read_text(encoding="utf-8") and
+        "MessageDigest.isEqual" in (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java").read_text(encoding="utf-8"),
+        "Setup must perform a real SAF write/read/delete test and SHA-256 output verification.")
+require("String writtenPackage=dosyaYolundanMetinOku(context,exportPath" in source and
+        "HKEY dosyası yazım sonrası doğrulamadan geçemedi" in source,
+        "HKEY export must be read back and verified after writing through the selected storage target.")
 require("new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){" in source and
         "otomatikKesintiOlayiniGonder();" in source and "otomatikGecmisGorevOlaylariniGonder();" in source,
         "Pending O2 and missed-task results must be delivered automatically after app startup.")
 require('haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler")' not in source,
         "Do not create a misleading app-specific automatic-backup fallback directory.")
-require('otomatikOrtakYedekDizini(context)' in source and 'File outputDir=otomatikOrtakYedekDizini(context);' in source,
-        "Compressed backup and decompression outputs must also use the fixed shared folder.")
+require("OtomatikYedeklemeSafDeposu.dosyaYaz(context,\"sikistirilmis_\"" in source and
+        "OtomatikYedeklemeSafDeposu.dosyaYaz(context,\"acilmis_\"" in source and
+        'otomatikOrtakYedekDizini(context)' in source,
+        "Compressed backup and decompression outputs must use SAF on API 29 and the established shared folder on other APIs.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
