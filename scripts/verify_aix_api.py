@@ -78,6 +78,15 @@ for marker in (
     if marker not in source:
         fail("HKEY path import / private restore-output safety guard is missing: " + marker)
 
+for marker in (
+    'private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu)',
+    'return "TXT-PBKDF2-SHA256-"+digest.substring(0,32);',
+    'String keyIdentity=txtYedekAnahtarKimliginiGetir(c,fPath);',
+    'task.put("anahtarKimligi",success?txtYedekAnahtarKimliginiGetir(c,path):"");',
+):
+    if marker not in source:
+        fail("O2 must report the actual TXT per-file key derivation identifier: " + marker)
+
 source_functions = re.findall(
     r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\].]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
     source,
