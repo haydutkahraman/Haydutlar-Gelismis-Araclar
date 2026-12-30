@@ -1113,7 +1113,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Dosya",Uri.parse(kaynakUriler.get(n)),k);
+              DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              secilenMedyaDetaylariniGonder("Dosya",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("DosyaSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayına aktarıldı.");
           }finally{dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1197,7 +1198,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Ses",Uri.parse(kaynakUriler.get(n)),k);
+              SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              secilenMedyaDetaylariniGonder("Ses",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("SesSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayına aktarıldı.");
           }finally{sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1296,7 +1298,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Muzik",Uri.parse(kaynakUriler.get(n)),k);
+              MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              secilenMedyaDetaylariniGonder("Muzik",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("MuzikSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayına aktarıldı.");
           }finally{muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
@@ -1386,7 +1389,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             for(int n=0;n<kopyalar.size();n++){
               OrtakMedyaKopyasi k=kopyalar.get(n);
               String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);\n              secilenMedyaDetaylariniGonder("Video",Uri.parse(kaynakUriler.get(n)),k);
+              VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
+              secilenMedyaDetaylariniGonder("Video",Uri.parse(kaynakUriler.get(n)),k);
             }
             IslemSonucu("VideoSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayına aktarıldı.");
           }finally{videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
