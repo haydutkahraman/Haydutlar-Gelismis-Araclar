@@ -179,8 +179,12 @@ require("SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in source,
         "Exact-alarm permission changes must trigger alarm restoration.")
 require("catchUpPending\",true" in source and "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source,
         "Missed historical tasks must be recorded separately before a current-data catch-up backup.")
-require("fProgress=ok?100" in source and "fProgress,fNow,fFinished" in source,
-        "O2 failure/cancellation must report the actual last progress percentage.")
+require('final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0)));' in source and
+        'pending.put("ilerlemeYuzdesi",fProgress)' in source and
+        'pending.put("baslamaZamani",fNow)' in source and
+        'pending.put("bitisZamani",fFinished)' in source and
+        'pending.put("sureMs",fDuration)' in source,
+        "O2 failure/cancellation must report the actual last progress percentage and operation timestamps.")
 require("task.optInt(\"ilerlemeYuzdesi\",0)" in source and "gercekBaslamaZamani" in source and
         "task.put(\"ilerlemeYuzdesi\",55)" in source,
         "Historical missed-task O2 results must report their real progress and actual start time.")
@@ -364,10 +368,21 @@ require('public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,Str
 require('OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli"' in source and
         'OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli"' in source,
         "Incremental backup must emit one final O2 result event for success and failure.")
-require('active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,' in source and
-        'fPath,fUri,fSize,fRecords' in source and
-        'fNow,fFinished,fDuration,fIntegrity,fKeyIdentity' in source,
-        "Automatic backup service does not populate the full result event.")
+require('pending.put("basarili",fOk)' in source and
+        'pending.put("islemID",fOperationId)' in source and
+        'pending.put("yedeklemeID",fBackupId)' in source and
+        'pending.put("dosyaYolu",fPath)' in source and
+        'pending.put("dosyaURI",fUri)' in source and
+        'pending.put("dosyaBoyutu",fSize)' in source and
+        'pending.put("islenenKayitSayisi",fRecords)' in source and
+        'pending.put("ilerlemeYuzdesi",fProgress)' in source and
+        'pending.put("baslamaZamani",fNow)' in source and
+        'pending.put("bitisZamani",fFinished)' in source and
+        'pending.put("sureMs",fDuration)' in source and
+        'pending.put("butunlukDurumu",fIntegrity)' in source and
+        'pending.put("anahtarKimligi",fKeyIdentity)' in source and
+        'active.otomatikBekleyenO2SonuclariniGonder();' in source,
+        "Automatic backup service does not persist and dispatch the full O2 result contract.")
 require('otomatikYedekBildirimGoster(c,74110' not in source and
         'otomatikYedekBildirimGoster(c,cancelled?74112' not in source,
         "Automatic backup background task must not show notifications.")
@@ -380,7 +395,7 @@ require('boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedekleme
         'if(!delivered)break;' in source,
         "Missed-task O2 events must remain pending until a handler receives them.")
 require('boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",false,operationId' in source and
-        'if(delivered)p.edit().putBoolean("interruptedPendingEvent",false).commit();' in source,
+        'if(delivered)p.edit().putBoolean("interruptedPendingEvent",false).remove("interruptedProgress").commit();' in source,
         "Interrupted-operation O2 flag must only be cleared after dispatch.")
 require('if(sent>=100&&queue.length()>0)' in source and
         'postDelayed(new Runnable(){\n          public void run(){otomatikBekleyenO2SonuclariniGonder();}' in source,
@@ -405,7 +420,9 @@ require('if(id!=74111)manager.cancel(74111);' in source,
 require('Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.' in source,
         "O2 must explicitly report when Android notification permission is unavailable.")
 require('final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0)));' in source and
-        'fProgress,fNow,fFinished,fDuration' in source,
+        'pending.put("ilerlemeYuzdesi",fProgress)' in source and
+        'pending.put("baslamaZamani",fNow)' in source and
+        'pending.put("bitisZamani",fFinished)' in source,
         "Failed/cancelled O2 results must carry the actual last progress percentage.")
 
 # Interrupted O2 must use the last recorded progress, not reset it to zero.
