@@ -691,7 +691,7 @@ for marker in (
     "MediaStore.Video.Media.EXTERNAL_CONTENT_URI",
     "MediaStore.Audio.Media.EXTERNAL_CONTENT_URI",
     "private boolean muzikDosyaFormatiDestekleniyor(Uri kaynak)",
-    ,
+
 ):
     require(marker in source, "Independent picker state or music-format filter is missing: " + marker)
 for marker in (
@@ -699,11 +699,11 @@ for marker in (
     "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu)",
     "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu)",
     "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu)",
-    ,
-    ,
-    ,
-    ,
-    ,
+
+
+
+
+
     "secilenMedyaImzasindanMimeTurunuGetir(Uri kaynak)",
     "secilenMedyaDetaylariniGonder",
     "MedyaSecimDetaylari",
@@ -719,10 +719,12 @@ for marker in (
     "MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru",
     "dosya kopyalanmadı",
     
-    ,
-    ,
+
+
 ):
     require(marker in source, "Independent media result routing or type-specific storage is missing: " + marker)
+require("secilenMedyayiOrtakDepolamayaKopyala" not in source and "OrtakMedyaKopyasi" not in source,
+        "Selected media must retain the original source URI and must not create a copy.")
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
         "ResimBilgisi(" not in source and "ResimlerSecildi(" not in source,
         "Single/multiple image selection must emit one list-aligned metadata event instead of three separate events.")
