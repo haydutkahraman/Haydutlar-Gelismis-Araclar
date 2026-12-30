@@ -4,7 +4,7 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 
 ## Güncel paket kapsamı
 
-- Güncel AIX sürümü: v8.0.11
+- Güncel AIX sürümü: v8.0.12
 - Blok sayısı: 120 fonksiyon ve 33 olay (toplam 153 blok)
 - Android minimum sürümü: 5.0 (API 21)
 - Hava efektleri: yerel Android Canvas çizimi; HTML/WebView yolu yok
@@ -14,6 +14,14 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 - Derleme: `.github/workflows/aix.yml`
 
 **Önemli:** Kodular'a yüklenen AIX'in blok paleti, kullanılabilir blokların kesin kaynağıdır. Bu README eski geliştirme notlarını ve artık pakette bulunmayan NFC/RSA/başka aktarım bloklarını güncel özellik olarak listelemez. Geçmiş sürüm notları güncel blok varlığı veya davranışı için kanıt değildir.
+
+## Resim seçici
+
+`ResimSec` tekli ve çoklu seçim desteğini korur; sonuç her başarılı seçim paketi için yalnızca bir kez `ResimSecildi` olayında verilir. Olayın mevcut sekiz parametresi değişmedi: yollar, kaynak URI'ler, dosya adları, bayt boyutları, biçimlendirilmiş boyutlar, tarih/saatler, tarih kaynakları ve adet.
+
+Resim doğrulaması artık yalnızca belge sağlayıcısının MIME cevabına bağlı değildir. Sağlayıcı MIME bilgisini boş veya genel döndürürse dosya imzası ve bilinen resim uzantıları da kontrol edilir. Kaynak adı yoksa uzantı MIME türüne göre üretilir. Android 10 ve üzerindeki kopyalar `MediaStore.Images` koleksiyonuna `IS_PENDING` akışıyla yazılıp tamamlandığında yayımlanır; Android 9 ve altı için mevcut ortak klasör davranışı korunur.
+
+Bir seçimde en fazla 20 resim alınır ve tüm kopyaların toplam boyutu 100 MB ile sınırlıdır. Seçim kopyalanırken işlem kilidi açık kalır. Çoklu seçimde tek bir resim bile kopyalanamaz veya metadata hazırlanamazsa o işlemde oluşturulmuş bütün kopyalar temizlenir; yarım sonuç olayı gönderilmez.
 
 ## Bağımsız dosya ve medya seçicileri
 
