@@ -298,6 +298,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){
       otomatikKesintiOlayiniGonder();
       otomatikGecmisGorevOlaylariniGonder();
+      otomatikOkumaBekleyenSonuclariniGonder();
     }},500L);
   }
 
@@ -5817,28 +5818,62 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   }
   private void otomatikOkumaSonucOlayiniGonder(final JSONObject state){
     final String type=state.optString("okumaTuru","");
-    final boolean ok="Tamamlandi".equals(state.optString("durum",""));
     final String id=state.optString("islemID","");
-    final String name=otomatikYedekDosyaAdi(context,state.optString("kaynakYolu",""));
-    final String error=state.optString("hataKodu","");
-    final String message=state.optString("mesaj","");
-    final int total=state.optInt("toplamKayitSayisi",0),progress=state.optInt("ilerlemeYuzdesi",0);
-    final String summary=state.optString("kategoriOzeti","{}");
-    final long size=state.optLong("acilanVeriBoyutu",0L);
-    final String backupId=state.optString("yedeklemeID","");
-    final int version=state.optInt("formatSurumu",0);
-    final String algorithm=state.optString("sikistirmaAlgoritmasi","");
     form.runOnUiThread(new Runnable(){public void run(){
-      if("TXT".equals(type)){
-        OtomatikYedeklemeTXTicerigiHazir(ok,id,name,total,total,summary,progress,ok,error,message);
-      }else if("GENEL".equals(type)){
-        OtomatikYedeklemeIcerigiHazir(ok,id,backupId,name,version,total,total,summary,progress,ok,
-          ok?"Dogrulandi":"Dogrulanamadi",error,message);
-      }else if("SIKISTIRMA_AC".equals(type)){
-        OtomatikYedekVerisiAcSonucu(ok,id,backupId,algorithm,size,total,progress,ok,
-          ok?"Dogrulandi":"Dogrulanamadi",error,message);
+      synchronized(otomatikYedekOkumaIptalleri){
+        try{
+          JSONObject latest=otomatikOkumaDurumunuOku(context,id);
+          if(latest.optBoolean("sonucOlayiGonderildi",false))return;
+          String status=latest.optString("durum","");
+          if(!"Tamamlandi".equals(status)&&!"Basarisiz".equals(status)&&!"IptalEdildi".equals(status))return;
+          boolean ok="Tamamlandi".equals(status);
+          String name=otomatikYedekDosyaAdi(context,latest.optString("kaynakYolu",""));
+          String error=latest.optString("hataKodu","");
+          String message=latest.optString("mesaj","");
+          int total=latest.optInt("toplamKayitSayisi",0),progress=latest.optInt("ilerlemeYuzdesi",0);
+          String summary=latest.optString("kategoriOzeti","{}");
+          long size=latest.optLong("acilanVeriBoyutu",0L);
+          String backupId=latest.optString("yedeklemeID","");
+          int version=latest.optInt("formatSurumu",0);
+          String algorithm=latest.optString("sikistirmaAlgoritmasi","");
+          boolean delivered=false;
+          if("TXT".equals(type)){
+            delivered=EventDispatcher.dispatchEvent(HaydutlarChat.this,"OtomatikYedeklemeTXTicerigiHazir",
+              ok,id,name,total,total,summary,progress,ok,error,message);
+          }else if("GENEL".equals(type)){
+            delivered=EventDispatcher.dispatchEvent(HaydutlarChat.this,"OtomatikYedeklemeIcerigiHazir",
+              ok,id,backupId,name,version,total,total,summary,progress,ok,
+              ok?"Dogrulandi":"Dogrulanamadi",error,message);
+          }else if("SIKISTIRMA_AC".equals(type)){
+            delivered=EventDispatcher.dispatchEvent(HaydutlarChat.this,"OtomatikYedekVerisiAcSonucu",
+              ok,id,backupId,algorithm,size,total,progress,ok,
+              ok?"Dogrulandi":"Dogrulanamadi",error,message);
+          }
+          if(delivered){
+            latest.put("sonucOlayiGonderildi",true);
+            latest.put("sonucOlayiGonderilmeZamani",System.currentTimeMillis());
+            otomatikOkumaDurumunuYaz(context,latest);
+          }
+        }catch(Exception e){
+          android.util.Log.w("HaydutlarChat","Arka plan yedek okuma terminal olayi teslim edilemedi: "+e.getClass().getSimpleName());
+        }
       }
     }});
+  }
+  private void otomatikOkumaBekleyenSonuclariniGonder(){
+    try{
+      File dir=otomatikOkumaDizini(context);File[] files=dir.listFiles();if(files==null)return;
+      for(File file:files){
+        if(!file.isFile()||!file.getName().endsWith(".json")||file.length()>65536L)continue;
+        try{
+          JSONObject state=new JSONObject(dosyaOkuStatik(file,65536L));
+          String status=state.optString("durum","");
+          if(!state.optBoolean("sonucOlayiGonderildi",false)&&
+              ("Tamamlandi".equals(status)||"Basarisiz".equals(status)||"IptalEdildi".equals(status)))
+            otomatikOkumaSonucOlayiniGonder(state);
+        }catch(Exception ignored){}
+      }
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Bekleyen okuma sonuc olaylari taranamadi",e);}
   }
   private String otomatikOkumaIslemiBaslat(final String path,final String type){
     if(path==null||path.trim().length()==0)return "";
@@ -6033,8 +6068,12 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(!"Kesildi".equals(status)&&!"IptalEdildi".equals(status)&&!"Basarisiz".equals(status))return false;
       if("Tamamlandi".equals(status))return false;
       File payload=otomatikOkumaIcerikDosyasi(context,islemID);if(payload.isFile())payload.delete();
+      state.put("yenidenBaslatmaOncekiIlerlemeYuzdesi",state.optInt("ilerlemeYuzdesi",0));
+      state.put("yenidenBaslatmaOncekiKontrolNoktasi",state.optString("kontrolNoktasi","Bilinmiyor"));
       state.put("durum","Bekliyor");state.put("ilerlemeYuzdesi",0);state.put("hataKodu","");
-      state.put("mesaj","Ayni islem kimligiyle kaynak yeniden dogrulanarak guvenli yeniden baslatma yapildi.");
+      state.put("kontrolNoktasi","KaynakYenidenDogrulanacak");
+      state.put("sonucOlayiGonderildi",false);
+      state.put("mesaj","Ayni islem kimligiyle kaynak ve sifreleme baglami yeniden dogrulanarak guvenli yeniden baslatma yapildi.");
       state.put("guncellemeZamani",System.currentTimeMillis());otomatikOkumaDurumunuYaz(context,state);
       final String id=state.getString("islemID");final java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean(false);
       otomatikYedekOkumaIptalleri.put(id,cancel);
