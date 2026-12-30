@@ -718,7 +718,7 @@ for marker in (
     "MAKS_RESIM_SECIM_ADET",
     "final ArrayList<String> kopyalananKonumlar=new ArrayList<String>();",
     "for(String konum:kopyalananKonumlar)ortakResimKonumunuSil(konum)",
-    "ResimSecimi tamamlanamadi",
+    "Resim secimi tamamlanamadi",
 ):
     require(marker in source, "Image picker hardening marker is missing: " + marker)
 require("private static final long MAKS_RESIM_KAYIT_BAYT = 100L * 1024L * 1024L;" in source and
