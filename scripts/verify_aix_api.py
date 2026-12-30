@@ -87,6 +87,13 @@ for marker in (
     if marker not in source:
         fail("O2 must report the actual TXT per-file key derivation identifier: " + marker)
 
+for marker in (
+    'pending.put("dosyaYolu",fPath.startsWith("content://")?"":fPath);',
+    'task.put("dosyaYolu",success?(path!=null&&path.startsWith("content://")?"":path):"");',
+):
+    if marker not in source:
+        fail("O2 must keep SAF content URI separate from filesystem path: " + marker)
+
 source_functions = re.findall(
     r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\].]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
     source,
