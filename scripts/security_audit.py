@@ -162,8 +162,8 @@ require("Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 29" in source a
         "form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE" in source,
         "Android 6-10 must request runtime write permission before using the fixed shared path.")
 require('ANDROID + "requestLegacyExternalStorage": "true"' in patcher and
-        'maxSdkVersion=29' in patcher,
-        "AAR manifest must enable Android 10 legacy storage and cap WRITE_EXTERNAL_STORAGE at API 29.")
+        'attrib.pop(ANDROID + "maxSdkVersion", None)' in patcher,
+        "AAR manifest must enable Android 10 legacy storage and keep WRITE_EXTERNAL_STORAGE available for target-29 legacy mode.")
 require("private static boolean otomatikSafEtkin(Context c){return false;}" in source and
         "ACTION_OPEN_DOCUMENT_TREE" not in source,
         "Automatic backup must not launch a user folder picker.")
@@ -385,8 +385,8 @@ try:
               "android.permission.SCHEDULE_EXACT_ALARM"):
         require(p in perms, "Manifest permission missing: " + p)
     require(perms.get("android.permission.WRITE_EXTERNAL_STORAGE") is not None and
-            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "29",
-            "WRITE_EXTERNAL_STORAGE must be limited to API 29.")
+            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") is None,
+            "WRITE_EXTERNAL_STORAGE must remain available for legacy-target apps on Android 11+.")
     require(app is not None and app.get(ns + "usesCleartextTraffic") == "false",
             "Manifest must reject cleartext traffic by default.")
     require(app is not None and app.get(ns + "allowBackup") == "false",
@@ -400,10 +400,10 @@ try:
 
     permission_fragment = (ROOT / "AndroidManifest-permissions.xml").read_text(encoding="utf-8")
     require('android.permission.WRITE_EXTERNAL_STORAGE' in permission_fragment and
-            'android:maxSdkVersion="29"' in permission_fragment and
+            'android:maxSdkVersion=' not in permission_fragment and
             'android.permission.MANAGE_EXTERNAL_STORAGE' in permission_fragment and
             'android.permission.SCHEDULE_EXACT_ALARM' in permission_fragment,
-            "Rush permission fragment must limit WRITE_EXTERNAL_STORAGE to API 29.")
+            "Rush permission fragment must keep WRITE_EXTERNAL_STORAGE available for legacy-target apps.")
 
     require(PATCH_AIX_MANIFEST_PATH.is_file(), "Packaged AAR manifest patcher is missing.")
     for marker in ("android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE",
