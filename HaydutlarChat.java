@@ -1083,7 +1083,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       IslemSonucu("MedyaSec",false,"Seçici açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
   }
-  private static final class OrtakMedyaKopyasi{  private static final class OrtakMedyaKopyasi{
+  private static final class OrtakMedyaKopyasi{
     final String konum,ad;final long boyut;
     OrtakMedyaKopyasi(String k,String a,long b){konum=k;ad=a;boyut=b;}
   }
@@ -1481,7 +1481,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
       }}).start();return;
     }
-    if(istek!=resimKodu)return;    if(istek!=resimKodu)return;
+    if(istek!=resimKodu)return;
     resimSecimiDevamEdiyor=false;
     if(sonuc!=Activity.RESULT_OK||veri==null)return;
     final ArrayList<Uri> secimler=new ArrayList<Uri>();
@@ -1533,6 +1533,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }});
       }
     }}).start();
+  }
+
   }
 
   private long resimUriBoyutunuGetir(Uri uri){
@@ -1608,7 +1610,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boyutMetinleri,tarihSaatler,tarihKaynaklari,adet);
   }
 
-  private static int parolaKarakterSayisi(String parola){  private static int parolaKarakterSayisi(String parola){
+  private static int parolaKarakterSayisi(String parola){
     return parola==null?0:parola.codePointCount(0,parola.length());
   }
 
