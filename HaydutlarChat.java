@@ -1853,28 +1853,32 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return;
     }
     if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu){
-      if(sonuc!=Activity.RESULT_OK||veri==null){
+      android.util.Log.i("HaydutlarChat","DosyaSec ActivityResult alindi; requestCode="+istek+", resultCode="+sonuc+", veri="+(veri==null?"null":"var"));
+      if(sonuc!=Activity.RESULT_OK){
         dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("DosyaSec",false,"DosyaSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
       dosyaSecimSonucunuIsle(veri);return;
     }
     if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu){
-      if(sonuc!=Activity.RESULT_OK||veri==null){
+      android.util.Log.i("HaydutlarChat","SesSec ActivityResult alindi; requestCode="+istek+", resultCode="+sonuc+", veri="+(veri==null?"null":"var"));
+      if(sonuc!=Activity.RESULT_OK){
         sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("SesSec",false,"SesSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
       sesSecimSonucunuIsle(veri);return;
     }
     if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu){
-      if(sonuc!=Activity.RESULT_OK||veri==null){
+      android.util.Log.i("HaydutlarChat","MuzikSec ActivityResult alindi; requestCode="+istek+", resultCode="+sonuc+", veri="+(veri==null?"null":"var"));
+      if(sonuc!=Activity.RESULT_OK){
         muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("MuzikSec",false,"MuzikSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
       muzikSecimSonucunuIsle(veri);return;
     }
     if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu){
-      if(sonuc!=Activity.RESULT_OK||veri==null){
+      android.util.Log.i("HaydutlarChat","VideoSec ActivityResult alindi; requestCode="+istek+", resultCode="+sonuc+", veri="+(veri==null?"null":"var"));
+      if(sonuc!=Activity.RESULT_OK){
         videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
         IslemSonucu("VideoSec",false,"VideoSec seçimi iptal edildi veya Android bir sonuç döndürmedi.");return;
       }
