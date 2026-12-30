@@ -519,7 +519,7 @@ require('KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(' in source and
         'KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS' in source and
         'otomatikUygulamaOnPlandaMi(c)&&recentUserInput' in source,
         "The 02:00-03:00 deferral must require recent real input and a foreground app.")
-require('onActivityResumed(Activity a)' in tracker and 'window.setCallback(proxy)' in tracker and
+require('onActivityResumed(Activity a)' in tracker and 'w.setCallback(proxy)' in tracker and
         'dispatchTouchEvent' in tracker and 'MotionEvent.ACTION_DOWN' in tracker,
         "The production tracker must attach to resumed Activity windows and record touch-down input.")
 require('dispatchKeyEvent' in tracker and 'KeyEvent.ACTION_DOWN' in tracker,
