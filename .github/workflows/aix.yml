@@ -276,8 +276,17 @@ jobs:
               if 'OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli"' not in source or 'OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli"' not in source:
                   raise SystemExit("Artimli yedekleme basari/hatasi O2 final sonucu iletilmiyor")
               calendar_engine=pathlib.Path("src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
-              if "OtomatikYedeklemeTakvimMotoru.gecikmisZamanlamaMi(plannedAt,now)" not in source or "GECIKME_TOLERANSI_MS" not in calendar_engine:
-                  raise SystemExit("Ayni acilis oturumunda Android tarafindan geciktirilen ve yeniden baslatma sonrasi kacirilan gorev algilamasi eksik")
+              calendar_tests=pathlib.Path("tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoruTest.java").read_text(encoding="utf-8")
+              picker_helper=pathlib.Path("src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
+              picker_tests=pathlib.Path("tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeSecicisiTest.java").read_text(encoding="utf-8")
+              for marker in ["OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(plannedAt,now,bootTime,deferredRetryValid)", "deferredBackupState", '"originalTargetAt"', '"retryAt"', '"bootSessionId"']:
+                  if marker not in source: raise SystemExit("Ertelenmis 03:00 yedekleme hedefi/kalici durumu eksik: "+marker)
+              for marker in ["ertelenmisYenidenDenemeGecerliMi", "bootOturumKimliginiGetir", "Settings.Global.BOOT_COUNT", "GECIKME_TOLERANSI_MS"]:
+                  if marker not in calendar_engine: raise SystemExit("Takvim motorunda ayni-acilis ve yeniden baslatma denetimi eksik: "+marker)
+              for marker in ["deferredThreeAMRetryIsNotMissedWhenAndroidDeliversItLateInSameBoot", "deferredThreeAMRetrySurvivesRebootBeforeRetryTime", "deferredThreeAMRetryBecomesMissedAfterRebootPastRetryAndGrace", "deferredThreeAMRetryAllowsShortPostRebootDeliveryGrace", "mismatchedOrNextDayDeferredMarkerCannotHideMissedSchedule"]:
+                  if marker not in calendar_tests: raise SystemExit("03:00 ertelenmis gorev regresyon testi eksik: "+marker)
+              if "TimePickerDialog" not in picker_helper or "DatePickerDialog" not in picker_helper or "timePickerOpensAndReturns24HourSelection" not in picker_tests or "dailyWizardAutomaticallyOpensStartAndEndDatePickers" not in picker_tests:
+                  raise SystemExit("Native saat/tarih secici uygulamasi veya UI testi eksik")
               portable_start=source.index("private boolean hca2TasinabilirPaketOlustur")
               portable_end=source.index("private boolean hca4KilitliPaketiAc",portable_start)
               portable=source[portable_start:portable_end]
