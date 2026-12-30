@@ -39,8 +39,8 @@ patcher = PATCH_AIX_MANIFEST_PATH.read_text(encoding="utf-8")
 combined = source + "\n" + helper
 calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
 picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
-calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
-picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
+calendar_tests = (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoruTest.java").read_text(encoding="utf-8")
+picker_tests = (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeSecicisiTest.java").read_text(encoding="utf-8")
 
 # The AIX source and the repository's root mirror must never drift.
 require(source == mirror, "Root HaydutlarChat.java mirror differs from the compiled src source.")
@@ -176,10 +176,25 @@ require("retryCount<3" in source and "AUTO_BACKUP_RETRIES_EXHAUSTED" in source,
         "Automatic backup retries must be bounded and advance the calendar after repeated failures.")
 require('putInt(\"retryCount\",0)' in source,
         "The retry counter must reset after an exhausted scheduled occurrence.")
-require("OtomatikYedeklemeTakvimMotoru.gecikmisZamanlamaMi(plannedAt,now)" in source and
+require("OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(plannedAt,now,bootTime,deferredRetryValid)" in source and
+        "ertelenmisYenidenDenemeGecerliMi" in calendar_engine and
+        "bootOturumKimliginiGetir" in calendar_engine and "Settings.Global.BOOT_COUNT" in calendar_engine and
+        "deferredBackupState" in source and '"originalTargetAt"' in source and
+        '"retryAt"' in source and '"bootSessionId"' in source and
         "GECIKME_TOLERANSI_MS" in calendar_engine and
         "if(recalculate&&(next<=0L||next>now))" in source,
-        "Same-boot Android delays and clock changes must preserve overdue tasks for missed-task processing.")
+        "Same-boot delays, the one-time 03:00 retry, reboot timing, and clock changes must preserve the original target safely.")
+require("deferredThreeAMRetryIsNotMissedWhenAndroidDeliversItLateInSameBoot" in calendar_tests and
+        "deferredThreeAMRetrySurvivesRebootBeforeRetryTime" in calendar_tests and
+        "deferredThreeAMRetryBecomesMissedAfterRebootPastRetryAndGrace" in calendar_tests and
+        "deferredThreeAMRetryAllowsShortPostRebootDeliveryGrace" in calendar_tests and
+        "mismatchedOrNextDayDeferredMarkerCannotHideMissedSchedule" in calendar_tests,
+        "Deferred 03:00 retry regression tests are missing.")
+require("OtomatikYedeklemeZamanla()" in source and "OtomatikYedeklemeTakvimiAyarla()" in source and
+        "TimePickerDialog" in picker_helper and "DatePickerDialog" in picker_helper and
+        "dailyWizardAutomaticallyOpensStartAndEndDatePickers" in picker_tests and
+        "timePickerOpensAndReturns24HourSelection" in picker_tests,
+        "Time/date picker entry points and native picker instrumentation are required.")
 require("otomatikYedekAlarmiIptalEt(c);return false;" in source,
         "An expired/invalid calendar must not be reported as successfully scheduled.")
 require("otomatikYedekEskiZamanlamayiGeriKur" in source and
