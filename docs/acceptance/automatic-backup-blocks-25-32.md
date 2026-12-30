@@ -25,6 +25,7 @@ Bu doküman, `Yapıştırılan metin.txt` içindeki 25–32. blok satırlarını
 | 25-05 | Kategori mevcut ama boştur (`[]`/`{}`). | Eksik sayılmaz; 0 kayıtla karşılaştırılır. |
 | 25-06 | İki TXT yedeği farklı parolalarla şifrelenmiştir. | İkisi de önce 20. blokla ayrı ayrı doğrulanır; her dosyanın kendi bağlamı kullanılır. |
 | 25-07 | Dosya doğrulamadan sonra değiştirilir veya bağlam süresi dolar. | İçerik okunmaz, hata sonucu döner. |
+| 25-08 | Aynı kategori bir yedekte nesne, diğerinde dizi/scalar türündedir. | `TurUyusmazligi`; sayılar -1; tür uyuşmazlığı kayıt farkı gibi raporlanmaz. |
 
 ## 26 — `OtomatikYedeklemeGeriYuklemeOnizle`
 
@@ -61,6 +62,7 @@ Bu doküman, `Yapıştırılan metin.txt` içindeki 25–32. blok satırlarını
 | 28-07 | Temel tam TXT yedeği eski parolalıdır. | 20. blokla o temel dosya doğrulanmışsa dosyaya bağlı eski parola kullanılır; yoksa kayıtlı güncel parola denenir. |
 | 28-08 | Parça bozuk veya yanlış anahtarlıdır. | Yeniden yazılır, tekrar okunup doğrulanır; doğrulanamayan parça manifestte yer almaz. |
 | 28-09 | İşlem hata verir. | O2 bir kez başarısız sonuç verir; yarım çıktı tamamlanan katalogda görünmez. |
+| 28-10 | Bir kategorinin kök veri tipi temel yedekten farklıdır. | Delta üretilmez; kategori şema tipi değişimi açık hata olarak ele alınır. |
 
 ## 29 — `OtomatikYedeklemeArtimliYedegiGeriKur`
 
@@ -70,7 +72,7 @@ Bu doküman, `Yapıştırılan metin.txt` içindeki 25–32. blok satırlarını
 | 29-02 | Temel veya ara manifest eksiktir. | İşlem başarısız olur; kısmi veri başarılı dönmez. |
 | 29-03 | Manifest/parça/toplam hash değiştirilmiştir. | Hash/GCM kontrolü başarısız olur; veri güvenilir sayılmaz. |
 | 29-04 | Temel TXT yedek eski parolalıdır. | 20. blokta temel dosyaya ait bağlam varsa eski parola kullanılır; yoksa güncel parola denenir. |
-| 29-05 | Yeniden kurma başarılıdır. | Snapshot metni döner; host verisi değiştirilmez ve otomatik geri dönüş dosyası oluşturulmaz. Host uygulama, gerçek yazma işleminden önce ayrı geri dönüş noktası oluşturmalıdır. |
+| 29-05 | Yeniden kurma başarılıdır. | Önce mevcut yerel snapshot için tamamlanan katalogda geri dönüş noktası oluşturulur, ardından yeniden oluşturulan snapshot metni döndürülür. Host veritabanı kendiliğinden değiştirilmez; gerçek uygulama ayrı host yazma işlemidir. |
 
 ## 30 — `OtomatikYedeklemeTasinabilirArtimliPaketiOlustur`
 
