@@ -132,7 +132,7 @@ with zipfile.ZipFile(aix_path) as aix:
 
     # Keep the package filename, Rush semantic version and Designer metadata in sync.
     rush_config = Path("rush.yml").read_text(encoding="utf-8")
-    version_match = re.search(r"(?m)^version:\\s*[^0-9]*([0-9]+\\.[0-9]+\\.[0-9]+)", rush_config)
+    version_match = re.search(r"(?m)^version:\s*[^0-9]*([0-9]+\.[0-9]+\.[0-9]+)", rush_config)
     if version_match is None:
         fail("rush.yml semantic version is missing or invalid")
     rush_version = version_match.group(1)
