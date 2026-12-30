@@ -160,11 +160,14 @@ require("ANDROID_10_FIXED_SHARED_FOLDER_UNSUPPORTED" in source,
 require("if(Build.VERSION.SDK_INT==29)" in source and "Android 10 desteklenmiyor" in source and
         'generalStatus="IzinBekleniyor"' in source,
         "Android 10 must not restore automatic alarms and missing permissions must be visible in status.")
-require("private static long otomatikTarihselSonrakiCalisma" in source and
-        "OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after)" in source and
-        "weekdays.optInt(i,-1)==iso" in calendar_engine and
-        "return day==Calendar.SUNDAY?7:day-1;" in calendar_engine,
-        "Historical weekly missed-task generation must use ISO Monday=1 through Sunday=7.")
+require("private static long otomatikTarihselSonrakiCalisma" in source,
+        "Historical next-run adapter is missing.")
+require("OtomatikYedeklemeTakvimMotoru.tarihselSonrakiCalisma(c,after)" in source,
+        "Historical schedule must delegate to the shared calendar engine.")
+require("weekdays.optInt(i,-1)==iso" in calendar_engine,
+        "Weekly calendar engine must compare selected ISO weekday values.")
+require("return day==Calendar.SUNDAY?7:day-1;" in calendar_engine,
+        "Calendar engine must convert Java Sunday=1 to ISO Sunday=7.")
 require("AlarmManager.RTC_WAKEUP" in source and "setExactAndAllowWhileIdle" in source,
         "Automatic backup must be triggered by an exact AlarmManager alarm.")
 require("am.cancel(pi);" in source and ".putLong(\"nextScheduledAt\",when).commit())" in source,
