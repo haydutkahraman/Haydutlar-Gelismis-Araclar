@@ -275,8 +275,9 @@ jobs:
                   if marker not in source: raise SystemExit("08 kalici kacirilan gorev kuyrugu veya calisma donemi altyapisi eksik: "+marker)
               if 'OtomatikYedeklemeSonucu(true,operationId,backupId,"Tamamlandi","artimli"' not in source or 'OtomatikYedeklemeSonucu(false,operationId,"","Basarisiz","artimli"' not in source:
                   raise SystemExit("Artimli yedekleme basari/hatasi O2 final sonucu iletilmiyor")
-              if "if(plannedAt>0L&&plannedAt<bootTime-60000L)" not in source:
-                  raise SystemExit("Cihaz kapaliyken kacirilan gorevler guncel veriyle gecmis tarihli yedek olarak olusturulmamali")
+              calendar_engine=pathlib.Path("src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
+              if "OtomatikYedeklemeTakvimMotoru.gecikmisZamanlamaMi(plannedAt,now)" not in source or "GECIKME_TOLERANSI_MS" not in calendar_engine:
+                  raise SystemExit("Ayni acilis oturumunda Android tarafindan geciktirilen ve yeniden baslatma sonrasi kacirilan gorev algilamasi eksik")
               portable_start=source.index("private boolean hca2TasinabilirPaketOlustur")
               portable_end=source.index("private boolean hca4KilitliPaketiAc",portable_start)
               portable=source[portable_start:portable_end]
