@@ -6063,8 +6063,10 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
             state.put("guncellemeZamani",now);otomatikOkumaDurumunuYaz(c,state);
           }
           if(now-state.optLong("guncellemeZamani",now)>OTO_OKUMA_MAKS_SURE_MS){
-            File payload=otomatikOkumaIcerikDosyasi(c,state.optString("islemID",""));
-            if(payload.isFile())payload.delete();file.delete();
+            String expiredId=state.optString("islemID","");
+            File payload=otomatikOkumaIcerikDosyasi(c,expiredId);
+            if(payload.isFile())payload.delete();
+            otomatikOkumaCheckpointTemizle(c,expiredId);file.delete();
           }
         }catch(Exception ignored){}
       }
@@ -7481,10 +7483,69 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(temp!=null&&temp.exists())temp.delete();
     }
   }
+  private File otoSikistirmaOkumaCheckpointDizini(String operationId)throws Exception{
+    String safeId=otomatikOkumaDosyaKimligi(operationId);
+    File root=new File(context.getFilesDir(),"haydutlar_auto_read_chunks");
+    if(!root.exists()&&!root.mkdirs())throw new IOException("CHECKPOINT_ROOT_CREATE_FAILED");
+    File dir=new File(root,safeId);
+    String rootPath=root.getCanonicalPath()+File.separator;
+    if(!dir.getCanonicalPath().startsWith(rootPath))throw new SecurityException("CHECKPOINT_PATH_ESCAPE");
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("CHECKPOINT_DIR_CREATE_FAILED");
+    return dir;
+  }
+  private static File otoSikistirmaOkumaCheckpointDosyasi(File dir,int index){
+    return new File(dir,String.format(Locale.US,"chunk_%06d.enc",index));
+  }
+  private static void otoSikistirmaCheckpointTemizle(File dir){
+    if(dir==null||!dir.isDirectory())return;
+    File[] files=dir.listFiles();
+    if(files!=null)for(File file:files)if(file.isFile()&&file.getName().matches("chunk_[0-9]{6}\\.enc"))file.delete();
+    dir.delete();
+  }
+  private static void otomatikOkumaCheckpointTemizle(Context c,String operationId){
+    if(operationId==null||operationId.length()==0)return;
+    try{
+      String id=UUID.fromString(operationId).toString();
+      File root=new File(c.getFilesDir(),"haydutlar_auto_read_chunks");
+      File dir=new File(root,id);
+      String rootPath=root.getCanonicalPath()+File.separator;
+      if(dir.getCanonicalPath().startsWith(rootPath))otoSikistirmaCheckpointTemizle(dir);
+    }catch(Exception ignored){}
+  }
+  private static void otoSikistirmaKaynakAtla(DataInputStream in,int length)throws IOException{
+    int remaining=length;byte[] discard=new byte[8192];
+    try{
+      while(remaining>0){
+        int n=in.read(discard,0,Math.min(discard.length,remaining));
+        if(n<0)throw new EOFException("CHECKPOINT_SOURCE_TRUNCATED");
+        remaining-=n;
+      }
+    }finally{Arrays.fill(discard,(byte)0);}
+  }
+  private boolean otoSikistirmaCheckpointDogrula(File dir,JSONArray chunks,int count){
+    if(count<0||count>chunks.length())return false;
+    for(int i=0;i<count;i++){
+      File saved=otoSikistirmaOkumaCheckpointDosyasi(dir,i);String wrapped=null,encoded=null;byte[] raw=null;
+      try{
+        if(!saved.isFile()||saved.length()<=0L||saved.length()>1024L*1024L)return false;
+        wrapped=dosyaOkuStatik(saved,1024L*1024L);
+        encoded=txtYerelCoz(context,wrapped);
+        raw=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+        JSONObject meta=chunks.getJSONObject(i);
+        long expected=meta.optLong("originalSize",-1L);
+        if(expected<0||expected>262144L||raw.length!=expected||
+            !sha256Hex(raw).equals(meta.optString("sha256","")))return false;
+      }catch(Exception invalid){return false;}
+      finally{if(raw!=null)Arrays.fill(raw,(byte)0);wrapped=null;encoded=null;}
+    }
+    return true;
+  }
   private String otoSikistirmaDosyasiniAc(String kaynakYolu){return otoSikistirmaDosyasiniAc(kaynakYolu,"");}
   private String otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId){
-    File temp=null;InputStream raw=null;DataInputStream in=null;FileOutputStream out=null;
+    File temp=null,checkpointDir=null;InputStream raw=null;DataInputStream in=null;FileOutputStream out=null;
     byte[] manifestBytes=null,storedBytes=null,compressed=null,part=null,buffer=null;
+    String sourceSha="";int checkpointChunks=0;
+    boolean resumable=operationId!=null&&operationId.length()>0;
     try{
       raw=dosyaYolundanAkisAc(context,kaynakYolu);if(raw==null)throw new IOException("Sıkıştırılmış dosya açılamadı");
       in=new DataInputStream(new BufferedInputStream(raw));byte[] magic=new byte[8];in.readFully(magic);
@@ -7501,43 +7562,134 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         throw new IOException("Sıkıştırılmış dosya başlık alanları geçersiz");
       if(context.getCacheDir().getUsableSpace()<expectedSize+1024L*1024L)
         throw new IOException("Açma işlemi için uygulama özelindeki geçici alanda yeterli depolama yok");
+
+      JSONObject operationState=null;
+      if(resumable){
+        sourceSha=otomatikYedekDosyaSha256(context,kaynakYolu);
+        checkpointDir=otoSikistirmaOkumaCheckpointDizini(operationId);
+        operationState=otomatikOkumaDurumunuOku(context,operationId);
+        String previousSha=operationState.optString("decompressionSourceSha256","");
+        int candidate=operationState.optInt("decompressionCheckpointChunks",0);
+        if(sourceSha.equals(previousSha)&&candidate>0&&candidate<=count&&
+            otoSikistirmaCheckpointDogrula(checkpointDir,chunks,candidate)){
+          checkpointChunks=candidate;
+        }else{
+          otoSikistirmaCheckpointTemizle(checkpointDir);
+          checkpointDir=otoSikistirmaOkumaCheckpointDizini(operationId);
+          checkpointChunks=0;
+        }
+        operationState=otomatikOkumaDurumunuOku(context,operationId);
+        operationState.put("decompressionSourceSha256",sourceSha);
+        operationState.put("decompressionCheckpointChunks",checkpointChunks);
+        operationState.put("decompressionCheckpointBytes",0L);
+        operationState.put("decompressionCheckpointUpdatedAt",System.currentTimeMillis());
+        operationState.put("decompressionCheckpointDurum",checkpointChunks>0?"GeriYukleniyor":"IlkCalisma");
+        otomatikOkumaDurumunuYaz(context,operationState);
+      }
+
       temp=File.createTempFile("hcz_restore_"," .tmp".trim(),context.getCacheDir());
       out=new FileOutputStream(temp,false);MessageDigest digest=MessageDigest.getInstance("SHA-256");
       long restoredTotal=0L;buffer=new byte[32768];
       for(int i=0;i<count;i++){
-        if(operationId!=null&&operationId.length()>0&&otomatikOkumaIptaliIsteniyor(operationId))
+        if(resumable&&otomatikOkumaIptaliIsteniyor(operationId))
           throw new IOException("OPERATION_CANCELLED");
-        JSONObject meta=chunks.getJSONObject(i);if(meta.optInt("index",-1)!=i)throw new IOException("Parça sırası bozuk");
+        JSONObject meta=chunks.getJSONObject(i);
+        if(meta.optInt("index",-1)!=i)throw new IOException("Parça sırası bozuk");
         int storedLength=in.readInt();long expectedStored=meta.optLong("storedSize",-1L);
-        if(storedLength<=0||storedLength>1024*1024||storedLength!=expectedStored)throw new IOException("Şifreli parça boyutu geçersiz");
-        storedBytes=new byte[storedLength];in.readFully(storedBytes);
-        String stored=new String(storedBytes,"UTF-8");
-        if(!stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))throw new IOException("Şifreli parça anahtar kimliği manifest ile uyuşmuyor");
-        compressed=otomatikChunkAc(context,stored);
-        long rawSize=meta.optLong("originalSize",-1L);if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
-        if(compressed.length!=meta.optLong("compressedSize",-1L))throw new IOException("Sıkıştırılmış parça boyutu manifest ile uyuşmuyor");
-        part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
-        String actual=sha256Hex(part);
-        if(part.length!=rawSize||!actual.equals(meta.optString("sha256","")))throw new IOException("Açılan parça SHA-256 doğrulaması başarısız");
-        restoredTotal+=part.length;if(restoredTotal>expectedSize)throw new IOException("Açılan veri beklenen boyutu aşıyor");
+        if(storedLength<=0||storedLength>1024*1024||storedLength!=expectedStored)
+          throw new IOException("Şifreli parça boyutu geçersiz");
+        long rawSize=meta.optLong("originalSize",-1L);
+        if(rawSize<0||rawSize>262144L)throw new IOException("Açılacak parça boyutu geçersiz");
+
+        if(i<checkpointChunks){
+          // The source archive hash was checked before resuming. Skip only the exact
+          // authenticated stored-byte length recorded in the source manifest.
+          otoSikistirmaKaynakAtla(in,storedLength);
+          File saved=otoSikistirmaOkumaCheckpointDosyasi(checkpointDir,i);
+          String wrapped=dosyaOkuStatik(saved,1024L*1024L);
+          String encoded=txtYerelCoz(context,wrapped);
+          try{
+            part=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+          }finally{wrapped=null;encoded=null;}
+          if(part.length!=rawSize||!sha256Hex(part).equals(meta.optString("sha256","")))
+            throw new IOException("CHECKPOINT_CHUNK_INTEGRITY_FAILED");
+        }else{
+          storedBytes=new byte[storedLength];in.readFully(storedBytes);
+          String stored=new String(storedBytes,"UTF-8");
+          if(!stored.startsWith("HAYDUTLAR-AUTO-CHUNK-2\nKEY_ID="+keyId+"\n"))
+            throw new IOException("Şifreli parça anahtar kimliği manifest ile uyuşmuyor");
+          compressed=otomatikChunkAc(context,stored);
+          if(compressed.length!=meta.optLong("compressedSize",-1L))
+            throw new IOException("Sıkıştırılmış parça boyutu manifest ile uyuşmuyor");
+          part=otoSikistirmaAc(meta.optString("algorithm",""),compressed,rawSize);
+          String actual=sha256Hex(part);
+          if(part.length!=rawSize||!actual.equals(meta.optString("sha256","")))
+            throw new IOException("Açılan parça SHA-256 doğrulaması başarısız");
+        }
+
+        restoredTotal+=part.length;
+        if(restoredTotal>expectedSize)throw new IOException("Açılan veri beklenen boyutu aşıyor");
         out.write(part);digest.update(part);
-        Arrays.fill(storedBytes,(byte)0);storedBytes=null;Arrays.fill(compressed,(byte)0);compressed=null;
-        Arrays.fill(part,(byte)0);part=null;
+
+        // Persist each newly verified plaintext chunk encrypted with the app-local
+        // AES-GCM key. The chunk is durable before advancing the checkpoint pointer.
+        if(resumable&&i>=checkpointChunks){
+          String encoded=android.util.Base64.encodeToString(part,android.util.Base64.NO_WRAP);
+          String protectedChunk=txtYerelSifrele(context,encoded);
+          byte[] checkpointBytes=protectedChunk.getBytes("UTF-8");
+          try{
+            dosyayiAtomikYaz(otoSikistirmaOkumaCheckpointDosyasi(checkpointDir,i),checkpointBytes);
+          }finally{Arrays.fill(checkpointBytes,(byte)0);encoded=null;protectedChunk=null;}
+          operationState=otomatikOkumaDurumunuOku(context,operationId);
+          operationState.put("decompressionSourceSha256",sourceSha);
+          operationState.put("decompressionCheckpointChunks",i+1);
+          operationState.put("decompressionCheckpointBytes",restoredTotal);
+          operationState.put("decompressionCheckpointUpdatedAt",System.currentTimeMillis());
+          operationState.put("decompressionCheckpointDurum","Parca_"+(i+1)+"_Kalici");
+          otomatikOkumaDurumunuYaz(context,operationState);
+        }
+
+        if(storedBytes!=null){Arrays.fill(storedBytes,(byte)0);storedBytes=null;}
+        if(compressed!=null){Arrays.fill(compressed,(byte)0);compressed=null;}
+        if(part!=null){Arrays.fill(part,(byte)0);part=null;}
         int chunkProgress=count==0?100:(i+1)*100/count;
         context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
           .putInt("compressionFileRestoreProgress",chunkProgress).putLong("compressionFileRestoreUpdatedAt",System.currentTimeMillis()).commit();
-        if(operationId!=null&&operationId.length()>0)
-          otomatikOkumaIlerlemesiniGonder(operationId,"SIKISTIRMA_AC",10+(chunkProgress*80/100),restoredTotal,expectedSize,"ParcaDogrulandi_"+(i+1));
+        if(resumable)
+          otomatikOkumaIlerlemesiniGonder(operationId,"SIKISTIRMA_AC",10+(chunkProgress*80/100),
+            restoredTotal,expectedSize,(i<checkpointChunks?"CheckpointGeriYuklendi_":"ParcaDogrulandi_")+(i+1));
       }
       if(in.read()!=-1)throw new IOException("Sıkıştırılmış dosyada beklenmeyen ek veri var");
       String actualHash=hexDizisi(digest.digest());
-      if(restoredTotal!=expectedSize||!MessageDigest.isEqual(actualHash.getBytes("US-ASCII"),expectedHash.getBytes("US-ASCII")))
+      if(restoredTotal!=expectedSize||
+          !MessageDigest.isEqual(actualHash.getBytes("US-ASCII"),expectedHash.getBytes("US-ASCII")))
         throw new IOException("Açılan dosyanın boyut veya SHA-256 bütünlüğü doğrulanamadı");
-      out.flush();out.getFD().sync();out.close();out=null;in.close();in=null;raw=null;
+      out.flush();out.getFD().sync();out.close();out=null;
+      in.close();in=null;raw=null;
+
+      if(resumable){
+        String sourceShaAfter=otomatikYedekDosyaSha256(context,kaynakYolu);
+        if(!MessageDigest.isEqual(sourceSha.getBytes("US-ASCII"),sourceShaAfter.getBytes("US-ASCII")))
+          throw new IOException("SOURCE_CHANGED_DURING_DECOMPRESSION");
+        operationState=otomatikOkumaDurumunuOku(context,operationId);
+        operationState.put("decompressionCheckpointDurum","Tamamlandi");
+        operationState.put("decompressionCheckpointChunks",count);
+        operationState.put("decompressionCheckpointBytes",restoredTotal);
+        operationState.put("decompressionCheckpointUpdatedAt",System.currentTimeMillis());
+        otomatikOkumaDurumunuYaz(context,operationState);
+      }
+
       // The verified plaintext stays in app-private cache until the restore flow consumes it.
       // Never export decompressed sensitive backup contents into shared storage by default.
-      String restoredPath=temp.getAbsolutePath();
-      temp=null;
+      String restoredPath=temp.getAbsolutePath();temp=null;
+      if(resumable){
+        otoSikistirmaCheckpointTemizle(checkpointDir);checkpointDir=null;
+        operationState=otomatikOkumaDurumunuOku(context,operationId);
+        operationState.remove("decompressionSourceSha256").remove("decompressionCheckpointChunks")
+          .remove("decompressionCheckpointBytes").remove("decompressionCheckpointUpdatedAt")
+          .remove("decompressionCheckpointDurum");
+        otomatikOkumaDurumunuYaz(context,operationState);
+      }
       JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",restoredPath);
       result.put("acilanVeriBoyutu",restoredTotal);result.put("sha256",actualHash);
       result.put("sikistirmaAlgoritmasi",manifest.optString("requestedAlgorithm",manifest.optString("algorithm","CHUNKED")));
@@ -7549,7 +7701,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       android.util.Log.e("HaydutlarChat","Akışlı dosya açma başarısız",e);
       try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
         .putInt("compressionFileRestoreProgress",0).putString("compressionFileRestoreLastError","DECOMPRESSION_FILE_FAILED").commit();}catch(Exception ignored){}
-      if(operationId!=null&&operationId.length()>0)
+      if(resumable)
         throw new IllegalStateException(e.getMessage()==null?"DECOMPRESSION_FILE_FAILED":e.getMessage(),e);
       return "";
     }finally{
