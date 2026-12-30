@@ -7,6 +7,12 @@ final class OtomatikYedeklemeSafDeposu {
  static final String AUTO_BACKUP_SAF_TREE_URI="autoBackupTreeUri";
  private static final String PREFS="haydutlar_auto_backup",DIR=DocumentsContract.Document.MIME_TYPE_DIR,FILE="application/octet-stream";
  private OtomatikYedeklemeSafDeposu(){}
+ private static String mimeTuru(String dosyaAdi){
+  String n=dosyaAdi==null?"":dosyaAdi.toLowerCase(java.util.Locale.US);
+  if(n.endsWith(".txt")||n.endsWith(".hkey"))return "text/plain";
+  if(n.endsWith(".json"))return "application/json";
+  return FILE;
+ }
  static Uri kayitliAgac(Context c){try{String s=c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(AUTO_BACKUP_SAF_TREE_URI,"");
   if(s.length()==0)return null;Uri u=Uri.parse(s);return DocumentsContract.isTreeUri(u)?u:null;}catch(Exception e){return null;}}
  static boolean izinVar(Context c){
@@ -53,7 +59,8 @@ final class OtomatikYedeklemeSafDeposu {
  static String dosyaYaz(Context c,String name,File source,long max)throws Exception{
   if(source==null||!source.isFile()||source.length()<=0||source.length()>max)throw new IOException("SAF kaynak dosyası geçersiz");
   Uri tree=kayitliAgac(c),folder=yedekDizini(c);
-  Uri target=DocumentsContract.createDocument(c.getContentResolver(),folder,FILE,benzersizAd(c,tree,folder,name));
+  String uniqueName=benzersizAd(c,tree,folder,name);
+  Uri target=DocumentsContract.createDocument(c.getContentResolver(),folder,mimeTuru(uniqueName),uniqueName);
   if(target==null)throw new IOException("SAF hedef dosyası oluşturulamadı");boolean ok=false;byte[] b=new byte[32768];
   try{MessageDigest a=MessageDigest.getInstance("SHA-256");long written=0;InputStream in=new FileInputStream(source);OutputStream out=null;
    try{out=c.getContentResolver().openOutputStream(target,"wt");if(out==null)throw new IOException("SAF dosyası yazmaya açılamadı");
