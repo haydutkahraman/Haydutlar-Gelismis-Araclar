@@ -1615,7 +1615,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
        else if("Ses".equals(tur))SesSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
        else if("Muzik".equals(tur))MuzikSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
        else if("Video".equals(tur))VideoSecildiDetayli(kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
-     }catch(Exception e){android.util.Log.e("HaydutlarChat","Secilen medya ayrintilari olusturulamadi; tur="+tur,e);throw new RuntimeException(e);}
+     }catch(Exception e){android.util.Log.e("HaydutlarChat","Secilen medya ayrintilari olusturulamadi; tur="+tur,e);IslemSonucu(tur+"Sec",false,"Medya kaydedildi ancak ayrintili dosya bilgileri olusturulamadi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));}
    }
    
    @SimpleEvent(description = "DosyaSecildi olayına ek olarak dosyanın mutlak yolu, kaynak URI'si, adı, MIME türü, doğrulanmış bayt boyutu, okunabilir boyutu ve tarih bilgisini verir.")
