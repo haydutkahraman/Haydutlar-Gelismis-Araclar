@@ -95,7 +95,7 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `OtomatikYedeklemeTXTParolaylaDogrula` | String dosyaYolu, String parola | Mantıksal | Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür. |
 | `OtomatikYedeklemeVerisiniGuncelle` | String veri | Olay/sonuç üzerinden | Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller. |
 | `OtomatikYedeklemeIceriginiGetir` | String dosyaYolu | Metin | Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu. |
-| `OtomatikYedeklemeSonDosyaYolunuGetir` | Yok | Metin | Son başarılı otomatik yedeğin ortak depolamadaki içerik URI'si konumunu verir. |
+| `OtomatikYedeklemeSonDosyaYolunuGetir` | Yok | Metin | Tamamlanmış otomatik yedek kataloğundaki en son erişilebilir dosyanın gerçek dosya yolunu verir; geçersiz veya artık bulunmayan dosya yolunu döndürmez. |
 | `OtomatikYedeklemeTakvimiAyarla` | Yok | Olay/sonuç üzerinden | Takvim sihirbazını açar. Günlük/haftalık/aylık tekrar, başlangıç ve isteğe bağlı bitiş tarihi; haftalık ISO günleri; aylık 1-31 gün seçilir. Android tarih seçicileri ve seçim pencereleri otomatik açılır. Olmayan aylık gün o ayın son gününe çekilir. Gelişmiş JSON ayarı `OtomatikYedeklemeTakvimMetniniAyarla` ile yapılır. Sonuç `OtomatikYedeklemeTakvimiHazirlandi` olayıyla bildirilir. |
 | `OtomatikYedeklemeDegisiklikVarsaGuncelle` | String veri | Olay/sonuç üzerinden | Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder. |
 | `OtomatikYedekVerisiniSikistir` | String veri | Metin | Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez. |
