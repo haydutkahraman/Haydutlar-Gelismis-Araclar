@@ -708,8 +708,10 @@ require("public void ResimSecildi(String dosyaYollari,String uriListesi,String d
 require("resimUriTarihiniGetir" in source and "MediaStore.MediaColumns.DATE_MODIFIED" in source and
         "dd.MM.yyyy HH:mm:ss" in source and "agBaytMetniniBicimlendir(boyut)" in source,
         "Image date metadata must support document-provider milliseconds and MediaStore seconds, with byte-size formatting.")
-require('MediaStore.Images.Media.getContentUri("external")' in source,
-        "Android 10+ image copies must be published through the MediaStore Images collection.")
+require("context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)" in source and
+        'new File(new File(kok,"Haydutlar Chat"),"Resimler")' in source and
+        "return new OrtakResimKopyasi(hedefFile.getAbsolutePath(),ad,boyut)" in source,
+        "Image picker must return a real app-accessible absolute file path on Android 10+ instead of a content URI.")
 for marker in (
     "private String resimMimeTurunuGetir(Uri kaynak,String ad)throws IOException",
     "private String resimDosyaImzasindanMimeTurunuGetir(Uri kaynak)",
