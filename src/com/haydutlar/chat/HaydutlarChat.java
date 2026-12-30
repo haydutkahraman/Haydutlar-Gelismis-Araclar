@@ -1082,53 +1082,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       IslemSonucu("DosyaSec",false,"DosyaSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
   }
-  private void dosyaSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
-    if(secimler.isEmpty()){
-      dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-      IslemSonucu("DosyaSec",false,"Android seçilen öğe için URI döndürmedi.");return;
-    }
-    int izinBayraklari=veri==null?0:veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-    for(Uri secilen:secimler){
-      if(veri!=null&&"content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
-        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı dosya URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
-      }
-    }
-    new Thread(new Runnable(){public void run(){
-      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
-      final ArrayList<String> kaynakUriler=new ArrayList<String>();
-      long toplamBayt=0L;
-      try{
-        for(Uri u:secimler){
-          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Dosyalar");
-          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
-            ortakResimKonumunuSil(kopya.konum);
-            throw new IOException("Tek seçimdeki toplam dosya boyutu 100 MB sınırını aştı");
-          }
-          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
-        }
-        form.runOnUiThread(new Runnable(){public void run(){
-          try{
-            for(int n=0;n<kopyalar.size();n++){
-              OrtakMedyaKopyasi k=kopyalar.get(n);
-              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
-              secilenMedyaDetaylariniGonder("Dosya",Uri.parse(kaynakUriler.get(n)),k);
-            }
-            IslemSonucu("DosyaSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayına aktarıldı.");
-          }finally{dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
-        }});
-      }catch(final Exception e){
-        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
-        android.util.Log.e("HaydutlarChat","DosyaSec secimi/kaydetme tamamlanamadi",e);
-        form.runOnUiThread(new Runnable(){public void run(){
-          IslemSonucu("DosyaSec",false,"DosyaSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
-          dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        }});
-      }
-    }}).start();
-  }
+  private void dosyaSecimSonucunuIsle(final Intent veri){ seciliMedyaSonucunuIsle(veri,"Dosya"); }
 
   @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayında verilir.")
   public void SesSec(){
@@ -1167,53 +1121,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       IslemSonucu("SesSec",false,"SesSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
   }
-  private void sesSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
-    if(secimler.isEmpty()){
-      sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-      IslemSonucu("SesSec",false,"Android seçilen öğe için URI döndürmedi.");return;
-    }
-    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-    for(Uri secilen:secimler){
-      if(veri!=null&&"content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
-        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı ses URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
-      }
-    }
-    new Thread(new Runnable(){public void run(){
-      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
-      final ArrayList<String> kaynakUriler=new ArrayList<String>();
-      long toplamBayt=0L;
-      try{
-        for(Uri u:secimler){
-          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Sesler");
-          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
-            ortakResimKonumunuSil(kopya.konum);
-            throw new IOException("Tek seçimdeki toplam ses boyutu 100 MB sınırını aştı");
-          }
-          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
-        }
-        form.runOnUiThread(new Runnable(){public void run(){
-          try{
-            for(int n=0;n<kopyalar.size();n++){
-              OrtakMedyaKopyasi k=kopyalar.get(n);
-              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
-              secilenMedyaDetaylariniGonder("Ses",Uri.parse(kaynakUriler.get(n)),k);
-            }
-            IslemSonucu("SesSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayına aktarıldı.");
-          }finally{sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
-        }});
-      }catch(final Exception e){
-        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
-        android.util.Log.e("HaydutlarChat","SesSec secimi/kaydetme tamamlanamadi",e);
-        form.runOnUiThread(new Runnable(){public void run(){
-          IslemSonucu("SesSec",false,"SesSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
-          sesSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        }});
-      }
-    }}).start();
-  }
+  private void sesSecimSonucunuIsle(final Intent veri){ seciliMedyaSonucunuIsle(veri,"Ses"); }
 
   @SimpleFunction(description = "Sistem müzik seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayında verilir.")
   public void MuzikSec(){
@@ -1265,55 +1173,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     for(String ext:izinliUzantilar)if(ext.equals(uzanti))return true;
     return false;
   }
-  private void muzikSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
-    if(secimler.isEmpty()){
-      muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-      IslemSonucu("MuzikSec",false,"Android seçilen öğe için URI döndürmedi.");return;
-    }
-    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-    for(Uri secilen:secimler){
-      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
-        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı müzik URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
-      }
-    }
-    new Thread(new Runnable(){public void run(){
-      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
-      final ArrayList<String> kaynakUriler=new ArrayList<String>();
-      long toplamBayt=0L;
-      try{
-        for(Uri u:secimler){
-          if(!muzikDosyaFormatiDestekleniyor(u))
-            throw new IOException("Müzik seçici desteklenen müzik dosyası biçimlerinden birini bekliyor (MP3, M4A, AAC, FLAC, OGG, OPUS, WAV, WMA, AIFF, ALAC ve MIDI). Ses seçici tüm audio/* dosyalarını kabul eder.");
-          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Müzikler");
-          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
-            ortakResimKonumunuSil(kopya.konum);
-            throw new IOException("Tek seçimdeki toplam müzik boyutu 100 MB sınırını aştı");
-          }
-          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
-        }
-        form.runOnUiThread(new Runnable(){public void run(){
-          try{
-            for(int n=0;n<kopyalar.size();n++){
-              OrtakMedyaKopyasi k=kopyalar.get(n);
-              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
-              secilenMedyaDetaylariniGonder("Muzik",Uri.parse(kaynakUriler.get(n)),k);
-            }
-            IslemSonucu("MuzikSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayına aktarıldı.");
-          }finally{muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
-        }});
-      }catch(final Exception e){
-        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
-        android.util.Log.e("HaydutlarChat","MuzikSec secimi/kaydetme tamamlanamadi",e);
-        form.runOnUiThread(new Runnable(){public void run(){
-          IslemSonucu("MuzikSec",false,"MuzikSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
-          muzikSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        }});
-      }
-    }}).start();
-  }
+  private void muzikSecimSonucunuIsle(final Intent veri){ seciliMedyaSonucunuIsle(veri,"Muzik"); }
 
   @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayında verilir.")
   public void VideoSec(){
@@ -1358,53 +1218,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       IslemSonucu("VideoSec",false,"VideoSec açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
   }
-  private void videoSecimSonucunuIsle(final Intent veri){
-    final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
-    if(secimler.isEmpty()){
-      videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-      IslemSonucu("VideoSec",false,"Android seçilen öğe için URI döndürmedi.");return;
-    }
-    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-    for(Uri secilen:secimler){
-      if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
-        try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-        catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı video URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
-      }
-    }
-    new Thread(new Runnable(){public void run(){
-      final ArrayList<OrtakMedyaKopyasi> kopyalar=new ArrayList<OrtakMedyaKopyasi>();
-      final ArrayList<String> kaynakUriler=new ArrayList<String>();
-      long toplamBayt=0L;
-      try{
-        for(Uri u:secimler){
-          OrtakMedyaKopyasi kopya=secilenMedyayiOrtakDepolamayaKopyala(u,"Videolar");
-          if(toplamBayt+kopya.boyut>100L*1024L*1024L){
-            ortakResimKonumunuSil(kopya.konum);
-            throw new IOException("Tek seçimdeki toplam video boyutu 100 MB sınırını aştı");
-          }
-          toplamBayt+=kopya.boyut;kopyalar.add(kopya);kaynakUriler.add(u.toString());
-        }
-        form.runOnUiThread(new Runnable(){public void run(){
-          try{
-            for(int n=0;n<kopyalar.size();n++){
-              OrtakMedyaKopyasi k=kopyalar.get(n);
-              String mime=secilenMedyaMimeTurunuGetir(Uri.parse(kaynakUriler.get(n)),k.ad);
-              VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime);
-              secilenMedyaDetaylariniGonder("Video",Uri.parse(kaynakUriler.get(n)),k);
-            }
-            IslemSonucu("VideoSec",true,kopyalar.size()+" öğe kaydedildi; ad, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayına aktarıldı.");
-          }finally{videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
-        }});
-      }catch(final Exception e){
-        for(OrtakMedyaKopyasi k:kopyalar)ortakResimKonumunuSil(k.konum);
-        android.util.Log.e("HaydutlarChat","VideoSec secimi/kaydetme tamamlanamadi",e);
-        form.runOnUiThread(new Runnable(){public void run(){
-          IslemSonucu("VideoSec",false,"VideoSec kaydedilemedi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
-          videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
-        }});
-      }
-    }}).start();
-  }
+  private void videoSecimSonucunuIsle(final Intent veri){ seciliMedyaSonucunuIsle(veri,"Video"); }
   private ArrayList<Uri> secimUriListesiniGetir(Intent veri){
     ArrayList<Uri> secimler=new ArrayList<Uri>();
     if(veri==null)return secimler;
@@ -1432,56 +1246,78 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return secimler;
   }
 
-  private static final class OrtakMedyaKopyasi{
-    final String konum,ad;final long boyut;
-    OrtakMedyaKopyasi(String k,String a,long b){konum=k;ad=a;boyut=b;}
+  private static final class SeciliMedyaBilgisi{
+    final String dosyaAdi,dosyaYolu,kaynakUri,mimeTuru,boyutMetni,tarihSaat,tarihKaynagi;final long boyutBayt;
+    SeciliMedyaBilgisi(String ad,String yol,String uri,String mime,long boyut,String yazi,String tarih,String kaynak){
+      dosyaAdi=ad;dosyaYolu=yol;kaynakUri=uri;mimeTuru=mime;boyutBayt=boyut;boyutMetni=yazi;tarihSaat=tarih;tarihKaynagi=kaynak;
+    }
   }
-  private String secilenMedyaImzasindanMimeTurunuGetir(Uri kaynak){
-     InputStream in=null;
-     try{
-       in=context.getContentResolver().openInputStream(kaynak);
-       if(in==null)return null;
-       byte[] h=new byte[16];int n=0,r;
-       while(n<h.length&&(r=in.read(h,n,h.length-n))>0)n+=r;
-       if(n>=4){
-         if(h[0]=='I'&&h[1]=='D'&&h[2]=='3')return "audio/mpeg";
-         if((h[0]&255)==255&&((h[1]&0xE0)==0xE0))return "audio/mpeg";
-         if(h[0]=='f'&&h[1]=='L'&&h[2]=='a'&&h[3]=='C')return "audio/flac";
-         if(h[0]=='O'&&h[1]=='g'&&h[2]=='g'&&h[3]=='S')return "audio/ogg";
-         if(h[0]=='M'&&h[1]=='T'&&h[2]=='h'&&h[3]=='d')return "audio/midi";
-         if((h[0]&255)==0x1A&&(h[1]&255)==0x45&&(h[2]&255)==0xDF&&(h[3]&255)==0xA3)return "video/x-matroska";
-         if(h[0]=='R'&&h[1]=='I'&&h[2]=='F'&&h[3]=='F'&&n>=12){
-           if(h[8]=='W'&&h[9]=='A'&&h[10]=='V'&&h[11]=='E')return "audio/wav";
-           if(h[8]=='A'&&h[9]=='V'&&h[10]=='I'&&h[11]==' ')return "video/x-msvideo";
-         }
-         if(n>=12&&h[4]=='f'&&h[5]=='t'&&h[6]=='y'&&h[7]=='p'){
-           String brand=new String(h,8,4,"US-ASCII").trim().toLowerCase(Locale.ROOT);
-           if(brand.startsWith("m4a")||brand.startsWith("m4b"))return "audio/mp4";
-           return "video/mp4";
-         }
-       }
-     }catch(Exception e){android.util.Log.w("HaydutlarChat","Medya imza bilgisi okunamadi",e);}
-     finally{if(in!=null)try{in.close();}catch(Exception ignored){}}
-     return null;
-   }
-   private String secilenMedyaUzantisiniGetir(String mime){
-     if(mime==null)return "";
-     String m=mime.toLowerCase(Locale.ROOT);
-     String ext=android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(m);
-     if(ext!=null&&ext.length()>0)return ext.toLowerCase(Locale.ROOT);
-     if("video/x-matroska".equals(m))return "mkv";
-     if("video/x-msvideo".equals(m))return "avi";
-     if("video/quicktime".equals(m))return "mov";
-     if("video/x-ms-wmv".equals(m))return "wmv";
-     if("audio/mpeg".equals(m))return "mp3";
-     if("audio/flac".equals(m))return "flac";
-     if("audio/ogg".equals(m))return "ogg";
-     if("audio/opus".equals(m))return "opus";
-     if("audio/wav".equals(m)||"audio/x-wav".equals(m))return "wav";
-     if("audio/midi".equals(m)||"audio/x-midi".equals(m))return "mid";
-     return "";
-   }
-   private String secilenMedyaMimeTurunuGetir(Uri kaynak,String ad){
+  private void seciliMedyaSonucunuIsle(final Intent veri,final String tur){
+    final String islem=tur+"Sec";final ArrayList<Uri> secimler=secimUriListesiniGetir(veri);
+    if(secimler.isEmpty()){seciliMedyaSecimDurumunuSifirla();IslemSonucu(islem,false,"Android seçilen öğe için kullanılabilir URI döndürmedi.");return;}
+    final int flags=veri==null?0:veri.getFlags();
+    final int izin=flags&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    for(Uri u:secimler)if(u!=null&&"content".equalsIgnoreCase(u.getScheme())&&(flags&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
+      try{context.getContentResolver().takePersistableUriPermission(u,izin&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+      catch(Exception e){android.util.Log.d("HaydutlarChat","Kalıcı URI izni alınamadı; geçerli seçim izni kullanılacak: "+u,e);}
+    }
+    new Thread(new Runnable(){public void run(){
+      final ArrayList<SeciliMedyaBilgisi> bilgiler=new ArrayList<SeciliMedyaBilgisi>();
+      try{
+        for(Uri u:secimler){if(u==null)continue;
+          if("Muzik".equals(tur)&&!muzikDosyaFormatiDestekleniyor(u))throw new IOException("Seçilen dosya desteklenen bir müzik biçimi değil.");
+          bilgiler.add(secilenMedyaBilgisiniGetir(u));
+        }
+        if(bilgiler.isEmpty())throw new IOException("Seçilen öğelerden okunabilir URI alınamadı.");
+        form.runOnUiThread(new Runnable(){public void run(){try{
+          for(SeciliMedyaBilgisi x:bilgiler){
+            if("Dosya".equals(tur))DosyaSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
+            else if("Ses".equals(tur))SesSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
+            else if("Muzik".equals(tur))MuzikSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
+            else if("Video".equals(tur))VideoSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
+            MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru,
+              x.boyutBayt>0?Long.toString(x.boyutBayt):"",x.boyutMetni,x.tarihSaat,x.tarihKaynagi);
+          }
+          IslemSonucu(islem,true,bilgiler.size()+" öğenin özgün URI ve kaynak metadata bilgileri aktarıldı; dosya kopyalanmadı.");
+        }finally{seciliMedyaSecimDurumunuSifirla();}}});
+      }catch(final Exception e){android.util.Log.e("HaydutlarChat",islem+" metadata okuma hatası",e);
+        form.runOnUiThread(new Runnable(){public void run(){IslemSonucu(islem,false,"Seçilen öğenin kaynak bilgileri okunamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));seciliMedyaSecimDurumunuSifirla();}});
+      }
+    }}).start();
+  }
+  private void seciliMedyaSecimDurumunuSifirla(){dosyaSecimiDevamEdiyor=false;sesSecimiDevamEdiyor=false;muzikSecimiDevamEdiyor=false;videoSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;}
+  private SeciliMedyaBilgisi secilenMedyaBilgisiniGetir(Uri kaynak)throws Exception{
+    if(kaynak==null)throw new IOException("Kaynak URI boş");
+    String ad=secilenMedyaAdiniGetir(kaynak),mime=secilenMedyaMimeTurunuGetir(kaynak,ad);
+    String yol=secilenMedyaGercekDosyaYolunuGetir(kaynak);long boyut=secilenMedyaBoyutunuGetir(kaynak);
+    String boyutYazi=boyut>0?agBaytMetniniBicimlendir(boyut):"Bilinmiyor";
+    long tarih=secilenMedyaTarihiniGetir(kaynak);
+    String tarihYazi=tarih>0?new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.ROOT).format(new Date(tarih)):"";
+    String tarihKaynak=tarih>0?"Kaynak sağlayıcı/dosya metadata bilgisi":"Kaynak tarih bilgisi sağlayıcı tarafından sunulmadı";
+    return new SeciliMedyaBilgisi(ad,yol,kaynak.toString(),mime,boyut,boyutYazi,tarihYazi,tarihKaynak);
+  }
+  private String secilenMedyaGercekDosyaYolunuGetir(Uri kaynak){
+    if(kaynak==null)return "";
+    if("file".equalsIgnoreCase(kaynak.getScheme()))try{File f=new File(kaynak.getPath());if(f.isFile())return f.getCanonicalPath();}catch(Exception ignored){}
+    if(Build.VERSION.SDK_INT<29&&"content".equalsIgnoreCase(kaynak.getScheme())){
+      Cursor c=null;try{c=context.getContentResolver().query(kaynak,new String[]{MediaStore.MediaColumns.DATA},null,null,null);
+        if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(MediaStore.MediaColumns.DATA);if(ix>=0&&!c.isNull(ix)){String p=c.getString(ix);if(p!=null&&p.length()>0){File f=new File(p);if(f.isFile()&&f.canRead())return f.getCanonicalPath();}}}
+      }catch(Exception e){android.util.Log.d("HaydutlarChat","Gerçek fiziksel yol sağlayıcıdan alınamadı; URI korunuyor.",e);}
+      finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    }return "";
+  }
+  private long secilenMedyaBoyutunuGetir(Uri kaynak){
+    Cursor c=null;try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.SIZE},null,null,null);
+      if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(OpenableColumns.SIZE);if(ix>=0&&!c.isNull(ix)){long n=c.getLong(ix);if(n>=0)return n;}}
+    }catch(Exception e){android.util.Log.d("HaydutlarChat","OpenableColumns.SIZE alınamadı.",e);}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    android.content.res.AssetFileDescriptor afd=null;try{afd=context.getContentResolver().openAssetFileDescriptor(kaynak,"r");if(afd!=null&&afd.getLength()>=0)return afd.getLength();}
+    catch(Exception e){android.util.Log.d("HaydutlarChat","AssetFileDescriptor boyutu alınamadı.",e);}
+    finally{if(afd!=null)try{afd.close();}catch(Exception ignored){}}
+    return 0L;
+  }
+  
+  private String secilenMedyaMimeTurunuGetir(Uri kaynak,String ad){
      String mime=null;
      try{mime=context.getContentResolver().getType(kaynak);}catch(Exception e){
        android.util.Log.w("HaydutlarChat","Medya MIME turu URI saglayicisindan alinamadi",e);
@@ -1498,81 +1334,21 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
      return mime==null||mime.trim().length()==0?"application/octet-stream":mime.toLowerCase(Locale.ROOT);
    }
    private String secilenMedyaAdiniGetir(Uri kaynak){
-     String ad="";
-     Cursor c=null;
-     try{
-       c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
-       if(c!=null&&c.moveToFirst()){
-         int ix=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-         if(ix>=0&&!c.isNull(ix))ad=c.getString(ix);
-       }
-     }catch(Exception e){
-       android.util.Log.w("HaydutlarChat","Medya saglayicisi dosya adini sorgulamayi desteklemiyor; URI yedegi kullanilacak",e);
-     }finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
-     if(ad==null||ad.trim().length()==0){
-       try{String son=Uri.decode(kaynak.getLastPathSegment());if(son!=null)ad=son;}catch(Exception ignored){}
-     }
-     if(ad==null||ad.trim().length()==0)ad="medya_"+System.currentTimeMillis();
-     StringBuilder temiz=new StringBuilder();
-     for(int i=0;i<ad.length();i++){char ch=ad.charAt(i);temiz.append(Character.isISOControl(ch)?'_':ch);}
-     ad=temiz.toString().replace('/','_').replace('\\','_').replace(':','_')
-       .replace('*','_').replace('?','_').replace('"','_').replace('<','_')
-       .replace('>','_').replace('|','_').trim();
-     if(ad.length()==0||".".equals(ad)||"..".equals(ad))ad="medya_"+System.currentTimeMillis();
-     if(ad.lastIndexOf('.')<=0){
-       String mime=null;
-       try{mime=context.getContentResolver().getType(kaynak);}catch(Exception ignored){}
-       if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)||mime.endsWith("/*"))
-         mime=secilenMedyaImzasindanMimeTurunuGetir(kaynak);
-       if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)){
-         String guessed=android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad);
-         if(guessed!=null&&guessed.length()>0)mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(guessed.toLowerCase(Locale.ROOT));
-       }
-       String ext=secilenMedyaUzantisiniGetir(mime);
-       if(ext.length()>0)ad=ad+"."+ext;
-     }
-     return ad;
-   }
-   private OrtakMedyaKopyasi secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String klasor)throws Exception{
-     if(kaynak==null)throw new IOException("Secilen medya URI bilgisi bos");
-     String ad=secilenMedyaAdiniGetir(kaynak);
-     String mime=secilenMedyaMimeTurunuGetir(kaynak,ad);
-     InputStream in=null;OutputStream out=null;File hedefFile=null;
-     try{
-       in=context.getContentResolver().openInputStream(kaynak);
-       if(in==null)throw new IOException("Secilen medya okunamadi: "+kaynak);
-       // ResimSecildi ile ayni sozlesme: her Android surumunde File API ile
-       // acilabilen mutlak yol dondurulur; Android 10+ content:// yol diye verilmez.
-       File kok;
-       if(Build.VERSION.SDK_INT>=29){
-         String ortam=Environment.DIRECTORY_DOCUMENTS;
-         if("Videolar".equals(klasor))ortam=Environment.DIRECTORY_MOVIES;
-         else if("Sesler".equals(klasor)||"Müzikler".equals(klasor))ortam=Environment.DIRECTORY_MUSIC;
-         kok=context.getExternalFilesDir(ortam);
-       }else kok=Environment.getExternalStorageDirectory();
-       if(kok==null)kok=context.getFilesDir();
-       File dir=new File(new File(kok,"Haydutlar Chat"),"Gönderilen"+File.separator+klasor);
-       if(!dir.exists()&&!dir.mkdirs())throw new IOException("Secilen medya klasoru olusturulamadi: "+dir.getAbsolutePath());
-       hedefFile=haydutlarBenzersizDosya(dir,ad);
-       out=new FileOutputStream(hedefFile);
-       long boyut=kopyalaSinirli(in,out,100L*1024L*1024L);
-       if(boyut<=0L)throw new IOException("Bos medya dosyasi kaydedilemez");
-       out.flush();if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
-       out.close();out=null;in.close();in=null;
-       long gercek=hedefFile.length();
-       if(!hedefFile.isFile()||!hedefFile.canRead()||gercek<=0L||gercek!=boyut)
-         throw new IOException("Kaydedilen medya dosyasinin gercek bayt boyutu dogrulanamadi");
-       android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
-       android.util.Log.i("HaydutlarChat","Secilen medya kaydedildi; tur="+klasor+", uri="+kaynak+", path="+hedefFile.getAbsolutePath()+", bytes="+gercek+", mime="+mime);
-       return new OrtakMedyaKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),gercek);
-     }catch(Exception e){
-       if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();
-       throw e;
-     }finally{
-       if(in!=null)try{in.close();}catch(Exception ignored){}
-       if(out!=null)try{out.close();}catch(Exception ignored){}
-     }
-   }
+    String ad="";Cursor c=null;
+    try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
+      if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(ix>=0&&!c.isNull(ix))ad=c.getString(ix);}
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Kaynak dosya adı sorgulanamadı.",e);}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
+    if(ad==null||ad.trim().length()==0){
+      if("file".equalsIgnoreCase(kaynak.getScheme()))try{ad=new File(kaynak.getPath()).getName();}catch(Exception ignored){}
+    }
+    if(ad==null||ad.trim().length()==0)ad="secilen_dosya";
+    String mime=null;try{mime=context.getContentResolver().getType(kaynak);}catch(Exception ignored){}
+    if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)||mime.endsWith("/*"))mime=secilenMedyaImzasindanMimeTurunuGetir(kaynak);
+    if(ad.lastIndexOf('.')<=0){String ext=secilenMedyaUzantisiniGetir(mime);if(ext.length()>0)ad=ad+"."+ext;}
+    return ad;
+  }
+   
    private long secilenMedyaTarihiniGetir(Uri kaynak){
      if(kaynak==null)return 0L;
      if("file".equalsIgnoreCase(kaynak.getScheme())){
@@ -1597,25 +1373,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
      }
      return 0L;
    }
-   private void secilenMedyaDetaylariniGonder(String tur,Uri kaynak,OrtakMedyaKopyasi kopya){
-     try{
-       File kaydedilen=new File(kopya.konum);
-       if(!kaydedilen.isFile()||!kaydedilen.canRead())throw new IOException("Kaydedilen medya dosyasi okunamiyor");
-       long boyut=kaydedilen.length();
-       if(boyut<=0L||boyut!=kopya.boyut)throw new IOException("Kaydedilen medya boyutu tutarsiz");
-       long tarih=secilenMedyaTarihiniGetir(kaynak);
-       String tarihKaynagi="Kaynak dosyanin son degistirilme tarihi";
-       if(tarih<=0L){
-         tarih=kaydedilen.lastModified();
-         tarihKaynagi="Dosya sisteminin son degistirilme tarihi";
-       }
-       if(tarih<=0L){tarih=System.currentTimeMillis();tarihKaynagi="Kopyalama zamani (kaynak tarih bilgisi sunmadi)";}
-       String mime=secilenMedyaMimeTurunuGetir(kaynak,kopya.ad);
-       String boyutMetni=agBaytMetniniBicimlendir(boyut);
-       String tarihSaat=new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.ROOT).format(new Date(tarih));
-       MedyaSecimDetaylari(tur,kopya.konum,kaynak.toString(),kopya.ad,mime,Long.toString(boyut),boyutMetni,tarihSaat,tarihKaynagi);
-     }catch(Exception e){android.util.Log.e("HaydutlarChat","Secilen medya ayrintilari olusturulamadi; tur="+tur,e);IslemSonucu(tur+"Sec",false,"Medya kaydedildi ancak ayrintili dosya bilgileri olusturulamadi: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));}
-   }
+   private void secilenMedyaDetaylariniGonder(String tur,Uri kaynak,SeciliMedyaBilgisi bilgi){
+    if(bilgi!=null)MedyaSecimDetaylari(tur,bilgi.dosyaYolu,bilgi.kaynakUri,bilgi.dosyaAdi,bilgi.mimeTuru,
+      bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):\"\",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
+  }
    
    @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, mutlak dosya yolunu, kaynak URI'yi, dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir.")
    public void MedyaSecimDetaylari(String medyaTuru,String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
