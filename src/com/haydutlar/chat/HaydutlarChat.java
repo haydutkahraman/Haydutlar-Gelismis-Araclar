@@ -5155,7 +5155,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     }
   }
-  private void otomatikBekleyenO2SonuclariniGonder(){
+  private synchronized void otomatikBekleyenO2SonuclariniGonder(){
     SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     try{
       JSONArray queue=new JSONArray(p.getString("pendingO2Results","[]"));int sent=0;
@@ -5177,6 +5177,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         }
         sent++;
       }
+      if(sent>=100&&queue.length()>0){
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){
+          public void run(){otomatikBekleyenO2SonuclariniGonder();}
+        },100L);
+      }
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen O2 sonuc olaylari gonderilemedi",e);}
   }
   private void otomatikGecmisGorevOlaylariniGonder(){
@@ -5196,12 +5201,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         long start=task.optLong("baslamaZamani",task.optLong("hedefYedeklemeZamani",0L));
         long finish=task.optLong("bitisZamani",task.optLong("sonucZamani",System.currentTimeMillis()));
         long duration=task.optLong("sureMs",Math.max(0L,finish-start));
-        OtomatikYedeklemeSonucu(success,operationId,backupId,status,"tam",
+        boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",success,operationId,backupId,status,"tam",
           task.optString("dosyaAdi",""),task.optString("dosyaYolu",""),task.optString("dosyaURI",""),
           task.optLong("dosyaBoyutu",0L),task.optInt("islenenKayitSayisi",0),
           task.optInt("ilerlemeYuzdesi",success?100:0),start,finish,duration,
           task.optString("butunlukDurumu",success?"Dogrulandi":"Dogrulanamadi"),
           task.optString("anahtarKimligi",""),task.optString("hataKodu",""),task.optString("mesaj",""));
+        if(!delivered)break;
         task.put("pendingO2Event",false);task.put("o2EventDeliveredAt",System.currentTimeMillis());
         root.put("tasks",tasks);root.put("updatedAt",System.currentTimeMillis());
         otomatikGecmisGorevKuyruguYaz(context,root);sent++;
@@ -5213,11 +5219,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(!p.getBoolean("interruptedPendingEvent",false))return;
     long start=p.getLong("interruptedStartedAt",0L),finish=p.getLong("interruptedFinishedAt",System.currentTimeMillis());
     String operationId=p.getString("interruptedOperationId",UUID.randomUUID().toString());
-    OtomatikYedeklemeSonucu(false,operationId,"","YaridaKesildi","tam",
+    boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",false,operationId,"","YaridaKesildi","tam",
       p.getString("interruptedFileName",""),"","",0L,0,0,start,finish,Math.max(0L,finish-start),
       "Dogrulanamadi","","INTERRUPTED_RECOVERED",
       "Önceki otomatik yedekleme işlemi kesildi; tamamlanmamış dosya başarılı yedek olarak kaydedilmedi.");
-    p.edit().putBoolean("interruptedPendingEvent",false).commit();
+    if(delivered)p.edit().putBoolean("interruptedPendingEvent",false).commit();
   }
   @SimpleFunction(description="Kaydedilmiş otomatik yedekleme görevini devam ettirir; durdurulmuş sistem kendiliğinden yeniden başlamaz.")
   public void OtomatikYedeklemeyeDevamEt(){
@@ -5684,29 +5690,26 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         String keyIdentity="";try{keyIdentity=otomatikYedekAnahtarKimligi(c,false);}catch(Exception ignored){}
         final String fKeyIdentity=keyIdentity;
         final String fUri="";
+        try{
+          JSONObject pending=new JSONObject();pending.put("basarili",fOk);pending.put("islemID",fOperationId);
+          pending.put("yedeklemeID",fBackupId);
+          pending.put("durum",fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"));
+          pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":new File(fPath).getName());
+          pending.put("dosyaYolu",fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
+          pending.put("islenenKayitSayisi",fRecords);pending.put("ilerlemeYuzdesi",fProgress);
+          pending.put("baslamaZamani",fNow);pending.put("bitisZamani",fFinished);pending.put("sureMs",fDuration);
+          pending.put("butunlukDurumu",fIntegrity);pending.put("anahtarKimligi",fKeyIdentity);
+          pending.put("hataKodu",fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"));pending.put("mesaj",fMsg);
+          JSONArray pendingQueue=new JSONArray(p.getString("pendingO2Results","[]"));pendingQueue.put(pending);
+          if(!p.edit().putString("pendingO2Results",pendingQueue.toString()).commit())
+            throw new IOException("O2 sonucu kalici kuyruga kaydedilemedi");
+        }catch(Exception pendingError){
+          android.util.Log.e("HaydutlarChat","O2 sonucu kalici kuyruga yazilamadi",pendingError);
+        }
         final HaydutlarChat active=etkinBilesen;
         if(active!=null&&active.form!=null)active.form.runOnUiThread(new Runnable(){public void run(){
-          active.OtomatikYedeklemeSonucu(fOk,fOperationId,fBackupId,
-            fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"),
-            "tam",fPath.length()==0?"":new File(fPath).getName(),fPath,fUri,fSize,fRecords,
-            fProgress,fNow,fFinished,fDuration,fIntegrity,fKeyIdentity,
-            fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"),fMsg);
+          active.otomatikBekleyenO2SonuclariniGonder();
         }});
-        else{
-          try{
-            JSONObject pending=new JSONObject();pending.put("basarili",fOk);pending.put("islemID",fOperationId);
-            pending.put("yedeklemeID",fBackupId);pending.put("durum",fCancelled?"Durduruldu":(fOk?(fCreated?"Tamamlandi":"DegisiklikYok"):"Basarisiz"));
-            pending.put("yedeklemeTuru","tam");pending.put("dosyaAdi",fPath.length()==0?"":new File(fPath).getName());
-            pending.put("dosyaYolu",fPath);pending.put("dosyaURI",fUri);pending.put("dosyaBoyutu",fSize);
-            pending.put("islenenKayitSayisi",fRecords);pending.put("ilerlemeYuzdesi",fProgress);
-            pending.put("baslamaZamani",fNow);pending.put("bitisZamani",fFinished);pending.put("sureMs",fDuration);
-            pending.put("butunlukDurumu",fIntegrity);pending.put("anahtarKimligi",fKeyIdentity);
-            pending.put("hataKodu",fCancelled?"USER_STOPPED":(fOk?"":"AUTO_BACKUP_FAILED"));pending.put("mesaj",fMsg);
-            JSONArray pendingQueue=new JSONArray(p.getString("pendingO2Results","[]"));pendingQueue.put(pending);
-            if(!p.edit().putString("pendingO2Results",pendingQueue.toString()).commit())
-              throw new IOException("O2 sonucu kalici kuyruga kaydedilemedi");
-          }catch(Exception pendingError){android.util.Log.e("HaydutlarChat","O2 sonucu kalici kuyruga yazilamadi",pendingError);}
-        }
         if(fOk&&p.getBoolean("enabled",false)){
           p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",false).commit();
           otomatikYedekIsiniPlanla(c,p.getInt("interval",1440));
@@ -6196,7 +6199,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public String AnahtarYedegindenGeriYukle(String paket,String kurtarmaParolasi) {
     byte[] raw=null,wrapBytes=null; char[] parola=null; PBEKeySpec spec=null;
     try {
-      if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
+      if(kurtarmaParolasi==null || kurtarmaParolasi.length()<12) return "";
       JSONObject j;
       String paketMetni=paket==null?"":paket.trim();
       if(paketMetni.startsWith("HAYDUTLAR-HKEY-2")){
@@ -6268,6 +6271,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           return keyId;
         }finally{Arrays.fill(salt,(byte)0);Arrays.fill(iv,(byte)0);Arrays.fill(data,(byte)0);}
       }
+      if(Build.VERSION.SDK_INT<23)return "";
       if(paketMetni.startsWith("{")) {
         j=new JSONObject(paketMetni); // Onceki surumlerin paketleriyle geriye uyumluluk.
       } else {

@@ -372,6 +372,22 @@ require('otomatikYedekBildirimGoster(c,74110' not in source and
         'otomatikYedekBildirimGoster(c,cancelled?74112' not in source,
         "Automatic backup background task must not show notifications.")
 
+# Every O2 path is durable before dispatch and is acknowledged only after a handler receives it.
+require('final String fUri="";\n        try{\n          JSONObject pending=new JSONObject();' in source and
+        'active.otomatikBekleyenO2SonuclariniGonder();' in source,
+        "Current O2 outcomes must be persisted before live UI delivery.")
+require('boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",success' in source and
+        'if(!delivered)break;' in source,
+        "Missed-task O2 events must remain pending until a handler receives them.")
+require('boolean delivered=EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu",false,operationId' in source and
+        'if(delivered)p.edit().putBoolean("interruptedPendingEvent",false).commit();' in source,
+        "Interrupted-operation O2 flag must only be cleared after dispatch.")
+require('if(sent>=100&&queue.length()>0)' in source and
+        'postDelayed(new Runnable(){\n          public void run(){otomatikBekleyenO2SonuclariniGonder();}' in source,
+        "Large O2 queues must continue draining in bounded asynchronous batches.")
+require('if(Build.VERSION.SDK_INT<23)return "";\n      if(paketMetni.startsWith("{"))' in source and
+        'if(Build.VERSION.SDK_INT<23 || kurtarmaParolasi==null' not in source,
+        "HKEY v1/v2 keyring import must be available on API21-22; only legacy KeyProtection import remains gated.")
 # O2 delivery must be durable, acknowledged by a connected event handler, and never silently truncated.
 require('if(!delivered)break;' in source and
         'EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeSonucu"' in source,
