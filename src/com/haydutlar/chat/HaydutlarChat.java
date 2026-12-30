@@ -4717,9 +4717,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(saatDakika<0||saatDakika>1439)return false;
       SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
       int oldMinute=p.getInt("backupMinuteOfDay",120);long oldNext=p.getLong("nextScheduledAt",0L);
-      if(!p.edit().putInt("backupMinuteOfDay",saatDakika).remove("nextScheduledAt").commit())return false;
+      String oldDeferredState=p.getString("deferredBackupState","");
+      if(!p.edit().putInt("backupMinuteOfDay",saatDakika).remove("nextScheduledAt")
+          .remove("deferredBackupState").commit())return false;
       if(p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))){
-        p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext).commit();
+        SharedPreferences.Editor rollback=p.edit().putInt("backupMinuteOfDay",oldMinute).putLong("nextScheduledAt",oldNext);
+        if(oldDeferredState.length()>0)rollback.putString("deferredBackupState",oldDeferredState);
+        else rollback.remove("deferredBackupState");
+        rollback.commit();
         otomatikYedekEskiZamanlamayiGeriKur(context,oldNext);return false;
       }
       return true;
@@ -4836,7 +4841,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boolean saved=p.edit().putBoolean("enabled",false).putBoolean("stopRequested",true)
         .putString("lastKnownStatus",running?"DuraklatmaBekliyor":"Duraklatildi")
         .putString("stopReason","Kullanici istegi").putString("lastStoppedPeriodId",p.getString("activePeriodId",""))
-        .putLong("stoppedAt",System.currentTimeMillis()).commit();
+        .putLong("stoppedAt",System.currentTimeMillis()).remove("deferredBackupState").commit();
       if(!saved)return false;
       android.app.job.JobScheduler js=(android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
       if(js!=null)js.cancel(74110);
@@ -5528,31 +5533,67 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .putString("lastDataRecoveryErrorCode",dataRecoveryOk?"":"DATA_WAL_RECOVERY_FAILED")
           .commit();
         Calendar localNow=Calendar.getInstance();
+        long now=System.currentTimeMillis();
+        long bootTime=now-android.os.SystemClock.elapsedRealtime();
         int scheduledMinute=p.getInt("backupMinuteOfDay",120);
-        // 02:00-03:00 ertelemesi son iki dakikadaki gercek kullanici girdisine dayanir.
+        long scheduledAt=p.getLong("nextScheduledAt",now);
+        String deferredStateText=p.getString("deferredBackupState","");
+        JSONObject deferredState=null;
+        try{if(deferredStateText.length()>0)deferredState=new JSONObject(deferredStateText);}catch(Exception invalidDeferredState){deferredState=null;}
+        long deferredOriginalAt=deferredState==null?0L:deferredState.optLong("originalTargetAt",0L);
+        long deferredRetryAt=deferredState==null?0L:deferredState.optLong("retryAt",0L);
+        String deferredBootId=deferredState==null?"":deferredState.optString("bootSessionId","");
+        boolean deferredMarkerMatches=scheduledAt>0L&&scheduledAt==deferredRetryAt&&
+          deferredOriginalAt>0L&&deferredOriginalAt<deferredRetryAt;
+        // Saat geriye alındıysa ertelenmiş 03:00 alarmını yeniden kur; erken çalıştırma yapma.
+        if(deferredMarkerMatches&&now<deferredRetryAt){
+          if(otomatikYedekIsiniPlanlaAt(c,deferredRetryAt)){jobFinished(params,false);return;}
+          p.edit().remove("deferredBackupState").putString("lastErrorCode","DEFERRED_RETRY_SCHEDULE_FAILED")
+            .putString("lastError","03:00 ertelenmiş yedekleme alarmı yeniden kurulamadı; yedekleme mevcut oturumda başlatılıyor.")
+            .commit();
+          deferredMarkerMatches=false;deferredOriginalAt=0L;deferredRetryAt=0L;deferredBootId="";
+        }
+        String currentBootId=OtomatikYedeklemeTakvimMotoru.bootOturumKimliginiGetir(c);
+        boolean deferredRetryValid=deferredMarkerMatches&&
+          OtomatikYedeklemeTakvimMotoru.ertelenmisYenidenDenemeGecerliMi(
+            scheduledAt,deferredRetryAt,deferredOriginalAt,deferredBootId,currentBootId,bootTime,now);
         boolean recentUserInput=KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(
-          c,System.currentTimeMillis(),KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS);
+          c,now,KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS);
+        String schedulerWarning="";
         if(p.getBoolean("enabled",false)&&OtomatikYedeklemeTakvimMotoru.ertelemeGerekliMi(
             scheduledMinute,localNow,otomatikUygulamaOnPlandaMi(c),recentUserInput)){
-          Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
-          otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
+          Calendar deferred=(Calendar)localNow.clone();
+          deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);
+          deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
+          long retryAt=deferred.getTimeInMillis();
+          long originalTargetAt=scheduledAt>0L?scheduledAt:now;
+          try{
+            JSONObject state=new JSONObject();state.put("originalTargetAt",originalTargetAt);
+            state.put("retryAt",retryAt);state.put("bootSessionId",currentBootId);
+            boolean saved=p.edit().putString("deferredBackupState",state.toString()).commit();
+            if(saved&&otomatikYedekIsiniPlanlaAt(c,retryAt)){jobFinished(params,false);return;}
+          }catch(Exception ignored){}
+          p.edit().remove("deferredBackupState").putString("lastErrorCode","DEFERRED_RETRY_SCHEDULE_FAILED")
+            .putString("lastError","03:00 ertelenmiş yedekleme alarmı kurulamadı; veri kaybını önlemek için yedekleme gecikmeden başlatıldı.")
+            .commit();
+          schedulerWarning="03:00 erteleme alarmı kurulamadığından yedekleme gecikmeden başlatıldı.";
+          deferredRetryValid=false;deferredOriginalAt=0L;
         }
-        boolean ok=false,created=false,cancelled=false;String msg="";String path="";long now=System.currentTimeMillis();final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
-        long plannedAt=p.getLong("nextScheduledAt",now);
+        boolean ok=false,created=false,cancelled=false;String msg="";String path="";final String operationId=java.util.UUID.randomUUID().toString();String backupId="";
+        long plannedAt=deferredRetryValid?deferredOriginalAt:scheduledAt;
         long delayMs=Math.max(0L,now-plannedAt);
-        long bootTime=now-android.os.SystemClock.elapsedRealtime();
         synchronized(HaydutlarChat.hcaIslemKilidi){
           if(p.getBoolean("backupRunning",false)){
             JSONObject interrupted=otomatikKesilenIslemiKurtar(c,now,bootTime);
             if(interrupted==null){jobFinished(params,true);return;}
           }
         }
-        if(OtomatikYedeklemeTakvimMotoru.gecikmisZamanlamaMi(plannedAt,now)){
+        if(OtomatikYedeklemeTakvimMotoru.kacirilanZamanlamaMi(plannedAt,now,bootTime,deferredRetryValid)){
           try{
             JSONObject missed=otomatikGecmisGorevleriIsle(c,plannedAt,now,p.getString("activePeriodId",""));
             int missedFailures=missed.optInt("yeniBasarisizSayisi",0);
             int missedPending=missed.optInt("bekleyenSayisi",0);
-            p.edit().remove("nextScheduledAt").putBoolean("catchUpPending",missedPending>0)
+            p.edit().remove("nextScheduledAt").remove("deferredBackupState").putBoolean("catchUpPending",missedPending>0)
               .putInt("missedBackupCount",p.getInt("missedBackupCount",0)+missed.optInt("yeniGorevSayisi",0))
               .putInt("missedBackupFailedCount",p.getInt("missedBackupFailedCount",0)+missedFailures)
               .putInt("missedBackupPendingCount",missedPending).putLong("lastMissedTargetAt",plannedAt)
@@ -5575,7 +5616,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           if(!p.edit().putBoolean("backupRunning",true).putInt("progress",0)
               .putString("currentFile","OtomatikYedekleme.txt").putLong("lastProgressAt",now)
               .putLong("lastPlannedBackupAt",plannedAt).putLong("lastActualBackupStartAt",now)
-              .putString("lastScheduleDelayReason",delayMs>0L?"Android gorevi planlanan zamandan sonra calistirdi":"Gecikme yok")
+              .putString("lastScheduleDelayReason",deferredRetryValid?
+                "02:00-02:59 kullanıcı etkileşimi nedeniyle 03:00 son kontrolünde başlatıldı":
+                (delayMs>0L?"Android gorevi planlanan zamandan sonra calistirdi":"Gecikme yok"))
+              .remove("deferredBackupState")
               .putString("lastOperationId",operationId).putString("lastOperationStatus","Basladi")
               .putLong("operationStartedAt",now).commit()){jobFinished(params,true);return;}
         }
@@ -5613,6 +5657,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           msg="TXT yedekleme basarisiz: "+e.getMessage();
           if(path!=null&&path.length()>0&&!created){try{File incomplete=new File(path);if(incomplete.isFile())incomplete.delete();}catch(Exception ignored){}path="";}
         }
+        if(schedulerWarning.length()>0)msg=(msg.length()==0?"Otomatik yedekleme tamamlandi.":msg)+" "+schedulerWarning;
         if(!dataRecoveryOk)msg=(msg.length()==0?"Otomatik yedekleme tamamlandi.":msg)+
           " Uyari: Bekleyen veri gunlugu tam kurtarilamadi; dosya yalnizca son saglam yerel snapshot'i icerir.";
         final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0)));
@@ -6453,9 +6498,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           !"haftalık".equals(type)&&!"aylik".equals(type)&&!"aylık".equals(type))return false;
       String oldType=p.getString("scheduleType","gunluk"),oldConfig=p.getString("calendarConfig","{}");
       long oldNext=p.getLong("nextScheduledAt",0L);
-      if(!p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString()).remove("nextScheduledAt").commit())return false;
+      String oldDeferredState=p.getString("deferredBackupState","");
+      if(!p.edit().putString("scheduleType",type).putString("calendarConfig",cfg.toString())
+          .remove("nextScheduledAt").remove("deferredBackupState").commit())return false;
       if(!p.getBoolean("enabled",false)||otomatikYedekIsiniPlanla(context,p.getInt("interval",1440)))return true;
-      p.edit().putString("scheduleType",oldType).putString("calendarConfig",oldConfig).putLong("nextScheduledAt",oldNext).commit();
+      SharedPreferences.Editor rollback=p.edit().putString("scheduleType",oldType)
+        .putString("calendarConfig",oldConfig).putLong("nextScheduledAt",oldNext);
+      if(oldDeferredState.length()>0)rollback.putString("deferredBackupState",oldDeferredState);
+      else rollback.remove("deferredBackupState");
+      rollback.commit();
       otomatikYedekEskiZamanlamayiGeriKur(context,oldNext);
       return false;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
