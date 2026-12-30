@@ -259,6 +259,9 @@ require('if(paketMetni.startsWith("content://")||paketMetni.startsWith("file://"
         "HKEY restore must accept the SAF URI or file path returned by the key-package export block.")
 require('txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu)' in source,
         "Generic legacy TXT reading must reuse the file-bound password-verification context instead of silently trying only the current password.")
+require('String keyIdentity=txtYedekAnahtarKimliginiGetir(c,fPath);' in source and
+        'task.put("anahtarKimligi",success?txtYedekAnahtarKimliginiGetir(c,path):"");' in source,
+        "O2 must identify the per-file PBKDF2/AES-GCM TXT key context, not the unrelated incremental-package key ring.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
