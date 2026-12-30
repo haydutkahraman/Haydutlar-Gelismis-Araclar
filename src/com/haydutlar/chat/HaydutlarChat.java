@@ -1097,7 +1097,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyaSecimiDevamEdiyor=false;medyaSecimiDevamEdiyor=false;
       IslemSonucu("DosyaSec",false,"Android seçilen öğe için URI döndürmedi.");return;
     }
-    int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    int izinBayraklari=veri==null?0:veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     for(Uri secilen:secimler){
       if("content".equalsIgnoreCase(secilen.getScheme())&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0){
         try{context.getContentResolver().takePersistableUriPermission(secilen,izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION);}
@@ -1928,7 +1928,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     int izinBayraklari=veri.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
     for(Uri secilen:secimler){
       if("content".equalsIgnoreCase(secilen.getScheme())&&
-          (veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0&&
+          veri!=null&&(veri.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0&&
           (izinBayraklari&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0){
         try{context.getContentResolver().takePersistableUriPermission(secilen,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
         catch(Exception e){android.util.Log.w("HaydutlarChat","Kalıcı resim URI izni alınamadı; geçerli seçim izni kullanılacak",e);}
