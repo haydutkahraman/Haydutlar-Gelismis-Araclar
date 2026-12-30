@@ -4366,14 +4366,23 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       File f="file".equalsIgnoreCase(u.getScheme())?new File(u.getPath()):new File(canonical);
       canonical=f.getCanonicalPath();
     }
-    long size=txtYedekDosyaBoyutunuGetir(c,path);
-    if(size<=0)throw new IOException("Yedek dosyasi yok veya bos");
-    String raw=txtYedekDosyaMetniniOku(c,path);
-    String material=canonical+"|"+size+"|"+hexDizisi(MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8")));
+    MessageDigest digest=MessageDigest.getInstance("SHA-256");
+    InputStream in=dosyaYolundanAkisAc(c,path);byte[] buffer=new byte[32768];long size=0L;int n;
+    try{
+      while((n=in.read(buffer))!=-1){
+        size+=n;if(size>128L*1024L*1024L)throw new IOException("TXT_FINGERPRINT_SIZE_LIMIT");
+        digest.update(buffer,0,n);
+      }
+    }finally{try{in.close();}finally{Arrays.fill(buffer,(byte)0);}}
+    if(size<=0L)throw new IOException("Yedek dosyasi yok veya bos");
+    String material=canonical+"|"+size+"|"+hexDizisi(digest.digest());
     return hexDizisi(MessageDigest.getInstance("SHA-256").digest(material.getBytes("UTF-8")));
   }
   private static void txtDogrulamaBaglaminiKaydet(Context c,String path,String password,String previewId)throws Exception{
-    String fingerprint=txtYedekDosyaParmakizi(c,path);
+    txtDogrulamaBaglaminiKaydet(c,path,password,previewId,txtYedekDosyaParmakizi(c,path));
+  }
+  private static void txtDogrulamaBaglaminiKaydet(Context c,String path,String password,String previewId,String fingerprint)throws Exception{
+    if(fingerprint==null||fingerprint.length()!=64)throw new IOException("Yedek dosya parmak izi gecersiz");
     SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     String pathHash=hexDizisi(MessageDigest.getInstance("SHA-256").digest(path.trim().getBytes("UTF-8")));
     String passwordBlob=txtYerelSifrele(c,password);
@@ -4413,10 +4422,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       if(dosyaYolu.startsWith("content://")){
         Cursor cur=null;
-        try{cur=c.getContentResolver().query(Uri.parse(dosyaYolu),new String[]{OpenableColumns.SIZE},null,null,null);
-          if(cur!=null&&cur.moveToFirst()&&!cur.isNull(0))return cur.getLong(0);
+        try{
+          cur=c.getContentResolver().query(Uri.parse(dosyaYolu),new String[]{OpenableColumns.SIZE},null,null,null);
+          if(cur!=null&&cur.moveToFirst()&&!cur.isNull(0)){
+            long reported=cur.getLong(0);if(reported>=0L)return reported;
+          }
         }finally{if(cur!=null)cur.close();}
-        return -1L;
+        // Some SAF providers do not expose OpenableColumns.SIZE; measure by bounded streaming.
+        InputStream in=dosyaYolundanAkisAc(c,dosyaYolu);byte[] buffer=new byte[8192];long total=0L;int n;
+        try{while((n=in.read(buffer))!=-1){total+=n;if(total>128L*1024L*1024L)return -1L;}}
+        finally{try{in.close();}finally{Arrays.fill(buffer,(byte)0);}}
+        return total;
       }
       Uri uri=Uri.parse(dosyaYolu);
       File f="file".equalsIgnoreCase(uri.getScheme())?new File(uri.getPath()):new File(dosyaYolu);
@@ -5683,6 +5699,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     try{
       if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("DOSYA_YOLU_BOS");
       if(parola==null||parola.length()==0)throw new SecurityException("PAROLA_BOS");
+      String fingerprintBefore=txtYedekDosyaParmakizi(context,dosyaYolu);
       File staged=File.createTempFile("haydut_txt_verify_"," .tmp".trim(),context.getCacheDir());
       try{
         txtYedekDosyasiniAkislaCoz(context,dosyaYolu,parola,staged,"");
@@ -5696,8 +5713,10 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         }finally{reader.close();}
         if(!"HAYDUTLAR-TEXT-1".equals(firstLine)&&!firstLine.startsWith("{")&&!firstLine.startsWith("["))
           throw new IOException("UNSUPPORTED_BACKUP_SCHEMA");
-        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,resultId);
-        // Fingerprint is bound after decryption and checked again on every read.
+        String fingerprintAfter=txtYedekDosyaParmakizi(context,dosyaYolu);
+        if(!MessageDigest.isEqual(fingerprintBefore.getBytes("US-ASCII"),fingerprintAfter.getBytes("US-ASCII")))
+          throw new SecurityException("FILE_CHANGED_DURING_VALIDATION");
+        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,resultId,fingerprintAfter);
         ok=true;status="Dogrulandi";message="Dosya, parola kimlik dogrulamasi, sifreli akis ve GZIP butunlugu dogrulandi.";
       }finally{if(staged.exists())staged.delete();}
     }catch(Exception e){
@@ -6032,7 +6051,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   }
   private void otomatikOkumaKesilenleriniIsaretle(Context c){
     try{
-      File dir=otomatikOkumaDizini(c);File[] items=dir.listFiles();if(items==null)return;
+      File dir=otomatikOkumaDizini(c);File[] items=dir.listFiles();if(items==null){return;}
       long now=System.currentTimeMillis();
       for(File file:items)if(file.isFile()&&file.getName().endsWith(".json")&&file.length()<=65536L){
         try{
