@@ -1314,25 +1314,78 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     android.content.res.AssetFileDescriptor afd=null;try{afd=context.getContentResolver().openAssetFileDescriptor(kaynak,"r");if(afd!=null&&afd.getLength()>=0)return afd.getLength();}
     catch(Exception e){android.util.Log.d("HaydutlarChat","AssetFileDescriptor boyutu alınamadı.",e);}
     finally{if(afd!=null)try{afd.close();}catch(Exception ignored){}}
-    return 0L;
+    InputStream in=null;try{in=context.getContentResolver().openInputStream(kaynak);if(in==null)return 0L;
+      byte[] buffer=new byte[65536];long toplam=0L;int n;while((n=in.read(buffer))!=-1){if(n>0){if(Long.MAX_VALUE-toplam<n)return 0L;toplam+=n;}}return toplam;
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Kaynak akışından boyut sayımı yapılamadı.",e);return 0L;}
+    finally{if(in!=null)try{in.close();}catch(Exception ignored){}}
   }
   
+  private String secilenMedyaImzasindanMimeTurunuGetir(Uri kaynak){
+    if(kaynak==null)return null;InputStream in=null;
+    try{in=context.getContentResolver().openInputStream(kaynak);if(in==null)return null;
+      byte[] h=new byte[32];int n=0,r;while(n<h.length&&(r=in.read(h,n,h.length-n))>0)n+=r;
+      if(n>=3&&(h[0]&255)==0xff&&(h[1]&255)==0xd8&&(h[2]&255)==0xff)return "image/jpeg";
+      if(n>=8&&(h[0]&255)==0x89&&h[1]=='P'&&h[2]=='N'&&h[3]=='G'&&h[4]==13&&h[5]==10&&h[6]==26&&h[7]==10)return "image/png";
+      if(n>=6&&h[0]=='G'&&h[1]=='I'&&h[2]=='F'&&h[3]=='8'&&(h[4]=='7'||h[4]=='9')&&h[5]=='a')return "image/gif";
+      if(n>=12&&h[0]=='R'&&h[1]=='I'&&h[2]=='F'&&h[3]=='F'&&h[8]=='W'&&h[9]=='E'&&h[10]=='B'&&h[11]=='P')return "image/webp";
+      if(n>=2&&h[0]=='B'&&h[1]=='M')return "image/bmp";
+      if(n>=4&&h[0]=='I'&&h[1]=='I'&&h[2]==42&&h[3]==0)return "image/tiff";
+      if(n>=4&&h[0]=='M'&&h[1]=='M'&&h[2]==0&&h[3]==42)return "image/tiff";
+      if(n>=5&&h[0]=='%'&&h[1]=='P'&&h[2]=='D'&&h[3]=='F'&&h[4]=='-')return "application/pdf";
+      if(n>=4&&h[0]=='P'&&h[1]=='K'&&((h[2]==3&&h[3]==4)||(h[2]==5&&h[3]==6)||(h[2]==7&&h[3]==8)))return "application/zip";
+      if(n>=2&&(h[0]&255)==0x1f&&(h[1]&255)==0x8b)return "application/gzip";
+      if(n>=7&&h[0]=='R'&&h[1]=='a'&&h[2]=='r'&&h[3]=='!'&&h[4]==0x1a&&h[5]==0x07)return "application/vnd.rar";
+      if(n>=6&&h[0]=='7'&&h[1]=='z'&&(h[2]&255)==0xbc&&(h[3]&255)==0xaf&&h[4]==0x27&&h[5]==0x1c)return "application/x-7z-compressed";
+      if(n>=4&&h[0]=='I'&&h[1]=='D'&&h[2]=='3')return "audio/mpeg";
+      if(n>=2&&(h[0]&255)==255&&((h[1]&0xE0)==0xE0))return "audio/mpeg";
+      if(n>=4&&h[0]=='f'&&h[1]=='L'&&h[2]=='a'&&h[3]=='C')return "audio/flac";
+      if(n>=4&&h[0]=='O'&&h[1]=='g'&&h[2]=='g'&&h[3]=='S')return "audio/ogg";
+      if(n>=4&&h[0]=='M'&&h[1]=='T'&&h[2]=='h'&&h[3]=='d')return "audio/midi";
+      if(n>=4&&(h[0]&255)==0x1A&&(h[1]&255)==0x45&&(h[2]&255)==0xDF&&(h[3]&255)==0xA3)return "video/x-matroska";
+      if(n>=12&&h[0]=='R'&&h[1]=='I'&&h[2]=='F'&&h[3]=='F'){
+        if(h[8]=='W'&&h[9]=='A'&&h[10]=='V'&&h[11]=='E')return "audio/wav";
+        if(h[8]=='A'&&h[9]=='V'&&h[10]=='I'&&h[11]==' ')return "video/x-msvideo";
+      }
+      if(n>=12&&h[4]=='f'&&h[5]=='t'&&h[6]=='y'&&h[7]=='p'){
+        String brand=new String(h,8,4,"US-ASCII").trim().toLowerCase(Locale.ROOT);
+        if(brand.startsWith("m4a")||brand.startsWith("m4b"))return "audio/mp4";
+        if(brand.startsWith("avif")||brand.startsWith("avis"))return "image/avif";
+        if(brand.startsWith("heic")||brand.startsWith("heix")||brand.startsWith("hevc")||brand.startsWith("hevx"))return "image/heic";
+        if(brand.startsWith("heif")||brand.startsWith("mif1")||brand.startsWith("msf1"))return "image/heif";
+        return "video/mp4";
+      }
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Kaynak dosya imzası okunamadı.",e);}
+    finally{if(in!=null)try{in.close();}catch(Exception ignored){}}
+    return null;
+  }
+  private String secilenMedyaUzantisiniGetir(String mime){
+    if(mime==null)return "";String m=mime.toLowerCase(Locale.ROOT);
+    String ext=android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(m);
+    if(ext!=null&&ext.length()>0)return ext.toLowerCase(Locale.ROOT);
+    if("video/x-matroska".equals(m))return "mkv";if("video/x-msvideo".equals(m))return "avi";
+    if("video/quicktime".equals(m))return "mov";if("video/x-ms-wmv".equals(m))return "wmv";
+    if("audio/mpeg".equals(m))return "mp3";if("audio/flac".equals(m))return "flac";
+    if("audio/ogg".equals(m))return "ogg";if("audio/opus".equals(m))return "opus";
+    if("audio/wav".equals(m)||"audio/x-wav".equals(m))return "wav";
+    if("audio/midi".equals(m)||"audio/x-midi".equals(m))return "mid";
+    if("image/jpeg".equals(m))return "jpg";if("image/heic".equals(m))return "heic";
+    if("image/heif".equals(m))return "heif";if("image/avif".equals(m))return "avif";
+    if("image/webp".equals(m))return "webp";if("image/png".equals(m))return "png";
+    if("image/gif".equals(m))return "gif";if("application/pdf".equals(m))return "pdf";
+    if("application/zip".equals(m))return "zip";if("application/gzip".equals(m))return "gz";
+    if("application/vnd.rar".equals(m))return "rar";if("application/x-7z-compressed".equals(m))return "7z";
+    return "";
+  }
   private String secilenMedyaMimeTurunuGetir(Uri kaynak,String ad){
-     String mime=null;
-     try{mime=context.getContentResolver().getType(kaynak);}catch(Exception e){
-       android.util.Log.w("HaydutlarChat","Medya MIME turu URI saglayicisindan alinamadi",e);
-     }
-     if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)||mime.endsWith("/*")){
-       String imza=secilenMedyaImzasindanMimeTurunuGetir(kaynak);
-       if(imza!=null)mime=imza;
-     }
-     if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)||mime.endsWith("/*")){
-       String uzanti=android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad);
-       if(uzanti!=null&&uzanti.length()>0)
-         mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(uzanti.toLowerCase(Locale.ROOT));
-     }
-     return mime==null||mime.trim().length()==0?"application/octet-stream":mime.toLowerCase(Locale.ROOT);
-   }
+    String imza=secilenMedyaImzasindanMimeTurunuGetir(kaynak);
+    if(imza!=null)return imza.toLowerCase(Locale.ROOT);
+    String mime=null;try{mime=context.getContentResolver().getType(kaynak);}catch(Exception e){android.util.Log.w("HaydutlarChat","Kaynak MIME sorgulanamadı.",e);}
+    if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)||mime.endsWith("/*")){
+      String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(ad);
+      if(ext!=null&&ext.length()>0)mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
+    }
+    return mime==null||mime.trim().length()==0?"application/octet-stream":mime.toLowerCase(Locale.ROOT);
+  }
    private String secilenMedyaAdiniGetir(Uri kaynak){
     String ad="";Cursor c=null;
     try{c=context.getContentResolver().query(kaynak,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
@@ -1350,29 +1403,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
    
    private long secilenMedyaTarihiniGetir(Uri kaynak){
-     if(kaynak==null)return 0L;
-     if("file".equalsIgnoreCase(kaynak.getScheme())){
-       try{File f=new File(kaynak.getPath());if(f.isFile()&&f.lastModified()>0L)return f.lastModified();}catch(Exception ignored){}
-     }
-     String[] kolonlar={DocumentsContract.Document.COLUMN_LAST_MODIFIED,MediaStore.MediaColumns.DATE_MODIFIED};
-     for(String kolon:kolonlar){
-       Cursor c=null;
-       try{
-         c=context.getContentResolver().query(kaynak,new String[]{kolon},null,null,null);
-         if(c!=null&&c.moveToFirst()){
-           int ix=c.getColumnIndex(kolon);
-           if(ix>=0&&!c.isNull(ix)){
-             long value=c.getLong(ix);
-             if(value>0L){
-               return value<100000000000L?value*1000L:value;
-             }
-           }
-         }
-       }catch(Exception e){android.util.Log.d("HaydutlarChat","Secilen medya tarih kolonu yok ("+kolon+"): "+e.getMessage());}
-       finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
-     }
-     return 0L;
-   }
+    if(kaynak==null)return 0L;
+    if("file".equalsIgnoreCase(kaynak.getScheme()))try{File f=new File(kaynak.getPath());if(f.isFile()&&f.lastModified()>0L)return f.lastModified();}catch(Exception ignored){}
+    String[] kolonlar={DocumentsContract.Document.COLUMN_LAST_MODIFIED,MediaStore.MediaColumns.DATE_MODIFIED,MediaStore.MediaColumns.DATE_ADDED,MediaStore.Images.ImageColumns.DATE_TAKEN};
+    for(String kolon:kolonlar){Cursor c=null;try{c=context.getContentResolver().query(kaynak,new String[]{kolon},null,null,null);
+      if(c!=null&&c.moveToFirst()){int ix=c.getColumnIndex(kolon);if(ix>=0&&!c.isNull(ix)){long v=c.getLong(ix);if(v>0)return MediaStore.Images.ImageColumns.DATE_TAKEN.equals(kolon)?v:(v<100000000000L?v*1000L:v);}}
+    }catch(Exception e){android.util.Log.d("HaydutlarChat","Kaynak tarih kolonu kullanılamadı: "+kolon,e);}
+    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}}return 0L;
+  }
    private void secilenMedyaDetaylariniGonder(String tur,Uri kaynak,SeciliMedyaBilgisi bilgi){
     if(bilgi!=null)MedyaSecimDetaylari(tur,bilgi.dosyaYolu,bilgi.kaynakUri,bilgi.dosyaAdi,bilgi.mimeTuru,
       bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):\"\",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
