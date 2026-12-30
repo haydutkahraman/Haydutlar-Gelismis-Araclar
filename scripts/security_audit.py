@@ -703,8 +703,12 @@ for marker in (
     "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
     "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
     "VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
-    "MediaStore.Audio.Media.getContentUri(\"external\")",
-    "MediaStore.Video.Media.getContentUri(\"external\")",
+    "secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String klasor)throws Exception)",
+    "secilenMedyaImzasindanMimeTurunuGetir(Uri kaynak)",
+    "secilenMedyaDetaylariniGonder",
+    "MedyaSecimDetaylari",
+    "context.getExternalFilesDir(ortam)",
+    "return new OrtakMedyaKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),gercek)",
 ):
     require(marker in source, "Independent media result routing or type-specific storage is missing: " + marker)
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
