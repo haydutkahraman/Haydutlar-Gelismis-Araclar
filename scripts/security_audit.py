@@ -288,6 +288,16 @@ require('private String otoSikistirmaDosyasiniAc(String kaynakYolu,String operat
         'otomatikOkumaIptaliIsteniyor(operationId)' in source and
         'ParcaDogrulandi_' in source,
         "Block 24 must support cancellable, per-chunk verified background decompression.")
+require('decompressionCheckpointChunks' in source and
+        'decompressionSourceSha256' in source and
+        'otoSikistirmaCheckpointDogrula(checkpointDir,chunks,candidate)' in source and
+        'otoSikistirmaKaynakAtla(in,storedLength)' in source and
+        'dosyayiAtomikYaz(otoSikistirmaOkumaCheckpointDosyasi(checkpointDir,i),checkpointBytes)' in source and
+        'txtYerelSifrele(context,encoded)' in source,
+        "Block 24 must resume only from atomically persisted, locally encrypted, per-chunk SHA-256-verified checkpoints bound to an unchanged source archive.")
+require('otomatikOkumaCheckpointTemizle(c,expiredId)' in source,
+        "Expired reader operations must clean their encrypted decompression checkpoint files.")
+
 require('Kodular uygulamasinin guncel veri anlik goruntusunu alir' in source and
         'Kodular uygulamasinin gonderdigi guncel veri anlik goruntusunu' in source,
         "Blocks 10/11 must explain that the host application supplies the latest six-category data snapshot.");
