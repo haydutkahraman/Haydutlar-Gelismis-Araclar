@@ -93,6 +93,13 @@ public final class OtomatikYedeklemeTakvimMotoruTest {
       planned,planned+OtomatikYedeklemeTakvimMotoru.GECIKME_TOLERANSI_MS+1L));
   }
 
+  @Test public void bootSessionIdentityIsAvailableOnLegacyAndModernAndroid() {
+    String bootId=OtomatikYedeklemeTakvimMotoru.bootOturumKimliginiGetir(context);
+    assertNotNull(bootId);
+    assertTrue(bootId.startsWith("boot-count:")||bootId.startsWith("boot-epoch:"));
+    assertTrue(bootId.length()>10);
+  }
+
   @Test public void deferredThreeAMRetryIsNotMissedWhenAndroidDeliversItLateInSameBoot() {
     long original=at(2027,5,10,2,3);
     long retry=at(2027,5,10,3,0);
