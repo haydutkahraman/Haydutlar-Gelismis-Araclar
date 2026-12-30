@@ -250,9 +250,10 @@ require("new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(n
 require('haydutlarYerelKlasoru(context,"Haydutlar Yedekleme","Otomatik Yedekler")' not in source,
         "Do not create a misleading app-specific automatic-backup fallback directory.")
 require("OtomatikYedeklemeSafDeposu.dosyaYaz(context,\"sikistirilmis_\"" in source and
-        "OtomatikYedeklemeSafDeposu.dosyaYaz(context,\"acilmis_\"" in source and
-        'otomatikOrtakYedekDizini(context)' in source,
-        "Compressed backup and decompression outputs must use SAF on API 29 and the established shared folder on other APIs.")
+        "String restoredPath=temp.getAbsolutePath();" in source and
+        "The verified plaintext stays in app-private cache" in source and
+        "temp=null;" in source,
+        "Compressed outputs may use the selected backup folder, but decompressed plaintext must remain in app-private temporary storage.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
