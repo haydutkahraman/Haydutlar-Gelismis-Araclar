@@ -5988,7 +5988,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       state.put("bitisZamani",System.currentTimeMillis());state.put("guncellemeZamani",System.currentTimeMillis());
       state.put("hataKodu","");state.put("mesaj","Yedek okundu, altı veri kategorisi incelendi ve sonuç şifreli özel alana kaydedildi.");
       otomatikOkumaDurumunuYaz(context,state);
-      otomatikOkumaIlerlemesiniGonder(id,type,100L,plain.getBytes("UTF-8").length,plain.getBytes("UTF-8").length,"Tamamlandi");
+      otomatikOkumaIlerlemesiniGonder(id,type,100,plain.getBytes("UTF-8").length,plain.getBytes("UTF-8").length,"Tamamlandi");
     }catch(Exception e){
       String error=e.getMessage()==null?"BACKUP_READ_FAILED":e.getMessage();
       boolean cancelled=cancel.get()||"OPERATION_CANCELLED".equals(error);
