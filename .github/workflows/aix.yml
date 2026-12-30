@@ -329,10 +329,10 @@ jobs:
                   "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu)",
                   "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu)",
                   "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu)",
-                  ,
-                  ,
-                  ,
-                  ,
+
+
+
+
                   "secimUriListesiniGetir(veri)",
                   "Intent.ACTION_GET_CONTENT",
                   "Intent.ACTION_PICK",
@@ -358,11 +358,6 @@ jobs:
     "MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru",
     "dosya kopyalanmadı",
     "if(source.count(\"secilenMedyayiOrtakDepolamayaKopyala\") or \"OrtakMedyaKopyasi\" in source: raise SystemExit(\"Seçilen medya kaynak dosyasına doğrudan erişmeli; kopyalama kodu bulunmamalı\")",
-    
-                  ,
-                  "new FileOutputStream(hedefFile)",
-                  "gercek!=boyut",
-                  
               ]:
                   if marker not in source: raise SystemExit("Bağımsız medya seçici denetimi eksik: "+marker)
               if "public void ResimSec() { resimSeciciAc(); }" not in source or "if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;" not in source:
@@ -380,6 +375,8 @@ jobs:
                   if marker not in source: raise SystemExit("Resim seçici doğrulama denetimi eksik: "+marker)
               if "kopyalaSinirli(in,out,20L*1024L*1024L)" in source:
                   raise SystemExit("Eski 20 MB resim sınırı kaldırılmadı")
+              if "secilenMedyayiOrtakDepolamayaKopyala" in source or "OrtakMedyaKopyasi" in source:
+                  raise SystemExit("Seçilen medya kaynak dosyasına doğrudan erişmeli; kopyalama kodu bulunmamalı")
               print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 34 olay; dört bağımsız medya seçici, sağlamlaştırılmış resim seçici ve önceki güvenlik kontrolleri.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
