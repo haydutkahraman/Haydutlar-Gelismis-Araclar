@@ -254,6 +254,11 @@ require("OtomatikYedeklemeSafDeposu.dosyaYaz(context,\"sikistirilmis_\"" in sour
         "The verified plaintext stays in app-private cache" in source and
         "temp=null;" in source,
         "Compressed outputs may use the selected backup folder, but decompressed plaintext must remain in app-private temporary storage.")
+require('if(paketMetni.startsWith("content://")||paketMetni.startsWith("file://")||new File(paketMetni).isFile())' in source and
+        'dosyaYolundanMetinOku(context,paketMetni,2L*1024L*1024L)' in source,
+        "HKEY restore must accept the SAF URI or file path returned by the key-package export block.")
+require('txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu)' in source,
+        "Generic legacy TXT reading must reuse the file-bound password-verification context instead of silently trying only the current password.")
 require("OtomatikYedeklemeParolasiHazirlandi" in source, "Automatic backup password result event is missing.")
 require("OtomatikYedeklemeyeDevamEdildi" in source and
         "HISTORICAL_SNAPSHOT_UNAVAILABLE" in source and
