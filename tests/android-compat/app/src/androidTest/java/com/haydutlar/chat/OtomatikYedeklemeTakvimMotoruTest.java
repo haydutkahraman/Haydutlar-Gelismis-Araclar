@@ -93,7 +93,7 @@ public final class OtomatikYedeklemeTakvimMotoruTest {
       planned,planned+OtomatikYedeklemeTakvimMotoru.GECIKME_TOLERANSI_MS+1L));
   }
 
-  @Test public void 0203RunDefersOnlyForRecentForegroundUseAndNeverDefersAt0300() {
+  @Test public void twoAMThreeMinuteRunDefersOnlyForRecentForegroundUseAndNeverDefersAtThreeAM() {
     Calendar now=Calendar.getInstance();
     now.set(Calendar.HOUR_OF_DAY,2);now.set(Calendar.MINUTE,3);
     assertTrue(OtomatikYedeklemeTakvimMotoru.ertelemeGerekliMi(123,now,true,true));
