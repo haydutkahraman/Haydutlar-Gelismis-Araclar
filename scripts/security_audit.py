@@ -385,8 +385,8 @@ try:
               "android.permission.SCHEDULE_EXACT_ALARM"):
         require(p in perms, "Manifest permission missing: " + p)
     require(perms.get("android.permission.WRITE_EXTERNAL_STORAGE") is not None and
-            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "28",
-            "WRITE_EXTERNAL_STORAGE must be limited to API 28.")
+            perms["android.permission.WRITE_EXTERNAL_STORAGE"].get(ns + "maxSdkVersion") == "29",
+            "WRITE_EXTERNAL_STORAGE must be limited to API 29.")
     require(app is not None and app.get(ns + "usesCleartextTraffic") == "false",
             "Manifest must reject cleartext traffic by default.")
     require(app is not None and app.get(ns + "allowBackup") == "false",
@@ -395,13 +395,15 @@ try:
             "Manifest must explicitly disable legacy full backup.")
     require(app is not None and app.get(ns + "dataExtractionRules") == "@xml/com_haydutlar_chat_data_extraction_rules",
             "Manifest must reference the restrictive data extraction rules resource.")
+    require(app is not None and app.get(ns + "requestLegacyExternalStorage") == "true",
+            "Manifest must opt out of scoped storage on Android 10 for the fixed shared backup path.")
 
     permission_fragment = (ROOT / "AndroidManifest-permissions.xml").read_text(encoding="utf-8")
     require('android.permission.WRITE_EXTERNAL_STORAGE' in permission_fragment and
-            'android:maxSdkVersion="28"' in permission_fragment and
+            'android:maxSdkVersion="29"' in permission_fragment and
             'android.permission.MANAGE_EXTERNAL_STORAGE' in permission_fragment and
             'android.permission.SCHEDULE_EXACT_ALARM' in permission_fragment,
-            "Rush permission fragment must limit WRITE_EXTERNAL_STORAGE to API 28.")
+            "Rush permission fragment must limit WRITE_EXTERNAL_STORAGE to API 29.")
 
     require(PATCH_AIX_MANIFEST_PATH.is_file(), "Packaged AAR manifest patcher is missing.")
     for marker in ("android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE",
