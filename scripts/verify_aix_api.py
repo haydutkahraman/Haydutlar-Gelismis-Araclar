@@ -51,6 +51,23 @@ if not aix_path.is_file():
 if not SOURCE.is_file():
     fail("compiled Java source is missing")
 source = SOURCE.read_text(encoding="utf-8")
+SAF_SOURCE = Path("src/com/haydutlar/chat/OtomatikYedeklemeSafDeposu.java")
+if not SAF_SOURCE.is_file():
+    fail("Android 10 SAF storage helper is missing")
+saf_source = SAF_SOURCE.read_text(encoding="utf-8")
+for marker in (
+    'if(n.endsWith(".txt")||n.endsWith(".hkey"))return "text/plain";',
+    'if(n.endsWith(".json"))return "application/json";',
+    'DocumentsContract.createDocument(c.getContentResolver(),folder,mimeTuru(uniqueName),uniqueName)',
+):
+    if marker not in saf_source:
+        fail("SAF output MIME mapping is missing: " + marker)
+for marker in (
+    "releasePersistableUriPermission(tree,rw)",
+    "releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION)",
+):
+    if marker not in source:
+        fail("SAF URI grant cleanup is missing: " + marker)
 source_functions = re.findall(
     r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\].]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
     source,
