@@ -425,6 +425,8 @@ require('final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0
         'pending.put("bitisZamani",fFinished)' in source,
         "Failed/cancelled O2 results must carry the actual last progress percentage.")
 
+require('final String fBackupId=fCreated?backupId:"";' in source,
+        "O2 must not return a backup ID when file creation/cataloging did not complete.")
 # Interrupted O2 must use the last recorded progress, not reset it to zero.
 require('putInt("interruptedProgress",interruptedProgress)' in source and
         'int interruptedProgress=Math.max(0,Math.min(99,p.getInt("interruptedProgress",0)));' in source and

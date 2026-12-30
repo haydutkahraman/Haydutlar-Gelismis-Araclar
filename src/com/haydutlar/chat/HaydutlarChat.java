@@ -5693,7 +5693,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         final String fMsg=msg+(notificationUnavailable?(msg.length()>0?" ":"")+
           "Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.":"");
         final String fPath=path;
-        final String fBackupId=backupId;final String fOperationId=operationId;final long fNow=now;
+        final String fBackupId=fCreated?backupId:"";final String fOperationId=operationId;final long fNow=now;
         final long fFinished=System.currentTimeMillis();final long fDuration=Math.max(0L,fFinished-fNow);
         final long fSize=fPath.length()==0?0L:Math.max(0L,txtYedekDosyaBoyutunuGetir(c,fPath));
         int recordCount=0;try{recordCount=otomatikYedeklemeKayitSayisiniGetir(txtYedekOnbellekGetir(c));}catch(Exception ignored){}
