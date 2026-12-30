@@ -1694,8 +1694,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(boyut<=0)throw new IOException("Bos resim dosyasi kaydedilemez");
       out.flush();if(out instanceof FileOutputStream)((FileOutputStream)out).getFD().sync();
       out.close();out=null;
+      // The public byte count is derived from the completed destination file, not
+      // from provider metadata or the stream counter alone.
+      long gercekDosyaBoyutu=hedefFile.length();
+      if(!hedefFile.isFile()||gercekDosyaBoyutu<=0L||gercekDosyaBoyutu!=boyut)
+        throw new IOException("Kaydedilen resmin gerçek dosya boyutu doğrulanamadı");
       android.media.MediaScannerConnection.scanFile(context,new String[]{hedefFile.getAbsolutePath()},new String[]{mime},null);
-      return new OrtakResimKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),boyut);
+      return new OrtakResimKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),gercekDosyaBoyutu);
     }catch(Exception e){
       if(hedefUri!=null)try{context.getContentResolver().delete(hedefUri,null,null);}catch(Exception ignored){}
       if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();
@@ -2039,9 +2044,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       boyutMetni=sizeText;tarihSaat=date;tarihKaynagi=dateSource;
     }
   }
-  private ResimSecimBilgisi resimSecimBilgisiniHazirla(Uri kaynak,OrtakResimKopyasi kopya){
-    long boyut=kopya.boyut>0L?kopya.boyut:resimUriBoyutunuGetir(kaynak);
-    if(boyut<0L)boyut=resimUriBoyutunuGetir(Uri.parse(kopya.konum));
+  private ResimSecimBilgisi resimSecimBilgisiniHazirla(Uri kaynak,OrtakResimKopyasi kopya)throws IOException{
+    // dosyaYollari ile uygulamaya verilen dosyanın gerçek uzunluğu tek doğruluk
+    // kaynağıdır. Galeri/DocumentProvider SIZE metadata alanları bayt dışında,
+    // eksik veya hatalı değerler döndürebildiğinden boyut hesabında kullanılmaz.
+    File kaydedilenResim=new File(kopya.konum);
+    if(!kaydedilenResim.isFile()||!kaydedilenResim.canRead())
+      throw new IOException("Kaydedilen resim dosyası okunamıyor; boyutu doğrulanamadı");
+    long boyut=kaydedilenResim.length();
+    if(boyut<=0L||boyut!=kopya.boyut)
+      throw new IOException("Kaydedilen resmin bayt boyutu tutarsız; seçim iptal edildi");
     long tarih=resimUriTarihiniGetir(kaynak);
     String tarihKaynagi="Kaynak dosyanın son değiştirilme tarihi";
     if(tarih<=0L){
