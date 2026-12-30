@@ -2,10 +2,10 @@
 
 Bu rehber, **30 Aralık 2026 tarihli güncel AIX kaynak hattından** oluşturulmuştur. Eski AIA veya başka geliştirme dallarından alınmış blok adlarını içermez.
 
-- Designer sürümü: **7**
-- Fonksiyon: **114**
-- Olay: **25**
-- Toplam blok: **139**
+- Designer sürümü: **8**
+- Fonksiyon: **116**
+- Olay: **27**
+- Toplam blok: **143**
 - Derleme kaynağı: `src/com/haydutlar/chat/HaydutlarChat.java`
 - Yerel yedekleme: Firebase/bulut yedekleme API'si yoktur.
 - Hava efektleri: yalnızca Android `View`/`Canvas`; HTML/WebViewer hava bloğu yoktur.
@@ -76,7 +76,7 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `DosyaListesiGetir` | String goreliKlasor | Metin | Uygulamaya özel klasör içeriğini ad, tür ve boyut bilgileriyle okunabilir metin olarak verir. |
 | `DosyaSHA256Getir` | String goreliYol | Metin | Uygulamaya özel dosyanın SHA-256 özetini hesaplar; en fazla 128 MB. |
 
-### Yerel yedekleme (28)
+### Yerel yedekleme (30)
 
 | Blok | Parametreler | Çıkış | Açıklama |
 |---|---|---|---|
@@ -85,7 +85,7 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `MesajlariYedekle` | final String mesajlar, final String parola | Olay/sonuç üzerinden | Mesajları ve Haydutlar Chat klasöründeki dosyaları tek bir şifreli HCB arşivinde yedekler. Yeni HCHAT02 biçimi PBKDF2-HMAC-SHA256 (310.000 iterasyon) ve AES-256-GCM kullanır. Yeni parola 12-48 karakter uzunluğunda olmalıdır. |
 | `YedegiGeriYukle` | final String parola | Olay/sonuç üzerinden | HCHAT02 (PBKDF2-HMAC-SHA256) yedeklerini ve geriye dönük uyumluluk için eski HCHAT01 (PBKDF2-HMAC-SHA1) yedeklerini parola ile geri yükler. |
 | `OtomatikYedeklemeParolasiniAyarla` | String parola | Olay/sonuç üzerinden | Android 5.0+ cihazlarda otomatik TXT yedekleme için en az 12 karakterli parola belirler. Android 6+ cihazlarda parola Android Keystore AES anahtarıyla korunur; Android 5.0-5.1 cihazlarda AES anahtarı Android Keystore RSA-2048 özel anahtarıyla sarılır. RSA anahtarının donanım destekli olması cihaz tarafından garanti edilmez. Oluşturulan TXT dosyaları aynı parola ile başka cihazda da açılabilir. |
-| `OtomatikYedeklemeZamanla` | String veri, int aralikDakika | Olay/sonuç üzerinden | Seçilen Haydutlar Chat klasörüne parola korumalı yerel TXT otomatik yedekleme görevini kurar. Veri anlık görüntüdür; aralık dakika cinsindendir. |
+| `OtomatikYedeklemeZamanla` | Yok | Olay/sonuç üzerinden | Android'in 24 saatli saat seçicisini otomatik açar. Seçilen saat kalıcı saklanır ve 06 numaralı takvimle birlikte kullanılır. Sonuç `OtomatikYedeklemeZamanlandi` olayıyla bildirilir. Sayısal dakika ayarı `OtomatikYedeklemeDakikasiniAyarla` bloğundadır. |
 | `OtomatikYedeklemeSisteminiBaslat` | String veri, String siklik, int ozelAralikDakika | Olay/sonuç üzerinden | Yerel TXT otomatik yedeklemeyi kullanıcının seçtiği 15 dakika, saatlik, günlük, haftalık, aylık veya özel aralıkla başlatır. Özel aralık 15 ile 525600 dakika arasındadır. |
 | `OtomatikYedeklemeyiDurdur` | Yok | Olay/sonuç üzerinden | TXT otomatik yedekleme görevini duraklatır; oluşturulmuş dosyalar ve geçmiş korunur. |
 | `OtomatikYedeklemeyeDevamEt` | Yok | Olay/sonuç üzerinden | Kaydedilmiş TXT otomatik yedekleme görevini devam ettirir. |
@@ -96,7 +96,7 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `OtomatikYedeklemeVerisiniGuncelle` | String veri | Olay/sonuç üzerinden | Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü şifreli yerel önbellekte günceller. |
 | `OtomatikYedeklemeIceriginiGetir` | String dosyaYolu | Metin | Eski HCA yedek içeriğini açmak için geriye dönük uyumluluk bloğu. |
 | `OtomatikYedeklemeSonDosyaYolunuGetir` | Yok | Metin | Son başarılı otomatik yedeğin ortak depolamadaki içerik URI'si konumunu verir. |
-| `OtomatikYedeklemeTakvimiAyarla` | String veri, String takvim | Olay/sonuç üzerinden | Şifreli TXT otomatik yedekleme sistemini günlük, haftalık veya aylık takvime göre planlar. Parola ve seçilen klasör için izin gerekir. |
+| `OtomatikYedeklemeTakvimiAyarla` | Yok | Olay/sonuç üzerinden | Takvim sihirbazını açar. Günlük/haftalık/aylık tekrar, başlangıç ve isteğe bağlı bitiş tarihi; haftalık ISO günleri; aylık 1-31 gün seçilir. Android tarih seçicileri ve seçim pencereleri otomatik açılır. Olmayan aylık gün o ayın son gününe çekilir. Gelişmiş JSON ayarı `OtomatikYedeklemeTakviminiJSONIleAyarla` ile yapılır. Sonuç `OtomatikYedeklemeTakvimiHazirlandi` olayıyla bildirilir. |
 | `OtomatikYedeklemeDegisiklikVarsaGuncelle` | String veri | Olay/sonuç üzerinden | Yeni otomatik yedekleme sistemine veriyi yalnızca SHA-256 özeti değiştiyse kaydeder. |
 | `OtomatikYedekVerisiniSikistir` | String veri | Metin | Yeni .HCA yedek verisini GZIP ile sıkıştırır ve Base64 olarak verir; .HCB biçimini değiştirmez. |
 | `OtomatikYedekVerisiniAc` | String base64 | Metin | GZIP sıkıştırmalı yedek verisini Base64 girdisinden açar; açılan veri en fazla 64 MB. |
@@ -221,7 +221,7 @@ Ağ istatistikleri olayındaki 21 trafik değeri artık ham sayı değil, birimi
 | `KonumVeIPKonumSonucu` | boolean cihazKonumuBasarili, double enlem, double boylam, String adres, String cihazSehri, String cihazUlkesi, String cihazPostaKodu, boolean ipKonumuBasarili, String ip, String ipUlkesi, String ipUlkeKodu, String ipSehri, String ipBolgesi, String ipPostaKodu, String ipServisSaglayici, String ipSaatDilimi, String cihazKonumHatasi, String ipKonumHatasi | KonumuGetir işleminin cihaz ve IP konumu sonuçlarını birlikte bildirir. IP konumu genel ağ çıkışına göre tahminidir. |
 | `OtomatikYedeklemeParolasiHazirlandi` | boolean basarili, String parola, String mesaj | Otomatik yedekleme parolasının hazırlanma sonucunu bildirir. Parola yalnızca başarılı işlemde verilir. |
 | `OtomatikYedeklemeDurumuHazir` | String sorguID, boolean basarili, String genelDurum, boolean etkin, boolean yedeklemeDevamEdiyor, String sonIslemDurumu, String sonIslemID, int bekleyenGorevSayisi, int calisanGorevSayisi, int tamamlananGorevSayisi, int basarisizGorevSayisi, int ilerlemeYuzdesi, String islenenDosya, String sonHataKodu, String sonHataAciklamasi, long bosDepolamaBayt, long gerekliDepolamaBayt, String parolaDurumu, String anahtarDurumu, boolean anahtarErisilebilir, boolean anahtarDogrulanabilir, boolean anahtarKurtarilabilir, String anahtarKimligi, int anahtarSurumu, String kurtarmaPaketiDurumu, String kurtarmaPaketiYolu, long sonrakiYedeklemeZamani, long sonBasariliYedeklemeZamani, long sonDegisiklikZamani, long sonGuncellemeZamani, long durumSorgulamaZamani, String veriGuncelligi, long planlananYedeklemeZamani, long gercekBaslamaZamani, long zamanlamaSapmasiMs, String zamanlamaGecikmeNedeni, String androidArkaPlanZamanlamaDurumu, int kacirilanYedekSayisi, long sonDogrulamaZamani, String sonDogrulamaSonucu, String dogrulananYedekID, String dogrulamaHataKodu, int yenidenDenemeBekleyenGorevSayisi, String geriYuklemeDurumu, String sonKayitliDurum, String canliDurum, long sonCanliKontrolZamani, String sonrakiIslem, boolean takiliGorevVar, String takiliGorevID, long beklemeSuresiMs, String beklemeNedeni, long sonIlerlemeZamani, String izinDurumu, String snapshotID, String hataKodu, String mesaj | OtomatikYedeklemeDurumunuGetir çağrısının tek ve tutarlı durum snapshot'ını döndürür. Alanlar sırasıyla sorgu/sonuç, sistem ve kuyruk, depolama, parola-anahtar-kurtarma, zamanlama, bütünlük, geri yükleme, canlı durum, takılı görev ve izin bilgileridir. Gizli parola veya anahtar malzemesi içermez. |
-| `OtomatikYedeklemeSonucu` | boolean basarili, String islemID, String yedeklemeID, String durum, String yedeklemeTuru, String dosyaAdi, String dosyaYolu, String dosyaURI, long dosyaBoyutu, int islenenKayitSayisi, int ilerlemeYuzdesi, long baslamaZamani, long bitisZamani, long sureMs, String butunlukDurumu, String anahtarKimligi, String hataKodu, String mesaj | Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; anahtarın yalnızca kimliğini verir. |
+| `OtomatikYedeklemeZamanlandi` | boolean basarili, String saat, String mesaj | 04 numaralı saat seçicisinin sonucunu bildirir; saat 24 saat biçimindedir. |\n| `OtomatikYedeklemeTakvimiHazirlandi` | boolean basarili, String tekrarTuru, String baslangicTarihi, String bitisTarihi, String mesaj | 06 numaralı takvim sihirbazının ve gelişmiş JSON ayarının sonucunu bildirir. |\n| `OtomatikYedeklemeSonucu` | boolean basarili, String islemID, String yedeklemeID, String durum, String yedeklemeTuru, String dosyaAdi, String dosyaYolu, String dosyaURI, long dosyaBoyutu, int islenenKayitSayisi, int ilerlemeYuzdesi, long baslamaZamani, long bitisZamani, long sureMs, String butunlukDurumu, String anahtarKimligi, String hataKodu, String mesaj | Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; anahtarın yalnızca kimliğini verir. |
 | `OtomatikYedeklemeyeDevamEdildi` | boolean basarili, String durum, int kuyrukSayisi, int tamamlananSayisi, int basarisizSayisi, String mesaj | Durdurulmuş otomatik yedekleme sisteminin güvenli biçimde devam ettirilmesini ve kaçırılmış görev kuyruğunun özetini bildirir. |
 | `OtomatikYedeklemeVeriGuncellemeSonucu` | boolean basarili, String islemID, String durum, int islenenKayitSayisi, int bekleyenKayitSayisi, int basarisizKayitSayisi, int ilerlemeYuzdesi, String hataKodu, String mesaj | Arka plandaki otomatik veri güncellemesinin ilerleme ve sonuç bilgisini bildirir. |
 | `TemaTercihiDegisti` | String tema, boolean basarili, String mesaj | Uygulama tema tercihi değiştirildiğinde sonucunu bildirir. |
