@@ -158,7 +158,7 @@ require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_
 # Android 10 fixed-path access requires the host app to run the legacy storage model.
 require("Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())" in source,
         "Android 10 fixed-path access must fail closed unless legacy storage is actually active.")
-require("Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 29" in source and
+require("Build.VERSION.SDK_INT >= 23 &&\n          (Build.VERSION.SDK_INT <= 29 || (context.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy()))" in source and
         "form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE" in source,
         "Android 6-10 must request runtime write permission before using the fixed shared path.")
 require('ANDROID + "requestLegacyExternalStorage": "true"' in patcher and
