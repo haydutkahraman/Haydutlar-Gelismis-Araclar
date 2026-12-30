@@ -207,6 +207,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public HaydutlarChat(ComponentContainer container) {
     super(container.$form());
     context = container.$context();
+    Context applicationContext = context.getApplicationContext();
+    if (applicationContext instanceof Application)
+      KullaniciEtkilesimTakipcisi.baslat((Application) applicationContext, (Activity) container.$form());
     kayit = context.getSharedPreferences("haydutlar_chat", Context.MODE_PRIVATE);
     if (Build.VERSION.SDK_INT >= 29) {
       new Thread(new Runnable(){ public void run(){
@@ -5591,7 +5594,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           .commit();
         Calendar localNow=Calendar.getInstance();
         int scheduledMinute=p.getInt("backupMinuteOfDay",120);
-        if(p.getBoolean("enabled",false)&&scheduledMinute>=120&&scheduledMinute<180&&localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)){
+        // 02:00-03:00 ertelemesi son iki dakikadaki gercek kullanici girdisine dayanir.
+        boolean recentUserInput=KullaniciEtkilesimTakipcisi.yakinEtkilesimVarMi(
+          c,System.currentTimeMillis(),KullaniciEtkilesimTakipcisi.AKTIFLIK_ESIGI_MS);
+        if(p.getBoolean("enabled",false)&&scheduledMinute>=120&&scheduledMinute<180&&
+            localNow.get(Calendar.HOUR_OF_DAY)==2&&otomatikUygulamaOnPlandaMi(c)&&recentUserInput){
           Calendar deferred=(Calendar)localNow.clone();deferred.set(Calendar.HOUR_OF_DAY,3);deferred.set(Calendar.MINUTE,0);deferred.set(Calendar.SECOND,0);deferred.set(Calendar.MILLISECOND,0);
           otomatikYedekIsiniPlanlaAt(c,deferred.getTimeInMillis());jobFinished(params,false);return;
         }
