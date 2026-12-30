@@ -1185,8 +1185,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else if("Ses".equals(tur))SesSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
             else if("Muzik".equals(tur))MuzikSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
             else if("Video".equals(tur))VideoSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
-            MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru,
-              x.boyutBayt>0?Long.toString(x.boyutBayt):"",x.boyutMetni,x.tarihSaat,x.tarihKaynagi);
+            secilenMedyaDetaylariniGonder(tur,null,x);
           }
           IslemSonucu(islem,true,bilgiler.size()+" öğenin özgün URI ve kaynak metadata bilgileri aktarıldı; dosya kopyalanmadı.");
         }finally{seciliMedyaSecimDurumunuSifirla();}}});
@@ -1330,12 +1329,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):"",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
   }
    
-   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, mutlak dosya yolunu, kaynak URI'yi, dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir.")
+   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, gerçek fiziksel dosya yolunu (sağlayıcı sunarsa), özgün kaynak URI'yi, dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir.")
    public void MedyaSecimDetaylari(String medyaTuru,String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
      EventDispatcher.dispatchEvent(this,"MedyaSecimDetaylari",medyaTuru,dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
    }
 
-   @SimpleEvent(description = "DosyaSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+   @SimpleEvent(description = "DosyaSec işlemi tamamlandığında seçilen öğenin dosya adını, sağlayıcı gerçek fiziksel yolu sunuyorsa bu yolu, özgün kaynak URI bilgisini ve MIME türünü verir.")
   public void DosyaSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"DosyaSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
