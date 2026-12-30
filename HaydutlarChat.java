@@ -199,7 +199,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             "Android 10'da klasör seçmeden sabit Haydutlar Chat konumuna yazmak için Kodular uygulamasının Target SDK değeri 29 veya daha düşük olmalı; requestLegacyExternalStorage etkin olmalı.");
         return false;
       }
-      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy() && !Environment.isExternalStorageLegacy()) {
+      if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() && !Environment.isExternalStorageLegacy()) {
         Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             Uri.parse("package:" + context.getPackageName()));
         IslemSonucu("OtomatikYedeklemeSisteminiBaslat", false,
