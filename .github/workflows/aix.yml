@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28, feature/otomatik-yedekleme-tam-uygulama-2026-12-29, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30, fix/aix-saf-import-restore-private-2026-12-30, feature/otomatik-yedekleme-okuma-arka-plan-checkpoint-2026-12-30, feature/automatic-backup-25-32-audit-fixes-2026-12-30, fix/sabit-otomatik-yedekleme-konumu-android-10-plus-2026-12-30]
+    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28, feature/otomatik-yedekleme-tam-uygulama-2026-12-29, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30, fix/aix-saf-import-restore-private-2026-12-30, feature/otomatik-yedekleme-okuma-arka-plan-checkpoint-2026-12-30, feature/automatic-backup-25-32-audit-fixes-2026-12-30, fix/sabit-otomatik-yedekleme-konumu-android-10-plus-2026-12-30, feature/independent-media-selectors-2026-12-30]
     paths: ['src/**', 'res/**', 'images/**', 'assets/**', 'rush.yml', '.github/workflows/aix.yml', '.github/workflows/build-aix.yml', 'HaydutlarChat.java', 'HaydutlarGelismisAraclar.java', 'AndroidManifest-permissions.xml', 'README.md', 'docs/**', 'scripts/**', 'tests/**', '.github/workflows/android-compat.yml']
   workflow_dispatch:
 permissions:
@@ -108,7 +108,7 @@ jobs:
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
               if len(source_methods)!=120: raise SystemExit(f"Kaynakta 120 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=30: raise SystemExit(f"Kaynakta 30 olay bekleniyordu: {len(source_events)}")
+              if len(source_events)!=33: raise SystemExit(f"Kaynakta 33 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -139,7 +139,7 @@ jobs:
               if "AgIstatistikleriHazir" not in all_events: raise SystemExit("AgIstatistikleriHazir sonucu olayi eksik")
               if "AgIstatistikleriniOku" not in all_methods: raise SystemExit("AgIstatistikleriniOku tetikleyici blogu eksik")
               if "agOlcumBilgisi(context)" not in source: raise SystemExit("Ag olcum bilgisi sonuc olayinda korunmadi")
-              for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","DosyaSec","SesSec","MuzikSec","VideoSec","MedyaSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster","BildirimIzniIste","BildirimIzniSonucu"]:
+              for block in ["OrtakDepolamaIzniIste","OrtakDepolamaSonucu","DosyaSec","SesSec","MuzikSec","VideoSec","DosyaSecildi","SesSecildi","MuzikSecildi","VideoSecildi","GelenMedyayiKaydet","GelenMedyaKaydedildi","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster","BildirimIzniIste","BildirimIzniSonucu"]:
                   if block not in source: raise SystemExit("Medya/depolama blogu eksik: "+block)
               if "MetinMesajiHazirla" in all_methods or re.search(r"public\s+[^\n]+\s+MetinMesajiHazirla\s*\(", source):
                   raise SystemExit("Kaldirilmasi istenen MetinMesajiHazirla blogu kaldi")
@@ -320,8 +320,26 @@ jobs:
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
               if "ResimBilgisi(" in source or "ResimlerSecildi(" in source: raise SystemExit("Tek birleşik ResimSecildi olayına taşınması gereken eski resim olayları kaldı")
               if "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" not in source: raise SystemExit("Birleşik resim metadata olayı eksik")
-              if "private int medyaKodu=0;" not in source or "medyaKodu=form.registerForActivityResult(this)" not in source or "medyaIstekleri" in source: raise SystemExit("Medya seçici istek kodu yönetimi düzeltilmedi")
-              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 30 olay; birleşik resim metadata olayı, medya seçici sonuç aktarımı ve önceki güvenlik kontrolleri korundu.")
+              if "private int dosyaSecimIstekKodu=0,sesSecimIstekKodu=0,muzikSecimIstekKodu=0,videoSecimIstekKodu=0;" not in source:
+                  raise SystemExit("Dört bağımsız medya seçici istek kodu eksik")
+              if "private int medyaKodu=0;" in source or "medyaSeciciAc(" in source or "MedyaSecildi(" in source:
+                  raise SystemExit("Eski ortak medya seçici akışı hâlâ kaynakta")
+              for marker in [
+                  "if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu&&dosyaSecimiDevamEdiyor)",
+                  "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu&&sesSecimiDevamEdiyor)",
+                  "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu&&muzikSecimiDevamEdiyor)",
+                  "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu&&videoSecimiDevamEdiyor)",
+                  "DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+                  "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+                  "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+                  "VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+                  "Intent.EXTRA_MIME_TYPES",
+                  "muzikDosyaFormatiDestekleniyor(u)"
+              ]:
+                  if marker not in source: raise SystemExit("Bağımsız medya seçici denetimi eksik: "+marker)
+              if "public void ResimSec() { resimSeciciAc(); }" not in source or "if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;" not in source:
+                  raise SystemExit("Mevcut resim seçici başlatma akışı değiştirilmiş")
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 33 olay; dört bağımsız medya seçici, korunmuş resim seçici ve önceki güvenlik kontrolleri.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
