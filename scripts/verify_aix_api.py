@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 120
-EXPECTED_EVENTS = 33
+EXPECTED_EVENTS = 34
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -176,6 +176,7 @@ for required_event in (
     "SesSecildi",
     "MuzikSecildi",
     "VideoSecildi",
+    "MedyaSecimDetaylari",
 ):
     if required_event not in source_events:
         fail("approved automatic backup result event is missing: " + required_event)
