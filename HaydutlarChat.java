@@ -940,10 +940,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(kaynakUriVeyaUrl==null||kaynakUriVeyaUrl.trim().length()==0){GelenMedyaKaydedildi(false,"Kaynak URI veya HTTPS adresi gerekli.","");return;}
     if(!("Resimler".equals(medyaTuru)||"Videolar".equals(medyaTuru)||"Sesler".equals(medyaTuru)||"Müzikler".equals(medyaTuru)||"Dosyalar".equals(medyaTuru))){GelenMedyaKaydedildi(false,"Gecersiz medya turu.","");return;}
 
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+    if(medyaOrtakDepolamaIzinEksikMi()){
+      form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
-          if(verildi)GelenMedyayiKaydet(kaynakUriVeyaUrl,dosyaAdi,medyaTuru);
-          else GelenMedyaKaydedildi(false,"Ortak depolama izni verilmedi.","");
+          if(verildi&&!medyaOrtakDepolamaIzinEksikMi())GelenMedyayiKaydet(kaynakUriVeyaUrl,dosyaAdi,medyaTuru);
+          else GelenMedyaKaydedildi(false,"Ortak depolama yazma izni verilmedi.","");
         }
       });
       return;
@@ -1052,6 +1053,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void MuzikSec(){medyaSeciciAc("Müzik","Müzikler","audio/*",false);}
   @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen videonun bilgileri MedyaSecildi olayında verilir.")
   public void VideoSec(){medyaSeciciAc("Video","Videolar","video/*",false);}
+  private boolean medyaOrtakDepolamaIzinGerekliMi(){
+    int api=Build.VERSION.SDK_INT;
+    if(api<23)return false;
+    if(api<=28)return true;
+    return context.getApplicationInfo().targetSdkVersion<=29&&Environment.isExternalStorageLegacy();
+  }
+  private boolean medyaOrtakDepolamaIzinEksikMi(){
+    return medyaOrtakDepolamaIzinGerekliMi()&&
+      context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED;
+  }
   private boolean medyaYazimiIcinTamDosyaErisimiVar(){
     int api=Build.VERSION.SDK_INT;
     if(api<23)return true;
@@ -1071,14 +1082,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(medyaSecimiDevamEdiyor||medyaIzniIsteniyor||resimSecimiDevamEdiyor||resimIzniIsteniyor){
       IslemSonucu("MedyaSec",false,"Başka bir medya/resim seçimi zaten devam ediyor.");return;
     }
-
+    if(medyaOrtakDepolamaIzinEksikMi()){
       medyaIzniIsteniyor=true;
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+      form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
           medyaIzniIsteniyor=false;
-          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            medyaSeciciAc(tur,klasor,mime,coklu);
-          else IslemSonucu("MedyaSec",false,"Ortak depolama izni verilmedi; medya seçimi başlatılmadı.");
+          if(verildi&&!medyaOrtakDepolamaIzinEksikMi())medyaSeciciAc(tur,klasor,mime,coklu);
+          else IslemSonucu("MedyaSec",false,"Ortak depolama yazma izni verilmedi; medya seçimi başlatılmadı.");
         }
       });
       return;
@@ -1190,7 +1200,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
        if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;
      }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
    }
-  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, dosya adını, kayıt konumunu ve kaynak URI bilgisini verir. Her seçilen öğe için bir kez tetiklenir.")
+  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, dosya adını, kayıt konumunu ve kaynak URI bilgisini verir. Her seçilen öğe için bir kez tetiklenir.")
   public void MedyaSecildi(String medyaTuru,String dosyaAdi,String kayitKonumu,String kaynakUri){
     EventDispatcher.dispatchEvent(this,"MedyaSecildi",medyaTuru==null?"":medyaTuru,dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri);
   }
@@ -1291,7 +1301,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if(hedefFile!=null&&hedefFile.exists())hedefFile.delete();throw e;
     }finally{if(in!=null)try{in.close();}catch(Exception ignored){}if(out!=null)try{out.close();}catch(Exception ignored){}}
   }
-  private void ortakResimKonumunuSil(String konum){  private void ortakResimKonumunuSil(String konum){
+  private void ortakResimKonumunuSil(String konum){
     if(konum==null)return;
     try{
       Uri uri=Uri.parse(konum);
@@ -1302,14 +1312,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private void resimSeciciAc() {
     if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;
-
+    if(medyaOrtakDepolamaIzinEksikMi()){
       resimIzniIsteniyor=true;
-      form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){
+      form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE,new PermissionResultHandler(){
         public void HandlePermissionResponse(String izin,boolean verildi){
           resimIzniIsteniyor=false;
-          if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            resimSeciciAc();
-          else IslemSonucu("ResimSec",false,"Ortak depolama izni verilmedi.");
+          if(verildi&&!medyaOrtakDepolamaIzinEksikMi())resimSeciciAc();
+          else IslemSonucu("ResimSec",false,"Ortak depolama yazma izni verilmedi; resim seçimi başlatılmadı.");
         }
       });
       return;
@@ -1529,7 +1538,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       }});
     }}).start();
   }
-  private long resimUriBoyutunuGetir(Uri uri){  private long resimUriBoyutunuGetir(Uri uri){
+  private long resimUriBoyutunuGetir(Uri uri){
     if(uri==null)return -1L;
     Cursor c=null;
     try{

@@ -321,7 +321,11 @@ jobs:
               if "ResimBilgisi(" in source or "ResimlerSecildi(" in source: raise SystemExit("Tek birleşik ResimSecildi olayına taşınması gereken eski resim olayları kaldı")
               if "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" not in source: raise SystemExit("Birleşik resim metadata olayı eksik")
               if "private int medyaKodu=0;" not in source or "medyaKodu=form.registerForActivityResult(this)" not in source or "medyaIstekleri" in source: raise SystemExit("Medya seçici istek kodu yönetimi düzeltilmedi")
-              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 30 olay; birleşik resim metadata olayı, medya seçici sonuç aktarımı ve önceki güvenlik kontrolleri korundu.")
+              if "private boolean medyaOrtakDepolamaIzinEksikMi()" not in source or source.count("if(medyaOrtakDepolamaIzinEksikMi())")!=3: raise SystemExit("Scoped-storage/legacy ortak depolama izin kapısı eksik")
+              if "new OrtakMedyaKopyasi(u.toString(),ad,boyut)" not in source or "new OrtakResimKopyasi(uri.toString(),ortakResimAdiniGetir(uri),boyut)" not in source: raise SystemExit("Kopyalama başarısızlığında kaynak URI metadata yedeği eksik")
+              for malformed in ["  private void ortakResimKonumunuSil(String konum){  private void","  private long resimUriBoyutunuGetir(Uri uri){  private long","@SimpleEvent(description = \"Dosya, ses, müzik veya video seçimi tamamlandığında  @SimpleEvent"]:
+                  if malformed in source: raise SystemExit("Bozuk/tekrarlı medya veya resim bildirimi kaldı: "+malformed)
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 30 olay; izin akisi, medya/resim sonucu icin URI yedegi ve tek resim olayi dogrulandi.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix

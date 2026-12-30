@@ -676,6 +676,26 @@ require("connectedDebugAndroidTest" in compat_workflow and
         "OtomatikYedeklemeSecicisiTest" in (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeSecicisiTest.java").read_text(encoding="utf-8"),
         "The multi-API emulator workflow must run production interaction, calendar engine and native picker instrumentation tests.")
 
+require("private boolean medyaOrtakDepolamaIzinGerekliMi()" in source and
+        "private boolean medyaOrtakDepolamaIzinEksikMi()" in source and
+        source.count("if(medyaOrtakDepolamaIzinEksikMi())") == 3,
+        "Incoming, generic-media and image selectors must request WRITE only for legacy direct-storage modes.")
+require("medyaScopedRelativePath(klasor)" in source and
+        'Environment.DIRECTORY_PICTURES+"/Haydutlar Chat/Resimler/"' in source and
+        'MediaStore.Images.Media.getContentUri("external")' in source,
+        "Scoped-storage writes must use standard media directories and the image media collection.")
+require('new OrtakMedyaKopyasi(u.toString(),ad,boyut)' in source and
+        'MedyaSecildi(secimTuru,k.ad,k.konum,secimler.get(n).toString())' in source and
+        'new OrtakResimKopyasi(uri.toString(),ortakResimAdiniGetir(uri),boyut)' in source and
+        'ResimSecildi(android.text.TextUtils.join("\\n",yollar)' in source,
+        "Media and image metadata events must still dispatch with source URI fallback when copying fails.")
+for malformed in [
+    '  @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında  @SimpleEvent',
+    '  private void ortakResimKonumunuSil(String konum){  private void',
+    '  private long resimUriBoyutunuGetir(Uri uri){  private long',
+    '  private static final class OrtakMedyaKopyasi{  private static final class',
+]:
+    require(malformed not in source, "Malformed duplicate media/image declaration remains: " + malformed)
 require("private int medyaKodu=0;" in source and "medyaKodu=form.registerForActivityResult(this)" in source and
         "medyaTuruBekliyor" in source and "medyaSecimiDevamEdiyor" in source and
         "medyaIstekleri" not in source,
