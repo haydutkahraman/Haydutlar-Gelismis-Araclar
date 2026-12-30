@@ -6467,10 +6467,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{
       OtomatikYedeklemeSecicisi.takvimSec((Activity)form,saved,
         new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
-          @Override public void secildi(String json){
-            boolean ok=OtomatikYedeklemeTakvimiAyarlaSonuc(json);
+          @Override public void secildi(String takvimMetni){
+            boolean ok=OtomatikYedeklemeTakvimiAyarlaSonuc(takvimMetni);
             String type="",start="",end="";
-            try{JSONObject cfg=new JSONObject(json);type=cfg.optString("tur","gunluk");start=cfg.optString("baslangicTarihi","");end=cfg.optString("bitisTarihi","");}catch(Exception ignored){}
+            try{JSONObject cfg=new JSONObject(takvimMetni);type=cfg.optString("tur","gunluk");start=cfg.optString("baslangicTarihi","");end=cfg.optString("bitisTarihi","");}catch(Exception ignored){}
             String message=ok?"Otomatik yedekleme takvimi kaydedildi.":"Takvim kaydedilemedi; önceki geçerli takvim korundu.";
             OtomatikYedeklemeTakvimiHazirlandi(ok,type,start,end,message);
             IslemSonucu("OtomatikYedeklemeTakvimiAyarla",ok,message);
