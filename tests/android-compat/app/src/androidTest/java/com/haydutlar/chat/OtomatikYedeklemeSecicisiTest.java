@@ -44,7 +44,7 @@ public final class OtomatikYedeklemeSecicisiTest {
     instrumentation.runOnMainSync(new Runnable(){
       @Override public void run(){
         OtomatikYedeklemeSecicisi.takvimSec(activity,"{}",new OtomatikYedeklemeSecicisi.TakvimDinleyici(){
-          @Override public void secildi(String json){result.set(json);}
+          @Override public void secildi(String takvimMetni){result.set(json);}
           @Override public void iptalEdildi(String message){result.set("CANCEL:"+message);}
         },new OtomatikYedeklemeSecicisi.DialogObserver(){
           @Override public void acildi(Dialog dialog){active.set(dialog);}
