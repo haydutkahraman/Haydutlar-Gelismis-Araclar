@@ -1956,7 +1956,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           toplamResimBayti+=kopya.boyut;
           ResimSecimBilgisi bilgi=resimSecimBilgisiniHazirla(uri,kopya);
           yollar.add(bilgi.dosyaYolu);uriler.add(bilgi.kaynakUri);adlar.add(bilgi.dosyaAdi);
-          boyutBaytlari.add(Long.toString(bilgi.boyutBayt));
+          // Bayt parametresi, kopyalama tamamlandığında doğrulanmış gerçek hedef dosya uzunluğundan doğrudan üretilir.
+          boyutBaytlari.add(Long.toString(kopya.boyut));
           boyutMetinleri.add(bilgi.boyutMetni);tarihSaatler.add(bilgi.tarihSaat);
           tarihKaynaklari.add(bilgi.tarihKaynagi);
         }
