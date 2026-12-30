@@ -26,7 +26,7 @@ public final class OtomatikYedeklemeSecicisi {
     void iptalEdildi();
   }
   public interface TakvimDinleyici {
-    void secildi(String json);
+    void secildi(String takvimMetni);
     void iptalEdildi(String mesaj);
   }
   public interface DialogObserver { void acildi(Dialog dialog); }
