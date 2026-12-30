@@ -1304,10 +1304,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
     if(ad==null||ad.trim().length()==0){
       if("file".equalsIgnoreCase(kaynak.getScheme()))try{ad=new File(kaynak.getPath()).getName();}catch(Exception ignored){}
+      else try{
+        String son=Uri.decode(kaynak.getLastPathSegment());
+        if(son!=null&&son.length()>0&&!son.matches("[0-9]{1,20}")&&son.length()<180&&son.indexOf('/')<0&&son.indexOf('\\\\')<0)ad=son;
+      }catch(Exception ignored){}
     }
     if(ad==null||ad.trim().length()==0)ad="secilen_dosya";
-    String mime=null;try{mime=context.getContentResolver().getType(kaynak);}catch(Exception ignored){}
-    if(mime==null||mime.trim().length()==0||"application/octet-stream".equalsIgnoreCase(mime)||mime.endsWith("/*"))mime=secilenMedyaImzasindanMimeTurunuGetir(kaynak);
+    String mime=secilenMedyaImzasindanMimeTurunuGetir(kaynak);
+    if(mime==null)try{mime=context.getContentResolver().getType(kaynak);}catch(Exception ignored){}
     if(ad.lastIndexOf('.')<=0){String ext=secilenMedyaUzantisiniGetir(mime);if(ext.length()>0)ad=ad+"."+ext;}
     return ad;
   }
