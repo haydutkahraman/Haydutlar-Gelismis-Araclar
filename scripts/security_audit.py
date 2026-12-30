@@ -37,6 +37,8 @@ compat_workflow = COMPAT_WORKFLOW_PATH.read_text(encoding="utf-8")
 build_workflow = BUILD_WORKFLOW_PATH.read_text(encoding="utf-8")
 patcher = PATCH_AIX_MANIFEST_PATH.read_text(encoding="utf-8")
 combined = source + "\n" + helper
+calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
+picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
 
 # The AIX source and the repository's root mirror must never drift.
 require(source == mirror, "Root HaydutlarChat.java mirror differs from the compiled src source.")
@@ -517,8 +519,6 @@ for path in ["HaydutlarChat.java", "HaydutlarGelismisAraclar.java", "scripts/**"
     require(path in workflow, "CI push path filter does not include: " + path)
 
 # Native picker contract: primary Kodular blocks open dialogs instead of requiring encoded values.
-calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
-picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
 require("public void OtomatikYedeklemeZamanla()" in source and
         "public void OtomatikYedeklemeTakvimiAyarla()" in source,
         "The primary 04 and 06 blocks must open native Android pickers without caller parameters.")
