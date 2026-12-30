@@ -689,6 +689,19 @@ for marker in (
     "if(!muzikDosyaFormatiDestekleniyor(u))",
 ):
     require(marker in source, "Independent picker state or music-format filter is missing: " + marker)
+for marker in (
+    "if(dosyaSecimIstekKodu!=0&&istek==dosyaSecimIstekKodu&&dosyaSecimiDevamEdiyor)",
+    "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu&&sesSecimiDevamEdiyor)",
+    "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu&&muzikSecimiDevamEdiyor)",
+    "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu&&videoSecimiDevamEdiyor)",
+    "DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
+    "MediaStore.Audio.Media.getContentUri(\"external\")",
+    "MediaStore.Video.Media.getContentUri(\"external\")",
+):
+    require(marker in source, "Independent media result routing or type-specific storage is missing: " + marker)
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
         "ResimBilgisi(" not in source and "ResimlerSecildi(" not in source,
         "Single/multiple image selection must emit one list-aligned metadata event instead of three separate events.")
