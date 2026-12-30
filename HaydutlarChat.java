@@ -193,6 +193,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   // sistem ekranlaridir; izinler her baslatmada yeniden dogrulanir.
   private boolean otomatikYedeklemeOzelIzinleriniKontrolEtVeAyarAc() {
     try {
+      if (Build.VERSION.SDK_INT == 29 &&
+          (context.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())) {
+        IslemSonucu("OtomatikYedeklemeSisteminiBaslat",false,
+            "Android 10'da klasör seçmeden sabit Haydutlar Chat konumuna yazmak için Kodular uygulamasının Target SDK değeri 29 veya daha düşük olmalı; requestLegacyExternalStorage etkin olmalı.");
+        return false;
+      }
       if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
         Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             Uri.parse("package:" + context.getPackageName()));
