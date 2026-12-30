@@ -1737,6 +1737,28 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }catch(Exception e){android.util.Log.w("HaydutlarChat","Yarim resim kopyasi temizlenemedi",e);}
   }
 
+  // Android 13+ sistem Photo Picker'i; Android 11-12'de varsa Google Play
+  // sistem bileşeninin geri taşınmış Photo Picker'ini tercih et. Eski cihazlarda
+  // ACTION_PICK ile doğrudan galeri sağlayıcısını aç; Dosyalar'a sessiz geçiş yapma.
+  private Intent resimSeciciIntentiniHazirla() throws Exception {
+    if (Build.VERSION.SDK_INT >= 30) {
+      Intent photoPicker = new Intent("android.provider.action.PICK_IMAGES");
+      photoPicker.setType("image/*");
+      photoPicker.putExtra("android.provider.extra.PICK_IMAGES_MAX", MAKS_RESIM_SECIM_ADET);
+      photoPicker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      if (photoPicker.resolveActivity(context.getPackageManager()) != null) return photoPicker;
+    }
+
+    Intent galeri = new Intent(Intent.ACTION_PICK);
+    galeri.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+    galeri.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+    galeri.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    if (galeri.resolveActivity(context.getPackageManager()) != null) return galeri;
+
+    throw new ActivityNotFoundException(
+        "Bu cihazda ACTION_PICK_IMAGES veya ACTION_PICK destekleyen bir sistem fotoğraf galerisi bulunamadı.");
+  }
+
   private void resimSeciciAc() {
     if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;
     if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<29&&
@@ -1747,23 +1769,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           resimIzniIsteniyor=false;
           if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)
             resimSeciciAc();
-          else IslemSonucu("ResimSec",false,"Ortak depolama izni verilmedi.");
+          else IslemSonucu("ResimSec",false,"Resimleri ortak Haydutlar Chat klasörüne kaydetmek için depolama izni verilmedi.");
         }
       });
       return;
     }
     try{
       if(resimKodu==0)resimKodu=form.registerForActivityResult(this);
+      Intent i=resimSeciciIntentiniHazirla();
       resimSecimiDevamEdiyor=true;
-      Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-      i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");
-      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
       form.startActivityForResult(i,resimKodu);
     }catch(Exception e){
       resimSecimiDevamEdiyor=false;
-      android.util.Log.e("HaydutlarChat","Resim secici acilamadi",e);
-      IslemSonucu("ResimSec",false,"Resim secici acilamadi: "+e.getMessage());
+      android.util.Log.e("HaydutlarChat","Galeri resim secici acilamadi",e);
+      IslemSonucu("ResimSec",false,"Galeri açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));
     }
   }
 
