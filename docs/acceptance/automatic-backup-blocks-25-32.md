@@ -21,7 +21,7 @@ Bu doküman, `Yapıştırılan metin.txt` içindeki 25–32. blok satırlarını
 | 25-01 | Aynı iki tam yedek karşılaştırılır. | Altı kategori karşılaştırılabilir; eklenen/değişen/silinen 0, değişmeyen gerçek kayıt sayısıdır. |
 | 25-02 | Her kategoride kayıt ekleme, değiştirme ve silme vardır. | Kategori bazlı ve toplam farklar doğru kayıt kimlikleriyle eşleşir. |
 | 25-03 | JSON nesnesinin alan sırası değiştirilir; değerler aynıdır. | Sahte değişiklik sayılmaz. |
-| 25-04 | Bir kategori yedeklerden birinde yoktur. | `EksikKategori`, kategori sayıları -1; genel toplamlar -1 ve karşılaştırılabilir=false. Toplu silme üretilmez. |
+| 25-04 | Bir kategori yedeklerden birinde yoktur. | Eksik kategori boş küme kabul edilir. Önceki yedekteki bütün kayıtlar silinmiş, günceldeki bütün kayıtlar eklenmiş sayılır; kategori düzeyinde `KategoriSilindi`/`KategoriEklendi` durumu görünür ve kayıt farkları gizlenmez. |
 | 25-05 | Kategori mevcut ama boştur (`[]`/`{}`). | Eksik sayılmaz; 0 kayıtla karşılaştırılır. |
 | 25-06 | İki TXT yedeği farklı parolalarla şifrelenmiştir. | İkisi de önce 20. blokla ayrı ayrı doğrulanır; her dosyanın kendi bağlamı kullanılır. |
 | 25-07 | Dosya doğrulamadan sonra değiştirilir veya bağlam süresi dolar. | İçerik okunmaz, hata sonucu döner. |
