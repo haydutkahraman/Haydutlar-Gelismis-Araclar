@@ -12,7 +12,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 122
+EXPECTED_FUNCTIONS = 120
 EXPECTED_EVENTS = 32
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
@@ -145,11 +145,19 @@ if "public void KonumuGetir() { konumuGetir(true); }" not in source:
 for signature in (
     "public void OtomatikYedeklemeZamanla()",
     "public void OtomatikYedeklemeTakvimiAyarla()",
-    "public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)",
-    "public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim)",
 ):
     if signature not in source:
         fail("time/calendar picker API signature missing: " + signature)
+for removed_signature in (
+    "public void OtomatikYedeklemeDakikasiniAyarla(",
+    "public void OtomatikYedeklemeTakvimMetniniAyarla(",
+):
+    if removed_signature in source:
+        fail("obsolete duplicate setter remains exposed: " + removed_signature)
+if "private boolean OtomatikYedeklemeZamanlaSonuc(int saatDakika)" not in source:
+    fail("shared time validation/persistence engine was removed")
+if "private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String takvim)" not in source:
+    fail("shared calendar validation/persistence engine was removed")
 if "public String OtomatikYedeklemeGecmisiGetir(int sayfa,int sayfaBoyutu)" not in source:
     fail("backup history must expose page and page-size parameters")
 for required_event in (

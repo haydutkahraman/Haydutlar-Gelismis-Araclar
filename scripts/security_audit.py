@@ -49,8 +49,8 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 122 and len(set(method_names)) == 122,
-        "Public API must contain exactly 122 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(method_names) == 120 and len(set(method_names)) == 120,
+        "Public API must contain exactly 120 unique SimpleFunction methods; found " + str(len(method_names)))
 require(len(event_names) == 32 and len(set(event_names)) == 32,
         "Public API must contain exactly 32 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
@@ -625,9 +625,11 @@ for path in ["HaydutlarChat.java", "HaydutlarGelismisAraclar.java", "scripts/**"
 require("public void OtomatikYedeklemeZamanla()" in source and
         "public void OtomatikYedeklemeTakvimiAyarla()" in source,
         "The primary 04 and 06 blocks must open native Android pickers without caller parameters.")
-require("public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)" in source and
-        "public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim)" in source,
-        "Advanced minute and JSON scheduling setters must remain available separately.")
+require("public void OtomatikYedeklemeDakikasiniAyarla(" not in source and
+        "public void OtomatikYedeklemeTakvimMetniniAyarla(" not in source and
+        "private boolean OtomatikYedeklemeZamanlaSonuc(int saatDakika)" in source and
+        "private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String takvim)" in source,
+        "Duplicate public setters must be removed while shared time/calendar engines remain available to the native pickers.")
 require("TimePickerDialog" in picker_helper and "DatePickerDialog" in picker_helper and
         "setMinDate(start.getTimeInMillis())" in picker_helper and
         "haftaninGunleri" in picker_helper and "NumberPicker" in picker_helper,
@@ -680,5 +682,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 122 unique methods and 32 unique events.")
+print("PUBLIC API VERIFIED: 120 unique methods and 32 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")

@@ -5066,7 +5066,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   public void OtomatikYedeklemeParolasiHazirlandi(boolean basarili,String parola,String mesaj){
     EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeParolasiHazirlandi",basarili,parola,mesaj);
   }
-  @SimpleFunction(description="Android'in 24 saat biçimli saat seçicisini otomatik açar. Seçilen saat kalıcı olarak kaydedilir; takvim 06 numaralı bloktan alınır.")
+  @SimpleFunction(description="Android'in 24 saat biçimli saat seçicisini açar. 00:00–23:59 arasında seçilen saat kalıcı kaydedilir; otomatik yedekleme açıksa yeni saate göre zamanlama yenilenir. İptalde önceki ayar korunur ve sonuç OtomatikYedeklemeZamanlandi olayında bildirilir.")
   public void OtomatikYedeklemeZamanla(){
     final SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     final int currentMinute=Math.max(0,Math.min(1439,p.getInt("backupMinuteOfDay",120)));
@@ -5085,14 +5085,6 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       String message="Saat seçicisi açılamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage());
       OtomatikYedeklemeZamanlandi(false,"",message);IslemSonucu("OtomatikYedeklemeZamanla",false,message);
     }
-  }
-
-  @SimpleFunction(description="Eski sayısal dakika ayarıyla saat belirler (00:00=0, 02:00=120, 23:59=1439). Normal kullanımda 24 saatli saat seçicisi açan OtomatikYedeklemeZamanla bloğunu kullanın.")
-  public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika){
-    boolean sonuc=OtomatikYedeklemeZamanlaSonuc(saatDakika);
-    String formatted=sonuc?String.format(Locale.US,"%02d:%02d",saatDakika/60,saatDakika%60):"";
-    String message=sonuc?"Otomatik yedekleme saati "+formatted+" olarak kaydedildi.":"Saat 0-1439 aralığında olmalı.";
-    OtomatikYedeklemeZamanlandi(sonuc,formatted,message);IslemSonucu("OtomatikYedeklemeDakikasiniAyarla",sonuc,message);
   }
 
   @SimpleEvent(description="04 numaralı saat seçicisinin sonucunu bildirir. Tarih alanı içermez; tarih aralığı 06 numaralı takvim bloğunda ayarlanır.")
@@ -7275,7 +7267,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       return false;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Otomatik yedek takvimi kaydedilemedi",e);return false;}
   }
-  @SimpleFunction(description="Günlük, haftalık veya aylık takvim sihirbazını açar. Başlangıç/bitiş tarihleri için Android tarih seçicisini, haftalık seçim için gün listesini ve aylık seçim için gün seçicisini otomatik açar.")
+  @SimpleFunction(description="Günlük, haftalık veya aylık otomatik yedekleme takvimini sihirbazla ayarlar. Başlangıç/bitiş tarihi, haftalık günler ve aylık gün seçilebilir. Takvim kalıcı kaydedilir; otomatik yedekleme açıksa yeni takvime göre zamanlama yenilenir. İptalde önceki ayar korunur ve sonuç OtomatikYedeklemeTakvimiHazirlandi olayında bildirilir.")
   public void OtomatikYedeklemeTakvimiAyarla(){
     final SharedPreferences p=context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     final String saved=p.getString("calendarConfig","{}");
@@ -7297,16 +7289,6 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       OtomatikYedeklemeTakvimiHazirlandi(false,"","","",message);
       IslemSonucu("OtomatikYedeklemeTakvimiAyarla",false,message);
     }
-  }
-
-  @SimpleFunction(description="Gelişmiş takvim bilgisini metin olarak kaydeder. Günlük/haftalık/aylık tekrar, başlangıç-bitiş tarihi, ISO haftanın günleri ve ayın günü ayarlanabilir.")
-  public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim){
-    boolean sonuc=OtomatikYedeklemeTakvimiAyarlaSonuc(takvim);
-    String type="",start="",end="";
-    try{JSONObject cfg=new JSONObject(takvim);type=cfg.optString("tur","gunluk");start=cfg.optString("baslangicTarihi","");end=cfg.optString("bitisTarihi","");}catch(Exception ignored){}
-    String message=sonuc?"Otomatik yedekleme takvimi kaydedildi.":"Takvim geçersiz; önceki ayar korunuyor.";
-    OtomatikYedeklemeTakvimiHazirlandi(sonuc,type,start,end,message);
-    IslemSonucu("OtomatikYedeklemeTakvimMetniniAyarla",sonuc,message);
   }
 
   @SimpleEvent(description="06 numaralı takvim sihirbazının sonucunu bildirir.")

@@ -107,7 +107,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=122: raise SystemExit(f"Kaynakta 122 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=120: raise SystemExit(f"Kaynakta 120 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=32: raise SystemExit(f"Kaynakta 32 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -265,8 +265,12 @@ jobs:
                   raise SystemExit("AES anahtar boyutu ayarinda tekrar eden cagrilar bulundu")
               if 'p.getBoolean("enabled",false)&&!otomatikYedekIsiniPlanla(context,p.getInt("interval",1440))' not in source:
                   raise SystemExit("Otomatik yedek saat degisikligi kaydedilmis takvimi yeniden planlamali")
-              for marker in ["public void OtomatikYedeklemeZamanla()","public void OtomatikYedeklemeDakikasiniAyarla(int saatDakika)","public void OtomatikYedeklemeSisteminiBaslat()","public void OtomatikYedeklemeTakvimiAyarla()","public void OtomatikYedeklemeTakvimMetniniAyarla(String takvim)"]:
-                  if marker not in source: raise SystemExit("04/05/06 blok imzasi tasarimla uyusmuyor: "+marker)
+              for marker in ["public void OtomatikYedeklemeZamanla()","public void OtomatikYedeklemeSisteminiBaslat()","public void OtomatikYedeklemeTakvimiAyarla()"]:
+                  if marker not in source: raise SystemExit("04/05/06 ana blok imzasi tasarimla uyusmuyor: "+marker)
+              for marker in ["public void OtomatikYedeklemeDakikasiniAyarla(","public void OtomatikYedeklemeTakvimMetniniAyarla("]:
+                  if marker in source: raise SystemExit("Tekrarlı dakika/metin takvim bloğu hâlâ dışarı açık: "+marker)
+              for marker in ["private boolean OtomatikYedeklemeZamanlaSonuc(int saatDakika)","private boolean OtomatikYedeklemeTakvimiAyarlaSonuc(String takvim)"]:
+                  if marker not in source: raise SystemExit("Saat/takvim ortak ayar motoru eksik: "+marker)
               for marker in ["HCA4_LOCK_MAGIC","hca4KilitliPaketiAc","CipherInputStream","GZIPInputStream"]:
                   if marker not in source: raise SystemExit("HCA4 akisli kilitleme/acma altyapisi eksik: "+marker)
               for marker in ["OTO_COMPRESSED_FILE_MAGIC","otoSikistirmaDosyaOlustur","otoSikistirmaDosyasiniAc","HAYDUTLAR-COMPRESSED-FILE-1","HAYDUTLAR-AUTO-CHUNK-2","compressionFileRestoreProgress"]:
@@ -314,7 +318,7 @@ jobs:
                   raise SystemExit("Eski byte[] tabanli HCB geri yukleme yolu kaldirilmadi")
               if "MediaStore.Downloads.getContentUri" in source: raise SystemExit("Haydutlar Chat ozel kok yolu Downloads koleksiyonuna yazilmamali")
               if "if(kaynak.startsWith(\"https://\"))" in source: raise SystemExit("Gelen medya HTTPS semasi buyuk/kucuk harf duyarliligi tasiyor")
-              print("Dogrulandi: kaynak/AIX 122 fonksiyon ve 32 olay; atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
+              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 32 olay; tek saat/takvim secici APIsi, atomik yerel yazma, HCB eksik dosya tespiti, SAF boyut metadata uyumlulugu ve onceki guvenlik kontrolleri korundu.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
