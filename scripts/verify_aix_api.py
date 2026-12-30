@@ -130,6 +130,19 @@ with zipfile.ZipFile(aix_path) as aix:
     except Exception as exc:
         fail("invalid component metadata: " + str(exc))
 
+    # Keep the package filename, Rush semantic version and Designer metadata in sync.
+    rush_config = Path("rush.yml").read_text(encoding="utf-8")
+    version_match = re.search(r"(?m)^version:\\s*['\\"]?([0-9]+\\.[0-9]+\\.[0-9]+)", rush_config)
+    if version_match is None:
+        fail("rush.yml semantic version is missing or invalid")
+    rush_version = version_match.group(1)
+    version_parts = [int(part) for part in rush_version.split(".")]
+    expected_numeric_version = version_parts[0] * 1000000 + version_parts[1] * 1000 + version_parts[2]
+    if component.get("versionName") != rush_version:
+        fail("Designer versionName differs from rush.yml: " + str(component.get("versionName")) + " != " + rush_version)
+    if int(component.get("version", -1)) != expected_numeric_version:
+        fail("Designer numeric version differs from rush.yml: " + str(component.get("version")) + " != " + str(expected_numeric_version))
+
     declared_assets = build_info.get("assets", [])
     if declared_assets:
         fail("Designer icon must not be declared as a runtime component asset: " + repr(declared_assets))
