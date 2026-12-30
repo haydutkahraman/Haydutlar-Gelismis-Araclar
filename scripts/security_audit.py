@@ -691,7 +691,7 @@ for marker in (
     "MediaStore.Video.Media.EXTERNAL_CONTENT_URI",
     "MediaStore.Audio.Media.EXTERNAL_CONTENT_URI",
     "private boolean muzikDosyaFormatiDestekleniyor(Uri kaynak)",
-    "if(!muzikDosyaFormatiDestekleniyor(u))",
+    ,
 ):
     require(marker in source, "Independent picker state or music-format filter is missing: " + marker)
 for marker in (
@@ -699,16 +699,28 @@ for marker in (
     "if(sesSecimIstekKodu!=0&&istek==sesSecimIstekKodu)",
     "if(muzikSecimIstekKodu!=0&&istek==muzikSecimIstekKodu)",
     "if(videoSecimIstekKodu!=0&&istek==videoSecimIstekKodu)",
-    "DosyaSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
-    "SesSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
-    "MuzikSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
-    "VideoSecildi(k.ad,k.konum,kaynakUriler.get(n),mime)",
-    "private OrtakMedyaKopyasi secilenMedyayiOrtakDepolamayaKopyala(Uri kaynak,String klasor)throws Exception",
+    ,
+    ,
+    ,
+    ,
+    ,
     "secilenMedyaImzasindanMimeTurunuGetir(Uri kaynak)",
     "secilenMedyaDetaylariniGonder",
     "MedyaSecimDetaylari",
-    "context.getExternalFilesDir(ortam)",
-    "return new OrtakMedyaKopyasi(hedefFile.getAbsolutePath(),hedefFile.getName(),gercek)",
+    "if(\"Muzik\".equals(tur)&&!muzikDosyaFormatiDestekleniyor(u))",
+    "DosyaSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru)",
+    "SesSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru)",
+    "MuzikSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru)",
+    "VideoSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru)",
+    "private static final class SeciliMedyaBilgisi",
+    "secilenMedyaGercekDosyaYolunuGetir",
+    "secilenMedyaBoyutunuGetir",
+    "secilenMedyaTarihiniGetir",
+    "MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru",
+    "dosya kopyalanmadı",
+    
+    ,
+    ,
 ):
     require(marker in source, "Independent media result routing or type-specific storage is missing: " + marker)
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
