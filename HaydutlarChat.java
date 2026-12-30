@@ -7685,9 +7685,11 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(resumable){
         otoSikistirmaCheckpointTemizle(checkpointDir);checkpointDir=null;
         operationState=otomatikOkumaDurumunuOku(context,operationId);
-        operationState.remove("decompressionSourceSha256").remove("decompressionCheckpointChunks")
-          .remove("decompressionCheckpointBytes").remove("decompressionCheckpointUpdatedAt")
-          .remove("decompressionCheckpointDurum");
+        operationState.remove("decompressionSourceSha256");
+        operationState.remove("decompressionCheckpointChunks");
+        operationState.remove("decompressionCheckpointBytes");
+        operationState.remove("decompressionCheckpointUpdatedAt");
+        operationState.remove("decompressionCheckpointDurum");
         otomatikOkumaDurumunuYaz(context,operationState);
       }
       JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",restoredPath);
