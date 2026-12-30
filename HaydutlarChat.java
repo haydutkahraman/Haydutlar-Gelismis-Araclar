@@ -84,6 +84,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory(){
       public Thread newThread(Runnable task){Thread t=new Thread(task,"Haydutlar-Otomatik-Veri");t.setDaemon(true);return t;}
     });
+  private final java.util.concurrent.ExecutorService otomatikYedekOkumaExecutor =
+    java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory(){
+      public Thread newThread(Runnable task){Thread t=new Thread(task,"Haydutlar-Yedek-Okuma");t.setDaemon(true);return t;}
+    });
+  private final java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.atomic.AtomicBoolean> otomatikYedekOkumaIptalleri =
+    new java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.atomic.AtomicBoolean>();
   private static final String AUTO_BACKUP_ALIAS = "haydutlar_auto_backup_key";
   private static final String USER_AES_ALIAS = "haydutlar_user_data_key_v1";
   private static final String AUTO_BACKUP_SHARED_FOLDER = "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler";
@@ -276,6 +282,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try { KeyStore old = androidKeyStore(); if (old.containsAlias("haydut_nfc_wrap_key")) old.deleteEntry("haydut_nfc_wrap_key"); } catch (Exception ignored) {}
     kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_wrapped_key").remove("nfc_peer_code").remove("nfc_peer_fingerprint").remove("nfc_peer_approved").remove("ortakSifreliOturum").remove("aktarimYuzdesi").remove("aktarimTamamlanmaZamani").apply();
     etkinBilesen = this;
+    otomatikOkumaKesilenleriniIsaretle(context);
     agGuncelle();
     if (kayit.getBoolean("agTakibiEtkin", false)) {
       agServisiniBaslat(context, kayit.getInt("agTakipAraligiMs", 60000));
@@ -291,6 +298,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){
       otomatikKesintiOlayiniGonder();
       otomatikGecmisGorevOlaylariniGonder();
+      otomatikOkumaBekleyenSonuclariniGonder();
     }},500L);
   }
 
@@ -4374,10 +4382,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       .putLong("validatedTxtAt",System.currentTimeMillis()).putLong("validatedTxtExpiresAt",System.currentTimeMillis()+15L*60L*1000L).commit())
       throw new IOException("Yedek dogrulama baglami saklanamadi");
   }
-  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path)throws Exception{
-    return txtDogrulamaBaglamindanIcerikGetir(c,path,null);
-  }
-  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path,String suppliedPassword)throws Exception{
+  private static String txtDogrulamaBaglamindanParolaGetir(Context c,String path,String suppliedPassword)throws Exception{
     SharedPreferences p=c.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE);
     long now=System.currentTimeMillis();
     if(path==null||path.trim().length()==0)throw new SecurityException("Yedek dosya yolu bos");
@@ -4393,6 +4398,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
         if(!MessageDigest.isEqual(expected,provided))throw new SecurityException("Verilen parola 20 numarali blokta dogrulanan parola ile ayni degil");
       }finally{Arrays.fill(expected,(byte)0);Arrays.fill(provided,(byte)0);}
     }
+    return password;
+  }
+  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path)throws Exception{
+    return txtDogrulamaBaglamindanIcerikGetir(c,path,null);
+  }
+  private static String txtDogrulamaBaglamindanIcerikGetir(Context c,String path,String suppliedPassword)throws Exception{
+    String password=txtDogrulamaBaglamindanParolaGetir(c,path,suppliedPassword);
     return txtYedekCoz(c,path,password);
   }
 
@@ -4455,6 +4467,103 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     byte[] plain=gunzipBytes(compressed,TXT_YEDEK_MAKS_ACIK_BAYT);Arrays.fill(compressed,(byte)0);
     String result=new String(plain,"UTF-8");Arrays.fill(plain,(byte)0);return result;
   }
+  private static String txtYedekSatiriniAkistanOku(InputStream in,int max)throws Exception{
+    ByteArrayOutputStream out=new ByteArrayOutputStream();int ch;
+    while((ch=in.read())!=-1){
+      if(ch=='\n')break;
+      if(ch=='\r')continue;
+      if(out.size()>=max)throw new IOException("TXT_HEADER_TOO_LONG");
+      out.write(ch);
+    }
+    if(ch==-1&&out.size()==0)throw new EOFException("TXT_HEADER_TRUNCATED");
+    return out.toString("US-ASCII");
+  }
+  private static String txtYedekHeaderDegerOku(InputStream in,String prefix)throws Exception{
+    String line=txtYedekSatiriniAkistanOku(in,512);
+    if(!line.startsWith(prefix))throw new IOException("CORRUPT_TXT_HEADER");
+    return line.substring(prefix.length()).trim();
+  }
+  private void txtYedekDosyasiniAkislaCoz(Context c,String path,String password,File output,String operationId)throws Exception{
+    InputStream raw=null,decoded=null,cipherStream=null,gzip=null;
+    File compressedTemp=null;FileOutputStream compressedOut=null,plainOut=null;
+    byte[] key=null,buffer=new byte[32768],salt=null,iv=null;
+    try{
+      long inputSize=txtYedekDosyaBoyutunuGetir(c,path);
+      raw=dosyaYolundanAkisAc(c,path);
+      String header=txtYedekSatiriniAkistanOku(raw,256);
+      if(!"HAYDUTLAR-TXT-BACKUP-1".equals(header))throw new IOException("UNSUPPORTED_TXT_FORMAT");
+      String version=txtYedekHeaderDegerOku(raw,"VERSION=");
+      String createdText=txtYedekHeaderDegerOku(raw,"CREATED=");
+      String kdf=txtYedekHeaderDegerOku(raw,"KDF=");
+      String iterations=txtYedekHeaderDegerOku(raw,"ITERATIONS=");
+      String cipherName=txtYedekHeaderDegerOku(raw,"CIPHER=");
+      String compression=txtYedekHeaderDegerOku(raw,"COMPRESSION=");
+      String saltText=txtYedekHeaderDegerOku(raw,"SALT=");
+      String ivText=txtYedekHeaderDegerOku(raw,"IV=");
+      if(!"1".equals(version)||!"PBKDF2-HMAC-SHA256".equals(kdf)||
+          !String.valueOf(TXT_YEDEK_ITERASYON).equals(iterations)||
+          !"AES-256-GCM".equals(cipherName)||!"GZIP".equals(compression))
+        throw new IOException("UNSUPPORTED_TXT_FORMAT");
+      long created=Long.parseLong(createdText);
+      salt=android.util.Base64.decode(saltText,android.util.Base64.DEFAULT);
+      iv=android.util.Base64.decode(ivText,android.util.Base64.DEFAULT);
+      if(salt.length!=16||iv.length!=12)throw new IOException("CORRUPT_TXT_HEADER");
+      String dataPrefix="DATA=";
+      for(int i=0;i<dataPrefix.length();i++)if(raw.read()!=dataPrefix.charAt(i))throw new IOException("CORRUPT_TXT_DATA_FIELD");
+      key=txtPbkdf2(password,salt);
+      Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));
+      cipher.updateAAD(txtYedekAad(created,saltText,ivText).getBytes("UTF-8"));
+      decoded=new android.util.Base64InputStream(raw,android.util.Base64.DEFAULT);
+      cipherStream=new CipherInputStream(decoded,cipher);decoded=null;raw=null;
+      compressedTemp=File.createTempFile("txt_read_cipher_"," .tmp".trim(),c.getCacheDir());
+      compressedOut=new FileOutputStream(compressedTemp,false);long cipherBytes=0L;int n;
+      while((n=cipherStream.read(buffer))!=-1){
+        cipherBytes+=n;if(cipherBytes>80L*1024L*1024L)throw new IOException("COMPRESSED_SIZE_LIMIT");
+        compressedOut.write(buffer,0,n);
+        if(operationId!=null&&operationId.length()>0){
+          if(otomatikOkumaIptaliIsteniyor(operationId))throw new IOException("OPERATION_CANCELLED");
+          if(inputSize>0L)otomatikOkumaIlerlemesiniGonder(operationId,"TXT",20+(int)Math.min(25L,(long)(cipherBytes*25L)/Math.max(1L,inputSize)),cipherBytes,inputSize,"SifreliAkisCozuluyor");
+        }
+      }
+      cipherStream.close();cipherStream=null;
+      compressedOut.flush();compressedOut.getFD().sync();compressedOut.close();compressedOut=null;
+      gzip=new GZIPInputStream(new BufferedInputStream(new FileInputStream(compressedTemp)));
+      File parent=output.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("READ_TEMP_DIR_FAILED");
+      plainOut=new FileOutputStream(output,false);long plainBytes=0L;
+      while((n=gzip.read(buffer))!=-1){
+        plainBytes+=n;if(plainBytes>TXT_YEDEK_MAKS_ACIK_BAYT)throw new IOException("PLAINTEXT_SIZE_LIMIT");
+        plainOut.write(buffer,0,n);
+        if(operationId!=null&&operationId.length()>0){
+          if(otomatikOkumaIptaliIsteniyor(operationId))throw new IOException("OPERATION_CANCELLED");
+          otomatikOkumaIlerlemesiniGonder(operationId,"TXT",45+(int)Math.min(45L,(long)(plainBytes*45L)/Math.max(1L,TXT_YEDEK_MAKS_ACIK_BAYT)),plainBytes,TXT_YEDEK_MAKS_ACIK_BAYT,"GZIP_Aciliyor");
+        }
+      }
+      gzip.close();gzip=null;plainOut.flush();plainOut.getFD().sync();plainOut.close();plainOut=null;
+      if(plainBytes<=0L)throw new IOException("EMPTY_BACKUP_CONTENT");
+      if(operationId!=null&&operationId.length()>0)otomatikOkumaIlerlemesiniGonder(operationId,"TXT",92,plainBytes,plainBytes,"TXT_Akisli_Dogrulandi");
+    }catch(Exception e){
+      if(output!=null&&output.exists())output.delete();
+      Throwable t=e;
+      while(t!=null){
+        if(t instanceof javax.crypto.AEADBadTagException||t instanceof javax.crypto.BadPaddingException)
+          throw new IOException("PAROLA_VEYA_BUTUNLUK_HATASI",e);
+        t=t.getCause();
+      }
+      throw e;
+    }finally{
+      if(raw!=null)try{raw.close();}catch(Exception ignored){}
+      if(decoded!=null)try{decoded.close();}catch(Exception ignored){}
+      if(cipherStream!=null)try{cipherStream.close();}catch(Exception ignored){}
+      if(gzip!=null)try{gzip.close();}catch(Exception ignored){}
+      if(compressedOut!=null)try{compressedOut.close();}catch(Exception ignored){}
+      if(plainOut!=null)try{plainOut.close();}catch(Exception ignored){}
+      if(compressedTemp!=null&&compressedTemp.exists())compressedTemp.delete();
+      if(key!=null)Arrays.fill(key,(byte)0);if(salt!=null)Arrays.fill(salt,(byte)0);if(iv!=null)Arrays.fill(iv,(byte)0);
+      Arrays.fill(buffer,(byte)0);
+    }
+  }
+
   private static String txtAlan(String[] lines,String prefix)throws IOException{
     for(String line:lines)if(line.startsWith(prefix))return line.substring(prefix.length()).trim();
     throw new IOException("Eksik TXT alan: "+prefix);
@@ -5567,19 +5676,74 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       return firebaseMetniniNormalizeEt(txtDogrulamaBaglamindanIcerikGetir(context,dosyaYolu,parola));
     }catch(Exception e){return "";}
   }
-  @SimpleFunction(description="Verilen parola ile TXT yedeğini doğrular; yanlış parola, bozuk veri veya desteklenmeyen biçimde false döndürür.")
+  @SimpleFunction(description="Otomatik TXT yedegini dosya, format, sifre ve butunluk acisindan dogrular. Ayrintili sonuc OtomatikYedeklemeTXTParolaDogrulamaSonucu olayiyla bildirilir.")
   public boolean OtomatikYedeklemeTXTParolaylaDogrula(String dosyaYolu,String parola){
+    String resultId=UUID.randomUUID().toString(),errorCode="",status="Basarisiz",message="";
+    long checkedAt=System.currentTimeMillis();boolean ok=false;String fileName=otomatikYedekDosyaAdi(context,dosyaYolu);
     try{
-      String plain=txtYedekCoz(context,dosyaYolu,parola);
-      if(plain==null)return false;
-      txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,UUID.randomUUID().toString());
-      return true;
+      if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("DOSYA_YOLU_BOS");
+      if(parola==null||parola.length()==0)throw new SecurityException("PAROLA_BOS");
+      File staged=File.createTempFile("haydut_txt_verify_"," .tmp".trim(),context.getCacheDir());
+      try{
+        txtYedekDosyasiniAkislaCoz(context,dosyaYolu,parola,staged,"");
+        BufferedReader reader=new BufferedReader(new InputStreamReader(new FileInputStream(staged),"UTF-8"));
+        String firstLine="";
+        try{
+          String line;
+          while((line=reader.readLine())!=null){
+            if(line.trim().length()>0){firstLine=line.trim();break;}
+          }
+        }finally{reader.close();}
+        if(!"HAYDUTLAR-TEXT-1".equals(firstLine)&&!firstLine.startsWith("{")&&!firstLine.startsWith("["))
+          throw new IOException("UNSUPPORTED_BACKUP_SCHEMA");
+        txtDogrulamaBaglaminiKaydet(context,dosyaYolu,parola,resultId);
+        // Fingerprint is bound after decryption and checked again on every read.
+        ok=true;status="Dogrulandi";message="Dosya, parola kimlik dogrulamasi, sifreli akis ve GZIP butunlugu dogrulandi.";
+      }finally{if(staged.exists())staged.delete();}
     }catch(Exception e){
+      errorCode=txtYedekDogrulamaHataKodu(e);
+      status="Dogrulanamadi";message=txtYedekDogrulamaMesaji(errorCode);
       context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
         .remove("validatedTxtPathHash").remove("validatedTxtFingerprint").remove("validatedTxtPasswordBlob")
         .remove("validatedTxtPreviewId").remove("validatedTxtExpiresAt").commit();
-      return false;
     }
+    OtomatikYedeklemeTXTParolaDogrulamaSonucu(ok,fileName,errorCode,status,resultId,checkedAt,message);
+    return ok;
+  }
+  private static String txtYedekDogrulamaHataKodu(Exception e){
+    Throwable t=e;
+    while(t!=null){
+      if(t instanceof java.io.FileNotFoundException)return "DOSYA_BULUNAMADI";
+      if(t instanceof SecurityException)return "ERISIM_ENGELLENDI";
+      if(t instanceof javax.crypto.AEADBadTagException||t instanceof javax.crypto.BadPaddingException)
+        return "PAROLA_VEYA_BUTUNLUK_HATASI";
+      if(t instanceof java.util.zip.ZipException)return "SIKISTIRILMIS_VERI_BOZUK";
+      if(t instanceof EOFException)return "DOSYA_EKSIK_VEYA_KESILMIS";
+      t=t.getCause();
+    }
+    String m=e.getMessage()==null?"":e.getMessage().toUpperCase(Locale.ROOT);
+    if(m.contains("PAROLA_BOS"))return "PAROLA_BOS";
+    if(m.contains("DOSYA_YOLU_BOS"))return "DOSYA_YOLU_BOS";
+    if(m.contains("DESTEKLENMEYEN")||m.contains("UNSUPPORTED")||m.contains("UYUMSUZ")||m.contains("FORMAT")||m.contains("SCHEMA"))return "FORMAT_DESTEKLENMIYOR";
+    if(m.contains("SIKISTIRILMIS_VERI_BOZUK")||m.contains("GZIP")||m.contains("ZIP")||m.contains("SIKISTIR"))return "SIKISTIRILMIS_VERI_BOZUK";
+    if(m.contains("DOSYA_YOK")||m.contains("FILE_NOT_FOUND"))return "DOSYA_BULUNAMADI";
+    if(m.contains("IZIN")||m.contains("ERISIM")||m.contains("PERMISSION")||m.contains("READ_TEMP_DIR_FAILED"))return "ERISIM_ENGELLENDI";
+    if(m.contains("BOYUT_LIMIT")||m.contains("SIZE_LIMIT"))return "BOYUT_SINIRI_ASILDI";
+    if(m.contains("CORRUPT")||m.contains("TRUNCATED")||m.contains("SALT/IV")||m.contains("EKSİK TXT")||
+        m.contains("BASE64")||m.contains("DOSYA_ICERIGI_BOS")||m.contains("EMPTY_BACKUP_CONTENT"))return "DOSYA_BOZUK";
+    return "DOSYA_DOGRULANAMADI";
+  }
+  private static String txtYedekDogrulamaMesaji(String code){
+    if("DOSYA_BULUNAMADI".equals(code))return "TXT yedek dosyasi bulunamadi.";
+    if("ERISIM_ENGELLENDI".equals(code))return "Dosyayi okumak icin depolama veya SAF erisimi yok.";
+    if("FORMAT_DESTEKLENMIYOR".equals(code))return "TXT yedek surumu, baslik veya veri semasi desteklenmiyor.";
+    if("BOYUT_SINIRI_ASILDI".equals(code))return "Dosya, acik veri veya gecici alan boyut sinirini asti.";
+    if("DOSYA_BOZUK".equals(code)||"DOSYA_EKSIK_VEYA_KESILMIS".equals(code))return "TXT dosyasi eksik, kesilmis, gecersiz baslikli veya bozuk.";
+    if("SIKISTIRILMIS_VERI_BOZUK".equals(code))return "Sifreli icerik acildi ancak GZIP verisi bozuk.";
+    if("PAROLA_VEYA_BUTUNLUK_HATASI".equals(code))return "AES-GCM dogrulamasi basarisiz. Yanlis parola ile parola dogru olsa bile degistirilmis sifreli veri bu formatta birbirinden ayirt edilemez.";
+    if("PAROLA_BOS".equals(code))return "Parola bos birakilamaz.";
+    if("DOSYA_YOLU_BOS".equals(code))return "TXT dosya yolu veya URI bos.";
+    return "TXT dosyasi dogrulanamadi.";
   }
   private static int otomatikYedeklemeKayitSayisiniGetir(String raw){
     try{
@@ -5596,6 +5760,379 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       }
       return total;
     }catch(Exception e){return 0;}
+  }
+
+  private static final String OTO_OKUMA_DIZINI="haydutlar_auto_read";
+  private static final long OTO_OKUMA_MAKS_SURE_MS=24L*60L*60L*1000L;
+
+  private static File otomatikOkumaDizini(Context c)throws IOException{
+    File dir=new File(c.getFilesDir(),OTO_OKUMA_DIZINI);
+    if(!dir.exists()&&!dir.mkdirs())throw new IOException("OKUMA_DEPOLAMA_OLUSTURULAMADI");
+    return dir;
+  }
+  private static String otomatikOkumaDosyaKimligi(String id)throws IOException{
+    try{return UUID.fromString(id).toString();}catch(Exception e){throw new IOException("GECERSIZ_ISLEM_KIMLIGI");}
+  }
+  private static File otomatikOkumaDurumDosyasi(Context c,String id)throws Exception{
+    return new File(otomatikOkumaDizini(c),otomatikOkumaDosyaKimligi(id)+".json");
+  }
+  private static File otomatikOkumaIcerikDosyasi(Context c,String id)throws Exception{
+    return new File(otomatikOkumaDizini(c),otomatikOkumaDosyaKimligi(id)+".payload");
+  }
+  private static JSONObject otomatikOkumaDurumunuOku(Context c,String id)throws Exception{
+    File f=otomatikOkumaDurumDosyasi(c,id);
+    if(!f.isFile()||f.length()>65536L)throw new IOException("OKUMA_ISLEM_KAYDI_BULUNAMADI");
+    JSONObject state=new JSONObject(dosyaOkuStatik(f,65536L));
+    if(!id.equals(state.optString("islemID","")))throw new SecurityException("OKUMA_ISLEM_KIMLIGI_ESLESMIYOR");
+    return state;
+  }
+  private static void otomatikOkumaDurumunuYaz(Context c,JSONObject state)throws Exception{
+    String id=otomatikOkumaDosyaKimligi(state.optString("islemID",""));
+    File target=otomatikOkumaDurumDosyasi(c,id);
+    byte[] bytes=state.toString().getBytes("UTF-8");
+    android.util.AtomicFile atomic=new android.util.AtomicFile(target);FileOutputStream out=null;
+    try{out=atomic.startWrite();out.write(bytes);out.flush();out.getFD().sync();atomic.finishWrite(out);out=null;}
+    catch(Exception e){if(out!=null)atomic.failWrite(out);throw e;}
+    finally{Arrays.fill(bytes,(byte)0);}
+  }
+  private static JSONObject otomatikYedekKategoriOzetiGetir(String content)throws Exception{
+    JSONObject root=otomatikJsonNesnesiniCoz(content);
+    String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
+    String[][] aliases={{"sohbetler","chats"},{"kisiler","contacts"},{"profiller","profiles"},
+      {"kullaniciBilgileri","userInfo"},{"medyaKayitlari","mediaRecords"},{"uygulamaAyarlari","appSettings"}};
+    JSONArray categories=new JSONArray();int total=0;
+    for(int i=0;i<names.length;i++){
+      Object value=null;String used="";
+      for(String alias:aliases[i])if(root.has(alias)){used=alias;value=root.get(alias);break;}
+      int count=0;
+      if(value instanceof JSONArray)count=((JSONArray)value).length();
+      else if(value instanceof JSONObject)count=((JSONObject)value).length();
+      else if(value!=null&&value!=JSONObject.NULL)count=1;
+      total+=count;
+      JSONObject row=new JSONObject();row.put("kategori",names[i]);row.put("kaynakAlani",used);
+      row.put("kayitSayisi",count);row.put("durum",used.length()==0?"Yok":"Dogrulandi");categories.put(row);
+    }
+    JSONObject result=new JSONObject();result.put("toplamKayitSayisi",total);result.put("kategoriOzeti",categories);
+    result.put("formatSurumu",root.optInt("schemaVersion",root.optInt("formatSurumu",1)));
+    return result;
+  }
+  private boolean otomatikOkumaIptaliIsteniyor(String id){
+    java.util.concurrent.atomic.AtomicBoolean flag=otomatikYedekOkumaIptalleri.get(id);
+    return flag!=null&&flag.get();
+  }
+  private void otomatikOkumaIlerlemesiniGonder(final String id,final String type,final int progress,
+      final long readBytes,final long totalBytes,final String status){
+    final int p=Math.max(0,Math.min(99,progress));
+    try{
+      JSONObject state=otomatikOkumaDurumunuOku(context,id);
+      int old=state.optInt("ilerlemeYuzdesi",0);
+      long now=System.currentTimeMillis();
+      if(p<old||p-old<2&&now-state.optLong("sonIlerlemeOlayi",0L)<350L)return;
+      state.put("ilerlemeYuzdesi",p);state.put("okunanBayt",Math.max(0L,readBytes));
+      state.put("toplamBayt",Math.max(0L,totalBytes));state.put("kontrolNoktasi",status);
+      state.put("sonIlerlemeOlayi",now);state.put("guncellemeZamani",now);
+      otomatikOkumaDurumunuYaz(context,state);
+    }catch(Exception ignored){}
+    form.runOnUiThread(new Runnable(){public void run(){
+      OtomatikYedeklemeOkumaIlerlemesi(id,type,p,Math.max(0L,readBytes),Math.max(0L,totalBytes),status);
+    }});
+  }
+  private void otomatikOkumaSonucOlayiniGonder(final JSONObject state){
+    final String type=state.optString("okumaTuru","");
+    final String id=state.optString("islemID","");
+    form.runOnUiThread(new Runnable(){public void run(){
+      synchronized(otomatikYedekOkumaIptalleri){
+        try{
+          JSONObject latest=otomatikOkumaDurumunuOku(context,id);
+          if(latest.optBoolean("sonucOlayiGonderildi",false))return;
+          String status=latest.optString("durum","");
+          if(!"Tamamlandi".equals(status)&&!"Basarisiz".equals(status)&&!"IptalEdildi".equals(status))return;
+          boolean ok="Tamamlandi".equals(status);
+          String name=otomatikYedekDosyaAdi(context,latest.optString("kaynakYolu",""));
+          String error=latest.optString("hataKodu","");
+          String message=latest.optString("mesaj","");
+          int total=latest.optInt("toplamKayitSayisi",0),progress=latest.optInt("ilerlemeYuzdesi",0);
+          String summary=latest.optString("kategoriOzeti","{}");
+          long size=latest.optLong("acilanVeriBoyutu",0L);
+          String backupId=latest.optString("yedeklemeID","");
+          int version=latest.optInt("formatSurumu",0);
+          String algorithm=latest.optString("sikistirmaAlgoritmasi","");
+          boolean delivered=false;
+          if("TXT".equals(type)){
+            delivered=EventDispatcher.dispatchEvent(HaydutlarChat.this,"OtomatikYedeklemeTXTicerigiHazir",
+              ok,id,name,total,total,summary,progress,ok,error,message);
+          }else if("GENEL".equals(type)){
+            delivered=EventDispatcher.dispatchEvent(HaydutlarChat.this,"OtomatikYedeklemeIcerigiHazir",
+              ok,id,backupId,name,version,total,total,summary,progress,ok,
+              ok?"Dogrulandi":"Dogrulanamadi",error,message);
+          }else if("SIKISTIRMA_AC".equals(type)){
+            delivered=EventDispatcher.dispatchEvent(HaydutlarChat.this,"OtomatikYedekVerisiAcSonucu",
+              ok,id,backupId,algorithm,size,total,progress,ok,
+              ok?"Dogrulandi":"Dogrulanamadi",error,message);
+          }
+          if(delivered){
+            latest.put("sonucOlayiGonderildi",true);
+            latest.put("sonucOlayiGonderilmeZamani",System.currentTimeMillis());
+            otomatikOkumaDurumunuYaz(context,latest);
+          }
+        }catch(Exception e){
+          android.util.Log.w("HaydutlarChat","Arka plan yedek okuma terminal olayi teslim edilemedi: "+e.getClass().getSimpleName());
+        }
+      }
+    }});
+  }
+  private void otomatikOkumaBekleyenSonuclariniGonder(){
+    try{
+      File dir=otomatikOkumaDizini(context);File[] files=dir.listFiles();if(files==null)return;
+      for(File file:files){
+        if(!file.isFile()||!file.getName().endsWith(".json")||file.length()>65536L)continue;
+        try{
+          JSONObject state=new JSONObject(dosyaOkuStatik(file,65536L));
+          String status=state.optString("durum","");
+          if(!state.optBoolean("sonucOlayiGonderildi",false)&&
+              ("Tamamlandi".equals(status)||"Basarisiz".equals(status)||"IptalEdildi".equals(status)))
+            otomatikOkumaSonucOlayiniGonder(state);
+        }catch(Exception ignored){}
+      }
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Bekleyen okuma sonuc olaylari taranamadi",e);}
+  }
+  private String otomatikOkumaIslemiBaslat(final String path,final String type){
+    if(path==null||path.trim().length()==0)return "";
+    final String id=UUID.randomUUID().toString();
+    try{
+      JSONObject state=new JSONObject();state.put("format","HAYDUTLAR-OKUMA-1");
+      state.put("islemID",id);state.put("okumaTuru",type);state.put("kaynakYolu",path.trim());
+      state.put("durum","Bekliyor");state.put("ilerlemeYuzdesi",0);
+      state.put("baslamaZamani",System.currentTimeMillis());state.put("guncellemeZamani",System.currentTimeMillis());
+      state.put("kontrolNoktasi","KuyrugaAlindi");state.put("hataKodu","");state.put("mesaj","");
+      otomatikOkumaDurumunuYaz(context,state);
+      final java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean(false);
+      otomatikYedekOkumaIptalleri.put(id,cancel);
+      otomatikYedekOkumaExecutor.execute(new Runnable(){public void run(){otomatikOkumaIsleminiCalistir(id,cancel);}});
+      return id;
+    }catch(Exception e){
+      android.util.Log.e("HaydutlarChat","Otomatik yedek okuma gorevi kuyruga eklenemedi: "+e.getClass().getSimpleName());
+      return "";
+    }
+  }
+  private void otomatikOkumaIsleminiCalistir(String id,java.util.concurrent.atomic.AtomicBoolean cancel){
+    JSONObject state=null;String plain="";String tempOutput="";
+    try{
+      state=otomatikOkumaDurumunuOku(context,id);
+      String type=state.optString("okumaTuru",""),source=state.optString("kaynakYolu","");
+      long totalBytes=otomatikYedekDosyaBoyutu(context,source);
+      state.put("durum","Calisiyor");state.put("hataKodu","");state.put("mesaj","");
+      state.put("baslamaZamani",state.optLong("baslamaZamani",System.currentTimeMillis()));
+      state.put("kontrolNoktasi","KaynakKontrolu");otomatikOkumaDurumunuYaz(context,state);
+      otomatikOkumaIlerlemesiniGonder(id,type,5,0L,totalBytes,"KaynakKontrolu");
+      if(cancel.get())throw new IOException("OPERATION_CANCELLED");
+      if("TXT".equals(type)){
+        // 20 numarali blokta dogrulanmis ayni dosya ve 15 dakikalik baglam zorunludur.
+        String password=txtDogrulamaBaglamindanParolaGetir(context,source,null);
+        File staged=File.createTempFile("haydut_txt_read_"," .tmp".trim(),context.getCacheDir());
+        try{
+          txtYedekDosyasiniAkislaCoz(context,source,password,staged,id);
+          plain=dosyaOkuStatik(staged,TXT_YEDEK_MAKS_ACIK_BAYT);
+          // Re-check the same URI/path fingerprint after streaming to prevent a source swap.
+          txtDogrulamaBaglamindanParolaGetir(context,source,password);
+        }finally{if(staged.exists())staged.delete();}
+      }else if("GENEL".equals(type)){
+        if(hca2DosyaMagicMi(source,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(source,HCA3_LOCK_MAGIC)||
+            hca2DosyaMagicMi(source,HCA4_LOCK_MAGIC))
+          throw new IOException("PASSWORD_UNLOCK_REQUIRED");
+        if(hca2DosyaMagicMi(source,OTO_COMPRESSED_FILE_MAGIC)){
+          String opened=otoSikistirmaDosyasiniAc(source,id);
+          JSONObject meta=new JSONObject(opened);
+          if(!meta.optBoolean("basarili",false))throw new IOException("DECOMPRESSION_FILE_FAILED");
+          tempOutput=meta.optString("dosyaYolu","");
+          if(tempOutput.length()==0)throw new IOException("DECOMPRESSION_OUTPUT_MISSING");
+          plain=dosyaOkuStatik(new File(tempOutput),TXT_YEDEK_MAKS_ACIK_BAYT);
+        }else{
+          plain=OtomatikYedeklemeIceriginiGetir(source);
+          if(plain==null||plain.length()==0)throw new IOException("BACKUP_FORMAT_UNSUPPORTED_OR_INVALID");
+        }
+      }else if("SIKISTIRMA_AC".equals(type)){
+        String opened=otoSikistirmaDosyasiniAc(source,id);
+        JSONObject meta=new JSONObject(opened);
+        if(!meta.optBoolean("basarili",false))throw new IOException("DECOMPRESSION_FILE_FAILED");
+        tempOutput=meta.optString("dosyaYolu","");
+        if(tempOutput.length()==0)throw new IOException("DECOMPRESSION_OUTPUT_MISSING");
+        plain=dosyaOkuStatik(new File(tempOutput),TXT_YEDEK_MAKS_ACIK_BAYT);
+        state.put("sikistirmaAlgoritmasi",meta.optString("sikistirmaAlgoritmasi","CHUNKED"));
+        state.put("acilanVeriBoyutu",meta.optLong("acilanVeriBoyutu",plain.getBytes("UTF-8").length));
+        state.put("yedeklemeID",meta.optString("yedeklemeID",""));
+      }else throw new IOException("UNKNOWN_READ_TYPE");
+      if(cancel.get())throw new IOException("OPERATION_CANCELLED");
+      if(plain==null||plain.length()==0)throw new IOException("EMPTY_BACKUP_CONTENT");
+      state.put("kontrolNoktasi","KaynakOkundu");state.put("guncellemeZamani",System.currentTimeMillis());
+      otomatikOkumaDurumunuYaz(context,state);
+      long parsedBytes=plain.getBytes("UTF-8").length;
+      otomatikOkumaIlerlemesiniGonder(id,type,70,parsedBytes,parsedBytes,"VeriOkundu");
+      JSONObject summary=otomatikYedekKategoriOzetiGetir(plain);
+      JSONObject root=otomatikJsonNesnesiniCoz(plain);
+      if(root.length()==0)throw new IOException("EMPTY_BACKUP_SCHEMA");
+      String payload=txtYerelSifrele(context,plain);
+      File payloadFile=otomatikOkumaIcerikDosyasi(context,id);
+      byte[] payloadBytes=payload.getBytes("UTF-8");
+      try{dosyayiAtomikYaz(payloadFile,payloadBytes);}finally{Arrays.fill(payloadBytes,(byte)0);}
+      state.put("toplamKayitSayisi",summary.optInt("toplamKayitSayisi",0));
+      state.put("kategoriOzeti",summary.optJSONObject("kategoriOzeti").toString());
+      state.put("formatSurumu",summary.optInt("formatSurumu",1));
+      if(state.optString("yedeklemeID","").length()==0)
+        state.put("yedeklemeID",otomatikTamamlananYedekKimliginiYoldanGetir(context,source));
+      state.put("acilanVeriBoyutu",plain.getBytes("UTF-8").length);
+      state.put("payloadDosyasi",payloadFile.getName());
+      state.put("payloadSha256",sha256Hex(plain.getBytes("UTF-8")));
+      state.put("ilerlemeYuzdesi",100);state.put("durum","Tamamlandi");
+      state.put("butunlukDurumu","Dogrulandi");state.put("kontrolNoktasi","SonucKaliciKaydedildi");
+      state.put("bitisZamani",System.currentTimeMillis());state.put("guncellemeZamani",System.currentTimeMillis());
+      state.put("hataKodu","");state.put("mesaj","Yedek okundu, altı veri kategorisi incelendi ve sonuç şifreli özel alana kaydedildi.");
+      otomatikOkumaDurumunuYaz(context,state);
+      otomatikOkumaIlerlemesiniGonder(id,type,100L,plain.getBytes("UTF-8").length,plain.getBytes("UTF-8").length,"Tamamlandi");
+    }catch(Exception e){
+      String error=e.getMessage()==null?"BACKUP_READ_FAILED":e.getMessage();
+      boolean cancelled=cancel.get()||"OPERATION_CANCELLED".equals(error);
+      try{
+        if(state==null)state=otomatikOkumaDurumunuOku(context,id);
+        state.put("durum",cancelled?"IptalEdildi":"Basarisiz");
+        state.put("hataKodu",cancelled?"OPERATION_CANCELLED":error);
+        state.put("mesaj",cancelled?"Okuma kullanici istegiyle guvenli sekilde durduruldu.":"Yedek okuma veya dogrulama tamamlanamadi.");
+        state.put("kontrolNoktasi","GuvenliDurdurma");
+        state.put("bitisZamani",System.currentTimeMillis());state.put("guncellemeZamani",System.currentTimeMillis());
+        otomatikOkumaDurumunuYaz(context,state);
+      }catch(Exception saveError){android.util.Log.e("HaydutlarChat","Okuma hata durumu kalici kaydedilemedi: "+saveError.getClass().getSimpleName());}
+      android.util.Log.w("HaydutlarChat","Otomatik yedek okuma basarisiz: "+error);
+    }finally{
+      otomatikYedekOkumaIptalleri.remove(id);
+      if(plain!=null)plain="";
+      if(tempOutput.length()>0&&!tempOutput.equals(otomatikOkumaDurumDosyasiYolu(context,id)))
+        otomatikGeciciCozumDosyasiniTemizle(tempOutput);
+      try{state=otomatikOkumaDurumunuOku(context,id);otomatikOkumaSonucOlayiniGonder(state);}catch(Exception ignored){}
+    }
+  }
+  private static String otomatikTamamlananYedekKimliginiYoldanGetir(Context c,String path){
+    try{
+      File catalog=otomatikTamamlananKatalogDosyasi(c);if(!catalog.isFile())return "";
+      JSONArray records=new JSONArray(dosyaOkuStatik(catalog,4L*1024L*1024L));
+      for(int i=0;i<records.length();i++){
+        JSONObject row=records.getJSONObject(i);
+        if(otomatikYedekYollariAyni(path,row.optString("dosyaYolu","")))return row.optString("yedeklemeID","");
+      }
+    }catch(Exception ignored){}
+    return "";
+  }
+  private static String otomatikOkumaDurumDosyasiYolu(Context c,String id){
+    try{return otomatikOkumaDurumDosyasi(c,id).getCanonicalPath();}catch(Exception e){return "";}
+  }
+  private static void otomatikGeciciCozumDosyasiniTemizle(String path){
+    try{File f=new File(path);String root=f.getCanonicalPath();
+      if(f.isFile()&&root.contains(File.separator+"cache"+File.separator)&&
+          (f.getName().startsWith("hcz_restore_")||f.getName().startsWith("hdcmp_")))f.delete();
+    }catch(Exception ignored){}
+  }
+  private void otomatikOkumaKesilenleriniIsaretle(Context c){
+    try{
+      File dir=otomatikOkumaDizini(c);File[] items=dir.listFiles();if(items==null)return;
+      long now=System.currentTimeMillis();
+      for(File file:items)if(file.isFile()&&file.getName().endsWith(".json")&&file.length()<=65536L){
+        try{
+          JSONObject state=new JSONObject(dosyaOkuStatik(file,65536L));
+          String status=state.optString("durum","");
+          if("Calisiyor".equals(status)||"Bekliyor".equals(status)){
+            state.put("durum","Kesildi");state.put("hataKodu","PROCESS_INTERRUPTED");
+            state.put("mesaj","Okuma islemi uygulama kapanmasi nedeniyle kesildi; yalnizca son kalici kontrol noktasindan guvenli yeniden baslatma yapilabilir.");
+            state.put("guncellemeZamani",now);otomatikOkumaDurumunuYaz(c,state);
+          }
+          if(now-state.optLong("guncellemeZamani",now)>OTO_OKUMA_MAKS_SURE_MS){
+            File payload=otomatikOkumaIcerikDosyasi(c,state.optString("islemID",""));
+            if(payload.isFile())payload.delete();file.delete();
+          }
+        }catch(Exception ignored){}
+      }
+    }catch(Exception ignored){}
+  }
+  private void otomatikOkumaIcerikDosyasiTemizle(String id){
+    try{File f=otomatikOkumaIcerikDosyasi(context,id);if(f.isFile())f.delete();}catch(Exception ignored){}
+  }
+  @SimpleFunction(description="20. blokta ayni TXT dosyasi icin parola dogrulamasi zorunludur. Dosya GCM ve GZIP akisiyla uygulama-ozel gecici alana acilir; altı kategori arka planda incelenir, ilerleme ve terminal sonuc olayla bildirilir.")
+  public String OtomatikYedeklemeTXTiceriginiArkaPlandaGetir(String dosyaYolu){return otomatikOkumaIslemiBaslat(dosyaYolu,"TXT");}
+  @SimpleFunction(description="Desteklenen genel otomatik yedek formatlarini arka planda okur, dosya surumu ve butunlugunu denetler, altı kategoriyi salt okunur ozetler. Parola korumali HCA paketleri once 32. blokla acilmalidir.")
+  public String OtomatikYedeklemeIceriginiArkaPlandaGetir(String dosyaYolu){return otomatikOkumaIslemiBaslat(dosyaYolu,"GENEL");}
+  @SimpleFunction(description="GZIP/Zstandard tabanli sikistirilmis yedegi arka planda acar; acilan veri dogrulanmis uygulama-ozel alanda tutulur.")
+  public String OtomatikYedekVerisiniAcArkaPlandaGetir(String dosyaYolu){return otomatikOkumaIslemiBaslat(dosyaYolu,"SIKISTIRMA_AC");}
+  @SimpleFunction(description="Tamamlanan arka plan okuma isleminin sifreli ozel alanda saklanan veri icerigini islem kimligiyle getirir. Yalnizca basarili ve suresi dolmamis sonuc okunur.")
+  public String OtomatikYedeklemeOkumaIceriginiGetir(String islemID){
+    try{
+      JSONObject state=otomatikOkumaDurumunuOku(context,islemID);
+      if(!"Tamamlandi".equals(state.optString("durum","")))return "";
+      File payload=otomatikOkumaIcerikDosyasi(context,islemID);
+      if(!payload.isFile()||payload.length()>100L*1024L*1024L)return "";
+      String encrypted=dosyaOkuStatik(payload,100L*1024L*1024L);
+      String plain=txtYerelCoz(context,encrypted);
+      String expected=state.optString("payloadSha256","");
+      if(expected.length()>0&&!expected.equals(sha256Hex(plain.getBytes("UTF-8"))))return "";
+      return plain;
+    }catch(Exception e){return "";}
+  }
+  @SimpleFunction(description="Calisan arka plan yedek okuma islemini guvenli kontrol noktasinda durdurur. Tamamlanmis dosya veya kaynak yedek degistirilmez.")
+  public boolean OtomatikYedeklemeOkumaIsleminiDurdur(String islemID){
+    try{
+      java.util.concurrent.atomic.AtomicBoolean flag=otomatikYedekOkumaIptalleri.get(otomatikOkumaDosyaKimligi(islemID));
+      if(flag==null)return false;flag.set(true);return true;
+    }catch(Exception e){return false;}
+  }
+  @SimpleFunction(description="Uygulama kapanmasi veya guvenli iptal nedeniyle kesilen okuma islemini ayni kimlikle yeniden baslatir. Dogrulanmamis gecici parcayi devam ettirmez; kaynagi yeniden dogrulayarak guvenli sekilde isler.")
+  public boolean OtomatikYedeklemeOkumasiniSurdur(String islemID){
+    try{
+      JSONObject state=otomatikOkumaDurumunuOku(context,islemID);
+      String status=state.optString("durum","");
+      if(!"Kesildi".equals(status)&&!"IptalEdildi".equals(status)&&!"Basarisiz".equals(status))return false;
+      if("Tamamlandi".equals(status))return false;
+      File payload=otomatikOkumaIcerikDosyasi(context,islemID);if(payload.isFile())payload.delete();
+      state.put("yenidenBaslatmaOncekiIlerlemeYuzdesi",state.optInt("ilerlemeYuzdesi",0));
+      state.put("yenidenBaslatmaOncekiKontrolNoktasi",state.optString("kontrolNoktasi","Bilinmiyor"));
+      state.put("durum","Bekliyor");state.put("ilerlemeYuzdesi",0);state.put("hataKodu","");
+      state.put("kontrolNoktasi","KaynakYenidenDogrulanacak");
+      state.put("sonucOlayiGonderildi",false);
+      state.put("mesaj","Ayni islem kimligiyle kaynak ve sifreleme baglami yeniden dogrulanarak guvenli yeniden baslatma yapildi.");
+      state.put("guncellemeZamani",System.currentTimeMillis());otomatikOkumaDurumunuYaz(context,state);
+      final String id=state.getString("islemID");final java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean(false);
+      otomatikYedekOkumaIptalleri.put(id,cancel);
+      otomatikYedekOkumaExecutor.execute(new Runnable(){public void run(){otomatikOkumaIsleminiCalistir(id,cancel);}});
+      return true;
+    }catch(Exception e){return false;}
+  }
+
+  @SimpleEvent(description="20. bloktaki TXT parola dogrulamasinin ayrintili sonucunu verir. AES-GCM kimlik dogrulama hatasinda yanlis parola ile degistirilmis sifreli icerik kriptografik olarak ayirt edilemez; bu durum ortak hata koduyla bildirilir.")
+  public void OtomatikYedeklemeTXTParolaDogrulamaSonucu(boolean basarili,String dosyaAdi,String hataKodu,
+      String durum,String dogrulamaID,long dogrulamaZamani,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeTXTParolaDogrulamaSonucu",basarili,dosyaAdi,hataKodu,durum,dogrulamaID,dogrulamaZamani,mesaj);
+  }
+  @SimpleEvent(description="Arka plan okuma islemlerinin yuzde ilerlemesini ve son kalici kontrol noktasini bildirir; icerik veya parola tasimaz.")
+  public void OtomatikYedeklemeOkumaIlerlemesi(String islemID,String okumaTuru,int ilerlemeYuzdesi,
+      long okunanBayt,long toplamBayt,String kontrolNoktasi){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeOkumaIlerlemesi",islemID,okumaTuru,ilerlemeYuzdesi,okunanBayt,toplamBayt,kontrolNoktasi);
+  }
+  @SimpleEvent(description="21. bloktaki arka plan TXT okumasinin ozetini verir. Tam veri yalnizca OtomatikYedeklemeOkumaIceriginiGetir bloguyla alinir.")
+  public void OtomatikYedeklemeTXTicerigiHazir(boolean basarili,String islemID,String dosyaAdi,
+      int toplamKayitSayisi,int okunanKayitSayisi,String kategoriOzeti,int ilerlemeYuzdesi,
+      boolean tamamlandi,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeTXTicerigiHazir",basarili,islemID,dosyaAdi,
+      toplamKayitSayisi,okunanKayitSayisi,kategoriOzeti,ilerlemeYuzdesi,tamamlandi,hataKodu,mesaj);
+  }
+  @SimpleEvent(description="22. bloktaki genel yedek okumasinin metadata, surum, altı kategori ve ilerleme ozetini verir. Icerik ayri guvenli bloktan alinir.")
+  public void OtomatikYedeklemeIcerigiHazir(boolean basarili,String islemID,String yedeklemeID,String dosyaAdi,
+      int formatSurumu,int toplamKayitSayisi,int okunanKayitSayisi,String kategoriOzeti,
+      int ilerlemeYuzdesi,boolean tamamlandi,String butunlukDurumu,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedeklemeIcerigiHazir",basarili,islemID,yedeklemeID,dosyaAdi,
+      formatSurumu,toplamKayitSayisi,okunanKayitSayisi,kategoriOzeti,ilerlemeYuzdesi,tamamlandi,butunlukDurumu,hataKodu,mesaj);
+  }
+  @SimpleEvent(description="24. bloktaki GZIP/Zstandard acma isleminin boyut, kayit, algoritma, ilerleme ve butunluk sonucunu bildirir.")
+  public void OtomatikYedekVerisiAcSonucu(boolean basarili,String islemID,String yedeklemeID,String sikistirmaAlgoritmasi,
+      long acilanVeriBoyutu,int acilanKayitSayisi,int ilerlemeYuzdesi,boolean tamamlandi,
+      String butunlukDurumu,String hataKodu,String mesaj){
+    EventDispatcher.dispatchEvent(this,"OtomatikYedekVerisiAcSonucu",basarili,islemID,yedeklemeID,sikistirmaAlgoritmasi,
+      acilanVeriBoyutu,acilanKayitSayisi,ilerlemeYuzdesi,tamamlandi,butunlukDurumu,hataKodu,mesaj);
   }
   @SimpleEvent(description="Otomatik yedekleme sonucunu 18 alanla bildirir. Parola veya anahtar malzemesi içermez; TXT yedeklerinde parola türetme bağlamı kimliğini, anahtarlı paketlerde anahtar kimliğini verir.")
   public void OtomatikYedeklemeSonucu(boolean basarili,String islemID,String yedeklemeID,String durum,
@@ -6116,7 +6653,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       islenenKayitSayisi,bekleyenKayitSayisi,basarisizKayitSayisi,ilerlemeYuzdesi,hataKodu,mesaj);
   }
 
-  @SimpleFunction(description="Otomatik TXT yedek görevinde saklanacak son veri görüntüsünü tek iş parçacıklı arka plan kuyruğunda şifreli yerel önbelleğe günceller.")
+  @SimpleFunction(description="Kodular uygulamasinin guncel veri anlik goruntusunu alir; sohbet, kisi, profil, kullanici, medya ve ayar kategorilerini yerel WAL ve sifreli onbellege aktarir. Uygulama bu bloga guncel veriyi parametreyle vermelidir.")
   public void OtomatikYedeklemeVerisiniGuncelle(final String veri) {
     try{
       otomatikVeriGuncellemeExecutor.execute(new Runnable(){public void run(){
@@ -6720,7 +7257,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       basarisizKayitSayisi,durum,hataKodu,mesaj);
   }
 
-  @SimpleFunction(description="Altı veri kategorisindeki değişiklikleri arka plan kuyruğunda denetler ve yalnızca değişen kayıtları 10. bloğun yerel WAL altyapısına aktarır.")
+  @SimpleFunction(description="Kodular uygulamasinin gonderdigi guncel veri anlik goruntusunu onceki sifreli yerel snapshot ile karsilastirir; yalnizca degisen kategori ve kayitlari yerel WAL altyapisina aktarir.")
   public void OtomatikYedeklemeDegisiklikVarsaGuncelle(final String veri) {
     try{
       otomatikVeriGuncellemeExecutor.execute(new Runnable(){public void run(){
@@ -6925,7 +7462,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       if(temp!=null&&temp.exists())temp.delete();
     }
   }
-  private String otoSikistirmaDosyasiniAc(String kaynakYolu){
+  private String otoSikistirmaDosyasiniAc(String kaynakYolu){return otoSikistirmaDosyasiniAc(kaynakYolu,"");}
+  private String otoSikistirmaDosyasiniAc(String kaynakYolu,String operationId){
     File temp=null;InputStream raw=null;DataInputStream in=null;FileOutputStream out=null;
     byte[] manifestBytes=null,storedBytes=null,compressed=null,part=null,buffer=null;
     try{
@@ -6948,6 +7486,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       out=new FileOutputStream(temp,false);MessageDigest digest=MessageDigest.getInstance("SHA-256");
       long restoredTotal=0L;buffer=new byte[32768];
       for(int i=0;i<count;i++){
+        if(operationId!=null&&operationId.length()>0&&otomatikOkumaIptaliIsteniyor(operationId))
+          throw new IOException("OPERATION_CANCELLED");
         JSONObject meta=chunks.getJSONObject(i);if(meta.optInt("index",-1)!=i)throw new IOException("Parça sırası bozuk");
         int storedLength=in.readInt();long expectedStored=meta.optLong("storedSize",-1L);
         if(storedLength<=0||storedLength>1024*1024||storedLength!=expectedStored)throw new IOException("Şifreli parça boyutu geçersiz");
@@ -6964,8 +7504,11 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         out.write(part);digest.update(part);
         Arrays.fill(storedBytes,(byte)0);storedBytes=null;Arrays.fill(compressed,(byte)0);compressed=null;
         Arrays.fill(part,(byte)0);part=null;
+        int chunkProgress=count==0?100:(i+1)*100/count;
         context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
-          .putInt("compressionFileRestoreProgress",count==0?100:(i+1)*100/count).putLong("compressionFileRestoreUpdatedAt",System.currentTimeMillis()).commit();
+          .putInt("compressionFileRestoreProgress",chunkProgress).putLong("compressionFileRestoreUpdatedAt",System.currentTimeMillis()).commit();
+        if(operationId!=null&&operationId.length()>0)
+          otomatikOkumaIlerlemesiniGonder(operationId,"SIKISTIRMA_AC",10+(chunkProgress*80/100),restoredTotal,expectedSize,"ParcaDogrulandi_"+(i+1));
       }
       if(in.read()!=-1)throw new IOException("Sıkıştırılmış dosyada beklenmeyen ek veri var");
       String actualHash=hexDizisi(digest.digest());
@@ -6978,6 +7521,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       temp=null;
       JSONObject result=new JSONObject();result.put("basarili",true);result.put("dosyaYolu",restoredPath);
       result.put("acilanVeriBoyutu",restoredTotal);result.put("sha256",actualHash);
+      result.put("sikistirmaAlgoritmasi",manifest.optString("requestedAlgorithm",manifest.optString("algorithm","CHUNKED")));
       result.put("ilerlemeYuzdesi",100);result.put("tamamlandi",true);result.put("butunlukDurumu","Dogrulandi");result.put("anahtarKimligi",keyId);
       result.put("yedeklemeID",manifest.optJSONObject("metadata")==null?"":manifest.getJSONObject("metadata").optString("yedeklemeID",""));
       result.put("kategoriOzeti",manifest.optJSONObject("metadata")==null?new JSONArray():manifest.getJSONObject("metadata").optJSONArray("kategoriler"));
@@ -6986,6 +7530,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
       android.util.Log.e("HaydutlarChat","Akışlı dosya açma başarısız",e);
       try{context.getSharedPreferences("haydutlar_auto_backup",Context.MODE_PRIVATE).edit()
         .putInt("compressionFileRestoreProgress",0).putString("compressionFileRestoreLastError","DECOMPRESSION_FILE_FAILED").commit();}catch(Exception ignored){}
+      if(operationId!=null&&operationId.length()>0)
+        throw new IllegalStateException(e.getMessage()==null?"DECOMPRESSION_FILE_FAILED":e.getMessage(),e);
       return "";
     }finally{
       if(in!=null)try{in.close();}catch(Exception ignored){}
@@ -7186,8 +7732,8 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         throw new IOException("Yedeklerden biri ortak doğrulama/şifre çözme altyapısıyla açılamadı");
       JSONObject diff=otomatikJsonKarsilastir(first,second);
       out.put("basarili",diff.optBoolean("karsilastirilabilir",false));
-      out.put("ilkYedeklemeDosyasi",new File(ilkDosya).getName());
-      out.put("ikinciYedeklemeDosyasi",new File(ikinciDosya).getName());
+      out.put("ilkYedeklemeDosyasi",otomatikYedekDosyaAdi(context,ilkDosya));
+      out.put("ikinciYedeklemeDosyasi",otomatikYedekDosyaAdi(context,ikinciDosya));
       out.put("ilkYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ilkDosya));
       out.put("ikinciYedekBoyutu",txtYedekDosyaBoyutunuGetir(context,ikinciDosya));
       out.put("kategoriFarklari",diff.optJSONArray("kategoriFarklari"));
@@ -7209,8 +7755,15 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
     JSONObject out=new JSONObject();
     try{
       boolean txt=false;String raw="",detectedFormat="Bilinmiyor";
-      boolean hcaBinary=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)||
-        hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
+      boolean hca4Locked=hca2DosyaMagicMi(dosyaYolu,HCA4_LOCK_MAGIC);
+      boolean hcaLegacyLocked=hca2DosyaMagicMi(dosyaYolu,HCA2_LOCK_MAGIC)||hca2DosyaMagicMi(dosyaYolu,HCA3_LOCK_MAGIC);
+      if(hca4Locked||hcaLegacyLocked){
+        out.put("gecerli",false);out.put("basarili",false);out.put("butunlukDurumu","Dogrulanamadi");
+        out.put("uygulamaVerisineDokunuldu",false);out.put("hataKodu","PASSWORD_UNLOCK_REQUIRED");
+        out.put("mesaj","Parola korumali HCA paketi once 32. OtomatikYedeklemeKilidiniAc bloguyla acilmalidir.");
+        return out.toString();
+      }
+      boolean hcaBinary=hca2DosyaMagicMi(dosyaYolu,HCA2_PLAIN_MAGIC)||hca4Locked||hcaLegacyLocked;
       if(!hcaBinary){
         raw=txtYedekDosyaMetniniOku(context,dosyaYolu);
         txt=raw.startsWith("HAYDUTLAR-TXT-BACKUP-1");
@@ -7229,7 +7782,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
         genelYedekDogrulamaBaglaminiKaydet(context,dosyaYolu,previewId);
         try{JSONObject manifest=new JSONObject(dosyaYolundanMetinOku(context,dosyaYolu,90L*1024L*1024L));createdAt=manifest.optLong("timestamp",0L);}catch(Exception ignored){}
       }
-      JSONObject data=new JSONObject(plain);
+      JSONObject data=otomatikJsonNesnesiniCoz(plain);
       JSONObject currentDiff=null;
       try{currentDiff=otomatikJsonKarsilastir(plain,txtYedekOnbellekGetir(context));}catch(Exception ignored){}
       String[] names={"sohbetler","kisiler","profiller","kullaniciBilgileri","medyaKayitlari","uygulamaAyarlari"};
