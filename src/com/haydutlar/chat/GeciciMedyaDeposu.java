@@ -284,22 +284,19 @@ final class GeciciMedyaDeposu {
         long[] remain=klasorIstatistigi(root);
         remainingCount=remain[0];remainingBytes=remain[1];
       } catch(Exception ignored) {}
-      String day=new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date(now));
-      String oldDay=p.getString("dailyDate","");
-      long dailyCount=oldDay.equals(day)?p.getLong("dailyCleanedCount",0L):0L;
-      long dailyBytes=oldDay.equals(day)?p.getLong("dailyCleanedBytes",0L):0L;
-      dailyCount+=cleanedCount;dailyBytes+=cleanedBytes;
+      long cumulativeCount=p.getLong("cumulativeCleanedCount",0L)+cleanedCount;
+      long cumulativeBytes=p.getLong("cumulativeCleanedBytes",0L)+cleanedBytes;
       long totalOps=p.getLong("totalCleanupOperations",0L)+1L;
-      boolean saved=p.edit().putString("dailyDate",day).putLong("dailyCleanedCount",dailyCount)
-          .putLong("dailyCleanedBytes",dailyBytes).putLong("totalCleanupOperations",totalOps).commit();
+      boolean saved=p.edit().putLong("cumulativeCleanedCount",cumulativeCount)
+          .putLong("cumulativeCleanedBytes",cumulativeBytes).putLong("totalCleanupOperations",totalOps).commit();
       if (!saved) success=false;
       JSONObject result=new JSONObject();
       try {
         result.put("success",success);result.put("cleanedCount",cleanedCount);result.put("cleanedBytes",cleanedBytes);
         result.put("failedCount",failedCount);result.put("failedBytes",failedBytes);
         result.put("remainingCount",remainingCount);result.put("remainingBytes",remainingBytes);
-        result.put("operationDate",tarihMetni(now));result.put("todayCleanedCount",dailyCount);
-        result.put("todayCleanedBytes",dailyBytes);result.put("totalCleanupOperations",totalOps);result.put("error",error);
+        result.put("operationDate",tarihMetni(now));result.put("todayCleanedCount",cumulativeCount);
+        result.put("todayCleanedBytes",cumulativeBytes);result.put("totalCleanupOperations",totalOps);result.put("error",error);
       } catch(Exception ignored) {}
       return result;
     }
