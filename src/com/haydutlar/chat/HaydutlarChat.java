@@ -785,26 +785,33 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private boolean androidIzinRuntimeMi(String izin) {
     return Arrays.asList(
-      "android.permission.ACCEPT_HANDOVER","android.permission.ACCESS_BACKGROUND_LOCATION",
-      "android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION",
-      "android.permission.ACTIVITY_RECOGNITION","android.permission.ANSWER_PHONE_CALLS",
-      "android.permission.BODY_SENSORS","android.permission.BODY_SENSORS_BACKGROUND",
-      "android.permission.CALL_PHONE","android.permission.CAMERA","android.permission.GET_ACCOUNTS",
-      "android.permission.NEARBY_WIFI_DEVICES","android.permission.POST_NOTIFICATIONS",
-      "android.permission.PROCESS_OUTGOING_CALLS","android.permission.READ_CALENDAR",
-      "android.permission.READ_CALL_LOG","android.permission.READ_CONTACTS",
-      "android.permission.READ_EXTERNAL_STORAGE","android.permission.READ_MEDIA_AUDIO",
-      "android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO",
-      "android.permission.READ_MEDIA_VISUAL_USER_SELECTED","android.permission.ACCESS_MEDIA_LOCATION","android.permission.READ_PHONE_NUMBERS",
-      "android.permission.READ_PHONE_STATE","android.permission.READ_SMS","android.permission.RECEIVE_MMS",
-      "android.permission.RECEIVE_SMS","android.permission.RECEIVE_WAP_PUSH","android.permission.RECORD_AUDIO",
-      "android.permission.SEND_SMS","android.permission.WRITE_CALENDAR","android.permission.WRITE_CALL_LOG",
-      "android.permission.WRITE_CONTACTS","android.permission.WRITE_EXTERNAL_STORAGE",
-      "android.permission.BLUETOOTH_ADVERTISE","android.permission.BLUETOOTH_CONNECT",
-      "android.permission.BLUETOOTH_SCAN","android.permission.UWB_RANGING"
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.CAMERA",
+      "android.permission.GET_ACCOUNTS",
+      "android.permission.NEARBY_WIFI_DEVICES",
+      "android.permission.POST_NOTIFICATIONS",
+      "android.permission.READ_CONTACTS",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.READ_MEDIA_AUDIO",
+      "android.permission.READ_MEDIA_IMAGES",
+      "android.permission.READ_MEDIA_VIDEO",
+      "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      "android.permission.ACCESS_MEDIA_LOCATION",
+      "android.permission.READ_PHONE_NUMBERS",
+      "android.permission.READ_PHONE_STATE",
+      "android.permission.RECORD_AUDIO",
+      "android.permission.WRITE_CONTACTS",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+      "android.permission.BLUETOOTH_ADVERTISE",
+      "android.permission.BLUETOOTH_CONNECT",
+      "android.permission.BLUETOOTH_SCAN"
     ).contains(izin);
   }
 
+  // Aynı kullanıcı seçimi Android sürümüne göre geçerli sistem iznine eşlenir.
+  // Boş değer: bu sürümde ayrıca izin gerekmez. null: bu sürümde desteklenmez.
   // Aynı kullanıcı seçimi Android sürümüne göre geçerli sistem iznine eşlenir.
   // Boş değer: bu sürümde ayrıca izin gerekmez. null: bu sürümde desteklenmez.
   private String androidIzinSurumeGoreEsle(String izin) {
@@ -816,26 +823,17 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if ("android.permission.MANAGE_EXTERNAL_STORAGE".equals(izin) && api<30) return "";
     if ("android.permission.SCHEDULE_EXACT_ALARM".equals(izin) && api<31) return "";
     if ("android.permission.USE_FULL_SCREEN_INTENT".equals(izin) && api<34) return "";
-    if ("android.permission.BODY_SENSORS_BACKGROUND".equals(izin) && api<33) return "android.permission.BODY_SENSORS";
     if ("android.permission.ACCESS_BACKGROUND_LOCATION".equals(izin) && api<29) return "android.permission.ACCESS_FINE_LOCATION";
-    if ("android.permission.ACTIVITY_RECOGNITION".equals(izin) && api<29) return "";
     if ("android.permission.BLUETOOTH_SCAN".equals(izin) && api<31)
       return api>=23?"android.permission.ACCESS_FINE_LOCATION":"android.permission.BLUETOOTH_ADMIN";
     if ("android.permission.BLUETOOTH_CONNECT".equals(izin) && api<31) return "android.permission.BLUETOOTH";
     if ("android.permission.BLUETOOTH_ADVERTISE".equals(izin) && api<31) return "android.permission.BLUETOOTH_ADMIN";
     if ("android.permission.NEARBY_WIFI_DEVICES".equals(izin) && api<33) return api>=23?"android.permission.ACCESS_FINE_LOCATION":"android.permission.ACCESS_WIFI_STATE";
     if ("android.permission.READ_PHONE_NUMBERS".equals(izin) && api<26) return "android.permission.READ_PHONE_STATE";
-    if ("android.permission.READ_BASIC_PHONE_STATE".equals(izin) && api<33) return ""; 
     if ("android.permission.ACCESS_MEDIA_LOCATION".equals(izin) && api<29) return "android.permission.READ_EXTERNAL_STORAGE";
-    if ("android.permission.FOREGROUND_SERVICE_LOCATION".equals(izin) && api<34) return "";
-    if ("android.permission.FOREGROUND_SERVICE_CAMERA".equals(izin) && api<34) return "";
-    if ("android.permission.FOREGROUND_SERVICE_MICROPHONE".equals(izin) && api<34) return "";
-    if ("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK".equals(izin) && api<34) return "";
     if ("android.permission.FOREGROUND_SERVICE_SPECIAL_USE".equals(izin) && api<34) return "";
     if ("android.permission.BLUETOOTH".equals(izin) && api>=31) return "android.permission.BLUETOOTH_CONNECT";
     if ("android.permission.BLUETOOTH_ADMIN".equals(izin) && api>=31) return "android.permission.BLUETOOTH_SCAN";
-    if ("android.permission.ACCEPT_HANDOVER".equals(izin) && api<28) return "";
-    if ("android.permission.UWB_RANGING".equals(izin) && api<31) return null;
     if ("android.permission.WRITE_EXTERNAL_STORAGE".equals(izin) && api>=30) return null;
     if ("android.permission.READ_EXTERNAL_STORAGE".equals(izin) && api>=33) return null;
     return izin;
@@ -844,19 +842,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean androidIzinOzelMi(String izin) {
     return "android.permission.MANAGE_EXTERNAL_STORAGE".equals(izin) ||
       "android.permission.SCHEDULE_EXACT_ALARM".equals(izin) ||
-      "android.permission.SYSTEM_ALERT_WINDOW".equals(izin) ||
-      "android.permission.WRITE_SETTINGS".equals(izin) ||
-      "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(izin) ||
-      "android.permission.ACCESS_NOTIFICATION_POLICY".equals(izin) ||
-      "android.permission.REQUEST_INSTALL_PACKAGES".equals(izin) ||
       "android.permission.USE_FULL_SCREEN_INTENT".equals(izin);
   }
 
   private boolean androidIzinVerildiMi(String secilenIzin) {
     if ("android.permission.NFC".equals(secilenIzin) &&
         !context.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_NFC)) return false;
-    if ("android.permission.UWB_RANGING".equals(secilenIzin) &&
-        !context.getPackageManager().hasSystemFeature("android.hardware.uwb")) return false;
     if ("android.permission.POST_NOTIFICATIONS".equals(secilenIzin) && Build.VERSION.SDK_INT<33)
       return bildirimIzniVarMi();
     if ("android.permission.MANAGE_EXTERNAL_STORAGE".equals(secilenIzin))
@@ -866,22 +857,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       android.app.AlarmManager am=(android.app.AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
       return am!=null && am.canScheduleExactAlarms();
     }
-    if ("android.permission.SYSTEM_ALERT_WINDOW".equals(secilenIzin))
-      return Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(context);
-    if ("android.permission.WRITE_SETTINGS".equals(secilenIzin))
-      return Build.VERSION.SDK_INT<23 || Settings.System.canWrite(context);
-    if ("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(secilenIzin)) {
-      if (Build.VERSION.SDK_INT<23) return true;
-      android.os.PowerManager pm=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
-      return pm!=null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
-    }
-    if ("android.permission.ACCESS_NOTIFICATION_POLICY".equals(secilenIzin)) {
-      if (Build.VERSION.SDK_INT<23) return true;
-      NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-      return nm!=null && nm.isNotificationPolicyAccessGranted();
-    }
-    if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(secilenIzin))
-      return Build.VERSION.SDK_INT<26 || context.getPackageManager().canRequestPackageInstalls();
     if ("android.permission.USE_FULL_SCREEN_INTENT".equals(secilenIzin)) {
       if (Build.VERSION.SDK_INT<34) return true;
       try { return ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent(); }
@@ -901,16 +876,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       return new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse(packageUri));
     if ("android.permission.SCHEDULE_EXACT_ALARM".equals(izin) && Build.VERSION.SDK_INT>=31)
       return new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse(packageUri));
-    if ("android.permission.SYSTEM_ALERT_WINDOW".equals(izin) && Build.VERSION.SDK_INT>=23)
-      return new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse(packageUri));
-    if ("android.permission.WRITE_SETTINGS".equals(izin) && Build.VERSION.SDK_INT>=23)
-      return new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,Uri.parse(packageUri));
-    if ("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(izin) && Build.VERSION.SDK_INT>=23)
-      return new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse(packageUri));
-    if ("android.permission.ACCESS_NOTIFICATION_POLICY".equals(izin) && Build.VERSION.SDK_INT>=23)
-      return new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-    if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(izin) && Build.VERSION.SDK_INT>=26)
-      return new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse(packageUri));
     if ("android.permission.USE_FULL_SCREEN_INTENT".equals(izin) && Build.VERSION.SDK_INT>=34)
       return new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",Uri.parse(packageUri));
     if ("android.permission.POST_NOTIFICATIONS".equals(izin) && Build.VERSION.SDK_INT<33 && !bildirimIzniVarMi()) {
@@ -953,11 +918,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if ("android.permission.ACCESS_BACKGROUND_LOCATION".equals(selected) && Build.VERSION.SDK_INT>=29 &&
         !merkeziAndroidIzniVerildiMi("android.permission.ACCESS_FINE_LOCATION") &&
         !merkeziAndroidIzniVerildiMi("android.permission.ACCESS_COARSE_LOCATION")) {
-      androidIzinSonucunuGonder(selected,false);
-      return;
-    }
-    if ("android.permission.BODY_SENSORS_BACKGROUND".equals(selected) && Build.VERSION.SDK_INT>=33 &&
-        !merkeziAndroidIzniVerildiMi("android.permission.BODY_SENSORS")) {
       androidIzinSonucunuGonder(selected,false);
       return;
     }
