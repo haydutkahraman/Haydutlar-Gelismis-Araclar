@@ -381,7 +381,7 @@ jobs:
               for api_name in ["GeciciMedyaKayitlariniGetir","GeciciMedyalariTemizle","GeciciMedyaDurumunuAyarla","GeciciMedyaKaydi","TemizlemeBilgisi"]:
                   if api_name not in source: raise SystemExit("Geçici medya API öğesi eksik: "+api_name)
               temp_media=pathlib.Path("src/com/haydutlar/chat/GeciciMedyaDeposu.java").read_text(encoding="utf-8")
-              for marker in ["Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya","dailyCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
+              for marker in ["Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya","cumulativeCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
                   if marker not in temp_media: raise SystemExit("Geçici medya deposu güvenlik denetimi eksik: "+marker)
               print("Dogrulandi: kaynak/AIX 123 fonksiyon ve 36 olay; dört bağımsız medya seçici, bağımsız geçici medya deposu, sağlamlaştırılmış resim seçici ve önceki güvenlik kontrolleri.")
           PY
