@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 132
-EXPECTED_EVENTS = 38
+EXPECTED_FUNCTIONS = 121
+EXPECTED_EVENTS = 35
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -141,6 +141,13 @@ for marker in (
     if marker not in source:
         fail("asynchronous backup reader validation/cancellation/checkpoint marker is missing: " + marker)
 
+if "public void IzinIste(@Options(Permission.class) String permissionName)" not in source:
+    fail("single Kodular-style permission dropdown block is missing")
+if "public void PermissionGranted(String permissionName)" not in source or "public void PermissionDenied(String component, String functionName, String permissionName)" not in source:
+    fail("permission granted/denied event blocks are missing")
+for obsolete_permission_block in ("GerekliIzinleriIste", "AndroidBildirimIzniIste", "DosyaIzniIste", "OrtakDepolamaIzniIste", "TumDosyalaraErisimIzniIste", "KesinAlarmIzniIste", "RehberIzniIste", "KonumIzniIste", "IzinDurumunuGetir", "EksikIzinleriGetir", "IzinKatalogunuGetir", "IzinAyarlariAc", "GelenBildirimIzniIste"):
+    if obsolete_permission_block in source:
+        fail("obsolete dedicated permission block remains: " + obsolete_permission_block)
 if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 for signature in (
