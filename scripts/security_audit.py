@@ -85,7 +85,7 @@ if catalog_path.is_file():
     declared_permissions = set(uses_permissions.group(1).split(",")) if uses_permissions else set()
     require(len(catalog_permissions) >= 60, "Android permission dropdown catalog is incomplete.")
     require(catalog_permissions.issubset(declared_permissions), "An Android dropdown option is missing from @UsesPermissions.")
-require(source.count("form.askPermission(") == 2 and source.count("merkeziIzinIste(") == 2,
+require(source.count("form.askPermission(") == 2 and source.count("merkeziIzinIste(") == 4,
         "Permission requests must be centralized, except the explicitly protected ResimSec flow.")
 require('merkeziIzinIste("dosya"' not in source and
         "otomatikYedeklemeOzelIzinleriniKontrolEt()" in source and
