@@ -355,7 +355,7 @@ jobs:
                   "secilenMedyaGercekDosyaYolunuGetir",
                   "secilenMedyaBoyutunuGetir",
                   "secilenMedyaTarihiniGetir",
-                  "MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru",
+                  "secilenMedyaDetaylariniGonder(tur,null,x)",
                   "dosya kopyalanmadı",
               ]:
                   if marker not in source: raise SystemExit("Bağımsız medya seçici denetimi eksik: "+marker)
