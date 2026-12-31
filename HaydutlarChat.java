@@ -28,6 +28,7 @@ import android.webkit.URLUtil;
 
 import com.google.appinventor.components.annotations.*;
 import com.google.appinventor.components.common.ComponentCategory;
+import com.google.appinventor.components.common.Permission;
 import com.google.appinventor.components.runtime.ActivityResultListener;
 import com.google.appinventor.components.runtime.AndroidNonvisibleComponent;
 import com.google.appinventor.components.runtime.ComponentContainer;
@@ -814,121 +815,44 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try{istek.sonuc.HandlePermissionResponse(istek.izin,verildi);}catch(Exception e){android.util.Log.e("HaydutlarChat","Merkezi izin sonucu teslim edilemedi: "+istek.kod,e);}
     finally{if(devam)merkeziIzinKuyrugunuCalistir();}
   }
-  private String aixIzinKodunuNormalizeEt(String kod) {
-    if(kod==null)return "";String k=kod.trim().toLowerCase(Locale.ROOT).replace('-','_').replace(' ','_');
-    if("konum_izni".equals(k))return "konum";if("rehber_izni".equals(k))return "rehber";
-    if("bildirim_izni".equals(k))return "bildirim";if("dosya_izni".equals(k)||"ortak_depolama".equals(k))return "dosya";
-    if("tum_dosyalara_erisim".equals(k))return "tum_dosyalar";if("kesin_alarm_izni".equals(k))return "kesin_alarm";return k;
-  }
-  private String aixIzinAndroidAdi(String kod) {
-    if("konum".equals(kod))return "android.permission.ACCESS_COARSE_LOCATION";
-    if("rehber".equals(kod))return "android.permission.READ_CONTACTS";
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33)return "android.permission.POST_NOTIFICATIONS";
-    if("dosya".equals(kod)&&Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29)return "android.permission.WRITE_EXTERNAL_STORAGE";
-    return "";
-  }
-  private boolean aixOzelIzinVerildiMi(String kod) {
-    if("tum_dosyalar".equals(kod))return Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
-    if("kesin_alarm".equals(kod)){if(Build.VERSION.SDK_INT<31)return true;android.app.AlarmManager am=(android.app.AlarmManager)context.getSystemService(Context.ALARM_SERVICE);return am!=null&&am.canScheduleExactAlarms();}
-    return false;
-  }
-  private boolean aixIzinVerildiMi(String kod) {
-    if("konum".equals(kod))return Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
-    if("rehber".equals(kod))return merkeziAndroidIzniVerildiMi("android.permission.READ_CONTACTS");
-    if("bildirim".equals(kod))return Build.VERSION.SDK_INT<33||(merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")&&bildirimIzniVarMi());
-    if("dosya".equals(kod))return Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())||Build.VERSION.SDK_INT<23||merkeziAndroidIzniVerildiMi("android.permission.WRITE_EXTERNAL_STORAGE");
-    if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixOzelIzinVerildiMi(kod);return false;
-  }
-  private String aixIzinDurumMetni(String kod) {
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=24&&(Build.VERSION.SDK_INT<33||merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS"))&&!bildirimIzniVarMi())return "BILDIRIMLER_AYARLARDAN_KAPALI";
-    if("dosya".equals(kod)&&(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())))return "IZIN_GEREKMIYOR_SECICI_URI";
-    if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixIzinVerildiMi(kod)?"VERILDI":"OZEL_AYAR_GEREKLI";
-    if(!"konum".equals(kod)&&!"rehber".equals(kod)&&!"bildirim".equals(kod)&&!"dosya".equals(kod))return "DESTEKLENMIYOR";
-    return aixIzinVerildiMi(kod)?"VERILDI":"IZIN_GEREKLI";
-  }
-  private String aixIzinGorunenAdi(String kod) {
-    if("konum".equals(kod))return "Konum";
-    if("rehber".equals(kod))return "Rehber";
-    if("bildirim".equals(kod))return "Bildirim";
-    if("dosya".equals(kod))return "Ortak depolama";
-    if("tum_dosyalar".equals(kod))return "Tum dosyalara erisim";
-    if("kesin_alarm".equals(kod))return "Kesin alarm";
-    return "Bilinmeyen izin";
-  }
-  private ArrayList<String> aixIzinKatalogu() {
-    ArrayList<String> kodlar=new ArrayList<String>();
-    kodlar.add("konum");kodlar.add("rehber");kodlar.add("bildirim");kodlar.add("dosya");
-    kodlar.add("tum_dosyalar");kodlar.add("kesin_alarm");return kodlar;
-  }
-  private String aixIzinDurumlariniJson() {
-    StringBuilder j=new StringBuilder("{");ArrayList<String> kodlar=aixIzinKatalogu();
-    for(int i=0;i<kodlar.size();i++){String k=kodlar.get(i);if(i>0)j.append(',');j.append('"').append(aixIzinGorunenAdi(k)).append("\":\"").append(aixIzinDurumMetni(k)).append('"');}
-    return j.append('}').toString();
-  }
-  private String aixEksikIzinleriMetin() {
-    StringBuilder b=new StringBuilder();ArrayList<String> kodlar=aixIzinKatalogu();
-    for(String k:kodlar){String durum=aixIzinDurumMetni(k);if(!"VERILDI".equals(durum)&&!"IZIN_GEREKMIYOR_SECICI_URI".equals(durum)){if(b.length()>0)b.append("; ");b.append(aixIzinGorunenAdi(k)).append(" (").append(durum).append(')');}}
-    return b.toString();
-  }
-  private void aixTekIzinIste(final String kod) {
-    final String androidIzin=aixIzinAndroidAdi(kod);
-    if(androidIzin.length()==0){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),aixIzinVerildiMi(kod),aixIzinDurumMetni(kod));return;}
-    if(aixIzinVerildiMi(kod)){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),true,"VERILDI");return;}
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=24&&(Build.VERSION.SDK_INT<33||merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS"))&&!bildirimIzniVarMi()){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),false,"BILDIRIMLER_AYARLARDAN_KAPALI");return;}
-    merkeziIzinIste(kod,androidIzin,new PermissionResultHandler(){public void HandlePermissionResponse(String izin,boolean verildi){
-      verildi=verildi&&aixIzinVerildiMi(kod);
-      AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),verildi,verildi?"VERILDI":"IZIN_REDDEDILDI");
-    }});
-  }
-  private void aixIzinleriSiraylaIste(final ArrayList<String> kodlar,final int indeks,final StringBuilder eksikler) {
-    if(indeks>=kodlar.size()){GerekliIzinlerSonucu(eksikler.length()==0,aixIzinDurumlariniJson(),aixEksikIzinleriMetin());return;}
-    final String kod=kodlar.get(indeks),androidIzin=aixIzinAndroidAdi(kod);
-    if(androidIzin.length()==0){if(!aixIzinVerildiMi(kod))eksikler.append(aixIzinGorunenAdi(kod)).append(" (").append(aixIzinDurumMetni(kod)).append(");");aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
-    if(aixIzinVerildiMi(kod)){aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")){eksikler.append("Bildirim;");aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
-    merkeziIzinIste(kod,androidIzin,new PermissionResultHandler(){public void HandlePermissionResponse(String izin,boolean verildi){
-      if(!verildi||!aixIzinVerildiMi(kod))eksikler.append(aixIzinGorunenAdi(kod)).append(';');
-      aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);
-    }});
+
+  @SimpleFunction(description="Seçilen Android iznini kontrol eder; verilmemişse yalnızca bu izni ister. İzin, bloktaki açılır listeden seçilir; Android izin kodu yazılmaz.")
+  public void IzinIste(@Options(Permission.class) String permissionName) {
+    if (permissionName == null || permissionName.trim().length() == 0) {
+      PermissionDenied("HaydutlarChat", "IzinIste", "");
+      return;
+    }
+    String selected = permissionName.trim();
+    if (selected.startsWith("android.permission.")) selected = selected.substring("android.permission.".length());
+    final String selectedName = selected;
+    String androidPermission = "android.permission." + selectedName;
+    if (selectedName.startsWith("READ_MEDIA_") && Build.VERSION.SDK_INT < 33) {
+      androidPermission = "android.permission.READ_EXTERNAL_STORAGE";
+    }
+    final String requestedPermission = androidPermission;
+    merkeziIzinIste(selectedName, requestedPermission, new PermissionResultHandler() {
+      @Override public void HandlePermissionResponse(String permission, boolean granted) {
+        boolean actuallyGranted = granted;
+        try {
+          actuallyGranted = granted && context.checkSelfPermission(requestedPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Exception ignored) {
+          actuallyGranted = granted;
+        }
+        if (actuallyGranted) PermissionGranted(selectedName);
+        else PermissionDenied("HaydutlarChat", "IzinIste", selectedName);
+      }
+    });
   }
 
-  @SimpleFunction(description="AIX'in kullandigi tum normal Android izinlerini cihaz surumune gore kontrol eder ve yalnizca eksik olanlari sirayla ister. Kamera, mikrofon, takvim ve Bluetooth gibi AIX'te kullanilmayan ozelliklerin izinlerini istemez. Ozel Android ayarlari otomatik acilmaz.")
-  public void GerekliIzinleriIste() {
-    ArrayList<String> kodlar=new ArrayList<String>();kodlar.add("konum");kodlar.add("rehber");kodlar.add("bildirim");
-    if(Build.VERSION.SDK_INT<29||(Build.VERSION.SDK_INT==29&&Environment.isExternalStorageLegacy()))kodlar.add("dosya");
-    aixIzinleriSiraylaIste(kodlar,0,new StringBuilder());
+  @SimpleEvent(description="İstenen Android izni verildiğinde otomatik olarak çalışır.")
+  public void PermissionGranted(String permissionName) {
+    EventDispatcher.dispatchEvent(this, "PermissionGranted", permissionName);
   }
-  @SimpleFunction(description="Android 13 ve uzeri bildirim iznini kontrol eder ve eksikse ister; eski Android surumlerinde calisma zamani izni istemez.")
-  public void AndroidBildirimIzniIste(){aixTekIzinIste("bildirim");}
-  @SimpleFunction(description="Ortak depolama erisimini Android surumune gore kontrol eder. Android 5-9'da gerekli yazma iznini ister; Android 10 ve uzerinde sistem dosya secicisi/kapsamli depolama kullanilir.")
-  public void DosyaIzniIste(){
-    if(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())){AIXIzinIslemiSonucu("Ortak depolama",true,"IZIN_GEREKMIYOR_SECICI_URI");return;}
-    aixTekIzinIste("dosya");
+
+  @SimpleEvent(description="İstenen Android izni reddedildiğinde otomatik olarak çalışır.")
+  public void PermissionDenied(String component, String functionName, String permissionName) {
+    EventDispatcher.dispatchEvent(this, "PermissionDenied", component, functionName, permissionName);
   }
-  @SimpleFunction(description="Android 11 ve uzerinde tum dosyalara erisim ozel ayarini acar. Kullanici izni Ayarlar ekraninda kendisi verir; Android 10 ve altinda bu ozel izin gerekmez.")
-  public void TumDosyalaraErisimIzniIste(){
-    if(Build.VERSION.SDK_INT<30){AIXIzinIslemiSonucu("Tum dosyalara erisim",true,"IZIN_GEREKMIYOR");return;}
-    if(aixOzelIzinVerildiMi("tum_dosyalar")){AIXIzinIslemiSonucu("Tum dosyalara erisim",true,"VERILDI");return;}
-    try{Intent i=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.getPackageName()));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(i);AIXIzinIslemiSonucu("Tum dosyalara erisim",false,"AYAR_EKRANI_ACILDI");}catch(Exception e){AIXIzinIslemiSonucu("Tum dosyalara erisim",false,"AYAR_EKRANI_ACILAMADI");}
-  }
-  @SimpleFunction(description="Android 12 ve uzerinde kesin alarm ozel ayarini acar. Kullanici izni Ayarlar ekraninda kendisi verir; eski surumlerde bu ozel izin gerekmez.")
-  public void KesinAlarmIzniIste(){
-    if(Build.VERSION.SDK_INT<31){AIXIzinIslemiSonucu("Kesin alarm",true,"IZIN_GEREKMIYOR");return;}
-    if(aixOzelIzinVerildiMi("kesin_alarm")){AIXIzinIslemiSonucu("Kesin alarm",true,"VERILDI");return;}
-    try{Intent i=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.getPackageName()));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(i);AIXIzinIslemiSonucu("Kesin alarm",false,"AYAR_EKRANI_ACILDI");}catch(Exception e){AIXIzinIslemiSonucu("Kesin alarm",false,"AYAR_EKRANI_ACILAMADI");}
-  }
-  @SimpleFunction(description="AIX izinlerinin tum guncel durumlarini okunabilir izin adlariyla verir. Android izin kodu girilmez.")
-  public String IzinDurumunuGetir(){return aixIzinDurumlariniJson();}
-  @SimpleFunction(description="AIX'te eksik veya Android Ayarlari gerektiren izinleri okunabilir adlarla verir. Android izin kodu girilmez.")
-  public String EksikIzinleriGetir(){return aixEksikIzinleriMetin();}
-  @SimpleFunction(description="AIX'in kendi ozellikleri icin kullandigi izin gruplarini okunabilir adlarla listeler.")
-  public String IzinKatalogunuGetir(){return "Konum; Rehber; Bildirim; Ortak depolama; Tum dosyalara erisim (ozel ayar); Kesin alarm (ozel ayar)";}
-  @SimpleFunction(description="Uygulamanin Android uygulama izinleri ve ozel erisim ayarlari sayfasini acar.")
-  public void IzinAyarlariAc(){try{Intent i=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.getPackageName()));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(i);}catch(Exception e){AIXIzinIslemiSonucu("Uygulama ayarlari",false,"AYAR_EKRANI_ACILAMADI");}}
-  @SimpleEvent(description="Tek bir AIX izin işleminin güncel sonucunu okunabilir izin adi, basari durumu ve durum metniyle bildirir.")
-  public void AIXIzinIslemiSonucu(String izinAdi,boolean verildi,String durum){EventDispatcher.dispatchEvent(this,"AIXIzinIslemiSonucu",izinAdi,verildi,durum);}
-  @SimpleEvent(description="Toplu AIX izin kontrolunun sonucunu guncel izin durumlari ve eksik izinlerin okunabilir listesiyle bildirir.")
-  public void GerekliIzinlerSonucu(boolean basarili,String izinDurumlari,String eksikIzinler){EventDispatcher.dispatchEvent(this,"GerekliIzinlerSonucu",basarili,izinDurumlari,eksikIzinler);}
 
   private boolean bildirimIzniVarMi() {
     if (Build.VERSION.SDK_INT >= 33 &&
@@ -977,8 +901,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Sistem resim seçicisini açar; seçilen resimleri ortak depolamada Haydutlar Chat/Resimler altına kaydeder.")
   public void ResimSec() { resimSeciciAc(); }
 
-  @SimpleFunction(description = "Android 5-9 için ortak depolama izni ister; izin verildiğinde klasörleri otomatik oluşturur.")
-  public void OrtakDepolamaIzniIste() {
+  @SimpleFunction(description = "Ortak depolama klasörlerini hazırlar; eski Android sürümlerinde gerekiyorsa dahili izin akışını kullanır.")
+  public void OrtakDepolamaKlasorleriniHazirla() {
     if (Build.VERSION.SDK_INT >= 29) {
       new Thread(new Runnable(){public void run(){try{haydutlarOrtakKlasorleriHazirla(context);ortakDepolamaSonucuBildir(true,"Ortak depolama klasorleri hazir.");}catch(Exception e){ortakDepolamaSonucuBildir(false,"Klasor olusturma hatasi: "+e.getMessage());}}}).start(); return;
     }
@@ -3386,18 +3310,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     mesajBildiriminiGoster(true,mesajTuru,alici,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi);
   }
 
-  @SimpleFunction(description="Android 13 ve üzeri cihazlarda bildirim izni ister. Bu bloğu uygulama açılışında bir kez çağır.")
-  public void GelenBildirimIzniIste(){
-    if(Build.VERSION.SDK_INT<33){GelenBildirimIzniSonucu(bildirimIzniVarMi());return;}
-    if(merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")){GelenBildirimIzniSonucu(bildirimIzniVarMi());return;}
-    merkeziIzinIste("bildirim","android.permission.POST_NOTIFICATIONS",new PermissionResultHandler(){
-      public void HandlePermissionResponse(String izin,boolean verildi){GelenBildirimIzniSonucu(verildi);}
-    });
-  }
-  @SimpleEvent(description="Bildirim izni isteğinin sonucunu bildirir.")
-  public void GelenBildirimIzniSonucu(boolean verildi){EventDispatcher.dispatchEvent(this,"GelenBildirimIzniSonucu",verildi);}
-
-  private void turBildirimGoster(int numara, String tur, String baslik, String icerik, boolean kapat) {
+      private void turBildirimGoster(int numara, String tur, String baslik, String icerik, boolean kapat) {
     String kanal = "haydutlar_" + tur;
     if(Build.VERSION.SDK_INT>=26) {
       NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -3414,22 +3327,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler; URL sorgu parametrelerini dosya adina katmaz.
   // REHBER: yalnizca kullanici izni ile okunur
-  @SimpleFunction(description = "Kişi listesini okuyabilmek için rehber izni ister.")
-  public void RehberIzniIste() {
-    if(Build.VERSION.SDK_INT<23){RehberIzniSonucu(true);return;}
-    merkeziIzinIste("rehber","android.permission.READ_CONTACTS", new PermissionResultHandler() {
-      public void HandlePermissionResponse(String izin, boolean verildi) { RehberIzniSonucu(verildi); }
-    });
-  }
-  @SimpleEvent(description = "Rehber okuma izni isteğinin sonucunu bildirir.")
-  public void RehberIzniSonucu(boolean verildi) {
-    EventDispatcher.dispatchEvent(this, "RehberIzniSonucu", verildi);
-  }
-
-  @SimpleFunction(description = "Rehberdeki kişileri ad ve telefon numarası eşleşmiş alt listeler hâlinde A-Z sırasıyla okur.")
+      @SimpleFunction(description = "Rehberdeki kişileri ad ve telefon numarası eşleşmiş alt listeler hâlinde A-Z sırasıyla okur.")
   public void RehberiOku() {
     if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      RehberIzniSonucu(false);
+      
       return;
     }
     new Thread(new Runnable() { public void run() {
@@ -3617,22 +3518,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
   }
 
-  @SimpleFunction(description = "Cihazın yaklaşık veya hassas konumunu okuyabilmek için konum izni ister. Android 12 ve üzerindeki sürümlerde yaklaşık konum izni de kabul edilir.")
-  public void KonumIzniIste() {
-    if (Build.VERSION.SDK_INT >= 23) {
-      merkeziIzinIste("konum","android.permission.ACCESS_FINE_LOCATION", new PermissionResultHandler() {
-        public void HandlePermissionResponse(String izin, boolean verildi) {
-          boolean yaklasik=Build.VERSION.SDK_INT>=23&&
-            context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
-          KonumIzniSonucu(verildi||yaklasik);
-        }
-      });
-    } else KonumIzniSonucu(true);
-  }
-  @SimpleEvent(description = "Konum izni isteğinin sonucunu bildirir.")
-  public void KonumIzniSonucu(boolean verildi) { EventDispatcher.dispatchEvent(this, "KonumIzniSonucu", verildi); }
-
-  @SimpleFunction(description = "Cihazın son bilinen konumunu ve genel IP adresine göre yaklaşık konumu tek çağrıda sorgular. Cihaz ve IP sonuçları ile hata bilgileri KonumVeIPKonumSonucu olayında ayrı ayrı bildirilir.")
+      @SimpleFunction(description = "Cihazın son bilinen konumunu ve genel IP adresine göre yaklaşık konumu tek çağrıda sorgular. Cihaz ve IP sonuçları ile hata bilgileri KonumVeIPKonumSonucu olayında ayrı ayrı bildirilir.")
   public void KonumuGetir() { konumuGetir(true); }
 
   private void konumuGetir(final boolean ipKonumunuIste) {
