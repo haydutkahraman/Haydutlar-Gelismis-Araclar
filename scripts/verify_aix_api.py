@@ -147,7 +147,7 @@ if "public void PermissionGranted(String permissionName)" not in source or "publ
     fail("permission granted/denied event blocks are missing")
 if source.count("form.askPermission(") != 2 or source.count("merkeziIzinIste(") != 4:
     fail("permission requests are not centralized (protected ResimSec flow is the only exception)")
-catalog_source = Path("src/com/haydutlar/chat/AndroidIzinTuru.java").read_text(encoding="utf-8")
+catalog_source = Path("src/com/haydutlar/chat/helpers/AndroidIzinTuru.java").read_text(encoding="utf-8")
 catalog_permissions = set(re.findall(r'\("(android\.permission\.[A-Z0-9_]+)"\)', catalog_source))
 if len(catalog_permissions) < 60:
     fail("Android permission dropdown catalog is incomplete")
