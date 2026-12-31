@@ -823,6 +823,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if ("android.permission.BLUETOOTH_ADVERTISE".equals(izin) && api<31) return "android.permission.BLUETOOTH_ADMIN";
     if ("android.permission.NEARBY_WIFI_DEVICES".equals(izin) && api<33) return api>=23?"android.permission.ACCESS_FINE_LOCATION":"android.permission.ACCESS_WIFI_STATE";
     if ("android.permission.READ_PHONE_NUMBERS".equals(izin) && api<26) return "android.permission.READ_PHONE_STATE";
+    if ("android.permission.READ_BASIC_PHONE_STATE".equals(izin) && api<33) return ""; 
+    if ("android.permission.ACCESS_MEDIA_LOCATION".equals(izin) && api<29) return "android.permission.READ_EXTERNAL_STORAGE";
+    if ("android.permission.FOREGROUND_SERVICE_LOCATION".equals(izin) && api<34) return "";
+    if ("android.permission.FOREGROUND_SERVICE_CAMERA".equals(izin) && api<34) return "";
+    if ("android.permission.FOREGROUND_SERVICE_MICROPHONE".equals(izin) && api<34) return "";
+    if ("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK".equals(izin) && api<34) return "";
+    if ("android.permission.FOREGROUND_SERVICE_SPECIAL_USE".equals(izin) && api<34) return "";
+    if ("android.permission.BLUETOOTH".equals(izin) && api>=31) return "android.permission.BLUETOOTH_CONNECT";
+    if ("android.permission.BLUETOOTH_ADMIN".equals(izin) && api>=31) return "android.permission.BLUETOOTH_SCAN";
     if ("android.permission.ACCEPT_HANDOVER".equals(izin) && api<28) return "";
     if ("android.permission.UWB_RANGING".equals(izin) && api<31) return null;
     if ("android.permission.WRITE_EXTERNAL_STORAGE".equals(izin) && api>=30) return null;
@@ -903,8 +912,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if ("android.permission.USE_FULL_SCREEN_INTENT".equals(izin) && Build.VERSION.SDK_INT>=34)
       return new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",Uri.parse(packageUri));
     if ("android.permission.POST_NOTIFICATIONS".equals(izin) && Build.VERSION.SDK_INT<33 && !bildirimIzniVarMi()) {
-      Intent i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-      i.putExtra(Settings.EXTRA_APP_PACKAGE,context.getPackageName());
+      Intent i;
+      if (Build.VERSION.SDK_INT>=26) {
+        i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        i.putExtra(Settings.EXTRA_APP_PACKAGE,context.getPackageName());
+      } else {
+        i=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse(packageUri));
+      }
       return i;
     }
     return null;
