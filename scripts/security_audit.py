@@ -733,7 +733,7 @@ require("GeciciMedyaDeposu.secilenMedyayiKopyala" in source and
 for marker in (
     '"Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya"' ,
     '"Kullanımda"', '"Yüklendi"', '"Tamamlandı"', '"Hata"',
-    '"dailyCleanedCount"', '"totalCleanupOperations"',
+    '"cumulativeCleanedCount"', '"totalCleanupOperations"',
     '"ALL_FILES_ACCESS_REQUIRED"', '"ANDROID10_LEGACY_STORAGE_UNAVAILABLE"',
 ):
     require(marker in temp_media, "Temporary media storage, status, cumulative-stat or Android storage guard missing: " + marker)
