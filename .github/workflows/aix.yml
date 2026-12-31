@@ -1,7 +1,7 @@
 name: HaydutlarChat Rush 2 AIX Derleme
 on:
   push:
-    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28, feature/otomatik-yedekleme-tam-uygulama-2026-12-29, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30, fix/aix-saf-import-restore-private-2026-12-30, feature/otomatik-yedekleme-okuma-arka-plan-checkpoint-2026-12-30, feature/automatic-backup-25-32-audit-fixes-2026-12-30, fix/sabit-otomatik-yedekleme-konumu-android-10-plus-2026-12-30, feature/independent-media-selectors-2026-12-30, feature/resim-secici-duzeltmeleri-2026-12-30, feature/resim-secici-android5-16-galeri-2026-12-30, feature/resim-secici-donus-yolu-tarih-android11-16-2026-12-30, fix/resim-boyut-bayt-dogrulama-2026-12-31, fix/medya-secicileri-android5-16-donus-2026-12-31, fix/secili-medya-yol-uri-metadata-android5-16-2026-12-31]
+    branches: [main, fix/konumu-getir-gps-ip-birlesik-2026-12-29, feature/offline-weather-effects-notifications, feature/background-task-engine, cleanup/remove-background-task-engine-2026-12-27, feature/unified-status-time-engine-2026-12-27, cleanup/notification-blocks-2026-12-27, design/whatsapp-message-classifier-2026-12-27, feature/portable-txt-backup-2026-12-27, feature/text-only-data-format-2026-12-27, feature/local-txt-backup-user-schedule-2026-12-27, feature/auto-image-file-storage-2026-12-28, feature/restore-104-functions-15-events-2026-12-28, feature/a-z-repair-104-15-2026-12-28, feature/a-z-final-audit-fixes-2026-12-28, feature/final-hardening-2026-12-28, feature/notification-sender-recipient-split-2026-12-28, feature/final-a-z-audit-2026-12-28, feature/final-storage-hca-notification-fixes-2026-12-28, feature/otomatik-yedekleme-tam-uygulama-2026-12-29, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30, fix/aix-saf-import-restore-private-2026-12-30, feature/otomatik-yedekleme-okuma-arka-plan-checkpoint-2026-12-30, feature/automatic-backup-25-32-audit-fixes-2026-12-30, fix/sabit-otomatik-yedekleme-konumu-android-10-plus-2026-12-30, feature/independent-media-selectors-2026-12-30, feature/resim-secici-duzeltmeleri-2026-12-30, feature/resim-secici-android5-16-galeri-2026-12-30, feature/resim-secici-donus-yolu-tarih-android11-16-2026-12-30, fix/resim-boyut-bayt-dogrulama-2026-12-31, fix/medya-secicileri-android5-16-donus-2026-12-31, fix/secili-medya-yol-uri-metadata-android5-16-2026-12-31, feature/gecici-medya-kopyalama-kayit-2026-12-31]
     paths: ['src/**', 'res/**', 'images/**', 'assets/**', 'rush.yml', '.github/workflows/aix.yml', '.github/workflows/build-aix.yml', 'HaydutlarChat.java', 'HaydutlarGelismisAraclar.java', 'AndroidManifest-permissions.xml', 'README.md', 'docs/**', 'scripts/**', 'tests/**', '.github/workflows/android-compat.yml']
   workflow_dispatch:
 permissions:
@@ -107,8 +107,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=120: raise SystemExit(f"Kaynakta 120 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=34: raise SystemExit(f"Kaynakta 34 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=123: raise SystemExit(f"Kaynakta 123 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=36: raise SystemExit(f"Kaynakta 36 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -356,7 +356,9 @@ jobs:
                   "secilenMedyaBoyutunuGetir",
                   "secilenMedyaTarihiniGetir",
                   "secilenMedyaDetaylariniGonder(tur,null,x)",
-                  "dosya kopyalanmadı",
+                  "geçici medya klasörüne birer kez kopyalandı",
+                  "GeciciMedyaDeposu.secilenMedyayiKopyala",
+                  "GeciciMedyaDeposu.secimKopyalariniGeriAl",
               ]:
                   if marker not in source: raise SystemExit("Bağımsız medya seçici denetimi eksik: "+marker)
               if "public void ResimSec() { resimSeciciAc(); }" not in source or "if(resimSecimiDevamEdiyor||resimIzniIsteniyor||medyaSecimiDevamEdiyor||medyaIzniIsteniyor)return;" not in source:
@@ -374,15 +376,20 @@ jobs:
                   if marker not in source: raise SystemExit("Resim seçici doğrulama denetimi eksik: "+marker)
               if "kopyalaSinirli(in,out,20L*1024L*1024L)" in source:
                   raise SystemExit("Eski 20 MB resim sınırı kaldırılmadı")
-              if "secilenMedyayiOrtakDepolamayaKopyala" in source or "OrtakMedyaKopyasi" in source:
-                  raise SystemExit("Seçilen medya kaynak dosyasına doğrudan erişmeli; kopyalama kodu bulunmamalı")
-              print("Dogrulandi: kaynak/AIX 120 fonksiyon ve 34 olay; dört bağımsız medya seçici, sağlamlaştırılmış resim seçici ve önceki güvenlik kontrolleri.")
+              if "GeciciMedyaDeposu.secilenMedyayiKopyala" not in source:
+                  raise SystemExit("Dört medya seçicisinin geçici kopya mekanizması eksik")
+              for api_name in ["GeciciMedyaKayitlariniGetir","GeciciMedyalariTemizle","GeciciMedyaDurumunuAyarla","GeciciMedyaKaydi","TemizlemeBilgisi"]:
+                  if api_name not in source: raise SystemExit("Geçici medya API öğesi eksik: "+api_name)
+              temp_media=pathlib.Path("src/com/haydutlar/chat/GeciciMedyaDeposu.java").read_text(encoding="utf-8")
+              for marker in ["Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya","dailyCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
+                  if marker not in temp_media: raise SystemExit("Geçici medya deposu güvenlik denetimi eksik: "+marker)
+              print("Dogrulandi: kaynak/AIX 123 fonksiyon ve 36 olay; dört bağımsız medya seçici, bağımsız geçici medya deposu, sağlamlaştırılmış resim seçici ve önceki güvenlik kontrolleri.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: HaydutlarChat-v8.0.12-Rush2
+          name: HaydutlarChat-v8.0.13-Rush2
           path: out/*.aix
           if-no-files-found: error
           retention-days: 30
