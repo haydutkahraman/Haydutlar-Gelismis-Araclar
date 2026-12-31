@@ -860,6 +860,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(aixIzinVerildiMi(kod)){verilenler.append(kod).append(';');aixIzinleriSiraylaIste(kodlar,indeks+1,verilenler,eksikler);return;}
     merkeziIzinIste(kod,androidIzin,new PermissionResultHandler(){public void HandlePermissionResponse(String izin,boolean verildi){
       if("konum".equals(kod))verildi=verildi||context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+      verildi=verildi&&aixIzinVerildiMi(kod);
       if(verildi)verilenler.append(kod).append(';');else eksikler.append(kod).append(":IZIN_GEREKLI;");
       aixIzinleriSiraylaIste(kodlar,indeks+1,verilenler,eksikler);
     }});
@@ -888,7 +889,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void DosyaIzniIste(){
     if(Build.VERSION.SDK_INT>=30){AIXIzinIslemiSonucu("dosya",aixIzinVerildiMi("dosya"),aixIzinDurumMetni("dosya"));return;}
     final String izin="android.permission.WRITE_EXTERNAL_STORAGE";
-    merkeziIzinIste("dosya",izin,new PermissionResultHandler(){public void HandlePermissionResponse(String p,boolean verildi){AIXIzinIslemiSonucu("dosya",verildi,verildi?"VERILDI":"IZIN_REDDEDILDI");}});
+    merkeziIzinIste("dosya",izin,new PermissionResultHandler(){public void HandlePermissionResponse(String p,boolean verildi){verildi=verildi&&aixIzinVerildiMi("dosya");AIXIzinIslemiSonucu("dosya",verildi,verildi?"VERILDI":"IZIN_REDDEDILDI");}});
   }
   @SimpleEvent(description="Tek bir AIX izin işleminin güncel sonucunu bildirir.")
   public void AIXIzinIslemiSonucu(String izinKodu,boolean verildi,String durum){EventDispatcher.dispatchEvent(this,"AIXIzinIslemiSonucu",izinKodu,verildi,durum);}
