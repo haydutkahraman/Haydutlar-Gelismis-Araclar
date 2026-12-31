@@ -1372,7 +1372,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):"",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
   }
    
-   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, yerel geçici kopyanın ham mutlak dosya yolunu (iki konum alanında da aynı değer), dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir. Özgün content:// URI yalnızca dahili kayıt kataloğunda tutulur.")
+   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, yerel geçici kopyanın dosya yolunu, üçüncü alanda aynı kopyanın adresini (video için file:// URI, diğer medya türleri için yerel dosya yolu), dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir. Özgün kaynak URI yalnızca dahili kayıt kataloğunda tutulur.")
    public void MedyaSecimDetaylari(String medyaTuru,String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
      EventDispatcher.dispatchEvent(this,"MedyaSecimDetaylari",medyaTuru,dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
    }
