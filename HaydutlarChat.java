@@ -756,9 +756,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
 
   private boolean merkeziAndroidIzniVerildiMi(String izin) {
-    if (Build.VERSION.SDK_INT < 23) return true;
-    try { return context.checkSelfPermission(izin) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
-    catch (Exception e) { return false; }
+    try {
+      if (Build.VERSION.SDK_INT < 23)
+        return context.getPackageManager().checkPermission(izin,context.getPackageName()) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+      return context.checkSelfPermission(izin) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    } catch (Exception e) { return false; }
   }
   private void merkeziIzinIste(final String kod,final String izin,final PermissionResultHandler sonuc) {
     if(sonuc==null)return;
@@ -968,6 +970,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     if (requested.length()==0) { androidIzinSonucunuGonder(selected,true); return; }
     if (!androidIzinRuntimeMi(requested)) { androidIzinSonucunuGonder(selected,false); return; }
+    if ("android.permission.ACCESS_FINE_LOCATION".equals(requested) && Build.VERSION.SDK_INT>=31 &&
+        !merkeziAndroidIzniVerildiMi("android.permission.ACCESS_COARSE_LOCATION")) {
+      merkeziIzinIste(selected,"android.permission.ACCESS_COARSE_LOCATION",new PermissionResultHandler(){
+        public void HandlePermissionResponse(String permission,boolean coarseGranted){
+          if (!coarseGranted) { androidIzinSonucunuGonder(selected,false); return; }
+          merkeziIzinIste(selected,"android.permission.ACCESS_FINE_LOCATION",new PermissionResultHandler(){
+            public void HandlePermissionResponse(String finePermission,boolean fineGranted){
+              androidIzinSonucunuGonder(selected,fineGranted && androidIzinVerildiMi(selected));
+            }
+          });
+        }
+      });
+      return;
+    }
     merkeziIzinIste(selected,requested,new PermissionResultHandler(){
       public void HandlePermissionResponse(String permission,boolean granted){
         boolean ok=granted && androidIzinVerildiMi(selected);
