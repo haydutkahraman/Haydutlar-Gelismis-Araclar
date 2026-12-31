@@ -106,6 +106,20 @@ final class GeciciMedyaDeposu {
     return value;
   }
 
+  // Kodular VideoPlayer/Android VideoView paths are more reliable when the
+  // stored video filename contains no whitespace. Keep the user's original
+  // display name in event metadata; normalize only the temporary copy name.
+  private static String videoOynaticiUyumluDosyaAdi(String ad) {
+    String value = guvenliDosyaAdi(ad);
+    StringBuilder safe = new StringBuilder(value.length());
+    for (int i=0;i<value.length();i++) {
+      char ch=value.charAt(i);
+      if (Character.isWhitespace(ch) || Character.isSpaceChar(ch)) safe.append('_');
+      else safe.append(ch);
+    }
+    return safe.toString();
+  }
+
   private static JSONArray oku(SharedPreferences p) {
     try { return new JSONArray(p.getString(KAYITLAR, "[]")); }
     catch (Exception e) { android.util.Log.e("HaydutlarChat","Geçici medya kayıt kataloğu bozuk.",e); return new JSONArray(); }
@@ -118,7 +132,8 @@ final class GeciciMedyaDeposu {
       File dir = medyaDizini(c, tur);
       String id = UUID.randomUUID().toString();
       String originalName=guvenliDosyaAdi(dosyaAdi);
-      File hedef = new File(dir, id + "_" + originalName);
+      String storedName="Video".equals(tur)?videoOynaticiUyumluDosyaAdi(originalName):originalName;
+      File hedef = new File(dir, id + "_" + storedName);
       String dirPath = dir.getCanonicalPath();
       if (!hedef.getCanonicalPath().startsWith(dirPath + File.separator))
         throw new SecurityException("Geçici medya dosya yolu hedef klasörün dışına çıkıyor.");
