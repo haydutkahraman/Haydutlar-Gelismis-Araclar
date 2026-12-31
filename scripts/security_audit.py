@@ -83,8 +83,45 @@ if catalog_path.is_file():
     catalog_permissions = set(re.findall(r'"(android\.permission\.[A-Z0-9_]+)"', catalog_source))
     uses_permissions = re.search(r'@UsesPermissions\(permissionNames = "([^"]+)"\)', source)
     declared_permissions = set(uses_permissions.group(1).split(",")) if uses_permissions else set()
-    require(len(catalog_permissions) >= 60, "Android permission dropdown catalog is incomplete.")
-    require(catalog_permissions.issubset(declared_permissions), "An Android dropdown option is missing from @UsesPermissions.")
+expected_permissions = {
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.GET_ACCOUNTS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.READ_PHONE_NUMBERS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.NFC",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE",
+        "android.permission.NEARBY_WIFI_DEVICES",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.INTERNET",
+        "android.permission.VIBRATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+    }
+    require(catalog_permissions == expected_permissions, "Android permission dropdown catalog differs from the approved 35-permission set.")
+    require(declared_permissions == expected_permissions, "@UsesPermissions differs from the approved 35-permission set.")
 require(source.count("form.askPermission(") == 2 and source.count("merkeziIzinIste(") == 4,
         "Permission requests must be centralized, except the explicitly protected ResimSec flow.")
 require('merkeziIzinIste("dosya"' not in source and
@@ -576,10 +613,10 @@ require('putInt("interruptedProgress",interruptedProgress)' in source and
 require('power.isIgnoringBatteryOptimizations(context.getPackageName())' in source and
         'Pil optimizasyonu: "+batteryOptimizationStatus' in source,
         "Backup status must report battery-optimization state.")
-require(source.count("Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") == 1 and
-        'if ("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(izin)' in source and
-        "androidIzinAyarIntenti(selected)" in source,
-        "Battery-optimization exemption may only be opened by the user-selected single permission block.")
+require("Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" not in source and
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" not in source and
+        'power.isIgnoringBatteryOptimizations(context.getPackageName())' in source,
+        "Battery-optimization exemption request must be removed while status reporting remains available.")
 # Automatic backup regression guards: category deletion must be detected and
 # backup/current record counts must use the correct direction.
 require('change.put("degisiklikTuru","KategoriSilindi")' in source and
