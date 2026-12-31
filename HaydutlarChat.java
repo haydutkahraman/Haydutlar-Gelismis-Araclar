@@ -1216,9 +1216,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           JSONObject geciciKayit=GeciciMedyaDeposu.secilenMedyayiKopyala(context,u,tur,kaynakBilgisi.dosyaAdi,kaynakBilgisi.mimeTuru,kaynakBilgisi.kaynakUri);
           String geciciYol=geciciKayit.getString("filePath");String islemID=geciciKayit.getString("id");long gercekBoyut=geciciKayit.getLong("sizeBytes");olusturulanIslemIdleri.add(islemID);
           String geciciYerelYol=geciciMedyaYerelYolunuGetir(geciciYol,gercekBoyut);
-          // Iki konum parametresi de gecici kopyanin ham mutlak dosya yolunu verir.
+          // Video olayinda ucuncu parametre de orijinal kaynagi degil, ayni gecici kopyanin file:// URI'sini verir.
           // Orijinal content:// URI yalnizca dahili gecici medya katalogunda saklanir.
-          String olayKaynakAdresi="Video".equals(tur)?(kaynakBilgisi.dosyaYolu!=null&&kaynakBilgisi.dosyaYolu.length()>0?kaynakBilgisi.dosyaYolu:kaynakBilgisi.kaynakUri):geciciYerelYol;
+          String olayKaynakAdresi="Video".equals(tur)?Uri.fromFile(new File(geciciYerelYol)).toString():geciciYerelYol;
           bilgiler.add(new SeciliMedyaBilgisi(kaynakBilgisi.dosyaAdi,geciciYerelYol,olayKaynakAdresi,kaynakBilgisi.mimeTuru,gercekBoyut,agBaytMetniniBicimlendir(gercekBoyut),kaynakBilgisi.tarihSaat,kaynakBilgisi.tarihKaynagi));
         }
         if(bilgiler.isEmpty())throw new IOException("Seçilen öğelerden okunabilir URI alınamadı.");
@@ -1389,7 +1389,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void MuzikSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"MuzikSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "VideoSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu, orijinal kaynak adresini (erişilebiliyorsa ham mutlak dosya yolu, değilse content:// URI) ve MIME türünü verir. Üçüncü parametreyi tanılama amacıyla VideoPlayer.Source üzerinde ayrı test edebilirsiniz.")
+  @SimpleEvent(description = "VideoSec işlemi tamamlandığında dosya adını, Haydutlar Chat'in oluşturduğu geçici kopyanın ham mutlak dosya yolunu, aynı geçici kopyanın file:// URI adresini ve MIME türünü verir. Orijinal kaynak URI dışarıya verilmez; yalnızca dahili katalogda saklanır.")
   public void VideoSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"VideoSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
