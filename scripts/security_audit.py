@@ -13,6 +13,7 @@ SRC_PATH = ROOT / "src/com/haydutlar/chat/HaydutlarChat.java"
 MIRROR_PATH = ROOT / "HaydutlarChat.java"
 HELPER_PATH = ROOT / "HaydutlarGelismisAraclar.java"
 TRACKER_PATH = ROOT / "src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java"
+TEMP_MEDIA_PATH = ROOT / "src/com/haydutlar/chat/GeciciMedyaDeposu.java"
 WORKFLOW_PATH = ROOT / ".github/workflows/aix.yml"
 COMPAT_WORKFLOW_PATH = ROOT / ".github/workflows/android-compat.yml"
 BUILD_WORKFLOW_PATH = ROOT / ".github/workflows/build-aix.yml"
@@ -32,11 +33,12 @@ source = SRC_PATH.read_text(encoding="utf-8")
 mirror = MIRROR_PATH.read_text(encoding="utf-8")
 helper = HELPER_PATH.read_text(encoding="utf-8")
 tracker = TRACKER_PATH.read_text(encoding="utf-8")
+temp_media = TEMP_MEDIA_PATH.read_text(encoding="utf-8")
 workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
 compat_workflow = COMPAT_WORKFLOW_PATH.read_text(encoding="utf-8")
 build_workflow = BUILD_WORKFLOW_PATH.read_text(encoding="utf-8")
 patcher = PATCH_AIX_MANIFEST_PATH.read_text(encoding="utf-8")
-combined = source + "\n" + helper
+combined = source + "\n" + helper + "\n" + temp_media
 calendar_engine = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java").read_text(encoding="utf-8")
 picker_helper = (ROOT / "src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java").read_text(encoding="utf-8")
 calendar_tests = (ROOT / "tests/android-compat/app/src/androidTest/java/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoruTest.java").read_text(encoding="utf-8")
@@ -49,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 120 and len(set(method_names)) == 120,
-        "Public API must contain exactly 120 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 34 and len(set(event_names)) == 34,
-        "Public API must contain exactly 34 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 123 and len(set(method_names)) == 123,
+        "Public API must contain exactly 123 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 36 and len(set(event_names)) == 36,
+        "Public API must contain exactly 36 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -717,14 +719,26 @@ for marker in (
     "secilenMedyaBoyutunuGetir",
     "secilenMedyaTarihiniGetir",
     "secilenMedyaDetaylariniGonder(tur,null,x)",
-    "dosya kopyalanmadı",
+    "geçici medya klasörüne birer kez kopyalandı",
+    "GeciciMedyaDeposu.secilenMedyayiKopyala",
+    "GeciciMedyaDeposu.secimKopyalariniGeriAl",
     
 
 
 ):
     require(marker in source, "Independent media result routing or type-specific storage is missing: " + marker)
-require("secilenMedyayiOrtakDepolamayaKopyala" not in source and "OrtakMedyaKopyasi" not in source,
-        "Selected media must retain the original source URI and must not create a copy.")
+require("GeciciMedyaDeposu.secilenMedyayiKopyala" in source and
+        "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source,
+        "The four non-image media flows must create exactly one tracked temp copy while the image picker remains a separate path.")
+for marker in (
+    '"Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya"' ,
+    '"Kullanımda"', '"Yüklendi"', '"Tamamlandı"', '"Hata"',
+    '"dailyCleanedCount"', '"totalCleanupOperations"',
+    '"ALL_FILES_ACCESS_REQUIRED"', '"ANDROID10_LEGACY_STORAGE_UNAVAILABLE"',
+):
+    require(marker in temp_media, "Temporary media storage, status, cumulative-stat or Android storage guard missing: " + marker)
+require("private void haydutlarOrtakKlasorleriHazirla" in source and "haydutlarOrtakKlasorleriHazirla(context)" not in temp_media,
+        "Temporary media subsystem must not call or modify the existing shared-folder initializer.")
 require("public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source and
         "ResimBilgisi(" not in source and "ResimlerSecildi(" not in source,
         "Single/multiple image selection must emit one list-aligned metadata event instead of three separate events.")
@@ -763,5 +777,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 120 unique methods and 33 unique events.")
+print("PUBLIC API VERIFIED: 123 unique methods and 36 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
