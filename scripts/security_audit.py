@@ -730,6 +730,10 @@ for marker in (
 require("GeciciMedyaDeposu.secilenMedyayiKopyala" in source and
         "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source,
         "The four non-image media flows must create exactly one tracked temp copy while the image picker remains a separate path.")
+require("videoOynaticiUyumluDosyaAdi" in temp_media and
+        '"Video".equals(tur)?videoOynaticiUyumluDosyaAdi(originalName)' in temp_media,
+        "Temporary video filenames must be whitespace-free for Kodular VideoPlayer path compatibility.")
+
 for marker in (
     '"HaydutlarChat/GeciciMedya"' ,
     '"Kullanımda"', '"Yüklendi"', '"Tamamlandı"', '"Hata"',
