@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 132
-EXPECTED_EVENTS = 38
+EXPECTED_FUNCTIONS = 121
+EXPECTED_EVENTS = 35
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -58,7 +58,7 @@ for marker in (
     'private static final String AUTO_BACKUP_SHARED_FOLDER = "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler";',
     'Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())',
     'Build.VERSION.SDK_INT >= 23 &&\n          (Build.VERSION.SDK_INT <= 29 || (context.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy()))',
-    'merkeziIzinIste("dosya",android.Manifest.permission.WRITE_EXTERNAL_STORAGE',
+    'public void IzinIste(@Options(AndroidIzinTuru.class) String permissionName)',
     'form.askPermission(istek.izin',
     'dosyayiAtomikYaz(target,outputBytes)',
     'Environment.isExternalStorageManager()',
@@ -141,6 +141,25 @@ for marker in (
     if marker not in source:
         fail("asynchronous backup reader validation/cancellation/checkpoint marker is missing: " + marker)
 
+if "public void IzinIste(@Options(AndroidIzinTuru.class) String permissionName)" not in source:
+    fail("single Android permission dropdown block is missing")
+if "public void PermissionGranted(String permissionName)" not in source or "public void PermissionDenied(String component,String functionName,String permissionName)" not in source:
+    fail("permission granted/denied event blocks are missing")
+if source.count("form.askPermission(") != 2 or source.count("merkeziIzinIste(") != 4:
+    fail("permission requests are not centralized (protected ResimSec flow is the only exception)")
+catalog_source = Path("src/com/haydutlar/chat/helpers/AndroidIzinTuru.java").read_text(encoding="utf-8")
+catalog_permissions = set(re.findall(r'\("(android\.permission\.[A-Z0-9_]+)"\)', catalog_source))
+if len(catalog_permissions) < 60:
+    fail("Android permission dropdown catalog is incomplete")
+for marker in ("androidIzinSurumeGoreEsle", "READ_MEDIA_VISUAL_USER_SELECTED",
+               "ACCESS_BACKGROUND_LOCATION", "BLUETOOTH_SCAN", "NEARBY_WIFI_DEVICES",
+               "POST_NOTIFICATIONS", "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+               "ACTION_REQUEST_SCHEDULE_EXACT_ALARM"):
+    if marker not in source:
+        fail("Android 5-16 permission compatibility mapping is missing: " + marker)
+for obsolete_permission_block in ("GerekliIzinleriIste", "AndroidBildirimIzniIste", "DosyaIzniIste", "OrtakDepolamaIzniIste", "TumDosyalaraErisimIzniIste", "KesinAlarmIzniIste", "RehberIzniIste", "KonumIzniIste", "IzinDurumunuGetir", "EksikIzinleriGetir", "IzinKatalogunuGetir", "IzinAyarlariAc", "GelenBildirimIzniIste"):
+    if obsolete_permission_block in source:
+        fail("obsolete dedicated permission block remains: " + obsolete_permission_block)
 if "public void KonumuGetir() { konumuGetir(true); }" not in source:
     fail("KonumuGetir must start both device and IP location lookups")
 for signature in (
@@ -288,8 +307,10 @@ with zipfile.ZipFile(aix_path) as aix:
         "android.permission.MANAGE_EXTERNAL_STORAGE",
         "android.permission.SCHEDULE_EXACT_ALARM",
     }
+    required_permissions.update(catalog_permissions)
     if not required_permissions.issubset(set(build_info.get("permissions", []))):
-        fail("component_build_infos.json is missing one or more declared permissions")
+        missing = sorted(required_permissions - set(build_info.get("permissions", [])))
+        fail("component_build_infos.json is missing declared permissions: " + ", ".join(missing))
 
     activities = "\n".join(build_info.get("activities", []))
     for service in (

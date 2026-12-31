@@ -51,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 132 and len(set(method_names)) == 132,
-        "Public API must contain exactly 132 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 38 and len(set(event_names)) == 38,
-        "Public API must contain exactly 38 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 121 and len(set(method_names)) == 121,
+        "Public API must contain exactly 121 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 35 and len(set(event_names)) == 35,
+        "Public API must contain exactly 35 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -72,22 +72,25 @@ require('if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();' in source
 
 require("private void merkeziIzinIste(" in source and "merkeziIzinKuyrugunuCalistir" in source,
         "Central serialized runtime-permission manager is missing.")
-require("public void GerekliIzinleriIste()" in source and
-        "public void KonumIzniIste()" in source and
-        "public void RehberIzniIste()" in source and
-        "public void AndroidBildirimIzniIste()" in source and
-        "public void DosyaIzniIste()" in source and
-        "public void OrtakDepolamaIzniIste()" in source and
-        "public void TumDosyalaraErisimIzniIste()" in source and
-        "public void KesinAlarmIzniIste()" in source and
-        "public String IzinDurumunuGetir()" in source and
-        "public String EksikIzinleriGetir()" in source and
-        "public String IzinKatalogunuGetir()" in source and
-        "public void IzinAyarlariAc()" in source,
-        "The zero-argument AIX permission-management blocks are incomplete.")
-require("public void AIXIzinIslemiSonucu(" in source and
-        "public void GerekliIzinlerSonucu(" in source,
-        "Central permission result events are missing.")
+require("public void IzinIste(@Options(AndroidIzinTuru.class) String permissionName)" in source and
+        "public void PermissionGranted(String permissionName)" in source and
+        "public void PermissionDenied(String component,String functionName,String permissionName)" in source,
+        "The single selectable permission block and its granted/denied events are incomplete.")
+catalog_path = ROOT / "src/com/haydutlar/chat/helpers/AndroidIzinTuru.java"
+require(catalog_path.is_file(), "Android permission dropdown catalog file is missing.")
+if catalog_path.is_file():
+    catalog_source = catalog_path.read_text(encoding="utf-8")
+    catalog_permissions = set(re.findall(r'"(android\.permission\.[A-Z0-9_]+)"', catalog_source))
+    uses_permissions = re.search(r'@UsesPermissions\(permissionNames = "([^"]+)"\)', source)
+    declared_permissions = set(uses_permissions.group(1).split(",")) if uses_permissions else set()
+    require(len(catalog_permissions) >= 60, "Android permission dropdown catalog is incomplete.")
+    require(catalog_permissions.issubset(declared_permissions), "An Android dropdown option is missing from @UsesPermissions.")
+require(source.count("form.askPermission(") == 2 and source.count("merkeziIzinIste(") == 4,
+        "Permission requests must be centralized, except the explicitly protected ResimSec flow.")
+require('merkeziIzinIste("dosya"' not in source and
+        "otomatikYedeklemeOzelIzinleriniKontrolEt()" in source and
+        "androidIzinSurumeGoreEsle" in source and "androidIzinOzelIstekKodu" in source,
+        "Feature internals still request permissions or the Android-version permission router is incomplete.")
 
 # Reject high-risk APIs and TLS bypasses in both Java sources.
 for forbidden, label in [
@@ -172,16 +175,19 @@ require("AUTO_BACKUP_SHARED_FOLDER" in source and "otomatikOrtakYedekDizini" in 
         "Automatic backup output must use the fixed shared folder, not app-private filesDir.")
 require("Environment.isExternalStorageManager()" in source and "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in source,
         "Android 11+ all-files special access flow is missing.")
-require("registerForActivityResult(this)" in source and "startActivityForResult(intent,otomatikYedekAyarIstekKodu)" in source,
-        "Android special-access setup must resume and re-check permissions after returning from settings.")
+require("androidIzinOzelIstekKodu=form.registerForActivityResult(this)" in source and
+        "form.startActivityForResult(ayar,androidIzinOzelIstekKodu)" in source and
+        "androidIzinSonucunuGonder(izin,androidIzinVerildiMi(izin))" in source,
+        "The single permission block must re-check special Android access after returning from settings.")
 require("canScheduleExactAlarms()" in source and "ACTION_REQUEST_SCHEDULE_EXACT_ALARM" in source,
         "Android 12+ exact-alarm access check/request is missing.")
 # Android 10 fixed-path access requires the host app to run the legacy storage model.
 require("Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())" in source,
         "Android 10 fixed-path access must fail closed unless legacy storage is actually active.")
 require("Build.VERSION.SDK_INT >= 23 &&\n          (Build.VERSION.SDK_INT <= 29 || (context.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy()))" in source and
-        'merkeziIzinIste("dosya",android.Manifest.permission.WRITE_EXTERNAL_STORAGE' in source and "form.askPermission(istek.izin" in source,
-        "Android 6-10 must request runtime write permission before using the fixed shared path.")
+        "Önce İzin İste bloğundan Ortak Depolama Yazma iznini verin." in source and
+        'merkeziIzinIste("dosya"' not in source,
+        "Android 6-10 feature flows must require the user to grant storage through the single permission block; they must not prompt internally.")
 require('ANDROID + "requestLegacyExternalStorage": "true"' in patcher and
         'attrib.pop(ANDROID + "maxSdkVersion", None)' in patcher,
         "AAR manifest must enable Android 10 legacy storage and keep WRITE_EXTERNAL_STORAGE available for target-29 legacy mode.")
@@ -570,8 +576,10 @@ require('putInt("interruptedProgress",interruptedProgress)' in source and
 require('power.isIgnoringBatteryOptimizations(context.getPackageName())' in source and
         'Pil optimizasyonu: "+batteryOptimizationStatus' in source,
         "Backup status must report battery-optimization state.")
-require('ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' not in source,
-        "The extension must not request battery-optimization exemption automatically.")
+require(source.count("Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") == 1 and
+        'if ("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(izin)' in source and
+        "androidIzinAyarIntenti(selected)" in source,
+        "Battery-optimization exemption may only be opened by the user-selected single permission block.")
 # Automatic backup regression guards: category deletion must be detected and
 # backup/current record counts must use the correct direction.
 require('change.put("degisiklikTuru","KategoriSilindi")' in source and
@@ -805,5 +813,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 132 unique methods and 38 unique events.")
+print("PUBLIC API VERIFIED: 121 unique methods and 35 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
