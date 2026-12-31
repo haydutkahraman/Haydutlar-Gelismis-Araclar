@@ -731,7 +731,7 @@ require("GeciciMedyaDeposu.secilenMedyayiKopyala" in source and
         "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source,
         "The four non-image media flows must create exactly one tracked temp copy while the image picker remains a separate path.")
 for marker in (
-    '"Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya"' ,
+    '"HaydutlarChat/GeciciMedya"' ,
     '"Kullanımda"', '"Yüklendi"', '"Tamamlandı"', '"Hata"',
     '"cumulativeCleanedCount"', '"totalCleanupOperations"',
     '"ALL_FILES_ACCESS_REQUIRED"', '"ANDROID10_LEGACY_STORAGE_UNAVAILABLE"',
