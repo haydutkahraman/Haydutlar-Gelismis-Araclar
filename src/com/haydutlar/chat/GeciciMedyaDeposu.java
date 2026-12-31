@@ -95,7 +95,7 @@ final class GeciciMedyaDeposu {
     StringBuilder safe = new StringBuilder();
     for (int i=0;i<value.length();i++) {
       char ch=value.charAt(i);
-      if (ch=='/' || ch=='\\\\' || ch==':' || ch=='*' || ch=='?' || ch=='"' ||
+      if (ch=='/' || ch=='\\' || ch==':' || ch=='*' || ch=='?' || ch=='"' ||
           ch=='<' || ch=='>' || ch=='|' || ch<32) safe.append('_');
       else safe.append(ch);
     }
