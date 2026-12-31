@@ -1064,7 +1064,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void geciciMedyaSecicisiniYenidenAc(String tur){if("Dosya".equals(tur))DosyaSec();else if("Ses".equals(tur))SesSec();else if("Muzik".equals(tur))MuzikSec();else if("Video".equals(tur))VideoSec();}
 
-  @SimpleFunction(description = "Sistem dosya seçicisini açar. Seçilen öğe bir kez yerel geçici klasöre kopyalanır; DosyaSecildi olayındaki iki konum alanı da boşlukları URL-kodlanmış file:// URI biçiminde bu kopyayı gösterir.")
+  @SimpleFunction(description = "Sistem dosya seçicisini açar. Seçilen öğe bir kez yerel geçici klasöre kopyalanır; DosyaSecildi olayındaki iki konum alanı da ResimSecildi ile aynı biçimde ham mutlak dosya yolunu gösterir.")
   public void DosyaSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("DosyaSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     if(!geciciMedyaDepolamaIzniHazirla("Dosya"))return;
@@ -1081,7 +1081,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void dosyaSecimSonucunuIsle(final Intent veri){ seciliMedyaSonucunuIsle(veri,"Dosya"); }
 
-  @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen öğe bir kez yerel geçici klasöre kopyalanır; SesSecildi olayındaki iki konum alanı da boşlukları URL-kodlanmış file:// URI biçiminde bu kopyayı gösterir.")
+  @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen öğe bir kez yerel geçici klasöre kopyalanır; SesSecildi olayındaki iki konum alanı da ResimSecildi ile aynı biçimde ham mutlak dosya yolunu gösterir.")
   public void SesSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("SesSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     if(!geciciMedyaDepolamaIzniHazirla("Ses"))return;
@@ -1128,7 +1128,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
   private void muzikSecimSonucunuIsle(final Intent veri){ seciliMedyaSonucunuIsle(veri,"Muzik"); }
 
-  @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen öğe bir kez yerel geçici klasöre kopyalanır; VideoSecildi olayındaki iki konum alanı da boşlukları URL-kodlanmış file:// URI biçiminde bu kopyayı gösterir.")
+  @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen öğe bir kez yerel geçici klasöre kopyalanır; VideoSecildi olayındaki iki konum alanı da ResimSecildi ile aynı biçimde ham mutlak dosya yolunu gösterir.")
   public void VideoSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("VideoSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
     if(!geciciMedyaDepolamaIzniHazirla("Video"))return;
@@ -1181,14 +1181,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       dosyaAdi=ad;dosyaYolu=yol;kaynakUri=uri;mimeTuru=mime;boyutBayt=boyut;boyutMetni=yazi;tarihSaat=tarih;tarihKaynagi=kaynak;
     }
   }
-  // Kodular VideoPlayer, bosluk iceren ham ortak depolama yollarinda 701 verebilir.
-  // Olaylarda yerel gecici kopyayi file:// URI olarak sun: Uri.fromFile bosluklari %20 olarak kodlar.
-  // Katalogdaki filePath ise dosya islemleri icin ham canonical filesystem yolu olarak kalir.
-  private String geciciMedyaOynaticiUriGetir(String dosyaYolu,long beklenenBoyut)throws IOException{
+  // ResimSecildi ile ayni adres standardi: olaylara URL semasi olmadan ham mutlak dosya yolu verilir.
+  // Kopyalama, klasor ve katalog davranisi degismez; yalnizca disariya verilen yol bicimi normalize edilir.
+  private String geciciMedyaYerelYolunuGetir(String dosyaYolu,long beklenenBoyut)throws IOException{
     if(dosyaYolu==null||dosyaYolu.trim().length()==0)throw new IOException("Geçici medya dosya yolu boş.");
     File dosya=new File(dosyaYolu);
-    String canonical=dosya.getCanonicalPath();
-    dosya=new File(canonical);
+    dosya=new File(dosya.getCanonicalPath());
     if(!dosya.isAbsolute()||!dosya.isFile()||!dosya.canRead()||dosya.length()<=0L)
       throw new IOException("Geçici medya kopyası mevcut, okunabilir ve boş olmayan bir dosya değil.");
     if(beklenenBoyut>=0L&&dosya.length()!=beklenenBoyut)
@@ -1196,7 +1194,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     FileInputStream kontrol=null;
     try{kontrol=new FileInputStream(dosya);if(kontrol.read()<0)throw new IOException("Geçici medya kopyası okunamıyor veya boş.");}
     finally{if(kontrol!=null)try{kontrol.close();}catch(Exception ignored){}}
-    return Uri.fromFile(dosya).toString();
+    return dosya.getAbsolutePath();
   }
 
   private void seciliMedyaSonucunuIsle(final Intent veri,final String tur){
@@ -1217,10 +1215,10 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           SeciliMedyaBilgisi kaynakBilgisi=secilenMedyaBilgisiniGetir(u);
           JSONObject geciciKayit=GeciciMedyaDeposu.secilenMedyayiKopyala(context,u,tur,kaynakBilgisi.dosyaAdi,kaynakBilgisi.mimeTuru,kaynakBilgisi.kaynakUri);
           String geciciYol=geciciKayit.getString("filePath");String islemID=geciciKayit.getString("id");long gercekBoyut=geciciKayit.getLong("sizeBytes");olusturulanIslemIdleri.add(islemID);
-          String geciciDosyaUri=geciciMedyaOynaticiUriGetir(geciciYol,gercekBoyut);
-          // Eski kaynakUri parametresi geriye dönük blok uyumluluğu için korunur;
-          // artık content:// değil, aynı yerel geçici kopyanın file:// URI değeridir.
-          bilgiler.add(new SeciliMedyaBilgisi(kaynakBilgisi.dosyaAdi,geciciDosyaUri,geciciDosyaUri,kaynakBilgisi.mimeTuru,gercekBoyut,agBaytMetniniBicimlendir(gercekBoyut),kaynakBilgisi.tarihSaat,kaynakBilgisi.tarihKaynagi));
+          String geciciYerelYol=geciciMedyaYerelYolunuGetir(geciciYol,gercekBoyut);
+          // Iki konum parametresi de gecici kopyanin ham mutlak dosya yolunu verir.
+          // Orijinal content:// URI yalnizca dahili gecici medya katalogunda saklanir.
+          bilgiler.add(new SeciliMedyaBilgisi(kaynakBilgisi.dosyaAdi,geciciYerelYol,geciciYerelYol,kaynakBilgisi.mimeTuru,gercekBoyut,agBaytMetniniBicimlendir(gercekBoyut),kaynakBilgisi.tarihSaat,kaynakBilgisi.tarihKaynagi));
         }
         if(bilgiler.isEmpty())throw new IOException("Seçilen öğelerden okunabilir URI alınamadı.");
         form.runOnUiThread(new Runnable(){public void run(){try{
@@ -1373,24 +1371,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       bilgi.boyutBayt>0?Long.toString(bilgi.boyutBayt):"",bilgi.boyutMetni,bilgi.tarihSaat,bilgi.tarihKaynagi);
   }
    
-   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, yerel geçici kopyanın boşlukları URL-kodlanmış file:// URI konumunu (iki konum alanında da aynı değer), dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir. Özgün content:// URI yalnızca dahili kayıt kataloğunda tutulur.")
+   @SimpleEvent(description = "Dosya, ses, müzik veya video seçimi tamamlandığında medya türünü, yerel geçici kopyanın ham mutlak dosya yolunu (iki konum alanında da aynı değer), dosya adını, MIME türünü, doğrulanmış bayt boyutunu, okunabilir boyutunu ve tarih bilgisini verir. Özgün content:// URI yalnızca dahili kayıt kataloğunda tutulur.")
    public void MedyaSecimDetaylari(String medyaTuru,String dosyaYolu,String kaynakUri,String dosyaAdi,String mimeTuru,String boyutBayt,String boyutMetni,String tarihSaat,String tarihKaynagi){
      EventDispatcher.dispatchEvent(this,"MedyaSecimDetaylari",medyaTuru,dosyaYolu,kaynakUri,dosyaAdi,mimeTuru,boyutBayt,boyutMetni,tarihSaat,tarihKaynagi);
    }
 
-   @SimpleEvent(description = "DosyaSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın boşlukları URL-kodlanmış file:// URI konumunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
+   @SimpleEvent(description = "DosyaSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
   public void DosyaSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"DosyaSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "SesSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın boşlukları URL-kodlanmış file:// URI konumunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
+  @SimpleEvent(description = "SesSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
   public void SesSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"SesSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "MuzikSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın boşlukları URL-kodlanmış file:// URI konumunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
+  @SimpleEvent(description = "MuzikSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
   public void MuzikSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"MuzikSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "VideoSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın boşlukları URL-kodlanmış file:// URI konumunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
+  @SimpleEvent(description = "VideoSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
   public void VideoSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"VideoSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
