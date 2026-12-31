@@ -821,7 +821,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("tum_dosyalara_erisim".equals(k))return "tum_dosyalar";if("kesin_alarm_izni".equals(k))return "kesin_alarm";return k;
   }
   private String aixIzinAndroidAdi(String kod) {
-    if("konum".equals(kod))return "android.permission.ACCESS_FINE_LOCATION";
+    if("konum".equals(kod))return "android.permission.ACCESS_COARSE_LOCATION";
     if("rehber".equals(kod))return "android.permission.READ_CONTACTS";
     if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33)return "android.permission.POST_NOTIFICATIONS";
     if("dosya".equals(kod)&&Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29)return "android.permission.WRITE_EXTERNAL_STORAGE";
@@ -836,11 +836,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("konum".equals(kod))return Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
     if("rehber".equals(kod))return merkeziAndroidIzniVerildiMi("android.permission.READ_CONTACTS");
     if("bildirim".equals(kod))return Build.VERSION.SDK_INT<33||(merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")&&bildirimIzniVarMi());
-    if("dosya".equals(kod)){if(Build.VERSION.SDK_INT<23)return true;if(Build.VERSION.SDK_INT<=28)return merkeziAndroidIzniVerildiMi("android.permission.WRITE_EXTERNAL_STORAGE");if(Build.VERSION.SDK_INT==29)return Environment.isExternalStorageLegacy()&&merkeziAndroidIzniVerildiMi("android.permission.WRITE_EXTERNAL_STORAGE");return Environment.isExternalStorageManager();}
+    if("dosya".equals(kod))return Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())||Build.VERSION.SDK_INT<23||merkeziAndroidIzniVerildiMi("android.permission.WRITE_EXTERNAL_STORAGE");
     if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixOzelIzinVerildiMi(kod);return false;
   }
   private String aixIzinDurumMetni(String kod) {
-    if("dosya".equals(kod)&&Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager())return "OZEL_AYAR_GEREKLI";
+    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")&&!bildirimIzniVarMi())return "BILDIRIMLER_AYARLARDAN_KAPALI";
+    if("dosya".equals(kod)&&(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())))return "IZIN_GEREKMIYOR_SECICI_URI";
     if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixIzinVerildiMi(kod)?"VERILDI":"OZEL_AYAR_GEREKLI";
     if(!"konum".equals(kod)&&!"rehber".equals(kod)&&!"bildirim".equals(kod)&&!"dosya".equals(kod))return "DESTEKLENMIYOR";
     return aixIzinVerildiMi(kod)?"VERILDI":"IZIN_GEREKLI";
@@ -853,33 +854,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("tum_dosyalar".equals(kod))return "Tum dosyalara erisim";
     if("kesin_alarm".equals(kod))return "Kesin alarm";
     return "Bilinmeyen izin";
-  }
-  private String aixIzinAndroidAdi(String kod) {
-    if("konum".equals(kod))return "android.permission.ACCESS_COARSE_LOCATION";
-    if("rehber".equals(kod))return "android.permission.READ_CONTACTS";
-    if("bildirim".equals(kod))return "android.permission.POST_NOTIFICATIONS";
-    if("dosya".equals(kod)&&Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29)return "android.permission.WRITE_EXTERNAL_STORAGE";
-    return "";
-  }
-  private boolean aixOzelIzinVerildiMi(String kod) {
-    if("tum_dosyalar".equals(kod))return Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
-    if("kesin_alarm".equals(kod)){if(Build.VERSION.SDK_INT<31)return true;android.app.AlarmManager am=(android.app.AlarmManager)context.getSystemService(Context.ALARM_SERVICE);return am!=null&&am.canScheduleExactAlarms();}
-    return false;
-  }
-  private boolean aixIzinVerildiMi(String kod) {
-    if("konum".equals(kod))return Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
-    if("rehber".equals(kod))return merkeziAndroidIzniVerildiMi("android.permission.READ_CONTACTS");
-    if("bildirim".equals(kod))return (Build.VERSION.SDK_INT<33||merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS"))&&bildirimIzniVarMi();
-    if("dosya".equals(kod))return Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())||Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
-    if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixOzelIzinVerildiMi(kod);
-    return false;
-  }
-  private String aixIzinDurumMetni(String kod) {
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")&&!bildirimIzniVarMi())return "BILDIRIMLER_AYARLARDAN_KAPALI";
-    if("dosya".equals(kod)&&(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())))return "IZIN_GEREKMIYOR_SECICI_URI";
-    if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixIzinVerildiMi(kod)?"VERILDI":"OZEL_AYAR_GEREKLI";
-    if(!"konum".equals(kod)&&!"rehber".equals(kod)&&!"bildirim".equals(kod)&&!"dosya".equals(kod))return "DESTEKLENMIYOR";
-    return aixIzinVerildiMi(kod)?"VERILDI":"IZIN_GEREKLI";
   }
   private ArrayList<String> aixIzinKatalogu() {
     ArrayList<String> kodlar=new ArrayList<String>();
