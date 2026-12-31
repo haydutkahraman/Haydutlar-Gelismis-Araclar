@@ -51,8 +51,8 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 129 and len(set(method_names)) == 129,
-        "Public API must contain exactly 129 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(method_names) == 132 and len(set(method_names)) == 132,
+        "Public API must contain exactly 132 unique SimpleFunction methods; found " + str(len(method_names)))
 require(len(event_names) == 38 and len(set(event_names)) == 38,
         "Public API must contain exactly 38 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
@@ -72,13 +72,19 @@ require('if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();' in source
 
 require("private void merkeziIzinIste(" in source and "merkeziIzinKuyrugunuCalistir" in source,
         "Central serialized runtime-permission manager is missing.")
-require("public void GerekliIzinleriIste(String izinKodlari)" in source and
-        "public String IzinDurumunuGetir(String izinKodu)" in source and
-        "public String EksikIzinleriGetir(String izinKodlari)" in source and
+require("public void GerekliIzinleriIste()" in source and
+        "public void KonumIzniIste()" in source and
+        "public void RehberIzniIste()" in source and
+        "public void AndroidBildirimIzniIste()" in source and
+        "public void DosyaIzniIste()" in source and
+        "public void OrtakDepolamaIzniIste()" in source and
+        "public void TumDosyalaraErisimIzniIste()" in source and
+        "public void KesinAlarmIzniIste()" in source and
+        "public String IzinDurumunuGetir()" in source and
+        "public String EksikIzinleriGetir()" in source and
         "public String IzinKatalogunuGetir()" in source and
-        "public void IzinAyarlariAc(String izinKodu)" in source and
-        "public void DosyaIzniIste()" in source,
-        "The public AIX permission-management blocks are incomplete.")
+        "public void IzinAyarlariAc()" in source,
+        "The zero-argument AIX permission-management blocks are incomplete.")
 require("public void AIXIzinIslemiSonucu(" in source and
         "public void GerekliIzinlerSonucu(" in source,
         "Central permission result events are missing.")
@@ -799,5 +805,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 123 unique methods and 36 unique events.")
+print("PUBLIC API VERIFIED: 132 unique methods and 38 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
