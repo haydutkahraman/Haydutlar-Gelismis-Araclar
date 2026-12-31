@@ -76,8 +76,15 @@ require("public void IzinIste(@Options(AndroidIzinTuru.class) String permissionN
         "public void PermissionGranted(String permissionName)" in source and
         "public void PermissionDenied(String component,String functionName,String permissionName)" in source,
         "The single selectable permission block and its granted/denied events are incomplete.")
-require("src/com/haydutlar/chat/AndroidIzinTuru.java" in str(ROOT / "src/com/haydutlar/chat/AndroidIzinTuru.java"),
-        "Android permission dropdown catalog path is missing.")
+catalog_path = ROOT / "src/com/haydutlar/chat/AndroidIzinTuru.java"
+require(catalog_path.is_file(), "Android permission dropdown catalog file is missing.")
+if catalog_path.is_file():
+    catalog_source = catalog_path.read_text(encoding="utf-8")
+    catalog_permissions = set(re.findall(r'"(android\.permission\.[A-Z0-9_]+)"', catalog_source))
+    uses_permissions = re.search(r'@UsesPermissions\(permissionNames = "([^"]+)"\)', source)
+    declared_permissions = set(uses_permissions.group(1).split(",")) if uses_permissions else set()
+    require(len(catalog_permissions) >= 60, "Android permission dropdown catalog is incomplete.")
+    require(catalog_permissions.issubset(declared_permissions), "An Android dropdown option is missing from @UsesPermissions.")
 require(source.count("form.askPermission(") == 2 and source.count("merkeziIzinIste(") == 2,
         "Permission requests must be centralized, except the explicitly protected ResimSec flow.")
 require('merkeziIzinIste("dosya"' not in source and
