@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 123
-EXPECTED_EVENTS = 36
+EXPECTED_FUNCTIONS = 129
+EXPECTED_EVENTS = 38
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -58,7 +58,8 @@ for marker in (
     'private static final String AUTO_BACKUP_SHARED_FOLDER = "Haydutlar Chat/Haydutlar Yedekleme/Otomatik Yedekler";',
     'Build.VERSION.SDK_INT == 29 && (c.getApplicationInfo().targetSdkVersion > 29 || !Environment.isExternalStorageLegacy())',
     'Build.VERSION.SDK_INT >= 23 &&\n          (Build.VERSION.SDK_INT <= 29 || (context.getApplicationInfo().targetSdkVersion <= 29 && Environment.isExternalStorageLegacy()))',
-    'form.askPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE',
+    'merkeziIzinIste("dosya",android.Manifest.permission.WRITE_EXTERNAL_STORAGE',
+    'form.askPermission(istek.izin',
     'dosyayiAtomikYaz(target,outputBytes)',
     'Environment.isExternalStorageManager()',
 ):
