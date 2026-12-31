@@ -840,7 +840,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixOzelIzinVerildiMi(kod);return false;
   }
   private String aixIzinDurumMetni(String kod) {
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")&&!bildirimIzniVarMi())return "BILDIRIMLER_AYARLARDAN_KAPALI";
+    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=24&&(Build.VERSION.SDK_INT<33||merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS"))&&!bildirimIzniVarMi())return "BILDIRIMLER_AYARLARDAN_KAPALI";
     if("dosya".equals(kod)&&(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())))return "IZIN_GEREKMIYOR_SECICI_URI";
     if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixIzinVerildiMi(kod)?"VERILDI":"OZEL_AYAR_GEREKLI";
     if(!"konum".equals(kod)&&!"rehber".equals(kod)&&!"bildirim".equals(kod)&&!"dosya".equals(kod))return "DESTEKLENMIYOR";
@@ -874,7 +874,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     final String androidIzin=aixIzinAndroidAdi(kod);
     if(androidIzin.length()==0){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),aixIzinVerildiMi(kod),aixIzinDurumMetni(kod));return;}
     if(aixIzinVerildiMi(kod)){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),true,"VERILDI");return;}
-    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),false,"BILDIRIMLER_AYARLARDAN_KAPALI");return;}
+    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=24&&(Build.VERSION.SDK_INT<33||merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS"))&&!bildirimIzniVarMi()){AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),false,"BILDIRIMLER_AYARLARDAN_KAPALI");return;}
     merkeziIzinIste(kod,androidIzin,new PermissionResultHandler(){public void HandlePermissionResponse(String izin,boolean verildi){
       verildi=verildi&&aixIzinVerildiMi(kod);
       AIXIzinIslemiSonucu(aixIzinGorunenAdi(kod),verildi,verildi?"VERILDI":"IZIN_REDDEDILDI");
@@ -883,7 +883,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private void aixIzinleriSiraylaIste(final ArrayList<String> kodlar,final int indeks,final StringBuilder eksikler) {
     if(indeks>=kodlar.size()){GerekliIzinlerSonucu(eksikler.length()==0,aixIzinDurumlariniJson(),aixEksikIzinleriMetin());return;}
     final String kod=kodlar.get(indeks),androidIzin=aixIzinAndroidAdi(kod);
-    if(androidIzin.length()==0||aixIzinVerildiMi(kod)){aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
+    if(androidIzin.length()==0){if(!aixIzinVerildiMi(kod))eksikler.append(aixIzinGorunenAdi(kod)).append(" (").append(aixIzinDurumMetni(kod)).append(");");aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
+    if(aixIzinVerildiMi(kod)){aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
     if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")){eksikler.append("Bildirim;");aixIzinleriSiraylaIste(kodlar,indeks+1,eksikler);return;}
     merkeziIzinIste(kod,androidIzin,new PermissionResultHandler(){public void HandlePermissionResponse(String izin,boolean verildi){
       if(!verildi||!aixIzinVerildiMi(kod))eksikler.append(aixIzinGorunenAdi(kod)).append(';');
