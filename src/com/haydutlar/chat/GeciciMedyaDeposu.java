@@ -295,8 +295,8 @@ final class GeciciMedyaDeposu {
         result.put("success",success);result.put("cleanedCount",cleanedCount);result.put("cleanedBytes",cleanedBytes);
         result.put("failedCount",failedCount);result.put("failedBytes",failedBytes);
         result.put("remainingCount",remainingCount);result.put("remainingBytes",remainingBytes);
-        result.put("operationDate",tarihMetni(now));result.put("todayCleanedCount",cumulativeCount);
-        result.put("todayCleanedBytes",cumulativeBytes);result.put("totalCleanupOperations",totalOps);result.put("error",error);
+        result.put("operationDate",tarihMetni(now));result.put("cumulativeCleanedCount",cumulativeCount);
+        result.put("cumulativeCleanedBytes",cumulativeBytes);result.put("totalCleanupOperations",totalOps);result.put("error",error);
       } catch(Exception ignored) {}
       return result;
     }
