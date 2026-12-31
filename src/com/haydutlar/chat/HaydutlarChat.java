@@ -84,6 +84,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private boolean dosyaSecimIzniIsteniyor=false,sesSecimIzniIsteniyor=false,muzikSecimIzniIsteniyor=false,videoSecimIzniIsteniyor=false;
   // Yalnızca Android seçim ekranlarının çakışmasını önleyen kilitlerdir; sonuç yönlendirmesinde kullanılmaz.
   private boolean medyaSecimiDevamEdiyor=false,medyaIzniIsteniyor=false;
+  private boolean geciciMedyaIzniIsteniyor=false;
+  private int geciciMedyaAyarIstekKodu=0;
+  private String bekleyenGeciciMedyaTuru="";
   private static volatile HaydutlarChat etkinBilesen;
   private static final Object hcaIslemKilidi = new Object();
   private final java.util.concurrent.ExecutorService otomatikVeriGuncellemeExecutor =
@@ -1049,9 +1052,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       EventDispatcher.dispatchEvent(HaydutlarChat.this,"GelenMedyaKaydedildi",basarili,mesaj,kayitKonumu);
     }});
   }
+  private boolean geciciMedyaDepolamaIzniHazirla(final String tur){
+    if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()&&!Environment.isExternalStorageLegacy()){
+      try{if(geciciMedyaAyarIstekKodu!=0)return false;geciciMedyaAyarIstekKodu=form.registerForActivityResult(this);bekleyenGeciciMedyaTuru=tur;Intent ayar=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+context.getPackageName()));IslemSonucu(tur+"Sec",false,"Geçici medya dosyalarını ortak klasöre yazabilmek için Tüm Dosyalara Erişim izni gerekiyor. İzin ekranı açılıyor.");form.startActivityForResult(ayar,geciciMedyaAyarIstekKodu);}
+      catch(Exception e){geciciMedyaAyarIstekKodu=0;bekleyenGeciciMedyaTuru="";IslemSonucu(tur+"Sec",false,"Depolama izni ekranı açılamadı: "+e.getMessage());}return false;
+    }
+    if(Build.VERSION.SDK_INT==29&&(context.getApplicationInfo().targetSdkVersion>29||!Environment.isExternalStorageLegacy())){IslemSonucu(tur+"Sec",false,"Android 10 ortak klasör erişimi için Target SDK 29 veya altı ve legacy depolama gerekir.");return false;}
+    if(Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      if(geciciMedyaIzniIsteniyor)return false;geciciMedyaIzniIsteniyor=true;form.askPermission("android.permission.WRITE_EXTERNAL_STORAGE",new PermissionResultHandler(){public void HandlePermissionResponse(String izin,boolean verildi){geciciMedyaIzniIsteniyor=false;if(verildi&&context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED)geciciMedyaSecicisiniYenidenAc(tur);else IslemSonucu(tur+"Sec",false,"Geçici medya klasörüne kopyalama için depolama izni verilmedi.");}});return false;
+    }return true;
+  }
+  private void geciciMedyaSecicisiniYenidenAc(String tur){if("Dosya".equals(tur))DosyaSec();else if("Ses".equals(tur))SesSec();else if("Muzik".equals(tur))MuzikSec();else if("Video".equals(tur))VideoSec();}
+
   @SimpleFunction(description = "Sistem dosya seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü DosyaSecildi olayında verilir.")
   public void DosyaSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("DosyaSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
+    if(!geciciMedyaDepolamaIzniHazirla("Dosya"))return;
     try{
       if(dosyaSecimIstekKodu==0)dosyaSecimIstekKodu=form.registerForActivityResult(this);
       Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
@@ -1068,6 +1084,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Sistem ses seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü SesSecildi olayında verilir.")
   public void SesSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("SesSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
+    if(!geciciMedyaDepolamaIzniHazirla("Ses"))return;
     try{
       if(sesSecimIstekKodu==0)sesSecimIstekKodu=form.registerForActivityResult(this);
       Intent i=new Intent(Intent.ACTION_PICK);i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
@@ -1084,6 +1101,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Sistem müzik seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü MuzikSecildi olayında verilir.")
   public void MuzikSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("MuzikSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
+    if(!geciciMedyaDepolamaIzniHazirla("Muzik"))return;
     try{
       if(muzikSecimIstekKodu==0)muzikSecimIstekKodu=form.registerForActivityResult(this);
       Intent i=new Intent(Intent.ACTION_PICK);i.setDataAndType(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"audio/*");
@@ -1113,6 +1131,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description = "Sistem video seçicisini açar. Seçilen öğenin adı, kayıt konumu, kaynak URI ve MIME türü VideoSecildi olayında verilir.")
   public void VideoSec(){
     if(medyaSecimiDevamEdiyor||resimSecimiDevamEdiyor){IslemSonucu("VideoSec",false,"Başka bir dosya, medya veya resim seçimi devam ediyor.");return;}
+    if(!geciciMedyaDepolamaIzniHazirla("Video"))return;
     try{
       if(videoSecimIstekKodu==0)videoSecimIstekKodu=form.registerForActivityResult(this);
       Intent i;
@@ -1173,10 +1192,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     }
     new Thread(new Runnable(){public void run(){
       final ArrayList<SeciliMedyaBilgisi> bilgiler=new ArrayList<SeciliMedyaBilgisi>();
+      final ArrayList<String> olusturulanIslemIdleri=new ArrayList<String>();
       try{
         for(Uri u:secimler){if(u==null)continue;
           if("Muzik".equals(tur)&&!muzikDosyaFormatiDestekleniyor(u))throw new IOException("Seçilen dosya desteklenen bir müzik biçimi değil.");
-          bilgiler.add(secilenMedyaBilgisiniGetir(u));
+          SeciliMedyaBilgisi kaynakBilgisi=secilenMedyaBilgisiniGetir(u);
+          JSONObject geciciKayit=GeciciMedyaDeposu.secilenMedyayiKopyala(context,u,tur,kaynakBilgisi.dosyaAdi,kaynakBilgisi.mimeTuru,kaynakBilgisi.kaynakUri);
+          String geciciYol=geciciKayit.getString("filePath");String islemID=geciciKayit.getString("id");long gercekBoyut=geciciKayit.getLong("sizeBytes");olusturulanIslemIdleri.add(islemID);
+          bilgiler.add(new SeciliMedyaBilgisi(kaynakBilgisi.dosyaAdi,geciciYol,kaynakBilgisi.kaynakUri,kaynakBilgisi.mimeTuru,gercekBoyut,agBaytMetniniBicimlendir(gercekBoyut),kaynakBilgisi.tarihSaat,kaynakBilgisi.tarihKaynagi));
         }
         if(bilgiler.isEmpty())throw new IOException("Seçilen öğelerden okunabilir URI alınamadı.");
         form.runOnUiThread(new Runnable(){public void run(){try{
@@ -1187,9 +1210,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
             else if("Video".equals(tur))VideoSecildi(x.dosyaAdi,x.dosyaYolu,x.kaynakUri,x.mimeTuru);
             secilenMedyaDetaylariniGonder(tur,null,x);
           }
-          IslemSonucu(islem,true,bilgiler.size()+" öğenin özgün URI ve kaynak metadata bilgileri aktarıldı; dosya kopyalanmadı.");
+          IslemSonucu(islem,true,bilgiler.size()+" öğe geçici medya klasörüne birer kez kopyalandı ve kayıtları oluşturuldu.");
         }finally{seciliMedyaSecimDurumunuSifirla();}}});
-      }catch(final Exception e){android.util.Log.e("HaydutlarChat",islem+" metadata okuma hatası",e);
+      }catch(final Exception e){GeciciMedyaDeposu.secimKopyalariniGeriAl(context,olusturulanIslemIdleri);android.util.Log.e("HaydutlarChat",islem+" metadata/kopyalama hatası",e);
         form.runOnUiThread(new Runnable(){public void run(){IslemSonucu(islem,false,"Seçilen öğenin kaynak bilgileri okunamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));seciliMedyaSecimDurumunuSifirla();}});
       }
     }}).start();
@@ -1350,6 +1373,27 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void VideoSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"VideoSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
+  @SimpleFunction(description = "Daha önce dört medya seçme akışında otomatik oluşturulmuş geçici medya kayıtlarını getirir. Her kayıt için GeciciMedyaKaydi olayını tetikler.")
+  public void GeciciMedyaKayitlariniGetir(){
+    try{JSONArray kayitlar=GeciciMedyaDeposu.kayitlariGetir(context);int toplam=kayitlar.length(),kullanimda=0,yuklenen=0,tamamlanan=0,hatali=0;long toplamBayt=0L,kullanimdaBayt=0L,yuklenenBayt=0L,tamamlananBayt=0L,hataliBayt=0L;
+      for(int i=0;i<kayitlar.length();i++){JSONObject k=kayitlar.getJSONObject(i);long b=Math.max(0L,k.optLong("sizeBytes",0L));String d=k.optString("status","Kullanımda");toplamBayt+=b;if("Kullanımda".equals(d)){kullanimda++;kullanimdaBayt+=b;}else if("Yüklendi".equals(d)){yuklenen++;yuklenenBayt+=b;}else if("Tamamlandı".equals(d)){tamamlanan++;tamamlananBayt+=b;}else if("Hata".equals(d)){hatali++;hataliBayt+=b;}}
+      String toplamMetin=GeciciMedyaDeposu.boyutMetni(toplamBayt),kullanimdaMetin=GeciciMedyaDeposu.boyutMetni(kullanimdaBayt),yuklenenMetin=GeciciMedyaDeposu.boyutMetni(yuklenenBayt),tamamlananMetin=GeciciMedyaDeposu.boyutMetni(tamamlananBayt),hataliMetin=GeciciMedyaDeposu.boyutMetni(hataliBayt);
+      for(int i=0;i<kayitlar.length();i++){JSONObject k=kayitlar.getJSONObject(i);long b=Math.max(0L,k.optLong("sizeBytes",0L));GeciciMedyaKaydi(k.optString("id",""),k.optString("mediaType",""),k.optString("fileName",""),k.optString("filePath",""),k.optString("mimeType","application/octet-stream"),b,GeciciMedyaDeposu.boyutMetni(b),k.optString("createdAtText",""),k.optString("status","Kullanımda"),toplam,toplamBayt,toplamMetin,kullanimda,yuklenen,tamamlanan,hatali,toplam,toplamBayt,kullanimdaBayt,kullanimdaMetin,yuklenenBayt,yuklenenMetin,tamamlananBayt,tamamlananMetin,hataliBayt,hataliMetin);}
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Geçici medya kayıtları okunamadı",e);IslemSonucu("GeciciMedyaKayitlariniGetir",false,"Geçici medya kayıtları okunamadı: "+(e.getMessage()==null?"bilinmeyen hata":e.getMessage()));}
+  }
+
+  @SimpleFunction(description = "Dört geçici medya klasöründeki geçici kopyaları ve ilişkili kayıtları yalnızca kullanıcı çağırdığında temizler.")
+  public void GeciciMedyalariTemizle(){new Thread(new Runnable(){public void run(){final JSONObject sonuc=GeciciMedyaDeposu.temizle(context);form.runOnUiThread(new Runnable(){public void run(){TemizlemeBilgisi(sonuc.optBoolean("success",false),sonuc.optInt("cleanedCount",0),sonuc.optLong("cleanedBytes",0L),GeciciMedyaDeposu.boyutMetni(sonuc.optLong("cleanedBytes",0L)),sonuc.optInt("failedCount",0),sonuc.optLong("failedBytes",0L),sonuc.optInt("remainingCount",0),sonuc.optLong("remainingBytes",0L),sonuc.optString("operationDate",""),sonuc.optLong("todayCleanedCount",0L),sonuc.optLong("todayCleanedBytes",0L),GeciciMedyaDeposu.boyutMetni(sonuc.optLong("todayCleanedBytes",0L)),sonuc.optLong("totalCleanupOperations",0L));}});}},"Haydutlar-GeciciMedya-Temizlik").start();}
+
+  @SimpleFunction(description = "Verilen işlem kimliğine ait geçici medya kaydının durumunu günceller. Geçerli değerler: Kullanımda, Yüklendi, Tamamlandı, Hata.")
+  public boolean GeciciMedyaDurumunuAyarla(String islemID,String durum){return GeciciMedyaDeposu.durumAyarla(context,islemID,durum);}
+
+  @SimpleEvent(description = "Her geçici medya kaydı için dosya bilgilerini ve aynı kayıt kümesine ait genel/durum bazlı istatistikleri verir.")
+  public void GeciciMedyaKaydi(String islemID,String medyaTuru,String dosyaAdi,String dosyaYolu,String mimeTuru,long dosyaBoyutu,String dosyaBoyutuMetni,String olusturulmaTarihi,String sonDurum,int toplamDosyaSayisi,long toplamBoyutBayt,String toplamBoyutMetni,int kullanimdakiDosyaSayisi,int yuklenenDosyaSayisi,int tamamlananDosyaSayisi,int hataliDosyaSayisi,int temizlenebilirDosyaSayisi,long temizlenebilirBoyutBayt,long kullanimdakiBoyutBayt,String kullanimdakiBoyutMetni,long yuklenenBoyutBayt,String yuklenenBoyutMetni,long tamamlananBoyutBayt,String tamamlananBoyutMetni,long hataliBoyutBayt,String hataliBoyutMetni){EventDispatcher.dispatchEvent(this,"GeciciMedyaKaydi",islemID,medyaTuru,dosyaAdi,dosyaYolu,mimeTuru,dosyaBoyutu,dosyaBoyutuMetni,olusturulmaTarihi,sonDurum,toplamDosyaSayisi,toplamBoyutBayt,toplamBoyutMetni,kullanimdakiDosyaSayisi,yuklenenDosyaSayisi,tamamlananDosyaSayisi,hataliDosyaSayisi,temizlenebilirDosyaSayisi,temizlenebilirBoyutBayt,kullanimdakiBoyutBayt,kullanimdakiBoyutMetni,yuklenenBoyutBayt,yuklenenBoyutMetni,tamamlananBoyutBayt,tamamlananBoyutMetni,hataliBoyutBayt,hataliBoyutMetni);}
+
+  @SimpleEvent(description = "Manuel geçici medya temizliğinin anlık sonucunu ve kalıcı birikimli temizlik istatistiklerini bildirir.")
+  public void TemizlemeBilgisi(boolean islemBasarili,int temizlenenDosyaSayisi,long temizlenenBoyutBayt,String temizlenenBoyutMetni,int silinemeyenDosyaSayisi,long silinemeyenBoyutBayt,int kalanDosyaSayisi,long kalanBoyutBayt,String islemTarihi,long buguneKadarTemizlenenDosyaSayisi,long buguneKadarTemizlenenBoyutBayt,String buguneKadarTemizlenenBoyutMetni,long toplamTemizlemeIslemSayisi){EventDispatcher.dispatchEvent(this,"TemizlemeBilgisi",islemBasarili,temizlenenDosyaSayisi,temizlenenBoyutBayt,temizlenenBoyutMetni,silinemeyenDosyaSayisi,silinemeyenBoyutBayt,kalanDosyaSayisi,kalanBoyutBayt,islemTarihi,buguneKadarTemizlenenDosyaSayisi,buguneKadarTemizlenenBoyutBayt,buguneKadarTemizlenenBoyutMetni,toplamTemizlemeIslemSayisi);}
+
   private void haydutlarOrtakKlasorleriHazirla(Context c)throws Exception{
     String[] yollar={"Gönderilen","Gönderilen/Resimler","Gönderilen/Videolar","Gönderilen/Sesler","Gönderilen/Müzikler","Gönderilen/Dosyalar","Alınan","Alınan/Resimler","Alınan/Videolar","Alınan/Sesler","Alınan/Müzikler","Alınan/Dosyalar","Haydutlar Yedekleme","Haydutlar Yedekleme/Otomatik Yedekler","Haydutlar Yedekleme/Manuel Yedekler","Haydutlar Yedekleme/Yedek Geçmişi"};
     for(String yol:yollar){
@@ -1582,6 +1626,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @Override
   public void resultReturned(int istek, int sonuc, Intent veri) {
+    if(geciciMedyaAyarIstekKodu!=0&&istek==geciciMedyaAyarIstekKodu){String tur=bekleyenGeciciMedyaTuru;geciciMedyaAyarIstekKodu=0;bekleyenGeciciMedyaTuru="";if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()&&!Environment.isExternalStorageLegacy()){IslemSonucu(tur+"Sec",false,"Tüm Dosyalara Erişim izni verilmedi; geçici medya kopyası oluşturulamadı.");return;}geciciMedyaSecicisiniYenidenAc(tur);return;}
     if(otomatikYedekAyarIstekKodu!=0&&istek==otomatikYedekAyarIstekKodu){
       int asama=otomatikYedekAyarAsamasi;
       otomatikYedekAyarIstekKodu=0;otomatikYedekAyarAsamasi=0;
