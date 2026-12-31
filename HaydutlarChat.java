@@ -823,7 +823,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   private String aixIzinAndroidAdi(String kod) {
     if("konum".equals(kod))return "android.permission.ACCESS_FINE_LOCATION";
     if("rehber".equals(kod))return "android.permission.READ_CONTACTS";
-    if("bildirim".equals(kod))return "android.permission.POST_NOTIFICATIONS";
+    if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33)return "android.permission.POST_NOTIFICATIONS";
     if("dosya".equals(kod)&&Build.VERSION.SDK_INT>=23&&Build.VERSION.SDK_INT<=29)return "android.permission.WRITE_EXTERNAL_STORAGE";
     return "";
   }
@@ -870,13 +870,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if("konum".equals(kod))return Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED||context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION")==android.content.pm.PackageManager.PERMISSION_GRANTED;
     if("rehber".equals(kod))return merkeziAndroidIzniVerildiMi("android.permission.READ_CONTACTS");
     if("bildirim".equals(kod))return (Build.VERSION.SDK_INT<33||merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS"))&&bildirimIzniVarMi();
-    if("dosya".equals(kod))return Build.VERSION.SDK_INT>=30||Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if("dosya".equals(kod))return Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())||Build.VERSION.SDK_INT<23||context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
     if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixOzelIzinVerildiMi(kod);
     return false;
   }
   private String aixIzinDurumMetni(String kod) {
     if("bildirim".equals(kod)&&Build.VERSION.SDK_INT>=33&&merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")&&!bildirimIzniVarMi())return "BILDIRIMLER_AYARLARDAN_KAPALI";
-    if("dosya".equals(kod)&&Build.VERSION.SDK_INT>=30)return "IZIN_GEREKMIYOR_SECICI_URI";
+    if("dosya".equals(kod)&&(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())))return "IZIN_GEREKMIYOR_SECICI_URI";
     if("tum_dosyalar".equals(kod)||"kesin_alarm".equals(kod))return aixIzinVerildiMi(kod)?"VERILDI":"OZEL_AYAR_GEREKLI";
     if(!"konum".equals(kod)&&!"rehber".equals(kod)&&!"bildirim".equals(kod)&&!"dosya".equals(kod))return "DESTEKLENMIYOR";
     return aixIzinVerildiMi(kod)?"VERILDI":"IZIN_GEREKLI";
@@ -920,14 +920,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="AIX'in kullandigi tum normal Android izinlerini cihaz surumune gore kontrol eder ve yalnizca eksik olanlari sirayla ister. Kamera, mikrofon, takvim ve Bluetooth gibi AIX'te kullanilmayan ozelliklerin izinlerini istemez. Ozel Android ayarlari otomatik acilmaz.")
   public void GerekliIzinleriIste() {
     ArrayList<String> kodlar=new ArrayList<String>();kodlar.add("konum");kodlar.add("rehber");kodlar.add("bildirim");
-    if(Build.VERSION.SDK_INT<30)kodlar.add("dosya");
+    if(Build.VERSION.SDK_INT<29||(Build.VERSION.SDK_INT==29&&Environment.isExternalStorageLegacy()))kodlar.add("dosya");
     aixIzinleriSiraylaIste(kodlar,0,new StringBuilder());
   }
   @SimpleFunction(description="Android 13 ve uzeri bildirim iznini kontrol eder ve eksikse ister; eski Android surumlerinde calisma zamani izni istemez.")
   public void BildirimIzniIste(){aixTekIzinIste("bildirim");}
   @SimpleFunction(description="Ortak depolama erisimini Android surumune gore kontrol eder. Android 5-9'da gerekli yazma iznini ister; Android 10 ve uzerinde sistem dosya secicisi/kapsamli depolama kullanilir.")
   public void DosyaIzniIste(){
-    if(Build.VERSION.SDK_INT>=30){AIXIzinIslemiSonucu("Ortak depolama",true,"IZIN_GEREKMIYOR_SECICI_URI");return;}
+    if(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())){AIXIzinIslemiSonucu("Ortak depolama",true,"IZIN_GEREKMIYOR_SECICI_URI");return;}
     aixTekIzinIste("dosya");
   }
   @SimpleFunction(description="Android 11 ve uzerinde tum dosyalara erisim ozel ayarini acar. Kullanici izni Ayarlar ekraninda kendisi verir; Android 10 ve altinda bu ozel izin gerekmez.")
@@ -3413,8 +3413,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Android 13 ve üzeri cihazlarda bildirim izni ister. Bu bloğu uygulama açılışında bir kez çağır.")
   public void GelenBildirimIzniIste(){
-    if(Build.VERSION.SDK_INT<33){GelenBildirimIzniSonucu(true);return;}
-    if(bildirimIzniVarMi()){GelenBildirimIzniSonucu(true);return;}
+    if(Build.VERSION.SDK_INT<33){GelenBildirimIzniSonucu(bildirimIzniVarMi());return;}
+    if(merkeziAndroidIzniVerildiMi("android.permission.POST_NOTIFICATIONS")){GelenBildirimIzniSonucu(bildirimIzniVarMi());return;}
     merkeziIzinIste("bildirim","android.permission.POST_NOTIFICATIONS",new PermissionResultHandler(){
       public void HandlePermissionResponse(String izin,boolean verildi){GelenBildirimIzniSonucu(verildi);}
     });

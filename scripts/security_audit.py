@@ -85,7 +85,6 @@ require("public void GerekliIzinleriIste()" in source and
         "public String IzinKatalogunuGetir()" in source and
         "public void IzinAyarlariAc()" in source,
         "The zero-argument AIX permission-management blocks are incomplete.")
-        "The public AIX permission-management blocks are incomplete.")
 require("public void AIXIzinIslemiSonucu(" in source and
         "public void GerekliIzinlerSonucu(" in source,
         "Central permission result events are missing.")
