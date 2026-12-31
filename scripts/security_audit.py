@@ -716,7 +716,7 @@ for marker in (
     "secilenMedyaGercekDosyaYolunuGetir",
     "secilenMedyaBoyutunuGetir",
     "secilenMedyaTarihiniGetir",
-    "MedyaSecimDetaylari(tur,x.dosyaYolu,x.kaynakUri,x.dosyaAdi,x.mimeTuru",
+    "secilenMedyaDetaylariniGonder(tur,null,x)",
     "dosya kopyalanmadı",
     
 
