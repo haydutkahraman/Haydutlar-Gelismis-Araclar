@@ -76,7 +76,7 @@ require("public void IzinIste(@Options(AndroidIzinTuru.class) String permissionN
         "public void PermissionGranted(String permissionName)" in source and
         "public void PermissionDenied(String component,String functionName,String permissionName)" in source,
         "The single selectable permission block and its granted/denied events are incomplete.")
-catalog_path = ROOT / "src/com/haydutlar/chat/AndroidIzinTuru.java"
+catalog_path = ROOT / "src/com/haydutlar/chat/helpers/AndroidIzinTuru.java"
 require(catalog_path.is_file(), "Android permission dropdown catalog file is missing.")
 if catalog_path.is_file():
     catalog_source = catalog_path.read_text(encoding="utf-8")
