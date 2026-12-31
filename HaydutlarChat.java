@@ -1218,7 +1218,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
           String geciciYerelYol=geciciMedyaYerelYolunuGetir(geciciYol,gercekBoyut);
           // Iki konum parametresi de gecici kopyanin ham mutlak dosya yolunu verir.
           // Orijinal content:// URI yalnizca dahili gecici medya katalogunda saklanir.
-          bilgiler.add(new SeciliMedyaBilgisi(kaynakBilgisi.dosyaAdi,geciciYerelYol,geciciYerelYol,kaynakBilgisi.mimeTuru,gercekBoyut,agBaytMetniniBicimlendir(gercekBoyut),kaynakBilgisi.tarihSaat,kaynakBilgisi.tarihKaynagi));
+          String olayKaynakAdresi="Video".equals(tur)?(kaynakBilgisi.dosyaYolu!=null&&kaynakBilgisi.dosyaYolu.length()>0?kaynakBilgisi.dosyaYolu:kaynakBilgisi.kaynakUri):geciciYerelYol;
+          bilgiler.add(new SeciliMedyaBilgisi(kaynakBilgisi.dosyaAdi,geciciYerelYol,olayKaynakAdresi,kaynakBilgisi.mimeTuru,gercekBoyut,agBaytMetniniBicimlendir(gercekBoyut),kaynakBilgisi.tarihSaat,kaynakBilgisi.tarihKaynagi));
         }
         if(bilgiler.isEmpty())throw new IOException("Seçilen öğelerden okunabilir URI alınamadı.");
         form.runOnUiThread(new Runnable(){public void run(){try{
@@ -1388,7 +1389,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void MuzikSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"MuzikSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "VideoSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu ve aynı yerel kopyayı gösteren ikinci konum alanını, MIME türünü verir. content:// URI dışarıya verilmez.")
+  @SimpleEvent(description = "VideoSec işlemi tamamlandığında dosya adını, yerel geçici kopyanın ham mutlak dosya yolunu, orijinal kaynak adresini (erişilebiliyorsa ham mutlak dosya yolu, değilse content:// URI) ve MIME türünü verir. Üçüncü parametreyi tanılama amacıyla VideoPlayer.Source üzerinde ayrı test edebilirsiniz.")
   public void VideoSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"VideoSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
