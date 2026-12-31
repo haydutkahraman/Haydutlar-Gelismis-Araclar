@@ -149,8 +149,49 @@ if source.count("form.askPermission(") != 2 or source.count("merkeziIzinIste(") 
     fail("permission requests are not centralized (protected ResimSec flow is the only exception)")
 catalog_source = Path("src/com/haydutlar/chat/AndroidIzinTuru.java").read_text(encoding="utf-8")
 catalog_permissions = set(re.findall(r'\("(android\.permission\.[A-Z0-9_]+)"\)', catalog_source))
-if len(catalog_permissions) < 60:
-    fail("Android permission dropdown catalog is incomplete")
+expected_permissions = {
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.GET_ACCOUNTS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.READ_PHONE_NUMBERS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.NFC",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE",
+        "android.permission.NEARBY_WIFI_DEVICES",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.INTERNET",
+        "android.permission.VIBRATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+    }
+if catalog_permissions != expected_permissions:
+    fail("Android permission dropdown catalog differs from the approved 35-permission set")
+uses_permissions = re.search(r'@UsesPermissions\(permissionNames = "([^"]+)"\)', source)
+declared_permissions = set(uses_permissions.group(1).split(",")) if uses_permissions else set()
+if declared_permissions != expected_permissions:
+    fail("@UsesPermissions differs from the approved 35-permission set")
 for marker in ("androidIzinSurumeGoreEsle", "READ_MEDIA_VISUAL_USER_SELECTED",
                "ACCESS_BACKGROUND_LOCATION", "BLUETOOTH_SCAN", "NEARBY_WIFI_DEVICES",
                "POST_NOTIFICATIONS", "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
@@ -307,10 +348,14 @@ with zipfile.ZipFile(aix_path) as aix:
         "android.permission.MANAGE_EXTERNAL_STORAGE",
         "android.permission.SCHEDULE_EXACT_ALARM",
     }
-    required_permissions.update(catalog_permissions)
-    if not required_permissions.issubset(set(build_info.get("permissions", []))):
-        missing = sorted(required_permissions - set(build_info.get("permissions", [])))
-        fail("component_build_infos.json is missing declared permissions: " + ", ".join(missing))
+    if not required_permissions.issubset(catalog_permissions):
+        fail("Approved permission catalog is missing a required baseline permission")
+    metadata_permissions = build_info.get("permissions", [])
+    if len(metadata_permissions) != len(set(metadata_permissions)) or set(metadata_permissions) != catalog_permissions:
+        missing = sorted(catalog_permissions - set(metadata_permissions))
+        extra = sorted(set(metadata_permissions) - catalog_permissions)
+        fail("component_build_infos.json permission list differs from the approved catalog; missing="
+             + ", ".join(missing) + "; extra=" + ", ".join(extra))
 
     activities = "\n".join(build_info.get("activities", []))
     for service in (
