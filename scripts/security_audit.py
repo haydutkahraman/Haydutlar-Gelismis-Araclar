@@ -576,8 +576,10 @@ require('putInt("interruptedProgress",interruptedProgress)' in source and
 require('power.isIgnoringBatteryOptimizations(context.getPackageName())' in source and
         'Pil optimizasyonu: "+batteryOptimizationStatus' in source,
         "Backup status must report battery-optimization state.")
-require('ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' not in source,
-        "The extension must not request battery-optimization exemption automatically.")
+require(source.count("Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") == 1 and
+        'if ("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS".equals(izin)' in source and
+        "androidIzinAyarIntenti(selected)" in source,
+        "Battery-optimization exemption may only be opened by the user-selected single permission block.")
 # Automatic backup regression guards: category deletion must be detected and
 # backup/current record counts must use the correct direction.
 require('change.put("degisiklikTuru","KategoriSilindi")' in source and
