@@ -51,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 123 and len(set(method_names)) == 123,
-        "Public API must contain exactly 123 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 36 and len(set(event_names)) == 36,
-        "Public API must contain exactly 36 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 129 and len(set(method_names)) == 129,
+        "Public API must contain exactly 129 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 38 and len(set(event_names)) == 38,
+        "Public API must contain exactly 38 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -69,6 +69,19 @@ require('saniye + " saniye once"' in source and 'd MMMM yyyy, HH:mm' in source,
         "Network measurement relative seconds or full Turkish date/time is missing.")
 require('if (!kayit.getBoolean("agTakibiEtkin", false)) agGuncelle();' in source,
         "Manual network-stat reads must preserve the age of the latest background sample.")
+
+require("private void merkeziIzinIste(" in source and "merkeziIzinKuyrugunuCalistir" in source,
+        "Central serialized runtime-permission manager is missing.")
+require("public void GerekliIzinleriIste(String izinKodlari)" in source and
+        "public String IzinDurumunuGetir(String izinKodu)" in source and
+        "public String EksikIzinleriGetir(String izinKodlari)" in source and
+        "public String IzinKatalogunuGetir()" in source and
+        "public void IzinAyarlariAc(String izinKodu)" in source and
+        "public void DosyaIzniIste()" in source,
+        "The public AIX permission-management blocks are incomplete.")
+require("public void AIXIzinIslemiSonucu(" in source and
+        "public void GerekliIzinlerSonucu(" in source,
+        "Central permission result events are missing.")
 
 # Reject high-risk APIs and TLS bypasses in both Java sources.
 for forbidden, label in [
