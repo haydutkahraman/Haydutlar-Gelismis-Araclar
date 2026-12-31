@@ -898,7 +898,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     aixIzinleriSiraylaIste(kodlar,0,new StringBuilder());
   }
   @SimpleFunction(description="Android 13 ve uzeri bildirim iznini kontrol eder ve eksikse ister; eski Android surumlerinde calisma zamani izni istemez.")
-  public void BildirimIzniIste(){aixTekIzinIste("bildirim");}
+  public void AndroidBildirimIzniIste(){aixTekIzinIste("bildirim");}
   @SimpleFunction(description="Ortak depolama erisimini Android surumune gore kontrol eder. Android 5-9'da gerekli yazma iznini ister; Android 10 ve uzerinde sistem dosya secicisi/kapsamli depolama kullanilir.")
   public void DosyaIzniIste(){
     if(Build.VERSION.SDK_INT>=30||(Build.VERSION.SDK_INT==29&&!Environment.isExternalStorageLegacy())){AIXIzinIslemiSonucu("Ortak depolama",true,"IZIN_GEREKMIYOR_SECICI_URI");return;}

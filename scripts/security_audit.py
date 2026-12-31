@@ -75,7 +75,7 @@ require("private void merkeziIzinIste(" in source and "merkeziIzinKuyrugunuCalis
 require("public void GerekliIzinleriIste()" in source and
         "public void KonumIzniIste()" in source and
         "public void RehberIzniIste()" in source and
-        "public void BildirimIzniIste()" in source and
+        "public void AndroidBildirimIzniIste()" in source and
         "public void DosyaIzniIste()" in source and
         "public void OrtakDepolamaIzniIste()" in source and
         "public void TumDosyalaraErisimIzniIste()" in source and
