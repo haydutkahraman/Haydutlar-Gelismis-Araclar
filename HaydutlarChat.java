@@ -1338,15 +1338,15 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void DosyaSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"DosyaSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "SesSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  @SimpleEvent(description = "SesSec işlemi tamamlandığında seçilen öğenin dosya adını, sağlayıcı gerçek fiziksel yolu sunuyorsa bu yolu, özgün kaynak URI bilgisini ve MIME türünü verir.")
   public void SesSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"SesSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "MuzikSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  @SimpleEvent(description = "MuzikSec işlemi tamamlandığında seçilen öğenin dosya adını, sağlayıcı gerçek fiziksel yolu sunuyorsa bu yolu, özgün kaynak URI bilgisini ve MIME türünü verir.")
   public void MuzikSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"MuzikSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
-  @SimpleEvent(description = "VideoSec işlemi tamamlandığında seçilen öğenin dosya adını, kayıt konumunu, kaynak URI bilgisini ve gerçek MIME türünü verir.")
+  @SimpleEvent(description = "VideoSec işlemi tamamlandığında seçilen öğenin dosya adını, sağlayıcı gerçek fiziksel yolu sunuyorsa bu yolu, özgün kaynak URI bilgisini ve MIME türünü verir.")
   public void VideoSecildi(String dosyaAdi,String kayitKonumu,String kaynakUri,String mimeTuru){
     EventDispatcher.dispatchEvent(this,"VideoSecildi",dosyaAdi==null?"":dosyaAdi,kayitKonumu==null?"":kayitKonumu,kaynakUri==null?"":kaynakUri,mimeTuru==null?"application/octet-stream":mimeTuru);
   }
