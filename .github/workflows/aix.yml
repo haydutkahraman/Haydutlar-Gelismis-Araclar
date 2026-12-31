@@ -383,7 +383,7 @@ jobs:
               temp_media=pathlib.Path("src/com/haydutlar/chat/GeciciMedyaDeposu.java").read_text(encoding="utf-8")
               for marker in ["HaydutlarChat/GeciciMedya","cumulativeCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
                   if marker not in temp_media: raise SystemExit("Geçici medya deposu güvenlik denetimi eksik: "+marker)
-              print("Dogrulandi: kaynak/AIX 132 fonksiyon ve 38 olay; parametresiz merkezi izin bloklari, dort bagimsiz medya secici ve onceki guvenlik kontrolleri.")
+              print("Dogrulandi: 132 AIX fonksiyonu, 38 olay ve parametresiz izin yonetimi; mevcut medya akislari korunmustur.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
