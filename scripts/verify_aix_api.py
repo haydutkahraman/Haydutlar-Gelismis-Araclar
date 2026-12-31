@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 120
-EXPECTED_EVENTS = 34
+EXPECTED_FUNCTIONS = 123
+EXPECTED_EVENTS = 36
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -180,11 +180,19 @@ for required_event in (
 ):
     if required_event not in source_events:
         fail("approved automatic backup result event is missing: " + required_event)
+for required_temp_function in ("GeciciMedyaKayitlariniGetir","GeciciMedyalariTemizle","GeciciMedyaDurumunuAyarla"):
+    if required_temp_function not in source_functions:
+        fail("temporary media function is missing: " + required_temp_function)
+for required_temp_event in ("GeciciMedyaKaydi","TemizlemeBilgisi"):
+    if required_temp_event not in source_events:
+        fail("temporary media event is missing: " + required_temp_event)
 for required_media_event in ("DosyaSecildi","SesSecildi","MuzikSecildi","VideoSecildi"):
     if required_media_event not in source_events:
         fail("independent media picker event is missing: " + required_media_event)
 if "MedyaSecildi" in source_events or "medyaSeciciAc(" in source:
     fail("legacy shared media picker API remains exposed")
+if "GeciciMedyaDeposu.secilenMedyayiKopyala" not in source or "GeciciMedyaDeposu.temizle(context)" not in source:
+    fail("automatic temp-media copy or manual cleanup integration is missing")
 if "otomatikVeriGuncellemeExecutor.execute" not in source:
     fail("automatic data update blocks must use the serial background executor")
 if "otomatikJsonKarsilastir(txtYedekOnbellekGetir(context),v)" not in source:
