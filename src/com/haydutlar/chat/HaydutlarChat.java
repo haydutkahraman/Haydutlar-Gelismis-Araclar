@@ -916,7 +916,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(aixOzelIzinVerildiMi("kesin_alarm")){AIXIzinIslemiSonucu("Kesin alarm",true,"VERILDI");return;}
     try{Intent i=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+context.getPackageName()));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(i);AIXIzinIslemiSonucu("Kesin alarm",false,"AYAR_EKRANI_ACILDI");}catch(Exception e){AIXIzinIslemiSonucu("Kesin alarm",false,"AYAR_EKRANI_ACILAMADI");}
   }
-  @SimpleFunction(description="AIX izinlerinin tum guncel durumlarini okunabilir adlarla JSON olarak verir. Android izin kodu girilmez.")
+  @SimpleFunction(description="AIX izinlerinin tum guncel durumlarini okunabilir izin adlariyla verir. Android izin kodu girilmez.")
   public String IzinDurumunuGetir(){return aixIzinDurumlariniJson();}
   @SimpleFunction(description="AIX'te eksik veya Android Ayarlari gerektiren izinleri okunabilir adlarla verir. Android izin kodu girilmez.")
   public String EksikIzinleriGetir(){return aixEksikIzinleriMetin();}
@@ -926,7 +926,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void IzinAyarlariAc(){try{Intent i=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.getPackageName()));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(i);}catch(Exception e){AIXIzinIslemiSonucu("Uygulama ayarlari",false,"AYAR_EKRANI_ACILAMADI");}}
   @SimpleEvent(description="Tek bir AIX izin işleminin güncel sonucunu okunabilir izin adi, basari durumu ve durum metniyle bildirir.")
   public void AIXIzinIslemiSonucu(String izinAdi,boolean verildi,String durum){EventDispatcher.dispatchEvent(this,"AIXIzinIslemiSonucu",izinAdi,verildi,durum);}
-  @SimpleEvent(description="Toplu AIX izin kontrolunun sonucunu guncel izin durumlari JSON'u ve eksik izinlerin okunabilir listesiyle bildirir.")
+  @SimpleEvent(description="Toplu AIX izin kontrolunun sonucunu guncel izin durumlari ve eksik izinlerin okunabilir listesiyle bildirir.")
   public void GerekliIzinlerSonucu(boolean basarili,String izinDurumlari,String eksikIzinler){EventDispatcher.dispatchEvent(this,"GerekliIzinlerSonucu",basarili,izinDurumlari,eksikIzinler);}
 
   private boolean bildirimIzniVarMi() {
