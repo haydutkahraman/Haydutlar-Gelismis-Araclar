@@ -72,7 +72,10 @@ def validate_manifest(data, aar_names, info_data):
         infos = json.loads(info_data.decode("utf-8"))
     except Exception as exc:
         fail("component build metadata is invalid: " + str(exc))
-    declared = {p for i in infos if isinstance(i, dict) for p in i.get("permissions", [])}
+    declared_list = [p for i in infos if isinstance(i, dict) for p in i.get("permissions", [])]
+    declared = set(declared_list)
+    if len(declared_list) != 35 or len(declared) != 35:
+        fail("component build metadata must contain exactly 35 unique approved permissions")
     for permission in ("android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.SCHEDULE_EXACT_ALARM"):
         if permission not in declared:
             fail(permission + " missing from component build metadata")
