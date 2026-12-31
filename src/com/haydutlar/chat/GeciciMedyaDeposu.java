@@ -63,7 +63,7 @@ final class GeciciMedyaDeposu {
       throw new IOException("WRITE_EXTERNAL_STORAGE_REQUIRED");
 
     File base = Environment.getExternalStorageDirectory();
-    File root = new File(base, "Haydutlar Chat/Haydutlar Yedekleme/GeciciMedya");
+    File root = new File(base, "HaydutlarChat/GeciciMedya");
     String basePath = base.getCanonicalPath();
     String rootPath = root.getCanonicalPath();
     if (!rootPath.startsWith(basePath + File.separator))
