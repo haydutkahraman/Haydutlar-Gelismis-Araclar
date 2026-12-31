@@ -730,6 +730,9 @@ for marker in (
 require("GeciciMedyaDeposu.secilenMedyayiKopyala" in source and
         "public void ResimSecildi(String dosyaYollari,String uriListesi,String dosyaAdlari,String boyutBaytlari" in source,
         "The four non-image media flows must create exactly one tracked temp copy while the image picker remains a separate path.")
+require('String olayKaynakAdresi="Video".equals(tur)?Uri.fromFile(new File(geciciYerelYol)).toString():geciciYerelYol;' in source and
+        "aynı geçici kopyanın file:// URI adresini" in source,
+        "VideoSecildi must expose the temp-copy file URI rather than the original source URI.")
 require("videoOynaticiUyumluDosyaAdi" in temp_media and
         "benzersizVideoDosyaAdi(dir,originalName)" in temp_media and
         '"Video".equals(tur)?benzersizVideoDosyaAdi(dir,originalName):id + "_" + originalName' in temp_media and
