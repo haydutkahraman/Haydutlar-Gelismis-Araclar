@@ -120,6 +120,22 @@ final class GeciciMedyaDeposu {
     return safe.toString();
   }
 
+  // Keep the original video basename (spaces normalized), without the UUID
+  // prefix. Add a numeric suffix only when another temp copy already owns it.
+  private static String benzersizVideoDosyaAdi(File dir, String ad) {
+    String value = videoOynaticiUyumluDosyaAdi(ad);
+    int nokta = value.lastIndexOf('.');
+    String govde = nokta > 0 ? value.substring(0, nokta) : value;
+    String uzanti = nokta > 0 ? value.substring(nokta) : "";
+    String aday = value;
+    int sira = 2;
+    while (new File(dir, aday).exists()) {
+      aday = govde + "_" + sira + uzanti;
+      sira++;
+    }
+    return aday;
+  }
+
   private static JSONArray oku(SharedPreferences p) {
     try { return new JSONArray(p.getString(KAYITLAR, "[]")); }
     catch (Exception e) { android.util.Log.e("HaydutlarChat","Geçici medya kayıt kataloğu bozuk.",e); return new JSONArray(); }
@@ -132,8 +148,8 @@ final class GeciciMedyaDeposu {
       File dir = medyaDizini(c, tur);
       String id = UUID.randomUUID().toString();
       String originalName=guvenliDosyaAdi(dosyaAdi);
-      String storedName="Video".equals(tur)?videoOynaticiUyumluDosyaAdi(originalName):originalName;
-      File hedef = new File(dir, id + "_" + storedName);
+      String storedName="Video".equals(tur)?benzersizVideoDosyaAdi(dir,originalName):id + "_" + originalName;
+      File hedef = new File(dir, storedName);
       String dirPath = dir.getCanonicalPath();
       if (!hedef.getCanonicalPath().startsWith(dirPath + File.separator))
         throw new SecurityException("Geçici medya dosya yolu hedef klasörün dışına çıkıyor.");
