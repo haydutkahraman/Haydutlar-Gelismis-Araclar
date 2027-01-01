@@ -3250,8 +3250,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public boolean BildirimMotoruDurumunuGetir(){return bildirimMotoru!=null&&bildirimMotoru.etkinMi();}
 
   @SimpleFunction(description="Bildirim şablonunu kaydeder. Aynı isimli şablon büyük/küçük harf farkı gözetmeden güncellenir.")
-  public void BildirimSablonuKaydet(String sablonAdi,String BaslikSablonu,String IcerikSablonu){
-    if(bildirimMotoru!=null)bildirimMotoru.sablonKaydet(sablonAdi,BaslikSablonu,IcerikSablonu);
+  public void BildirimSablonuKaydet(String sablonAdi,String baslikSablonu,String icerikSablonu){
+    if(bildirimMotoru!=null)bildirimMotoru.sablonKaydet(sablonAdi,baslikSablonu,icerikSablonu);
   }
 
   @SimpleFunction(description="Yalnızca belirtilen bildirim şablonunu siler; aktif bildirimleri silmez.")
