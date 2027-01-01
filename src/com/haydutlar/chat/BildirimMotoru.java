@@ -129,6 +129,8 @@ public final class BildirimMotoru {
     if(!izinVarMi()){hata(id,"PERMISSION_DENIED","Android bildirim izni kapali.");return false;}
     JSONObject onceki=kayitGetir(id);
     if(onceki!=null&&(!onceki.optString("etiket","").isEmpty()||!onceki.optString("baslik","").isEmpty()||!onceki.optString("icerik","").isEmpty())){
+      String account=veri==null?"":veri.optString("HesapID",""),chat=veri==null?"":veri.optString("SohbetID","");
+      if(!account.isEmpty()&&!chat.isEmpty()){String k="Okunmamis|"+account.length()+":"+account+"|"+chat.length()+":"+chat;durum.edit().putInt(k,Math.max(0,durum.getInt(k,0)+1)).apply();}
       return guncelle(id,baslik,icerik,oncelik,veri);
     }
     JSONObject packet=veri==null?new JSONObject():veri;
@@ -192,9 +194,10 @@ public final class BildirimMotoru {
     if(!izinVarMi()){hata(id,"PERMISSION_DENIED","Android bildirim izni kapali.");return false;}
     JSONObject old=kayitGetir(id);
     if(old==null){hata(id,"NOT_FOUND","Guncellenecek bildirim kaydi bulunamadi.");return false;}
-    JSONObject packet=veri==null?old.optJSONObject("veri"):veri;
-    if(packet==null)packet=new JSONObject();
     JSONObject oldPacket=old.optJSONObject("veri");
+    JSONObject packet=new JSONObject();
+    try{if(oldPacket!=null){java.util.Iterator<String> oldKeys=oldPacket.keys();while(oldKeys.hasNext()){String k=oldKeys.next();packet.put(k,oldPacket.opt(k));}}}catch(Exception ignored){}
+    if(veri!=null){try{java.util.Iterator<String> newKeys=veri.keys();while(newKeys.hasNext()){String k=newKeys.next();packet.put(k,veri.opt(k));}}catch(Exception ignored){}}
     try{
       packet.put("BildirimKimligi",id);
       packet.put("HesapID",oldPacket==null?"":oldPacket.optString("HesapID",""));
@@ -212,7 +215,9 @@ public final class BildirimMotoru {
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
     baslik=oncelikEtiketliBaslik(baslik,oncelik);
     try{packet.put("Baslik",baslik);packet.put("Oncelik",oncelik);}catch(Exception ignored){}
-    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);catch(Exception ignored){}
+    if(bildirimiEngelle(packet)){bildirimiIptalEt(id);return false;}
+    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
+    metin[0]=oncelikEtiketliBaslik(metin[0],oncelik);try{packet.put("Baslik",metin[0]);}catch(Exception ignored){}
     String tag=old.optString("etiket","");
     if(tag.isEmpty())tag="HCN-ID-"+id;
     String kanal=kanalOlustur(oncelik,sessizSaatMi()||sohbetSessizMi(packet));
