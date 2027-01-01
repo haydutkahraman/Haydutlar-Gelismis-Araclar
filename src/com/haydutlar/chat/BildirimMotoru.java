@@ -47,6 +47,7 @@ public final class BildirimMotoru {
   private final android.content.SharedPreferences sablonlar;
   private final android.content.SharedPreferences susturmalar;
   private final android.content.SharedPreferences durum;
+  private final android.content.SharedPreferences sohbetKimlikleri;
 
   private static final class DB extends SQLiteOpenHelper {
     DB(Context c){super(c,"haydutlar_bildirim_v2.db",null,1);}
@@ -66,6 +67,7 @@ public final class BildirimMotoru {
     sablonlar=context.getSharedPreferences("haydutlar_bildirim_v2_sablonlar",Context.MODE_PRIVATE);
     susturmalar=context.getSharedPreferences("haydutlar_bildirim_v2_susturmalar",Context.MODE_PRIVATE);
     durum=context.getSharedPreferences("haydutlar_bildirim_v2_durum",Context.MODE_PRIVATE);
+    sohbetKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_sohbetler",Context.MODE_PRIVATE);
     if(callback!=null)etkinMotor=this;
   }
 
