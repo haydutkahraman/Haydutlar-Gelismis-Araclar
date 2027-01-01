@@ -107,8 +107,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=148: raise SystemExit(f"Kaynakta 148 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=44: raise SystemExit(f"Kaynakta 44 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=151: raise SystemExit(f"Kaynakta 151 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=45: raise SystemExit(f"Kaynakta 45 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
@@ -150,10 +150,10 @@ jobs:
               old_notification_blocks=["MesajBildiriminiKimlikleGoster","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster","GelismisBildirimGoster","turBildirimGoster","mesajBildiriminiGoster"]
               old_notification_left=[x for x in old_notification_blocks if x in source]
               if old_notification_left: raise SystemExit("Eski bildirim altyapisi kaynakta kaldi: "+", ".join(old_notification_left))
-              required_notification_methods=["BenzersizBildirimKimligiOlustur","BildirimGoster","BildirimGuncelle","BildirimMotorunuEtkinlestir","BildirimMotoruDurumunuGetir","BildirimSablonuKaydet","BildirimSablonunuSil","BildirimGecmisiniGetir","BildirimGecmisiniTemizle","AktifBildirimleriGetir","AktifBildirimSayisiniGetir","BildirimAyarlariniKaydet","BildirimAyarlariniGetir","BildirimAyarlariniSifirla","BildirimTanilamaYap","BildirimSesiniAyarla","BildirimTitresiminiAyarla","BildirimSessizSaatleriAyarla","BildirimSohbetiniSustur","BildirimKisiniSustur","BildirimGrubunuSustur","BildirimSusturmayiKaldir","BildirimOncelikliSohbetAyarla","BildirimKategoriFiltresiAyarla","BildirimAktifSohbetiAyarla","BildirimCevrimiciDurumunuAyarla","BildirimOkunmamisSayisiniGuncelle","BildirimIslemSonucunuBildir","BildirimUygulamaAyarlariniAc","BildirimVerisiniMetinOlarakGetir","OzelSohbetBildirimKimliginiGetir","GrupBildirimKimliginiGetir","BildirimHizliYanitEkle","BildirimHizliYanitSil","BildirimHizliYanitlariGetir","BildirimHizliYanitlariTemizle"]
+              required_notification_methods=["BenzersizBildirimKimligiOlustur","BildirimGoster","BildirimGuncelle","BildirimMotorunuEtkinlestir","BildirimMotoruDurumunuGetir","BildirimSablonuKaydet","BildirimSablonunuSil","BildirimGecmisiniGetir","BildirimGecmisiniTemizle","AktifBildirimleriGetir","AktifBildirimSayisiniGetir","BildirimAyarlariniKaydet","BildirimAyarlariniGetir","BildirimAyarlariniSifirla","BildirimTanilamaYap","BildirimSesiniAyarla","BildirimTitresiminiAyarla","BildirimSessizSaatleriAyarla","BildirimSohbetiniSustur","BildirimKisiniSustur","BildirimGrubunuSustur","BildirimSusturmayiKaldir","BildirimOncelikliSohbetAyarla","BildirimKategoriFiltresiAyarla","BildirimAktifSohbetiAyarla","BildirimCevrimiciDurumunuAyarla","BildirimOkunmamisSayisiniGuncelle","BildirimIslemSonucunuBildir","BildirimUygulamaAyarlariniAc","BildirimVerisiniMetinOlarakGetir","OzelSohbetBildirimKimliginiGetir","GrupBildirimKimliginiGetir","BildirimHizliYanitEkle","BildirimHizliYanitSil","BildirimHizliYanitlariGetir","BildirimHizliYanitlariTemizle","BildirimSohbetininOneminiAyarla","BildirimDetayliGoster","BildirimSistemGoster"]
               missing_notification=set(required_notification_methods)-all_methods
               if missing_notification: raise SystemExit("Yeni bildirim motoru metotlari eksik: "+", ".join(sorted(missing_notification)))
-              required_notification_events=["BildirimGonderildi","BildirimGonderilemedi","BildirimTiklandi","BildirimKapatildi","BildirimIslemSonucu","PlanliBildirimCalisti","BildirimEylemiSecildi","BildirimCevabiAlindi","HizliYanitSecildi"]
+              required_notification_events=["BildirimGonderildi","BildirimGonderilemedi","BildirimTiklandi","BildirimKapatildi","BildirimIslemSonucu","PlanliBildirimCalisti","BildirimEylemiSecildi","BildirimCevabiAlindi","HizliYanitSecildi","BildirimOnemDurumuDegisti"]
               missing_notification_events=set(required_notification_events)-all_events
               if missing_notification_events: raise SystemExit("Yeni bildirim motoru olaylari eksik: "+", ".join(sorted(missing_notification_events)))
               if "public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi)" not in source:
@@ -400,7 +400,7 @@ jobs:
               temp_media=pathlib.Path("src/com/haydutlar/chat/GeciciMedyaDeposu.java").read_text(encoding="utf-8")
               for marker in ["HaydutlarChat/GeciciMedya","cumulativeCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
                   if marker not in temp_media: raise SystemExit("Geçici medya deposu güvenlik denetimi eksik: "+marker)
-              print("Dogrulandi: 148 AIX fonksiyonu, 44 olay ve tek secilebilir Android izin blogu; mevcut medya akislari korunmustur.")
+              print("Dogrulandi: 151 AIX fonksiyonu, 45 olay ve tek secilebilir Android izin blogu; mevcut medya akislari korunmustur.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
