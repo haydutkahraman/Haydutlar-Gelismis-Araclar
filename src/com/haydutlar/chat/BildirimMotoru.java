@@ -603,7 +603,8 @@ public final class BildirimMotoru {
     db.getWritableDatabase().execSQL("UPDATE bildirimler SET aktif=0,kapatma=? WHERE etiket=? AND aktif=1",new Object[]{System.currentTimeMillis(),tag});
     if(dinleyici!=null)dinleyici.kapatildi(id);
   }
-  private void eylemiIsle(Context c,Intent i){
+  private void eylemiIsle(Context c,Intent i){eylemiIsle(c,i,true);}
+  private void eylemiIsle(Context c,Intent i,boolean launchApp){
     String id=i.getStringExtra(EXTRA_ID);if(id==null||id.isEmpty())return;
     String action=i.getAction();JSONObject row=kayitGetir(id);if(row==null)return;
     JSONObject packet=row.optJSONObject("veri");if(packet==null)packet=new JSONObject();
@@ -616,7 +617,7 @@ public final class BildirimMotoru {
       String value=reply==null?"":reply.toString().trim();
       if(value.isEmpty()){
         if(dinleyici!=null){dinleyici.eylemSecildi(id,"Cevapla");dinleyici.islemSonucu(id,"Cevapla",false);}
-        uygulamayiAc(c);return;
+        if(launchApp)uygulamayiAc(c);return;
       }
       boolean quick=false;JSONArray saved=hizliYanitlariOku();for(int n=0;n<saved.length();n++)if(value.equals(saved.optString(n,""))){quick=true;break;}
       if(dinleyici!=null)dinleyici.cevapAlindi(id,value,quick);
@@ -636,15 +637,15 @@ public final class BildirimMotoru {
       else if(dinleyici!=null)dinleyici.islemSonucu(id,"Sustur",false);
       return;
     }
-    if(ACTION_TAP.equals(action)){if(dinleyici!=null)dinleyici.tiklandi(id);uygulamayiAc(c);return;}
+    if(ACTION_TAP.equals(action)){if(dinleyici!=null)dinleyici.tiklandi(id);if(launchApp)uygulamayiAc(c);return;}
     if(dinleyici!=null)dinleyici.eylemSecildi(id,name);
     if(ACTION_READ.equals(action)){
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID","");
       if(!account.isEmpty()&&!chat.isEmpty())okunmamisSayisiniGuncelle(account,chat,0);
       if(dinleyici!=null)dinleyici.islemSonucu(id,"Okundu",true);
-      uygulamayiAc(c);return;
+      if(launchApp)uygulamayiAc(c);return;
     }
-    if(ACTION_REPLY.equals(action)||ACTION_PROFILE.equals(action))uygulamayiAc(c);
+    if((ACTION_REPLY.equals(action)||ACTION_PROFILE.equals(action))&&launchApp)uygulamayiAc(c);
   }
   private String actionAdi(String action){if(ACTION_IMPORTANT.equals(action))return "Onem";if(ACTION_REPLY.equals(action))return "Cevapla";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
   private void uygulamayiAc(Context c){
@@ -662,7 +663,7 @@ public final class BildirimMotoru {
   public void bekleyenleriIsle(){
     android.content.SharedPreferences p=context.getSharedPreferences("haydutlar_bildirim_v2_bekleyen",Context.MODE_PRIVATE);
     String raw=p.getString("Kuyruk","[]");p.edit().remove("Kuyruk").apply();
-    try{JSONArray a=new JSONArray(raw);for(int n=0;n<a.length();n++){JSONObject x=a.optJSONObject(n);if(x==null)continue;String id=x.optString("id","");if(x.optBoolean("dismiss",false)){kayitDismiss(id,x.optString("tag",""));continue;}Intent i=new Intent(context,ActionReceiver.class);i.setAction(x.optString("action",""));i.putExtra(EXTRA_ID,id);if(x.has("reply")){Bundle b=new Bundle();b.putCharSequence(REPLY_KEY,x.optString("reply",""));android.app.RemoteInput.addResultsToIntent(new android.app.RemoteInput[]{new android.app.RemoteInput.Builder(REPLY_KEY).build()},i,b);}eylemiIsle(context,i);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen bildirim eylemleri okunamadi",e);}
+    try{JSONArray a=new JSONArray(raw);for(int n=0;n<a.length();n++){JSONObject x=a.optJSONObject(n);if(x==null)continue;String id=x.optString("id","");if(x.optBoolean("dismiss",false)){kayitDismiss(id,x.optString("tag",""));continue;}Intent i=new Intent(context,ActionReceiver.class);i.setAction(x.optString("action",""));i.putExtra(EXTRA_ID,id);if(x.has("reply")){Bundle b=new Bundle();b.putCharSequence(REPLY_KEY,x.optString("reply",""));android.app.RemoteInput.addResultsToIntent(new android.app.RemoteInput[]{new android.app.RemoteInput.Builder(REPLY_KEY).build()},i,b);}eylemiIsle(context,i,false);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen bildirim eylemleri okunamadi",e);}
   }
 
   private void bildirimiIptalEt(String id){
