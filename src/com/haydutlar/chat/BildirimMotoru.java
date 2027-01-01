@@ -97,13 +97,18 @@ public final class BildirimMotoru {
     if(bildirimiEngelle(packet))return false;
     long zaman=tarihSaatCoz(tarih,saat);
     String[] metin=sablonuUygula(baslik,icerik,sablonAdi,packet);
+    if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
     String etiket=bildirimEtiketi(id,packet);
-    JSONObject existing=kayitGetir(id);
-    int unread=okunmamisSayisi(etiket)+((existing!=null&&existing.optInt("aktif",0)==1&&etiket.equals(existing.optString("etiket","")))?0:1);
-    if(packet.has("OkunmamisSayisi"))unread=Math.max(1,packet.optInt("OkunmamisSayisi",unread));
+    String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
+    int unread=1;
+    if(!hesap.isEmpty()&&!sohbet.isEmpty()){
+      String unreadKey="Okunmamis_"+sha256(hesap+"|"+sohbet);
+      unread=packet.has("OkunmamisSayisi")?Math.max(0,packet.optInt("OkunmamisSayisi",0)):Math.max(0,durum.getInt(unreadKey,0)+1);
+      durum.edit().putInt(unreadKey,unread).apply();
+    }
     boolean quiet=sessizSaatMi();
     String kanal=kanalOlustur(oncelik,quiet);
-    Notification.Builder b=bildirimOlustur(id,etiket,kanal,metin[0],metin[1],oncelik,zaman,packet,unread,false);
+    Notification.Builder b=bildirimOlustur(id,etiket,kanal,metin[0],metin[1],oncelik,zaman,packet,Math.max(1,unread),false);
     if(b==null){hata(id,"BUILD_FAILED","Android bildirimi olusturulamadi.");return false;}
     try{
       kaydet(id,metin[0],metin[1],oncelik,tarih,saat,zaman,sablonAdi,packet,etiket,true);
@@ -122,11 +127,14 @@ public final class BildirimMotoru {
   public boolean guncelle(String id,String baslik,String icerik,int oncelik,JSONObject veri){
     if(id==null||id.trim().length()==0){hata(id,"INVALID_ID","Bildirim kimligi bos.");return false;}
     if(oncelik<1||oncelik>9){hata(id,"INVALID_PRIORITY","Oncelik 1 ile 9 arasinda olmalidir.");return false;}
+    if(!etkinMi()){hata(id,"MOTOR_DISABLED","Bildirim motoru etkin degil.");return false;}
+    if(!izinVarMi()){hata(id,"PERMISSION_DENIED","Android bildirim izni kapali.");return false;}
     JSONObject old=kayitGetir(id);
     if(old==null){hata(id,"NOT_FOUND","Guncellenecek bildirim kaydi bulunamadi.");return false;}
     JSONObject packet=veri==null?old.optJSONObject("veri"):veri;
     if(packet==null)packet=new JSONObject();
     String[] metin=sablonuUygula(baslik,icerik,old.optString("sablon",""),packet);
+    if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
     String tag=old.optString("etiket","HCN-ID-"+id);
     String kanal=kanalOlustur(oncelik,sessizSaatMi());
     Notification.Builder b=bildirimOlustur(id,tag,kanal,metin[0],metin[1],oncelik,old.optLong("zaman",System.currentTimeMillis()),packet,okunmamisSayisi(tag),true);
@@ -162,7 +170,7 @@ public final class BildirimMotoru {
       if(!packet.optString("HesapID","").isEmpty()&&!packet.optString("SohbetID","").isEmpty()){
         eylemEkle(b,id,ACTION_REPLY,"Yanıtla",true);
         eylemEkle(b,id,ACTION_READ,"Okundu",false);
-        eylemEkle(b,id,ACTION_MUTE,"Sustur",false);
+        if(packet.has("SusturmaDakikasi"))eylemEkle(b,id,ACTION_MUTE,"Sustur",false);
       }
       if(!packet.optString("HesapID","").isEmpty()&&packet.has("ProfilID"))eylemEkle(b,id,ACTION_PROFILE,"Profili aç",false);
       if(Build.VERSION.SDK_INT<26){
@@ -272,6 +280,10 @@ public final class BildirimMotoru {
     return type.equals("metin")||type.equals("text")||type.equals("text_message")||type.equals("metin_mesaji")||
       (template!=null&&(template.equalsIgnoreCase("Metin")||template.equalsIgnoreCase("MetinMesaji")));
   }
+  private boolean oncelikliSohbetMi(JSONObject p){
+    String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
+    return !account.isEmpty()&&!chat.isEmpty()&&ayarlar.getBoolean("Oncelikli_"+sha256(account+"|"+chat),false);
+  }
   private boolean bildirimiEngelle(JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
     String type=p.optString("SohbetTuru","ozel");
@@ -308,13 +320,15 @@ public final class BildirimMotoru {
   }
 
   private void kaydet(String id,String title,String body,int priority,String date,String time,long when,String template,JSONObject packet,String tag,boolean active){
+    SQLiteDatabase database=db.getWritableDatabase();
+    database.execSQL("UPDATE bildirimler SET aktif=0 WHERE etiket=? AND aktif=1 AND id<>?",new Object[]{tag,id});
     android.content.ContentValues v=new android.content.ContentValues();
     v.put("id",id);v.put("baslik",title);v.put("icerik",body);v.put("oncelik",priority);
     v.put("tarih",date==null?"":date);v.put("saat",time==null?"":time);v.put("zaman",when);
     v.put("sablon",template==null?"":template);v.put("veri",packet==null?"{}":packet.toString());
     v.put("etiket",tag);v.put("bildirim_id",1);v.put("aktif",active?1:0);
     v.put("olusturma",System.currentTimeMillis());v.put("kapatma",0);
-    db.getWritableDatabase().insertWithOnConflict("bildirimler",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+    database.insertWithOnConflict("bildirimler",null,v,SQLiteDatabase.CONFLICT_REPLACE);
   }
   private JSONObject kayitGetir(String id){
     Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,etiket,aktif,olusturma,kapatma FROM bildirimler WHERE id=?",new String[]{id});if(!c.moveToFirst())return null;JSONObject o=new JSONObject();o.put("id",c.getString(0));o.put("baslik",c.getString(1));o.put("icerik",c.getString(2));o.put("oncelik",c.getInt(3));o.put("tarih",c.getString(4));o.put("saat",c.getString(5));o.put("zaman",c.getLong(6));o.put("sablon",c.getString(7));o.put("veri",new JSONObject(c.getString(8)));o.put("etiket",c.getString(9));o.put("aktif",c.getInt(10));o.put("olusturma",c.getLong(11));o.put("kapatma",c.getLong(12));return o;}catch(Exception e){return null;}finally{if(c!=null)c.close();}
@@ -353,7 +367,18 @@ public final class BildirimMotoru {
   public void aktifSohbetAyarla(String account,String chat,boolean active){durum.edit().putString("AktifSohbet",active?(account+"|"+chat):"").apply();}
   public void cevrimiciAyarla(boolean online){durum.edit().putBoolean("Cevrimici",online).apply();}
   public void oncelikliSohbetAyarla(String account,String chat,boolean priority){String key="Oncelikli_"+sha256(account+"|"+chat);ayarlar.edit().putBoolean(key,priority).apply();}
-  public void okunmamisSayisiniGuncelle(String account,String chat,int count){durum.edit().putInt("Okunmamis_"+sha256(account+"|"+chat),Math.max(0,count)).apply();}
+  public void okunmamisSayisiniGuncelle(String account,String chat,int count){
+    if(account==null||chat==null||account.isEmpty()||chat.isEmpty())return;
+    int safe=Math.max(0,count);
+    durum.edit().putInt("Okunmamis_"+sha256(account+"|"+chat),safe).apply();
+    if(safe==0){
+      JSONObject packet=new JSONObject();try{packet.put("HesapID",account);packet.put("SohbetID",chat);}catch(Exception ignored){}
+      String tag=bildirimEtiketi("",packet);
+      NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+      if(nm!=null)nm.cancel(tag,1);
+      db.getWritableDatabase().execSQL("UPDATE bildirimler SET aktif=0,kapatma=? WHERE etiket=?",new Object[]{System.currentTimeMillis(),tag});
+    }
+  }
   public void sustur(String account,String type,String target,long minutes){
     if(account==null||account.isEmpty()||target==null||target.isEmpty())return;
     String key=account+"|"+type+"|"+target;long until=minutes<=0?0:System.currentTimeMillis()+minutes*60000L;
