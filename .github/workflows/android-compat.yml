@@ -8,7 +8,7 @@ on:
       - 'src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java'
       - 'src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java'
       - 'src/com/haydutlar/chat/BildirimMotoru.java'
-      - 'src/com/haydutlar/chat/AndroidManifest.xml'
+      - 'src/AndroidManifest.xml'
       - 'tests/android-compat/**'
       - '.github/workflows/android-compat.yml'
   workflow_dispatch:
