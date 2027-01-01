@@ -51,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 148 and len(set(method_names)) == 142,
-        "Public API must contain exactly 148 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 44 and len(set(event_names)) == 41,
-        "Public API must contain exactly 44 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 151 and len(set(method_names)) == 142,
+        "Public API must contain exactly 151 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 45 and len(set(event_names)) == 41,
+        "Public API must contain exactly 45 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -685,6 +685,7 @@ for marker in (
     require(marker in notification_source, "Notification v2 engine marker missing: " + marker)
 require("BildirimTiklandi" in source and "PlanliBildirimCalisti" in source, "Notification v2 events are missing.")
 require("BildirimEylemiSecildi" in source and "BildirimCevabiAlindi" in source and "HizliYanitSecildi" in source, "Notification action/reply events are missing.")
+require("BildirimOnemDurumuDegisti" in source, "Notification important-state event is missing.")
 require("VeriPaketi girişi yoktur" in source and "public void BildirimGuncelle(String bildirimKimligi,String baslik,String icerik,int oncelik)" in source, "BildirimGuncelle must not expose a VeriPaketi parameter.")
 require("public void BildirimTiklandi(String bildirimKimligi)" in source, "BildirimTiklandi must expose only BildirimKimligi.")
 require('public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi)' in source,
@@ -709,7 +710,7 @@ for block in (
     "BildirimCevrimiciDurumunuAyarla", "BildirimOkunmamisSayisiniGuncelle",
     "BildirimIslemSonucunuBildir", "BildirimUygulamaAyarlariniAc",
     "BildirimVerisiniMetinOlarakGetir", "OzelSohbetBildirimKimliginiGetir", "GrupBildirimKimliginiGetir",
-    "BildirimHizliYanitEkle", "BildirimHizliYanitSil", "BildirimHizliYanitlariGetir", "BildirimHizliYanitlariTemizle",
+    "BildirimHizliYanitEkle", "BildirimHizliYanitSil", "BildirimHizliYanitlariGetir", "BildirimHizliYanitlariTemizle", "BildirimSohbetininOneminiAyarla", "BildirimDetayliGoster", "BildirimSistemGoster",
 ):
     require(block in source, "Notification v2 public API missing: " + block)
 
