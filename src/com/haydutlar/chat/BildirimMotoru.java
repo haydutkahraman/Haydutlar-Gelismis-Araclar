@@ -23,7 +23,7 @@ public final class BildirimMotoru {
   public interface Dinleyici {
     void gonderildi(String id);
     void gonderilemedi(String id,String kod,String aciklama);
-    void tiklandi(String id,JSONObject veri);
+    void tiklandi(String id,String veri);
     void kapatildi(String id);
     void islemSonucu(String id,String islem,boolean basarili);
   }
@@ -455,7 +455,7 @@ public final class BildirimMotoru {
       else if(dinleyici!=null)dinleyici.islemSonucu(id,"Sustur",false);
       return;
     }
-    if(dinleyici!=null)dinleyici.tiklandi(id,packet);
+    if(dinleyici!=null)dinleyici.tiklandi(id,packet.toString());
     if(ACTION_TAP.equals(action)||ACTION_REPLY.equals(action)||ACTION_READ.equals(action)||ACTION_PROFILE.equals(action))uygulamayiAc(c);
   }
   private String actionAdi(String action){if(ACTION_REPLY.equals(action))return "HizliYanit";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
