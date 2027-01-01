@@ -472,7 +472,7 @@ public final class BildirimMotoru {
     JSONObject entry=new JSONObject();try{entry.put("until",until);entry.put("previous",susturmalar.getString(key,""));}catch(Exception ignored){}
     susturmalar.edit().putString(key,entry.toString()).apply();
   }
-  private String hedefTuruNormalize(String type){String t=type==null?"":type.toLowerCase(Locale.ROOT);if(t.equals("kişi")||t.equals("person"))return "kisi";if(t.equals("grup")||t.equals("group"))return "grup";return "sohbet";}
+  private String hedefTuruNormalize(String type){String t=type==null?"":type.toLowerCase(Locale.ROOT);if(t.equals("kisi")||t.equals("kişi")||t.equals("person"))return "kisi";if(t.equals("grup")||t.equals("group"))return "grup";return "sohbet";}
   public void susturmayiKaldir(String account,String type,String target){if(account!=null&&type!=null&&target!=null)susturmalar.edit().remove(account+"|"+hedefTuruNormalize(type)+"|"+target).apply();}
   private boolean susturulmusMu(String account,String type,String target){
     String key=account+"|"+type+"|"+target,value=susturmalar.getString(key,"");if(value.isEmpty())return false;
