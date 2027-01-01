@@ -3281,6 +3281,22 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Bildirim motorunun izin, Android sürümü, aktif bildirim ve yerel geçmiş durumunu JSON metni olarak tanılar.")
   public String BildirimTanilamaYap(){return bildirimMotoru==null?"{}":bildirimMotoru.tanilama();}
 
+  @SimpleFunction(description="Kullanıcının bildirim izinlerini ve uygulama bildirim tercihlerini Android sistem ayarlarında açar.")
+  public void BildirimUygulamaAyarlariniAc(){
+    try{
+      Intent intent=new Intent();
+      if(Build.VERSION.SDK_INT>=26){
+        intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        intent.putExtra(Settings.EXTRA_APP_PACKAGE,context.getPackageName());
+      }else{
+        intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        intent.setData(Uri.parse("package:"+context.getPackageName()));
+      }
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(intent);
+    }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim uygulama ayarlari acilamadi",e);}
+  }
+
   @SimpleFunction(description="Genel bildirim sesini açar veya kapatır. Android 8+ kanal tercihleri sistem ayarlarına tabidir.")
   public void BildirimSesiniAyarla(boolean Etkin){if(bildirimMotoru!=null)bildirimMotoru.sesAyarla(Etkin);}
 
@@ -9546,7 +9562,13 @@ synchronized(hcaIslemKilidi){
     IslemSonucu("OtomatikYedeklemeKilidiniAc", sonuc, sonuc ? "Islem basariyla tamamlandi." : "Islem gerceklestirilemedi.");
   }
     private void akilliBildirim(String anahtar,int id,String baslik,String icerik) {
-    if (kayit.getBoolean(anahtar,false)) BildirimGoster(id,baslik,icerik);
+    if (kayit.getBoolean(anahtar,false) && bildirimMotoru!=null) {
+      String kimlik=bildirimMotoru.yeniKimlik();
+      JSONObject veri=new JSONObject();
+      try { veri.put("Kategori","Yedekleme"); veri.put("Kaynak","YerelYedekleme"); veri.put("EskiIslemKimligi",id); }
+      catch(Exception ignored) {}
+      bildirimMotoru.goster(kimlik,baslik,icerik,5,"","","Sistem",veri);
+    }
   }
   private void akilliYedekBildirimi(String ad){akilliBildirim("akilli_bildirim_yedek",74032,"Yedekleme tamamlandi",ad);}
 
