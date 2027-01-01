@@ -25,6 +25,7 @@ public final class BildirimMotoru {
     void tiklandi(String id);
     void cevapAlindi(String id,String yanit,boolean hizli);
     void eylemSecildi(String id,String eylem);
+    void onemDurumuDegisti(String id,boolean onemli);
     void kapatildi(String id);
     void islemSonucu(String id,String islem,boolean basarili);
   }
@@ -36,6 +37,7 @@ public final class BildirimMotoru {
   private static final String ACTION_READ="com.haydutlar.chat.HCN_READ";
   private static final String ACTION_MUTE="com.haydutlar.chat.HCN_MUTE";
   private static final String ACTION_PROFILE="com.haydutlar.chat.HCN_PROFILE";
+  private static final String ACTION_IMPORTANT="com.haydutlar.chat.HCN_IMPORTANT";
   private static final String ACTION_DISMISS="com.haydutlar.chat.HCN_DISMISS";
   private static final String EXTRA_ID="hcn_id";
   private static final String EXTRA_TAG="hcn_tag";
@@ -250,6 +252,7 @@ public final class BildirimMotoru {
         eylemEkle(b,id,ACTION_REPLY,"Yanıtla",true);
         eylemEkle(b,id,ACTION_READ,"Okundu",false);
         eylemEkle(b,id,ACTION_MUTE,"2 saat sessize al",false);
+        eylemEkle(b,id,ACTION_IMPORTANT,onemliSohbetMi(packet)?"Önemini kaldır":"Önemli",false);
       }
       if(!packet.optString("HesapID","").isEmpty()&&packet.has("ProfilID"))eylemEkle(b,id,ACTION_PROFILE,"Profili aç",false);
       if(Build.VERSION.SDK_INT<26){
@@ -405,6 +408,9 @@ public final class BildirimMotoru {
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
     return !account.isEmpty()&&!chat.isEmpty()&&ayarlar.getBoolean("Oncelikli|"+account.length()+":"+account+"|"+chat.length()+":"+chat,false);
   }
+  private String onemliAnahtari(String account,String chat,String type){String t=type!=null&&type.equalsIgnoreCase("grup")?"grup":"ozel";return "Onemli|"+t+"|"+account.length()+":"+account+"|"+chat.length()+":"+chat;}
+  public void sohbetOneminiAyarla(String account,String chat,String type,boolean important){if(account==null||account.isEmpty()||chat==null||chat.isEmpty())return;ayarlar.edit().putBoolean(onemliAnahtari(account,chat,type),important).apply();}
+  private boolean onemliSohbetMi(JSONObject p){String account=p.optString("HesapID",""),chat=p.optString("SohbetID",""),type=p.optString("SohbetTuru","ozel");return !account.isEmpty()&&!chat.isEmpty()&&ayarlar.getBoolean(onemliAnahtari(account,chat,type),false);}
   private boolean sohbetSessizMi(JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID",""),person=p.optString("KisiID","");
     boolean group=p.optString("SohbetTuru","").equalsIgnoreCase("grup");
@@ -609,6 +615,12 @@ public final class BildirimMotoru {
       boolean quick=false;JSONArray saved=hizliYanitlariOku();for(int n=0;n<saved.length();n++)if(value.equals(saved.optString(n,""))){quick=true;break;}
       if(dinleyici!=null)dinleyici.cevapAlindi(id,value,quick);
     }
+    if(ACTION_IMPORTANT.equals(action)){
+      String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID",""),type=packet.optString("SohbetTuru","ozel");
+      boolean important=!onemliSohbetMi(packet);sohbetOneminiAyarla(account,chat,type,important);
+      if(dinleyici!=null){dinleyici.onemDurumuDegisti(id,important);dinleyici.islemSonucu(id,"Onem",true);}
+      return;
+    }
     if(ACTION_MUTE.equals(action)){
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID","");
       String type=packet.optString("SohbetTuru","ozel").equalsIgnoreCase("grup")?"grup":"sohbet";
@@ -627,7 +639,7 @@ public final class BildirimMotoru {
     }
     if(ACTION_REPLY.equals(action)||ACTION_PROFILE.equals(action))uygulamayiAc(c);
   }
-  private String actionAdi(String action){if(ACTION_REPLY.equals(action))return "Cevapla";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
+  private String actionAdi(String action){if(ACTION_IMPORTANT.equals(action))return "Onem";if(ACTION_REPLY.equals(action))return "Cevapla";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
   private void uygulamayiAc(Context c){
     try{Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);c.startActivity(launch);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim eylemi icin uygulama acilamadi",e);}
   }
