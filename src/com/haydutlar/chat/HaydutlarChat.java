@@ -5322,6 +5322,12 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   }
 
   private static void otomatikYedekBildirimGoster(Context c,int id,String title,String message){
+    if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+      android.util.Log.w("HaydutlarChat","Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.");
+    }else if(Build.VERSION.SDK_INT>=24){
+      NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+      if(nm!=null&&!nm.areNotificationsEnabled())android.util.Log.w("HaydutlarChat","Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.");
+    }
     BildirimMotoru.otomatikYedeklemeBildirimi(c,id,title,message);
   }
 
