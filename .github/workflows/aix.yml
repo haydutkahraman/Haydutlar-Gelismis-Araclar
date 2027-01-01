@@ -107,7 +107,7 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=141: raise SystemExit(f"Kaynakta 141 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_methods)!=142: raise SystemExit(f"Kaynakta 142 fonksiyon bekleniyordu: {len(source_methods)}")
               if len(source_events)!=41: raise SystemExit(f"Kaynakta 41 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
@@ -150,14 +150,16 @@ jobs:
               old_notification_blocks=["MesajBildiriminiKimlikleGoster","MetinMesajiBildir","ResimMesajiBildir","DosyaMesajiBildir","SesMesajiBildir","MuzikMesajiBildir","VideoMesajiBildir","GelenMesajBildiriminiOtomatikGoster","GonderilenMesajDurumBildiriminiGoster","GelismisBildirimGoster","turBildirimGoster","mesajBildiriminiGoster"]
               old_notification_left=[x for x in old_notification_blocks if x in source]
               if old_notification_left: raise SystemExit("Eski bildirim altyapisi kaynakta kaldi: "+", ".join(old_notification_left))
-              required_notification_methods=["BenzersizBildirimKimligiOlustur","BildirimGoster","BildirimGuncelle","BildirimMotorunuEtkinlestir","BildirimMotoruDurumunuGetir","BildirimSablonuKaydet","BildirimSablonunuSil","BildirimGecmisiniGetir","BildirimGecmisiniTemizle","AktifBildirimleriGetir","AktifBildirimSayisiniGetir","BildirimAyarlariniKaydet","BildirimAyarlariniGetir","BildirimAyarlariniSifirla","BildirimTanilamaYap","BildirimSesiniAyarla","BildirimTitresiminiAyarla","BildirimSessizSaatleriAyarla","BildirimSohbetiniSustur","BildirimKisiniSustur","BildirimGrubunuSustur","BildirimSusturmayiKaldir","BildirimOncelikliSohbetAyarla","BildirimKategoriFiltresiAyarla","BildirimAktifSohbetiAyarla","BildirimCevrimiciDurumunuAyarla","BildirimOkunmamisSayisiniGuncelle","BildirimIslemSonucunuBildir","BildirimUygulamaAyarlariniAc"]
+              required_notification_methods=["BenzersizBildirimKimligiOlustur","BildirimGoster","BildirimGuncelle","BildirimMotorunuEtkinlestir","BildirimMotoruDurumunuGetir","BildirimSablonuKaydet","BildirimSablonunuSil","BildirimGecmisiniGetir","BildirimGecmisiniTemizle","AktifBildirimleriGetir","AktifBildirimSayisiniGetir","BildirimAyarlariniKaydet","BildirimAyarlariniGetir","BildirimAyarlariniSifirla","BildirimTanilamaYap","BildirimSesiniAyarla","BildirimTitresiminiAyarla","BildirimSessizSaatleriAyarla","BildirimSohbetiniSustur","BildirimKisiniSustur","BildirimGrubunuSustur","BildirimSusturmayiKaldir","BildirimOncelikliSohbetAyarla","BildirimKategoriFiltresiAyarla","BildirimAktifSohbetiAyarla","BildirimCevrimiciDurumunuAyarla","BildirimOkunmamisSayisiniGuncelle","BildirimIslemSonucunuBildir","BildirimUygulamaAyarlariniAc","BildirimVerisiniMetinOlarakGetir"]
               missing_notification=set(required_notification_methods)-all_methods
               if missing_notification: raise SystemExit("Yeni bildirim motoru metotlari eksik: "+", ".join(sorted(missing_notification)))
               required_notification_events=["BildirimGonderildi","BildirimGonderilemedi","BildirimTiklandi","BildirimKapatildi","BildirimIslemSonucu","PlanliBildirimCalisti"]
               missing_notification_events=set(required_notification_events)-all_events
               if missing_notification_events: raise SystemExit("Yeni bildirim motoru olaylari eksik: "+", ".join(sorted(missing_notification_events)))
-              if "public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,YailDictionary veriPaketi)" not in source:
-                  raise SystemExit("BildirimGoster tarih/saat ayri Text parametreleri veya VeriPaketi Dictionary imzasi hatali")
+              if "public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi)" not in source:
+                  raise SystemExit("BildirimGoster hesap/sohbet/kisi metin parametreleri hatali")
+              if "public String BildirimVerisiniMetinOlarakGetir(String bildirimKimligi)" not in source:
+                  raise SystemExit("BildirimVerisiniMetinOlarakGetir metin cikis blogu eksik")
               for marker in ["UUID.randomUUID()","HCN-","oncelik<1||oncelik>9","tarihSaatCoz","RemoteInput","SQLiteOpenHelper","HesapID","SohbetID"]:
                   if marker not in notification_source: raise SystemExit("Yeni yerel bildirim motoru teknik parcasi eksik: "+marker)
               for marker in ["BildirimGonderildi","BildirimGonderilemedi","BildirimTiklandi","BildirimKapatildi","BildirimIslemSonucu","PlanliBildirimCalisti"]:
@@ -396,13 +398,13 @@ jobs:
               temp_media=pathlib.Path("src/com/haydutlar/chat/GeciciMedyaDeposu.java").read_text(encoding="utf-8")
               for marker in ["HaydutlarChat/GeciciMedya","cumulativeCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
                   if marker not in temp_media: raise SystemExit("Geçici medya deposu güvenlik denetimi eksik: "+marker)
-              print("Dogrulandi: 141 AIX fonksiyonu, 41 olay ve tek secilebilir Android izin blogu; mevcut medya akislari korunmustur.")
+              print("Dogrulandi: 142 AIX fonksiyonu, 41 olay ve tek secilebilir Android izin blogu; mevcut medya akislari korunmustur.")
           PY
       - name: AIX blok metaverisi ve derlenmis Java imzalarini dogrula
         run: python3 scripts/verify_aix_api.py out/*.aix
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: HaydutlarChat-v8.1.0-Rush2
+          name: HaydutlarChat-v8.1.1-Rush2
           path: out/*.aix
           if-no-files-found: error
           retention-days: 30
