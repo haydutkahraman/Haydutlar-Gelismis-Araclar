@@ -672,10 +672,11 @@ for legacy in (
     require(legacy not in source, "Legacy notification implementation remains: " + legacy)
 for marker in (
     "class BildirimMotoru", "UUID.randomUUID()", "HCN-", "priority<1||priority>9",
-    "tarihSaatCoz", "RemoteInput", "SQLiteOpenHelper", "BildirimTiklandi",
+    "tarihSaatCoz", "RemoteInput", "SQLiteOpenHelper", "oncelik<1||oncelik>9",
     "HesapID", "SohbetID", "getActiveNotifications",
 ):
     require(marker in notification_source, "Notification v2 engine marker missing: " + marker)
+require("BildirimTiklandi" in source and "PlanliBildirimCalisti" in source, "Notification v2 events are missing.")
 for block in (
     "BenzersizBildirimKimligiOlustur", "BildirimGoster", "BildirimGuncelle",
     "BildirimMotorunuEtkinlestir", "BildirimMotoruDurumunuGetir",
