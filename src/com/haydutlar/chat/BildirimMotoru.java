@@ -358,17 +358,29 @@ public final class BildirimMotoru {
   private String sha256(String s){try{byte[] b=MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));StringBuilder x=new StringBuilder();for(byte v:b)x.append(String.format(Locale.US,"%02x",v&255));return x.toString();}catch(Exception e){return UUID.randomUUID().toString().replace("-","");}}
   private int istekKodu(String id,String action){return (id+"|"+action).hashCode()&0x7fffffff;}
   private boolean resimTuru(JSONObject p){String t=p.optString("MedyaTuru",p.optString("MesajTuru",""));return t.equalsIgnoreCase("resim")||t.equalsIgnoreCase("image");}
+  private InputStream bitmapAkisiAc(String value)throws Exception{
+    Uri u=Uri.parse(value);
+    if("content".equalsIgnoreCase(u.getScheme())||"file".equalsIgnoreCase(u.getScheme()))return context.getContentResolver().openInputStream(u);
+    if(u.getScheme()==null)return new java.io.FileInputStream(value);
+    return null;
+  }
   private Bitmap bitmapGetir(String value){
-    if(value==null||value.trim().isEmpty())return null;
-    InputStream in=null;
+    if(value==null||value.trim().isEmpty()||value.startsWith("http://")||value.startsWith("https://"))return null;
+    InputStream boundsStream=null,decodeStream=null;
     try{
-      Uri u=Uri.parse(value);
-      if("content".equalsIgnoreCase(u.getScheme()))in=context.getContentResolver().openInputStream(u);
-      else if("file".equalsIgnoreCase(u.getScheme()))in=context.getContentResolver().openInputStream(u);
-      else if(u.getScheme()==null)in=new java.io.FileInputStream(value);
-      if(in==null)return null;
-      Bitmap b=BitmapFactory.decodeStream(in);return b;
-    }catch(Exception e){return null;}finally{if(in!=null)try{in.close();}catch(Exception ignored){}}
+      BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+      boundsStream=bitmapAkisiAc(value);if(boundsStream==null)return null;
+      BitmapFactory.decodeStream(boundsStream,null,bounds);boundsStream.close();boundsStream=null;
+      if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+      int sample=1;while(Math.max(bounds.outWidth/sample,bounds.outHeight/sample)>1024)sample*=2;
+      BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=sample;
+      decodeStream=bitmapAkisiAc(value);if(decodeStream==null)return null;
+      return BitmapFactory.decodeStream(decodeStream,null,options);
+    }catch(Exception e){return null;}
+    finally{
+      if(boundsStream!=null)try{boundsStream.close();}catch(Exception ignored){}
+      if(decodeStream!=null)try{decodeStream.close();}catch(Exception ignored){}
+    }
   }
 
   private void kaydet(String id,String title,String body,int priority,String date,String time,long when,String template,JSONObject packet,String tag,boolean active){
