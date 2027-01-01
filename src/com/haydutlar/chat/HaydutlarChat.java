@@ -267,6 +267,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       public void tiklandi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimTiklandi(id);}});}
       public void cevapAlindi(final String id,final String yanit,final boolean hizli){form.runOnUiThread(new Runnable(){public void run(){if(hizli)HizliYanitSecildi(id,yanit);else BildirimCevabiAlindi(id,yanit);}});}
       public void eylemSecildi(final String id,final String eylem){form.runOnUiThread(new Runnable(){public void run(){BildirimEylemiSecildi(id,eylem);}});}
+      public void onemDurumuDegisti(final String id,final boolean onemli){form.runOnUiThread(new Runnable(){public void run(){BildirimOnemDurumuDegisti(id,onemli);}});}
       public void kapatildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimKapatildi(id);}});}
       public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);}});}
     });
@@ -3350,6 +3351,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(bildirimMotoru!=null)bildirimMotoru.susturmayiKaldir(hesapID,hedefTuru,hedefID);
   }
 
+  @SimpleFunction(description="Bir sohbeti sayısal öncelikten bağımsız olarak önemli işaretler veya işareti kaldırır.")
+  public void BildirimSohbetininOneminiAyarla(String hesapID,String sohbetID,String sohbetTuru,boolean onemli){if(bildirimMotoru!=null)bildirimMotoru.sohbetOneminiAyarla(hesapID,sohbetID,sohbetTuru,onemli);}
+
   @SimpleFunction(description="Bir sohbeti öncelikli olarak işaretler veya öncelik işaretini kaldırır.")
   public void BildirimOncelikliSohbetAyarla(String hesapID,String sohbetID,boolean oncelikli){
     if(bildirimMotoru!=null)bildirimMotoru.oncelikliSohbetAyarla(hesapID,sohbetID,oncelikli);
@@ -3395,6 +3399,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   public void BildirimCevabiAlindi(String bildirimKimligi,String yanitMetni){EventDispatcher.dispatchEvent(this,"BildirimCevabiAlindi",bildirimKimligi,yanitMetni);}
   @SimpleEvent(description="Kayıtlı hızlı yanıt seçeneklerinden biri seçildiğinde çalışır. Mesajın gönderilmesi uygulamanın mevcut sohbet gönderim akışına bırakılır.")
   public void HizliYanitSecildi(String bildirimKimligi,String yanitMetni){EventDispatcher.dispatchEvent(this,"HizliYanitSecildi",bildirimKimligi,yanitMetni);}
+
+  @SimpleEvent(description="Bir sohbetin önemli işareti bildirim üzerinden değiştirildiğinde çalışır.")
+  public void BildirimOnemDurumuDegisti(String bildirimKimligi,boolean onemliMi){EventDispatcher.dispatchEvent(this,"BildirimOnemDurumuDegisti",bildirimKimligi,onemliMi);}
 
   @SimpleEvent(description="Android kullanıcının bildirimi kapattığını algıladığında çalışır.")
   public void BildirimKapatildi(String bildirimKimligi){EventDispatcher.dispatchEvent(this,"BildirimKapatildi",bildirimKimligi);}
