@@ -774,7 +774,7 @@ require('lastUserInteractionAt' in tracker and 'lastUserInteractionType' in trac
         "Only interaction time/type may be retained; input content must never be collected.")
 require('now-last<=maxAge' in tracker,
         "The inactivity window must expire rather than treating an old tap as current activity.")
-for api_level in [21, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]:
+for api_level in [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]:
     require('api-level: ' + str(api_level) in compat_workflow,
             "Android emulator compatibility matrix is missing API " + str(api_level) + ".")
 for action_sha in [
