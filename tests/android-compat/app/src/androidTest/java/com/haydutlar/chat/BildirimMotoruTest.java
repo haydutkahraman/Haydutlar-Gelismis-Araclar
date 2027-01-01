@@ -36,6 +36,8 @@ public final class BildirimMotoruTest {
   private final AtomicInteger actionResults=new AtomicInteger();
   private volatile String lastError="";
   private volatile String lastAction="";
+  private volatile String lastReply="";
+  private volatile boolean lastReplyQuick;
   private volatile boolean lastActionSuccess;
 
   @Before public void setUp() throws Exception {
@@ -56,6 +58,8 @@ public final class BildirimMotoruTest {
     clearPrefs("haydutlar_bildirim_v2_bekleyen");
     clearPrefs("haydutlar_bildirim_v2_backup");
     clearPrefs("haydutlar_bildirim_v2_sohbetler");
+    clearPrefs("haydutlar_bildirim_v2_sohbet_bildirim_kimlikleri");
+    clearPrefs("haydutlar_bildirim_v2_hizli_yanitlar");
     if(Build.VERSION.SDK_INT>=26){
       for(NotificationChannel c:notifications.getNotificationChannels())
         if(c.getId().startsWith("hcn_"))notifications.deleteNotificationChannel(c.getId());
@@ -63,7 +67,9 @@ public final class BildirimMotoruTest {
     motor=new BildirimMotoru(target,new BildirimMotoru.Dinleyici(){
       public void gonderildi(String id){sent.incrementAndGet();}
       public void gonderilemedi(String id,String code,String description){failed.incrementAndGet();lastError=code;}
-      public void tiklandi(String id,String data){lastAction=data;}
+      public void tiklandi(String id){lastAction=id;}
+      public void cevapAlindi(String id,String reply,boolean quick){lastReply=reply;lastReplyQuick=quick;}
+      public void eylemSecildi(String id,String action){lastAction=action;}
       public void kapatildi(String id){dismissed.incrementAndGet();}
       public void islemSonucu(String id,String action,boolean success){actionResults.incrementAndGet();lastAction=action;lastActionSuccess=success;}
     });
@@ -256,8 +262,8 @@ public final class BildirimMotoruTest {
       assertNotNull(targetNotification.actions);
       assertEquals(3,targetNotification.actions.length);
       assertEquals("Yanıtla",targetNotification.actions[0].title.toString());
-      assertNotNull(targetNotification.actions[0].getRemoteInputs());
-      assertEquals(1,targetNotification.actions[0].getRemoteInputs().length);
+      if(Build.VERSION.SDK_INT>=24){assertNotNull(targetNotification.actions[0].getRemoteInputs());assertEquals(1,targetNotification.actions[0].getRemoteInputs().length);}
+      else assertNull(targetNotification.actions[0].getRemoteInputs());
     }
     Intent mute=new Intent(target,BildirimMotoru.ActionReceiver.class);
     mute.setAction("com.haydutlar.chat.HCN_MUTE");mute.putExtra("hcn_id",id);
@@ -300,5 +306,42 @@ public final class BildirimMotoruTest {
     assertTrue(d.getBoolean("IzinVar"));
     assertFalse(d.getBoolean("FCM"));
     assertTrue(d.has("AndroidSurumu"));
+  }
+
+  @Test public void privateAndGroupConversationIdsAreStableAndIndependent()throws Exception{
+    String privateA=motor.sohbetBildirimKimliginiGetir("account-a","same-chat",false);
+    String privateB=motor.sohbetBildirimKimliginiGetir("account-a","same-chat",false);
+    String group=motor.sohbetBildirimKimliginiGetir("account-a","same-chat",true);
+    String otherAccount=motor.sohbetBildirimKimliginiGetir("account-b","same-chat",false);
+    assertEquals(privateA,privateB);
+    assertNotEquals(privateA,group);
+    assertNotEquals(privateA,otherAccount);
+    assertTrue(privateA.startsWith("HCN-")&&group.startsWith("HCN-"));
+  }
+
+  @Test public void quickReplyListIsPersistentDeduplicatedAndClearable()throws Exception{
+    motor.hizliYanitEkle("Şu an müsait değilim");
+    motor.hizliYanitEkle("Sonra konuşalım");
+    motor.hizliYanitEkle("Şu an müsait değilim");
+    assertEquals("Şu an müsait değilim\\nSonra konuşalım",motor.hizliYanitlariMetinOlarakGetir());
+    motor.hizliYanitSil("Sonra konuşalım");
+    assertEquals("Şu an müsait değilim",motor.hizliYanitlariMetinOlarakGetir());
+    motor.hizliYanitlariTemizle();
+    assertEquals("",motor.hizliYanitlariMetinOlarakGetir());
+  }
+
+  @Test public void priorityLabelsUseApprovedRanges()throws Exception{
+    assertEquals("Başlık (Çok düşük)",callPrivate("oncelikEtiketliBaslik",new Class[]{String.class,int.class},"Başlık",1));
+    assertEquals("Başlık (Normal)",callPrivate("oncelikEtiketliBaslik",new Class[]{String.class,int.class},"Başlık",4));
+    assertEquals("Başlık (Önemli)",callPrivate("oncelikEtiketliBaslik",new Class[]{String.class,int.class},"Başlık",6));
+    assertEquals("Başlık (Kritik)",callPrivate("oncelikEtiketliBaslik",new Class[]{String.class,int.class},"Başlık",8));
+    assertEquals("Başlık (Acil)",callPrivate("oncelikEtiketliBaslik",new Class[]{String.class,int.class},"Başlık",9));
+  }
+
+  @Test public void mutedConversationIsDisplayedSilentlyRatherThanSuppressed()throws Exception{
+    JSONObject packet=chatPacket("account-a","chat-a");
+    motor.sustur("account-a","sohbet","chat-a",120);
+    assertFalse((Boolean)callPrivate("bildirimiEngelle",new Class[]{JSONObject.class},packet));
+    assertTrue((Boolean)callPrivate("sohbetSessizMi",new Class[]{JSONObject.class},packet));
   }
 }
