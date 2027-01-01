@@ -599,8 +599,12 @@ require('if(!p.edit().putString("pendingO2Results",pendingQueue.toString()).comm
 require('postDelayed(new Runnable(){public void run(){' in source and
         'otomatikGecmisGorevOlaylariniGonder();' in source,
         "Pending O2 results must be retried automatically after component startup.")
-require('if(id!=74111)manager.cancel(74111);' in source,
-        "The start notification must be removed when a terminal notification is posted.")
+require('BildirimMotoru.otomatikYedeklemeBildirimi(c,id,title,message);' in source and
+        'Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.' in source,
+        "Automatic backup notices must use the local notification engine and report denied notification permission.")
+require('if(legacyId==74111&&!current.isEmpty())motor.bildirimiIptalEt(current);' in notification_source and
+        'else motor.guncelle(current,title,message,5,packet);' in notification_source,
+        "Automatic backup progress/terminal notices must update the same operation notification.")
 require('Android bildirim izni verilmediği için bu işlem için bildirim gösterilemedi.' in source,
         "O2 must explicitly report when Android notification permission is unavailable.")
 require('final int fProgress=ok?100:Math.max(0,Math.min(99,p.getInt("progress",0)));' in source and
