@@ -686,6 +686,11 @@ for block in (
     "BildirimSablonuKaydet", "BildirimSablonunuSil", "BildirimGecmisiniGetir",
     "BildirimGecmisiniTemizle", "AktifBildirimleriGetir", "AktifBildirimSayisiniGetir",
     "BildirimAyarlariniKaydet", "BildirimAyarlariniGetir", "BildirimAyarlariniSifirla",
+    "BildirimTanilamaYap", "BildirimSesiniAyarla", "BildirimTitresiminiAyarla",
+    "BildirimSessizSaatleriAyarla", "BildirimSohbetiniSustur", "BildirimKisiniSustur",
+    "BildirimGrubunuSustur", "BildirimSusturmayiKaldir", "BildirimOncelikliSohbetAyarla",
+    "BildirimKategoriFiltresiAyarla", "BildirimAktifSohbetiAyarla",
+    "BildirimCevrimiciDurumunuAyarla", "BildirimOkunmamisSayisiniGuncelle",
     "BildirimIslemSonucunuBildir", "BildirimUygulamaAyarlariniAc",
 ):
     require(block in source, "Notification v2 public API missing: " + block)
