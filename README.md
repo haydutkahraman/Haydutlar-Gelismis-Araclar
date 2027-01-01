@@ -4,8 +4,8 @@ Bu depo, Kodular / MIT App Inventor için Haydutlar Sohbet yardımcı uzantısı
 
 ## Güncel paket kapsamı
 
-- Güncel AIX sürümü: v8.0.12
-- Blok sayısı: 120 fonksiyon ve 33 olay (toplam 153 blok)
+- Güncel AIX sürümü: v8.1.0
+- Blok sayısı: 141 fonksiyon ve 41 olay (toplam 182 blok)
 - Android minimum sürümü: 5.0 (API 21)
 - Hava efektleri: yerel Android Canvas çizimi; HTML/WebView yolu yok
 - Bileşen: `com.haydutlar.chat.HaydutlarChat`
@@ -55,9 +55,22 @@ HCB geri yükleme, dosyaları hedefe yazmadan önce geçici alana çıkarır ve 
 
 Android 5.0–5.1 (API 21–22) üzerinde AES anahtarı artık düz metin olarak uygulama dosyasında tutulmaz. AES anahtarı, AndroidKeyStore içinde saklanan RSA-2048 özel anahtarıyla sarılır; uygulama dosyasında yalnızca RSA ile şifrelenmiş anahtar zarfı bulunur. Zarf mevcutken RSA özel anahtarı kayıpsa yeni anahtar üretip eski zarfı yanlış anahtarla açmayı denemez; açık kurtarma hatası verir. Önceki sürümden kalan düz AES anahtarı varsa, ilk erişimde RSA ile sarılmış biçime taşınır ve yeni zarf güvenli biçimde yazıldıktan sonra eski dosya silinir. AndroidKeyStore özel anahtarının donanım destekli olması cihazın donanımına/uygulamasına bağlıdır; donanım destekli olduğu varsayılmaz. Bu yaklaşım önceki düz dosya anahtarına göre korumayı artırır ancak Android 6+ AES Keystore ile aynı güvenceyi her cihazda garanti etmez.
 
-### Mesaj bildirimlerinde tekrar engelleme
+### Yeni yerel bildirim motoru (v2.0)
 
-`MesajBildiriminiKimlikleGoster` bloğuna sunucu/veri tabanı tarafından üretilmiş sabit ve benzersiz mesaj kimliği verilmelidir. Bu kimlikten SHA-256 tabanlı sabit Android bildirim etiketi türetilir; sabit bildirim numarasıyla birlikte kullanılır. Bütün mesaj bildirim blokları aynı SHA-256 kimlik/etiket yolunu kullanır. Sabit sunucu mesaj kimliği sağlanırsa kalıcı tekrar denetimi yapılır; eski imzalı bloklar aynı akışa rastgele UUID ile yönlendirilir. Bildirim gösterildikten sonra kimlik kalıcı kaydedilir. Süreç bildirim ile kayıt arasında kapanırsa aynı mesaj tekrar geldiğinde aynı Android bildirimi güncellenir; `setOnlyAlertOnce` aynı bildirimin yeniden uyarı vermesini önler. Böylece tekrar çağrıda ayrı bildirim yığını oluşturulması önlenir. Android bildirimi ve yerel kayıt hâlâ tek bir atomik işlem değildir; cihaz yeniden başlatma, bildirim merkezi temizliği veya kimlik kaydı bozulması gibi uç durumlar ayrıca cihaz testinde doğrulanmalıdır. Kimliksiz eski bildirim blokları idempotent tekrar koruması sağlamaz.
+Eski mesaj bildirim altyapısına ait dokuz giriş bloğu kaldırıldı ve yerine yerel AIX tabanlı bildirim motoru eklendi. Bildirim motoru FCM veya harici push servisi kullanmaz.
+
+- Bildirim kimlikleri `HCN-` önekli UUID v4 biçimindedir ve uygulama-özel SQLite veritabanında saklanır.
+- Öncelik 1–9 arasındadır: 1 en düşük, 9 kritik. Android kanalları bu dokuz değeri sistemin desteklediği önem seviyelerine eşler.
+- `BildirimGoster` tarih ve saat için iki ayrı Text parametresi alır. Tarih `yyyy-MM-dd`, saat `HH:mm` veya `HH:mm:ss` biçimindedir. Boş/geçersiz alan cihazın mevcut tarih veya saat değeriyle tamamlanır; iki alan da geçersizse cihazın mevcut tarih ve saati kullanılır.
+- VeriPaketi Kodular Dictionary olarak alınır. Sohbet bildirimi yönlendirmesi için mevcut hesabın `HesapID` ve sohbetin `SohbetID` alanları pakette bulunmalıdır. Uzantı yeni hesap yöneticisi oluşturmaz ve başka hesaba otomatik geçiş yapmaz.
+- Aynı sohbetin okunmamış bildirimleri tek Android bildirimi altında birleştirilir; farklı sohbetler ayrı kalır. Okunmamış mesaj sayısı Android aktif bildirim sayısından ayrı tutulur.
+- Hızlı yanıt Android RemoteInput ile alınır. Eylem bilgisi `BildirimTiklandi` olayının VeriPaketi alanında `EylemAdi` ve `HizliYanitMetni` anahtarlarıyla uygulamaya aktarılır. Uygulama, mevcut hesap/oturum ve sohbet doğrulamasını yaptıktan sonra işlemi yürütür ve `BildirimIslemSonucunuBildir` metoduyla sonucu döndürür.
+- Bildirim geçmişi yerel olarak saklanır ve kullanıcı temizleyene kadar otomatik silinmez. Geçmiş temizleme aktif Android bildirimlerini kaldırmaz.
+- Şablonlar, sessiz saatler, kişi/grup/sohbet susturma, ses/titreşim tercihleri, kategori filtreleri ve öncelikli sohbetler yerel olarak saklanır.
+- Otomatik yedekleme başlangıç/tamamlanma/başarısızlık bildirimleri aynı yerel motor üzerinden güncellenir. Ağ takibi foreground-service bildirimi, Android'in sürekli hizmet şartı nedeniyle kendi hizmet bildirimini korur.
+- Android 5–16 API uyumluluğu hedeflenir. Android'in zorla durdurma ve arka plan çalıştırma kısıtlamaları nedeniyle yerel motor, uygulama zorla durdurulduğunda her koşulda bildirim teslimini garanti etmez.
+
+`GonderilenMesajDurumBildiriminiGoster` dahil eski bildirim blokları, eski bildirim yardımcılarına bağlı oldukları için kaldırıldı. Bildirim sistemi dışındaki AIX blokları korunur. Özellikle `ResimSec`, `ResimSecildi` ve `resimSeciciAc` kaynak kodu değişmeden bırakılmıştır.
 
 ### IP konumu ve gizlilik
 
