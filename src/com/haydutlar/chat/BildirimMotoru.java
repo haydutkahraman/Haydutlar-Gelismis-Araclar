@@ -407,7 +407,12 @@ public final class BildirimMotoru {
   private String sorguJson(String sql){JSONArray a=new JSONArray();Cursor c=null;try{c=db.getReadableDatabase().rawQuery(sql,null);while(c.moveToNext()){JSONObject o=new JSONObject();o.put("BildirimKimligi",c.getString(0));o.put("Baslik",c.getString(1));o.put("Icerik",c.getString(2));o.put("Oncelik",c.getInt(3));o.put("Tarih",c.getString(4));o.put("Saat",c.getString(5));o.put("SablonAdi",c.getString(7));o.put("VeriPaketi",new JSONObject(c.getString(8)));o.put("Aktif",c.getInt(9)==1);a.put(o);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim listesi okunamadi",e);}finally{if(c!=null)c.close();}return a.toString();}
   public void gecmisTemizle(){db.getWritableDatabase().delete("bildirimler","aktif=0",null);}
   public int aktifSayisi(){
-    if(Build.VERSION.SDK_INT>=23){try{NotificationManager n=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);if(n!=null)return n.getActiveNotifications().length;}catch(Exception ignored){}}
+    if(Build.VERSION.SDK_INT>=23){
+      try{
+        NotificationManager n=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if(n!=null){int count=0;for(android.service.notification.StatusBarNotification item:n.getActiveNotifications()){String tag=item.getTag();if(tag!=null&&tag.startsWith("HCN-"))count++;}return count;}
+      }catch(Exception ignored){}
+    }
     Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM bildirimler WHERE aktif=1",null);return c.moveToFirst()?c.getInt(0):0;}catch(Exception e){return 0;}finally{if(c!=null)c.close();}
   }
   public String tanilama(){
