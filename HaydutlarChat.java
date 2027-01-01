@@ -264,7 +264,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     bildirimMotoru = new BildirimMotoru(context,new BildirimMotoru.Dinleyici(){
       public void gonderildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderildi(id);}});}
       public void gonderilemedi(final String id,final String kod,final String aciklama){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderilemedi(id,kod,aciklama);}});}
-      public void tiklandi(final String id,final JSONObject veri){form.runOnUiThread(new Runnable(){public void run(){BildirimTiklandi(id,bildirimJsonuYail(veri));}});}
+      public void tiklandi(final String id,final String veri){form.runOnUiThread(new Runnable(){public void run(){try{BildirimTiklandi(id,bildirimJsonuYail(new JSONObject(veri)));}catch(Exception ignored){BildirimTiklandi(id,new YailDictionary());}}});}
       public void kapatildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimKapatildi(id);}});}
       public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);}});}
     });
