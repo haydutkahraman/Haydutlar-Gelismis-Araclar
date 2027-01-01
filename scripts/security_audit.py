@@ -51,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 121 and len(set(method_names)) == 121,
-        "Public API must contain exactly 121 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 35 and len(set(event_names)) == 35,
-        "Public API must contain exactly 35 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 140 and len(set(method_names)) == 140,
+        "Public API must contain exactly 140 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 41 and len(set(event_names)) == 41,
+        "Public API must contain exactly 41 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -413,9 +413,12 @@ require('new String(password).getBytes("UTF-8")' not in source,
         "PBKDF2 fallback creates an immutable password String.")
 require("Arrays.fill(parolaBytes,(byte)0)" in source, "PBKDF2 fallback does not clear password bytes.")
 
-# Notification privacy and recovery safety.
-require(source.count("setVisibility(Notification.VISIBILITY_PRIVATE)") >= 2,
-        "Message/general notifications do not explicitly hide previews on the lock screen.")
+# Notification visibility follows the approved decision: do not hide message previews by default.
+notification_source = (ROOT / "src/com/haydutlar/chat/BildirimMotoru.java").read_text(encoding="utf-8")
+require("setVisibility(Notification.VISIBILITY_PUBLIC)" in notification_source,
+        "Notification v2 must not hide content by default on the lock screen.")
+require("setVisibility(Notification.VISIBILITY_PRIVATE)" not in notification_source,
+        "Notification v2 unexpectedly hides lock-screen previews.")
 require("DocumentsContract.isTreeUri(target)" in source and "DocumentsContract.getTreeDocumentId(target)" in source,
         "SAF tree/document URI checks are missing.")
 
