@@ -26,6 +26,7 @@ public final class BildirimMotoru {
     void cevapAlindi(String id,String yanit,boolean hizli);
     void eylemSecildi(String id,String eylem);
     void onemDurumuDegisti(String id,boolean onemli);
+    void sessizeAlindi(String id,String hesap,String sohbet);
     void kapatildi(String id);
     void islemSonucu(String id,String islem,boolean basarili);
   }
@@ -623,6 +624,7 @@ public final class BildirimMotoru {
     if(ACTION_IMPORTANT.equals(action)){
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID",""),type=packet.optString("SohbetTuru","ozel");
       boolean important=!onemliSohbetMi(packet);sohbetOneminiAyarla(account,chat,type,important);
+      guncelle(id,row.optString("baslik",""),row.optString("icerik",""),row.optInt("oncelik",5),packet);
       if(dinleyici!=null){dinleyici.onemDurumuDegisti(id,important);dinleyici.islemSonucu(id,"Onem",true);}
       return;
     }
@@ -630,7 +632,7 @@ public final class BildirimMotoru {
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID","");
       String type=packet.optString("SohbetTuru","ozel").equalsIgnoreCase("grup")?"grup":"sohbet";
       long minutes=packet.optLong("SusturmaDakikasi",120);
-      if(!account.isEmpty()&&!chat.isEmpty()){sustur(account,type,chat,minutes);if(dinleyici!=null){dinleyici.eylemSecildi(id,"SessizeAl");dinleyici.islemSonucu(id,"Sustur",true);}}
+      if(!account.isEmpty()&&!chat.isEmpty()){sustur(account,type,chat,minutes);if(dinleyici!=null){dinleyici.eylemSecildi(id,"SessizeAl");dinleyici.sessizeAlindi(id,account,chat);dinleyici.islemSonucu(id,"Sustur",true);}}
       else if(dinleyici!=null)dinleyici.islemSonucu(id,"Sustur",false);
       return;
     }
