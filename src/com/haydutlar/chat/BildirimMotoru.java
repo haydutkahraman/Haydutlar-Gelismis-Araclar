@@ -22,7 +22,9 @@ public final class BildirimMotoru {
   public interface Dinleyici {
     void gonderildi(String id);
     void gonderilemedi(String id,String kod,String aciklama);
-    void tiklandi(String id,String veri);
+    void tiklandi(String id);
+    void cevapAlindi(String id,String yanit,boolean hizli);
+    void eylemSecildi(String id,String eylem);
     void kapatildi(String id);
     void islemSonucu(String id,String islem,boolean basarili);
   }
@@ -48,6 +50,8 @@ public final class BildirimMotoru {
   private final android.content.SharedPreferences susturmalar;
   private final android.content.SharedPreferences durum;
   private final android.content.SharedPreferences sohbetKimlikleri;
+  private final android.content.SharedPreferences sohbetBildirimKimlikleri;
+  private final android.content.SharedPreferences hizliYanitlar;
 
   private static final class DB extends SQLiteOpenHelper {
     DB(Context c){super(c,"haydutlar_bildirim_v2.db",null,1);}
@@ -68,6 +72,8 @@ public final class BildirimMotoru {
     susturmalar=context.getSharedPreferences("haydutlar_bildirim_v2_susturmalar",Context.MODE_PRIVATE);
     durum=context.getSharedPreferences("haydutlar_bildirim_v2_durum",Context.MODE_PRIVATE);
     sohbetKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_sohbetler",Context.MODE_PRIVATE);
+    sohbetBildirimKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_sohbet_bildirim_kimlikleri",Context.MODE_PRIVATE);
+    hizliYanitlar=context.getSharedPreferences("haydutlar_bildirim_v2_hizli_yanitlar",Context.MODE_PRIVATE);
     if(callback!=null)etkinMotor=this;
   }
 
@@ -99,6 +105,19 @@ public final class BildirimMotoru {
     return goster(id,baslik,icerik,oncelik,tarih,saat,sablonAdi,packet);
   }
 
+  public String sohbetBildirimKimliginiGetir(String hesap,String sohbet,boolean grup){
+    if(hesap==null||hesap.trim().isEmpty()||sohbet==null||sohbet.trim().isEmpty())return "";
+    String tur=grup?"grup":"ozel";
+    String key=tur+"|"+hesap.length()+":"+hesap+"|"+sohbet.length()+":"+sohbet;
+    synchronized(sohbetBildirimKimlikleri){
+      String id=sohbetBildirimKimlikleri.getString(key,"");
+      if(!id.isEmpty()&&kayitGetir(id)!=null)return id;
+      id=yeniKimlik();
+      if(!id.isEmpty())sohbetBildirimKimlikleri.edit().putString(key,id).commit();
+      return id;
+    }
+  }
+
   public boolean goster(String id,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,JSONObject veri){
     if(id==null||!id.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")){
       hata(id,"INVALID_ID","Bildirim kimligi HCN- UUID biçiminde olmalidir.");return false;
@@ -108,7 +127,7 @@ public final class BildirimMotoru {
     if(!izinVarMi()){hata(id,"PERMISSION_DENIED","Android bildirim izni kapali.");return false;}
     JSONObject onceki=kayitGetir(id);
     if(onceki!=null&&(!onceki.optString("etiket","").isEmpty()||!onceki.optString("baslik","").isEmpty()||!onceki.optString("icerik","").isEmpty())){
-      hata(id,"ID_ALREADY_USED","Bu bildirim kimligi daha once kullanilmis; guncelleme icin BildirimGuncelle kullanin.");return false;
+      return guncelle(id,baslik,icerik,oncelik,veri);
     }
     JSONObject packet=veri==null?new JSONObject():veri;
     try{
@@ -127,6 +146,7 @@ public final class BildirimMotoru {
     String kayitTarihi=new java.text.SimpleDateFormat("dd-MM-yyyy",Locale.US).format(tarihNesnesi);
     String kayitSaati=new java.text.SimpleDateFormat("HH:mm:ss",Locale.US).format(tarihNesnesi);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
+    baslik=oncelikEtiketliBaslik(baslik,oncelik);
     try{
       packet.put("BildirimKimligi",id);
       packet.put("Baslik",baslik==null?"":baslik);
@@ -145,7 +165,7 @@ public final class BildirimMotoru {
       unread=packet.has("OkunmamisSayisi")?Math.max(0,packet.optInt("OkunmamisSayisi",0)):Math.max(0,durum.getInt(unreadKey,0)+1);
       durum.edit().putInt(unreadKey,unread).apply();
     }
-    boolean quiet=sessizSaatMi();
+    boolean quiet=sessizSaatMi()||sohbetSessizMi(packet);
     String kanal=kanalOlustur(oncelik,quiet);
     Notification.Builder b=bildirimOlustur(id,etiket,kanal,metin[0],metin[1],oncelik,zaman,packet,Math.max(1,unread),false);
     if(b==null){hata(id,"BUILD_FAILED","Android bildirimi olusturulamadi.");return false;}
@@ -189,10 +209,11 @@ public final class BildirimMotoru {
     if(kullanilanSablon.isEmpty())kullanilanSablon=otomatikSablonAdi(packet);
     String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
+    baslik=oncelikEtiketliBaslik(baslik,oncelik);
     try{packet.put("Oncelik",oncelik);}catch(Exception ignored){}
     String tag=old.optString("etiket","");
     if(tag.isEmpty())tag="HCN-ID-"+id;
-    String kanal=kanalOlustur(oncelik,sessizSaatMi());
+    String kanal=kanalOlustur(oncelik,sessizSaatMi()||sohbetSessizMi(packet));
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
     int unread=(!hesap.isEmpty()&&!sohbet.isEmpty())?Math.max(1,durum.getInt("Okunmamis|"+hesap.length()+":"+hesap+"|"+sohbet.length()+":"+sohbet,1)):Math.max(1,okunmamisSayisi(tag));
     Notification.Builder b=bildirimOlustur(id,tag,kanal,metin[0],metin[1],oncelik,old.optLong("zaman",System.currentTimeMillis()),packet,unread,true);
@@ -228,7 +249,7 @@ public final class BildirimMotoru {
       if(!packet.optString("HesapID","").isEmpty()&&!packet.optString("SohbetID","").isEmpty()){
         eylemEkle(b,id,ACTION_REPLY,"Yanıtla",true);
         eylemEkle(b,id,ACTION_READ,"Okundu",false);
-        if(packet.has("SusturmaDakikasi"))eylemEkle(b,id,ACTION_MUTE,"Sustur",false);
+        eylemEkle(b,id,ACTION_MUTE,"2 saat sessize al",false);
       }
       if(!packet.optString("HesapID","").isEmpty()&&packet.has("ProfilID"))eylemEkle(b,id,ACTION_PROFILE,"Profili aç",false);
       if(Build.VERSION.SDK_INT<26){
@@ -253,7 +274,9 @@ public final class BildirimMotoru {
         reply?android.R.drawable.ic_menu_send:action.equals(ACTION_READ)?android.R.drawable.ic_menu_view:android.R.drawable.ic_lock_silent_mode,
         title,pi);
       if(reply&&Build.VERSION.SDK_INT>=20){
-        android.app.RemoteInput ri=new android.app.RemoteInput.Builder(REPLY_KEY).setLabel("Mesaj yaz...").build();
+        android.app.RemoteInput.Builder rb=new android.app.RemoteInput.Builder(REPLY_KEY).setLabel("Mesaj yaz...");
+        if(Build.VERSION.SDK_INT>=24){String[] choices=hizliYanitDizisi();if(choices.length>0)rb.setChoices(choices);}
+        android.app.RemoteInput ri=rb.build();
         a.addRemoteInput(ri);if(Build.VERSION.SDK_INT>=24)a.setAllowGeneratedReplies(true);
       }
       b.addAction(a.build());
@@ -281,6 +304,8 @@ public final class BildirimMotoru {
   }
 
   private void kanallariHazirla(){for(int p=1;p<=9;p++)kanalOlustur(p,false);}
+  private String oncelikEtiketi(int p){if(p<=2)return "Çok düşük";if(p<=4)return "Normal";if(p<=6)return "Önemli";if(p<=8)return "Kritik";return "Acil";}
+  private String oncelikEtiketliBaslik(String title,int p){String t=title==null?"":title;String suffix=" ("+oncelikEtiketi(p)+")";if(t.endsWith(suffix))return t;return t+suffix;}
   private int importance(int p){if(p<=2)return NotificationManager.IMPORTANCE_MIN;if(p<=4)return NotificationManager.IMPORTANCE_LOW;if(p==5)return NotificationManager.IMPORTANCE_DEFAULT;if(p<=7)return NotificationManager.IMPORTANCE_HIGH;return NotificationManager.IMPORTANCE_MAX;}
   private int builderPriority(int p){if(p<=2)return Notification.PRIORITY_MIN;if(p<=4)return Notification.PRIORITY_LOW;if(p==5)return Notification.PRIORITY_DEFAULT;if(p<=7)return Notification.PRIORITY_HIGH;return Notification.PRIORITY_MAX;}
   private boolean izinVarMi(){
@@ -380,6 +405,13 @@ public final class BildirimMotoru {
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
     return !account.isEmpty()&&!chat.isEmpty()&&ayarlar.getBoolean("Oncelikli|"+account.length()+":"+account+"|"+chat.length()+":"+chat,false);
   }
+  private boolean sohbetSessizMi(JSONObject p){
+    String account=p.optString("HesapID",""),chat=p.optString("SohbetID",""),person=p.optString("KisiID","");
+    boolean group=p.optString("SohbetTuru","").equalsIgnoreCase("grup");
+    if(account.isEmpty())return false;
+    if(!chat.isEmpty()&&susturulmusMu(account,group?"grup":"sohbet",group?p.optString("GrupID",chat):chat))return true;
+    return !person.isEmpty()&&susturulmusMu(account,"kisi",person);
+  }
   private boolean bildirimiEngelle(JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
     String type=p.optString("SohbetTuru","ozel");
@@ -387,18 +419,19 @@ public final class BildirimMotoru {
        (account+"|"+chat).equals(durum.getString("AktifSohbet","")))return true;
     String category=p.optString("Kategori","Genel");
     if(!ayarlar.getBoolean("Kategori_"+category,true))return true;
-    if(!account.isEmpty()&&!chat.isEmpty()&&susturulmusMu(account,"sohbet",chat))return true;
+    if(!account.isEmpty()&&!chat.isEmpty()&&susturulmusMu(account,"sohbet",chat))return false;
     String person=p.optString("KisiID","");
-    if(!account.isEmpty()&&!person.isEmpty()&&susturulmusMu(account,"kisi",person))return true;
+    if(!account.isEmpty()&&!person.isEmpty()&&susturulmusMu(account,"kisi",person))return false;
     String group=p.optString("GrupID","");
     if(group.isEmpty()&&"grup".equalsIgnoreCase(p.optString("SohbetTuru","")))group=chat;
-    if(!account.isEmpty()&&!group.isEmpty()&&susturulmusMu(account,"grup",group))return true;
+    if(!account.isEmpty()&&!group.isEmpty()&&susturulmusMu(account,"grup",group))return false;
     return false;
   }
   private String bildirimEtiketi(String id,JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
     if(account.isEmpty()||chat.isEmpty())return "HCN-ID-"+id;
-    String key="SohbetEtiketi|"+account.length()+":"+account+"|"+chat.length()+":"+chat;
+    String type=p.optString("SohbetTuru","ozel").equalsIgnoreCase("grup")?"grup":"ozel";
+    String key="SohbetEtiketi|"+type+"|"+account.length()+":"+account+"|"+chat.length()+":"+chat;
     String tag=sohbetKimlikleri.getString(key,"");
     if(tag.isEmpty()){tag="HCN-CHAT-"+UUID.randomUUID().toString();sohbetKimlikleri.edit().putString(key,tag).apply();}
     return tag;
@@ -514,6 +547,17 @@ public final class BildirimMotoru {
   private int dakika(int h,int m){return h*60+m;}
   private int saatDakika(String value){try{String[] p=value.split(":");int h=Integer.parseInt(p[0]),m=Integer.parseInt(p[1]);if(h<0||h>23||m<0||m>59)return -1;return h*60+m;}catch(Exception e){return -1;}}
   public void kategoriAyarla(String category,boolean enabled){if(category!=null)ayarlar.edit().putBoolean("Kategori_"+category,enabled).apply();}
+  public void hizliYanitEkle(String value){
+    if(value==null)return;String v=value.trim();if(v.isEmpty()||v.length()>500)return;
+    JSONArray a=hizliYanitlariOku();for(int i=0;i<a.length();i++)if(v.equalsIgnoreCase(a.optString(i,"")))return;
+    if(a.length()>=20)return;a.put(v);hizliYanitlar.edit().putString("Liste",a.toString()).apply();
+  }
+  public void hizliYanitSil(String value){if(value==null)return;JSONArray old=hizliYanitlariOku(),next=new JSONArray();for(int i=0;i<old.length();i++){String v=old.optString(i,"");if(!v.equalsIgnoreCase(value.trim()))next.put(v);}hizliYanitlar.edit().putString("Liste",next.toString()).apply();}
+  public void hizliYanitlariTemizle(){hizliYanitlar.edit().remove("Liste").apply();}
+  public String hizliYanitlariMetinOlarakGetir(){JSONArray a=hizliYanitlariOku();StringBuilder b=new StringBuilder();for(int i=0;i<a.length();i++){if(i>0)b.append("\\n");b.append(a.optString(i,""));}return b.toString();}
+  private JSONArray hizliYanitlariOku(){try{return new JSONArray(hizliYanitlar.getString("Liste","[]"));}catch(Exception e){return new JSONArray();}}
+  private String[] hizliYanitDizisi(){JSONArray a=hizliYanitlariOku();String[] out=new String[a.length()];for(int i=0;i<a.length();i++)out[i]=a.optString(i,"");return out;}
+
   public void islemSonucunuBildir(String id,String action,boolean success){if(dinleyici!=null)dinleyici.islemSonucu(id,action,success);}
   public void aktifSohbetAyarla(String account,String chat,boolean active){durum.edit().putString("AktifSohbet",active?(account+"|"+chat):"").apply();}
   public void cevrimiciAyarla(boolean online){durum.edit().putBoolean("Cevrimici",online).apply();}
@@ -555,11 +599,15 @@ public final class BildirimMotoru {
     try{packet.put("EylemAdi",name);packet.put("BildirimKimligi",id);}
     catch(Exception ignored){}
     if(ACTION_REPLY.equals(action)){
-      Bundle results=android.app.RemoteInput.getResultsFromIntent(i);
+      Bundle results=Build.VERSION.SDK_INT>=20?android.app.RemoteInput.getResultsFromIntent(i):null;
       CharSequence reply=results==null?null:results.getCharSequence(REPLY_KEY);
       String value=reply==null?"":reply.toString().trim();
-      if(value.isEmpty()){if(dinleyici!=null)dinleyici.islemSonucu(id,"HizliYanit",false);return;}
-      try{packet.put("HizliYanitMetni",value);}catch(Exception ignored){}
+      if(value.isEmpty()){
+        if(dinleyici!=null){dinleyici.eylemSecildi(id,"Cevapla");dinleyici.islemSonucu(id,"Cevapla",false);}
+        uygulamayiAc(c);return;
+      }
+      boolean quick=false;JSONArray saved=hizliYanitlariOku();for(int n=0;n<saved.length();n++)if(value.equals(saved.optString(n,""))){quick=true;break;}
+      if(dinleyici!=null)dinleyici.cevapAlindi(id,value,quick);
     }
     if(ACTION_MUTE.equals(action)){
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID","");
@@ -569,10 +617,17 @@ public final class BildirimMotoru {
       else if(dinleyici!=null)dinleyici.islemSonucu(id,"Sustur",false);
       return;
     }
-    if(dinleyici!=null)dinleyici.tiklandi(id,packet.toString());
-    if(ACTION_TAP.equals(action)||ACTION_REPLY.equals(action)||ACTION_READ.equals(action)||ACTION_PROFILE.equals(action))uygulamayiAc(c);
+    if(ACTION_TAP.equals(action)){if(dinleyici!=null)dinleyici.tiklandi(id);uygulamayiAc(c);return;}
+    if(dinleyici!=null)dinleyici.eylemSecildi(id,name);
+    if(ACTION_READ.equals(action)){
+      String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID","");
+      if(!account.isEmpty()&&!chat.isEmpty())okunmamisSayisiniGuncelle(account,chat,0);
+      if(dinleyici!=null)dinleyici.islemSonucu(id,"Okundu",true);
+      uygulamayiAc(c);return;
+    }
+    if(ACTION_REPLY.equals(action)||ACTION_PROFILE.equals(action))uygulamayiAc(c);
   }
-  private String actionAdi(String action){if(ACTION_REPLY.equals(action))return "HizliYanit";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
+  private String actionAdi(String action){if(ACTION_REPLY.equals(action))return "Cevapla";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
   private void uygulamayiAc(Context c){
     try{Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);c.startActivity(launch);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim eylemi icin uygulama acilamadi",e);}
   }
