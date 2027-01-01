@@ -3281,6 +3281,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(bildirimMotoru!=null)bildirimMotoru.guncelle(bildirimKimligi,baslik,icerik,oncelik,(JSONObject)null);
   }
 
+  @SimpleFunction(description="Bildirim kaydındaki özel/grup sohbet türünü metin olarak getirir.")
+  public String BildirimSohbetTurunuGetir(String bildirimKimligi){return bildirimMotoru==null?"":bildirimMotoru.sohbetTurunuGetir(bildirimKimligi);}
+
+  @SimpleFunction(description="Bildirim kaydındaki kişi profil kimliğini getirir; profil açma eyleminde kullanılır.")
+  public String BildirimProfilKimliginiGetir(String bildirimKimligi){return bildirimMotoru==null?"":bildirimMotoru.profilKimliginiGetir(bildirimKimligi);}
+
   @SimpleFunction(description="Kullanıcıya ait hızlı yanıt metnini listeye ekler; aynı metin ikinci kez eklenmez.")
   public void BildirimHizliYanitEkle(String yanit){if(bildirimMotoru!=null)bildirimMotoru.hizliYanitEkle(yanit);}
   @SimpleFunction(description="Belirtilen hızlı yanıt metnini listeden siler.")
