@@ -102,11 +102,12 @@ public final class BildirimMotoru {
     JSONObject packet=veri==null?new JSONObject():veri;
     if(duzMetinMesajiMi(packet,sablonAdi))return false;
     if(bildirimiEngelle(packet))return false;
+    String kullanilanSablon=(sablonAdi==null||sablonAdi.trim().isEmpty())?otomatikSablonAdi(packet):sablonAdi;
     long zaman=tarihSaatCoz(tarih,saat);
     java.util.Date tarihNesnesi=new java.util.Date(zaman);
     String kayitTarihi=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(tarihNesnesi);
     String kayitSaati=new java.text.SimpleDateFormat("HH:mm:ss",Locale.US).format(tarihNesnesi);
-    String[] metin=sablonuUygula(baslik,icerik,sablonAdi,packet);
+    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
     String etiket=bildirimEtiketi(id,packet);
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
@@ -121,7 +122,7 @@ public final class BildirimMotoru {
     Notification.Builder b=bildirimOlustur(id,etiket,kanal,metin[0],metin[1],oncelik,zaman,packet,Math.max(1,unread),false);
     if(b==null){hata(id,"BUILD_FAILED","Android bildirimi olusturulamadi.");return false;}
     try{
-      kaydet(id,metin[0],metin[1],oncelik,kayitTarihi,kayitSaati,zaman,sablonAdi,packet,etiket,true);
+      kaydet(id,metin[0],metin[1],oncelik,kayitTarihi,kayitSaati,zaman,kullanilanSablon,packet,etiket,true);
       NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
       if(nm==null)throw new IllegalStateException("NotificationManager bulunamadi");
       nm.notify(etiket,1,b.build());
@@ -143,7 +144,9 @@ public final class BildirimMotoru {
     if(old==null){hata(id,"NOT_FOUND","Guncellenecek bildirim kaydi bulunamadi.");return false;}
     JSONObject packet=veri==null?old.optJSONObject("veri"):veri;
     if(packet==null)packet=new JSONObject();
-    String[] metin=sablonuUygula(baslik,icerik,old.optString("sablon",""),packet);
+    String kullanilanSablon=old.optString("sablon","");
+    if(kullanilanSablon.isEmpty())kullanilanSablon=otomatikSablonAdi(packet);
+    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
     String tag=old.optString("etiket","");
     if(tag.isEmpty())tag="HCN-ID-"+id;
@@ -153,7 +156,7 @@ public final class BildirimMotoru {
     Notification.Builder b=bildirimOlustur(id,tag,kanal,metin[0],metin[1],oncelik,old.optLong("zaman",System.currentTimeMillis()),packet,unread,true);
     if(b==null){hata(id,"BUILD_FAILED","Bildirim guncellenemedi.");return false;}
     try{
-      kaydet(id,metin[0],metin[1],oncelik,old.optString("tarih",""),old.optString("saat",""),old.optLong("zaman",System.currentTimeMillis()),old.optString("sablon",""),packet,tag,true);
+      kaydet(id,metin[0],metin[1],oncelik,old.optString("tarih",""),old.optString("saat",""),old.optLong("zaman",System.currentTimeMillis()),kullanilanSablon,packet,tag,true);
       NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
       if(nm==null)throw new IllegalStateException("NotificationManager bulunamadi");
       nm.notify(tag,1,b.build());
@@ -165,7 +168,7 @@ public final class BildirimMotoru {
   private Notification.Builder bildirimOlustur(String id,String tag,String channel,String title,String body,int priority,long when,JSONObject packet,int unread,boolean update){
     try{
       Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(context,channel):new Notification.Builder(context);
-      int icon=context.getApplicationInfo().icon;if(icon==0)icon=android.R.drawable.stat_notify_chat;
+      int icon=bildirimIkonu(packet);if(icon==0)icon=context.getApplicationInfo().icon;if(icon==0)icon=android.R.drawable.stat_notify_chat;
       b.setSmallIcon(icon).setContentTitle(title).setContentText(body)
         .setStyle(new Notification.BigTextStyle().bigText(body))
         .setAutoCancel(true).setWhen(when).setShowWhen(true).setNumber(Math.max(1,unread))
@@ -299,7 +302,32 @@ public final class BildirimMotoru {
     try{JSONObject all=new JSONObject(sablonlar.getString("Sablonlar","{}"));String old=null;java.util.Iterator<String> it=all.keys();while(it.hasNext()){String k=it.next();if(k.equalsIgnoreCase(name.trim())){old=k;break;}}if(old!=null){all.remove(old);sablonlar.edit().putString("Sablonlar",all.toString()).apply();}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim sablonu silinemedi",e);}
   }
 
+  private String otomatikSablonAdi(JSONObject p){
+    String media=p.optString("MedyaTuru","").toLowerCase(Locale.ROOT);
+    if(media.equals("resim")||media.equals("image"))return "Resim";
+    if(media.equals("video"))return "Video";
+    if(media.equals("ses")||media.equals("audio"))return "Ses";
+    if(media.equals("muzik")||media.equals("music"))return "Muzik";
+    if(media.equals("dosya")||media.equals("file"))return "Dosya";
+    String sohbet=p.optString("SohbetTuru","").toLowerCase(Locale.ROOT);
+    if(sohbet.equals("grup"))return "Grup";
+    String type=p.optString("BildirimTuru","").toLowerCase(Locale.ROOT);
+    if(type.equals("sistem")||type.equals("system"))return "Sistem";
+    return "";
+  }
+  private int bildirimIkonu(JSONObject p){
+    String media=p.optString("MedyaTuru",p.optString("MesajTuru","")).toLowerCase(Locale.ROOT);
+    if(media.equals("resim")||media.equals("image"))return android.R.drawable.ic_menu_gallery;
+    if(media.equals("video"))return android.R.drawable.ic_media_play;
+    if(media.equals("ses")||media.equals("audio"))return android.R.drawable.ic_btn_speak_now;
+    if(media.equals("muzik")||media.equals("music"))return android.R.drawable.ic_media_play;
+    if(media.equals("dosya")||media.equals("file"))return android.R.drawable.stat_sys_download_done;
+    if(p.optString("SohbetTuru","").equalsIgnoreCase("grup"))return android.R.drawable.ic_menu_myplaces;
+    return context.getApplicationInfo().icon;
+  }
   private boolean duzMetinMesajiMi(JSONObject p,String template){
+    String media=p.optString("MedyaTuru","").toLowerCase(Locale.ROOT);
+    if(!media.isEmpty()&&!media.equals("metin")&&!media.equals("text"))return false;
     String type=p.optString("MesajTuru",p.optString("BildirimTuru","")).toLowerCase(Locale.ROOT);
     return type.equals("metin")||type.equals("text")||type.equals("text_message")||type.equals("metin_mesaji")||
       (template!=null&&(template.equalsIgnoreCase("Metin")||template.equalsIgnoreCase("MetinMesaji")));
