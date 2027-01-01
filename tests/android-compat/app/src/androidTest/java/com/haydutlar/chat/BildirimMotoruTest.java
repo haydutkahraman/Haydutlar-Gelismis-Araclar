@@ -254,6 +254,7 @@ public final class BildirimMotoruTest {
 
   @Test public void notificationActionsExposeRemoteInputAndMuteIsHandledLocally()throws Exception{
     JSONObject p=chatPacket("account-a","group-1");p.put("SohbetTuru","grup");
+    motor.hizliYanitEkle("Sonra konuşalım");
     String id=newId();
     assertTrue(motor.goster(id,"Grup","Mesaj",7,"","","",p));
     if(Build.VERSION.SDK_INT>=23){
@@ -262,11 +263,14 @@ public final class BildirimMotoruTest {
         if(n.getTag()!=null&&n.getTag().startsWith("HCN-"))targetNotification=n.getNotification();
       assertNotNull(targetNotification);
       assertNotNull(targetNotification.actions);
-      assertEquals(4,targetNotification.actions.length);
-      assertEquals("Önemli",targetNotification.actions[3].title.toString());
-      assertEquals("Yanıtla",targetNotification.actions[0].title.toString());
-      if(Build.VERSION.SDK_INT>=24){assertNotNull(targetNotification.actions[0].getRemoteInputs());assertEquals(1,targetNotification.actions[0].getRemoteInputs().length);}
-      else assertNull(targetNotification.actions[0].getRemoteInputs());
+      assertEquals(5,targetNotification.actions.length);
+      assertEquals("Önemli",targetNotification.actions[4].title.toString());
+      assertEquals("Cevapla",targetNotification.actions[0].title.toString());
+      assertEquals("Hızlı Yanıt",targetNotification.actions[1].title.toString());
+      if(Build.VERSION.SDK_INT>=24){
+        assertNotNull(targetNotification.actions[0].getRemoteInputs());assertEquals(1,targetNotification.actions[0].getRemoteInputs().length);
+        assertNotNull(targetNotification.actions[1].getRemoteInputs());assertArrayEquals(new CharSequence[]{"Sonra konuşalım"},targetNotification.actions[1].getRemoteInputs()[0].getChoices());
+      } else {assertNull(targetNotification.actions[0].getRemoteInputs());assertNull(targetNotification.actions[1].getRemoteInputs());}
     }
     Intent mute=new Intent(target,BildirimMotoru.ActionReceiver.class);
     mute.setAction("com.haydutlar.chat.HCN_MUTE");mute.putExtra("hcn_id",id);
