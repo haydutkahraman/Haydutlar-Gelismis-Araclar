@@ -264,7 +264,7 @@ public final class BildirimMotoru {
         eylemEkle(b,id,ACTION_MUTE,"2 saat sessize al",false);
         eylemEkle(b,id,ACTION_IMPORTANT,onemliSohbetMi(packet)?"Önemini kaldır":"Önemli",false);
       }
-      if(!packet.optString("HesapID","").isEmpty()&&packet.has("ProfilID"))eylemEkle(b,id,ACTION_PROFILE,"Profili aç",false);
+      if(!packet.optString("HesapID","").isEmpty()&&!packet.optString("ProfilID","").isEmpty())eylemEkle(b,id,ACTION_PROFILE,"Kişiyi aç",false);
       if(Build.VERSION.SDK_INT<26){
         boolean quiet=sessizSaatMi();
         int defaults=0;
