@@ -35,6 +35,7 @@ public final class BildirimMotoru {
   private static final Object KUYRUK_KILIDI=new Object();
   private static final String ACTION_TAP="com.haydutlar.chat.HCN_TAP";
   private static final String ACTION_REPLY="com.haydutlar.chat.HCN_REPLY";
+  private static final String ACTION_QUICK_REPLY="com.haydutlar.chat.HCN_QUICK_REPLY";
   private static final String ACTION_READ="com.haydutlar.chat.HCN_READ";
   private static final String ACTION_MUTE="com.haydutlar.chat.HCN_MUTE";
   private static final String ACTION_PROFILE="com.haydutlar.chat.HCN_PROFILE";
@@ -162,6 +163,7 @@ public final class BildirimMotoru {
       packet.put("SablonAdi",kullanilanSablon==null?"":kullanilanSablon);
     }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Bildirim veri paketi kaydedilemedi.");return false;}
     String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
+    metin[0]=oncelikEtiketliBaslik(metin[0],oncelik);try{packet.put("Baslik",metin[0]);}catch(Exception ignored){}
     String etiket=bildirimEtiketi(id,packet);
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
     int unread=1;
@@ -255,7 +257,8 @@ public final class BildirimMotoru {
       Intent dismiss=new Intent(context,DismissReceiver.class);dismiss.setAction(ACTION_DISMISS);dismiss.putExtra(EXTRA_ID,id);dismiss.putExtra(EXTRA_TAG,tag);
       b.setDeleteIntent(PendingIntent.getBroadcast(context,istekKodu(id,ACTION_DISMISS),dismiss,flags));
       if(!packet.optString("HesapID","").isEmpty()&&!packet.optString("SohbetID","").isEmpty()){
-        eylemEkle(b,id,ACTION_REPLY,"Yanıtla",true);
+        eylemEkle(b,id,ACTION_REPLY,"Cevapla",true);
+        eylemEkle(b,id,ACTION_QUICK_REPLY,"Hızlı Yanıt",true);
         eylemEkle(b,id,ACTION_READ,"Okundu",false);
         eylemEkle(b,id,ACTION_MUTE,"2 saat sessize al",false);
         eylemEkle(b,id,ACTION_IMPORTANT,onemliSohbetMi(packet)?"Önemini kaldır":"Önemli",false);
@@ -284,7 +287,7 @@ public final class BildirimMotoru {
         title,pi);
       if(reply&&Build.VERSION.SDK_INT>=24){
         android.app.RemoteInput.Builder rb=new android.app.RemoteInput.Builder(REPLY_KEY).setLabel("Mesaj yaz...");
-        if(Build.VERSION.SDK_INT>=24){String[] choices=hizliYanitDizisi();if(choices.length>0)rb.setChoices(choices);}
+        if(Build.VERSION.SDK_INT>=24&&ACTION_QUICK_REPLY.equals(action)){String[] choices=hizliYanitDizisi();if(choices.length>0)rb.setChoices(choices);}
         android.app.RemoteInput ri=rb.build();
         a.addRemoteInput(ri);if(Build.VERSION.SDK_INT>=24)a.setAllowGeneratedReplies(true);
       }
@@ -566,7 +569,7 @@ public final class BildirimMotoru {
   }
   public void hizliYanitSil(String value){if(value==null)return;JSONArray old=hizliYanitlariOku(),next=new JSONArray();for(int i=0;i<old.length();i++){String v=old.optString(i,"");if(!v.equalsIgnoreCase(value.trim()))next.put(v);}hizliYanitlar.edit().putString("Liste",next.toString()).apply();}
   public void hizliYanitlariTemizle(){hizliYanitlar.edit().remove("Liste").apply();}
-  public String hizliYanitlariMetinOlarakGetir(){JSONArray a=hizliYanitlariOku();StringBuilder b=new StringBuilder();for(int i=0;i<a.length();i++){if(i>0)b.append("\\n");b.append(a.optString(i,""));}return b.toString();}
+  public String hizliYanitlariMetinOlarakGetir(){JSONArray a=hizliYanitlariOku();StringBuilder b=new StringBuilder();for(int i=0;i<a.length();i++){if(i>0)b.append("\n");b.append(a.optString(i,""));}return b.toString();}
   private JSONArray hizliYanitlariOku(){try{return new JSONArray(hizliYanitlar.getString("Liste","[]"));}catch(Exception e){return new JSONArray();}}
   private String[] hizliYanitDizisi(){JSONArray a=hizliYanitlariOku();String[] out=new String[a.length()];for(int i=0;i<a.length();i++)out[i]=a.optString(i,"");return out;}
 
@@ -611,15 +614,15 @@ public final class BildirimMotoru {
     String name=actionAdi(action);
     try{packet.put("EylemAdi",name);packet.put("BildirimKimligi",id);}
     catch(Exception ignored){}
-    if(ACTION_REPLY.equals(action)){
+    if(ACTION_REPLY.equals(action)||ACTION_QUICK_REPLY.equals(action)){
       Bundle results=Build.VERSION.SDK_INT>=20?android.app.RemoteInput.getResultsFromIntent(i):null;
       CharSequence reply=results==null?null:results.getCharSequence(REPLY_KEY);
       String value=reply==null?"":reply.toString().trim();
       if(value.isEmpty()){
-        if(dinleyici!=null){dinleyici.eylemSecildi(id,"Cevapla");dinleyici.islemSonucu(id,"Cevapla",false);}
+        if(dinleyici!=null){dinleyici.eylemSecildi(id,ACTION_QUICK_REPLY.equals(action)?"HizliYanit":"Cevapla");dinleyici.islemSonucu(id,ACTION_QUICK_REPLY.equals(action)?"HizliYanit":"Cevapla",false);}
         if(launchApp)uygulamayiAc(c);return;
       }
-      boolean quick=false;JSONArray saved=hizliYanitlariOku();for(int n=0;n<saved.length();n++)if(value.equals(saved.optString(n,""))){quick=true;break;}
+      boolean quick=ACTION_QUICK_REPLY.equals(action);JSONArray saved=hizliYanitlariOku();for(int n=0;n<saved.length();n++)if(value.equals(saved.optString(n,""))){quick=true;break;}
       if(dinleyici!=null)dinleyici.cevapAlindi(id,value,quick);
     }
     if(ACTION_IMPORTANT.equals(action)){
@@ -645,9 +648,9 @@ public final class BildirimMotoru {
       if(dinleyici!=null)dinleyici.islemSonucu(id,"Okundu",true);
       if(launchApp)uygulamayiAc(c);return;
     }
-    if((ACTION_REPLY.equals(action)||ACTION_PROFILE.equals(action))&&launchApp)uygulamayiAc(c);
+    if((ACTION_REPLY.equals(action)||ACTION_QUICK_REPLY.equals(action)||ACTION_PROFILE.equals(action))&&launchApp)uygulamayiAc(c);
   }
-  private String actionAdi(String action){if(ACTION_IMPORTANT.equals(action))return "Onem";if(ACTION_REPLY.equals(action))return "Cevapla";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
+  private String actionAdi(String action){if(ACTION_IMPORTANT.equals(action))return "Onem";if(ACTION_QUICK_REPLY.equals(action))return "HizliYanit";if(ACTION_REPLY.equals(action))return "Cevapla";if(ACTION_READ.equals(action))return "Okundu";if(ACTION_MUTE.equals(action))return "Sustur";if(ACTION_PROFILE.equals(action))return "Profil";return "Ac";}
   private void uygulamayiAc(Context c){
     try{Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);c.startActivity(launch);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim eylemi icin uygulama acilamadi",e);}
   }
