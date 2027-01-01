@@ -33,6 +33,7 @@ import com.google.appinventor.components.runtime.AndroidNonvisibleComponent;
 import com.google.appinventor.components.runtime.ComponentContainer;
 import com.google.appinventor.components.runtime.EventDispatcher;
 import com.google.appinventor.components.runtime.PermissionResultHandler;
+import com.google.appinventor.components.runtime.util.YailDictionary;
 
 import java.io.*;
 import java.net.*;
@@ -58,6 +59,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   private final Context context;
   private final SharedPreferences kayit;
+  private BildirimMotoru bildirimMotoru;
   private final Object merkeziIzinKilidi = new Object();
   private final ArrayDeque<MerkeziIzinIstek> merkeziIzinKuyrugu = new ArrayDeque<MerkeziIzinIstek>();
   private boolean merkeziIzinIstekAktif = false;
@@ -259,6 +261,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     try { KeyStore old = androidKeyStore(); if (old.containsAlias("haydut_nfc_wrap_key")) old.deleteEntry("haydut_nfc_wrap_key"); } catch (Exception ignored) {}
     kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_wrapped_key").remove("nfc_peer_code").remove("nfc_peer_fingerprint").remove("nfc_peer_approved").remove("ortakSifreliOturum").remove("aktarimYuzdesi").remove("aktarimTamamlanmaZamani").apply();
     etkinBilesen = this;
+    bildirimMotoru = new BildirimMotoru(context,new BildirimMotoru.Dinleyici(){
+      public void gonderildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderildi(id);}});}
+      public void gonderilemedi(final String id,final String kod,final String aciklama){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderilemedi(id,kod,aciklama);}});}
+      public void tiklandi(final String id,final JSONObject veri){form.runOnUiThread(new Runnable(){public void run(){BildirimTiklandi(id,bildirimJsonuYail(veri));}});}
+      public void kapatildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimKapatildi(id);}});}
+      public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);}});}
+    });
+    bildirimMotoru.bekleyenleriIsle();
     otomatikOkumaKesilenleriniIsaretle(context);
     agGuncelle();
     if (kayit.getBoolean("agTakibiEtkin", false)) {
@@ -975,38 +985,6 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return true;
   }
 
-  private void BildirimGoster(int numara, String baslik, String icerik) {
-    if (!bildirimIzniVarMi()) return;
-    NotificationManager yonetici =
-        (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (yonetici == null) return;
-    Notification.Builder b;
-    if (Build.VERSION.SDK_INT >= 26) {
-      if (yonetici.getNotificationChannel("haydutlar_mesaj") == null) {
-        NotificationChannel kanal = new NotificationChannel(
-            "haydutlar_mesaj", "Mesajlar", NotificationManager.IMPORTANCE_HIGH);
-        kanal.setDescription("Haydutlar Sohbet mesaj bildirimleri");
-        yonetici.createNotificationChannel(kanal);
-      }
-      b = new Notification.Builder(context, "haydutlar_mesaj");
-    } else {
-      b = new Notification.Builder(context);
-    }
-    Intent ac = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-    int bayrak = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-    int ikon = context.getApplicationInfo().icon;
-    if (ikon == 0) ikon = android.R.drawable.stat_notify_chat;
-    b.setSmallIcon(ikon).setContentTitle(baslik == null ? "" : baslik)
-        .setContentText(icerik == null ? "" : icerik)
-        .setStyle(new Notification.BigTextStyle().bigText(icerik == null ? "" : icerik))
-        .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE);
-    Notification.Builder publicBuilder=Build.VERSION.SDK_INT>=26
-        ?new Notification.Builder(context,"haydutlar_mesaj"):new Notification.Builder(context);
-    b.setPublicVersion(publicBuilder.setSmallIcon(ikon).setContentTitle("Haydutlar Sohbet")
-        .setContentText("Yeni mesaj").build());
-    if (ac != null) b.setContentIntent(PendingIntent.getActivity(context, numara, ac, bayrak));
-    yonetici.notify(numara, b.build());
-  }
 
 
   @SimpleFunction(description = "Sistem resim seçicisini açar; seçilen resimleri ortak depolamada Haydutlar Chat/Resimler altına kaydeder.")
@@ -3196,230 +3174,196 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this, "YedekGeriYuklendi", mesajlar);
   }
 
-  // GELISMIS BILDIRIM YONETIMI
+  // YENI YEREL BILDIRIM MOTORU – eski mesaj bildirim altyapisi tamamen kaldirildi.
 
-  private boolean GelismisBildirimGoster(int numara, String kanalId, String baslik, String icerik, boolean otomatikKapat) {
-    return GelismisBildirimGoster(null,numara,kanalId,baslik,icerik,otomatikKapat);
-  }
-  private boolean GelismisBildirimGoster(String etiket,int numara,String kanalId,String baslik,String icerik,boolean otomatikKapat) {
-    if (!bildirimIzniVarMi()) return false;
-    NotificationManager nm = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-    if (nm == null) return false;
-    String etkinKanal = kanalId == null || kanalId.trim().length() == 0 ? "haydutlar_varsayilan" : kanalId.trim();
-    if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(etkinKanal) == null) {
-      NotificationChannel kanal = new NotificationChannel(etkinKanal, "Haydutlar Sohbet bildirimleri", NotificationManager.IMPORTANCE_DEFAULT);
-      nm.createNotificationChannel(kanal);
+  private Object bildirimDegeriniJsonaCevir(Object value){
+    if(value==null)return JSONObject.NULL;
+    if(value instanceof YailDictionary){
+      JSONObject out=new JSONObject();
+      YailDictionary d=(YailDictionary)value;
+      for(Object key:d.keySet())try{out.put(String.valueOf(key),bildirimDegeriniJsonaCevir(d.get(key)));}catch(Exception ignored){}
+      return out;
     }
-    Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, etkinKanal) : new Notification.Builder(context);
-    Intent ac = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-    int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-    if (ac != null) b.setContentIntent(PendingIntent.getActivity(context, numara, ac, flags));
-    int ikon = context.getApplicationInfo().icon;
-    if (ikon == 0) ikon = android.R.drawable.stat_notify_chat;
-    String baslikGuvenli = baslik == null ? "" : baslik;
-    String icerikGuvenli = icerik == null ? "" : icerik;
-    b.setSmallIcon(ikon).setContentTitle(baslikGuvenli)
-      .setContentText(icerikGuvenli).setStyle(new Notification.BigTextStyle().bigText(icerikGuvenli))
-      .setAutoCancel(otomatikKapat).setWhen(System.currentTimeMillis()).setShowWhen(true).setOnlyAlertOnce(true)
-      .setVisibility(Notification.VISIBILITY_PRIVATE);
-    Notification.Builder publicBuilder=Build.VERSION.SDK_INT>=26
-      ?new Notification.Builder(context,etkinKanal):new Notification.Builder(context);
-    b.setPublicVersion(publicBuilder.setSmallIcon(ikon).setContentTitle("Haydutlar Sohbet")
-      .setContentText("Yeni bildirim").build());
-    if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
-    try { if(etiket==null)nm.notify(numara,b.build());else nm.notify(etiket,numara,b.build()); return true; }
-    catch (Exception e) { android.util.Log.e("HaydutlarChat","Bildirim gosterilemedi",e); return false; }
-  }
-
-  // MESAJ BILDIRIMLERI: gonderen ve alan cihaz icin ayri akislardir.
-  // Mesaj kimligi istenmez; her bildirim benzersiz bir yerel Android bildirim numarasi alir.
-  private String bildirimMetniniTemizle(String deger,int sinir){
-    if(deger==null)return "";
-    String temiz=deger.replaceAll("[\\p{Cc}&&[^\\n\\t]]","");
-    temiz=temiz.trim();
-    if(temiz.length()>sinir) temiz=temiz.substring(0,sinir)+"…";
-    return temiz;
-  }
-
-  private String mesajBildirimSatiri(String tur,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
-    String metin=bildirimMetniniTemizle(mesajMetni,350);
-    String ad=bildirimMetniniTemizle(dosyaAdi,120);
-    String not=bildirimMetniniTemizle(aciklama,350);
-    String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
-    if("metin".equals(t)||"text".equals(t)||"message".equals(t))
-      return metin.length()>0?metin:(not.length()>0?not:"Yeni mesaj");
-    if("resim".equals(t)||"resimler".equals(t)||"image".equals(t)||"photo".equals(t))
-      return not.length()>0?not:(ad.length()>0?"📷 "+ad:"📷 Fotoğraf gönderdi");
-    if("dosya".equals(t)||"dosyalar".equals(t)||"file".equals(t)||"document".equals(t))
-      return not.length()>0?not:(ad.length()>0?"📎 "+ad:"📎 Dosya gönderdi");
-    if("ses".equals(t)||"sesler".equals(t)||"audio".equals(t)||"voice".equals(t)){
-      String aciklamaKucuk=not.toLowerCase(Locale.ROOT);
-      boolean aciklamaAdres=aciklamaKucuk.startsWith("https://") || aciklamaKucuk.startsWith("http://") || aciklamaKucuk.startsWith("content://") || aciklamaKucuk.startsWith("file://") || aciklamaKucuk.startsWith("/") || aciklamaKucuk.startsWith("data:");
-      boolean kodlanmisVeri=not.length()>=80 && not.matches("[A-Za-z0-9+/=_-]+");
-      boolean yapisalVeri=aciklamaKucuk.startsWith("{") || aciklamaKucuk.startsWith("[");
-      return not.length()>0&&!aciklamaAdres&&!kodlanmisVeri&&!yapisalVeri?not:"🎤 Ses mesajı gönderdi";
+    if(value instanceof JSONObject||value instanceof JSONArray||value instanceof String||value instanceof Number||value instanceof Boolean)return value;
+    if(value instanceof Iterable){
+      JSONArray out=new JSONArray();
+      for(Object item:(Iterable)value)out.put(bildirimDegeriniJsonaCevir(item));
+      return out;
     }
-    if("müzik".equals(t)||"müzikler".equals(t)||"muzik".equals(t)||"music".equals(t))
-      return not.length()>0?not:(ad.length()>0?"🎵 "+ad:"🎵 Müzik gönderdi");
-    if("video".equals(t)||"videolar".equals(t))
-      return not.length()>0?not:(ad.length()>0?"🎬 "+ad:"🎬 Video gönderdi");
-    return not.length()>0?not:(metin.length()>0?metin:"Yeni mesaj");
-  }
-
-  private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama){
-    return mesajBildiriminiGoster(giden,tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama,null);
-  }
-  private String mesajBildirimEtiketi(String mesajKimligi){
-    try{return hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));}
-    catch(Exception e){android.util.Log.e("HaydutlarChat","SHA-256 bildirim etiketi olusturulamadi",e);return "";}
-  }
-  private int mesajBildirimSabitNumarasi(String mesajKimligi){
-    try{
-      byte[] hash=MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8"));
-      int raw=((hash[0]&127)<<24)|((hash[1]&255)<<16)|((hash[2]&255)<<8)|(hash[3]&255);
-      return 100000+(raw%1900000000);
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","SHA-256 bildirim numarasi olusturulamadi",e);return 0;}
-  }
-  private boolean mesajBildiriminiGoster(boolean giden,String tur,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String aciklama,String sabitMesajKimligi){
-    if(sabitMesajKimligi==null||sabitMesajKimligi.trim().length()==0){
-      MesajBildiriminiKimlikleGoster(giden,UUID.randomUUID().toString(),tur,kisi,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
-      return true;
+    if(value.getClass().isArray()){
+      JSONArray out=new JSONArray();
+      int n=java.lang.reflect.Array.getLength(value);
+      for(int i=0;i<n;i++)out.put(bildirimDegeriniJsonaCevir(java.lang.reflect.Array.get(value,i)));
+      return out;
     }
-    String ad=kisi==null||kisi.trim().length()==0?(giden?"Alıcı":"Yeni mesaj"):bildirimMetniniTemizle(kisi,120);
-    String t=tur==null?"":tur.trim().toLowerCase(new java.util.Locale("tr","TR"));
-    if(t.equals("text")||t.equals("message"))t="metin";
-    else if(t.equals("resimler")||t.equals("image")||t.equals("photo"))t="resim";
-    else if(t.equals("dosyalar")||t.equals("file")||t.equals("document"))t="dosya";
-    else if(t.equals("sesler")||t.equals("audio")||t.equals("voice"))t="ses";
-    else if(t.equals("müzik")||t.equals("müzikler")||t.equals("music"))t="muzik";
-    else if(t.equals("videolar"))t="video";
-    if(!("metin".equals(t)||"resim".equals(t)||"dosya".equals(t)||"ses".equals(t)||"muzik".equals(t)||"video".equals(t))){
-      android.util.Log.w("HaydutlarChat","Bilinmeyen mesaj bildirim turu: "+tur);return false;
+    return String.valueOf(value);
+  }
+
+  private JSONObject bildirimYailiJsonaCevir(YailDictionary value){
+    if(value==null)return new JSONObject();
+    Object converted=bildirimDegeriniJsonaCevir(value);
+    return converted instanceof JSONObject?(JSONObject)converted:new JSONObject();
+  }
+
+  private Object bildirimJsonDegeriniYailaCevir(Object value){
+    if(value instanceof JSONObject)return bildirimJsonuYail((JSONObject)value);
+    if(value instanceof JSONArray){
+      JSONArray array=(JSONArray)value;
+      ArrayList<Object> list=new ArrayList<Object>();
+      for(int i=0;i<array.length();i++)list.add(bildirimJsonDegeriniYailaCevir(array.opt(i)));
+      return com.google.appinventor.components.runtime.util.YailList.makeList(list);
     }
-    String kanalId="haydutlar_"+(giden?"gonderilen_":"gelen_")+t;
-    String kanalAdi=(giden?"Gönderilen ":"Gelen ")+t+" mesajları";
-    NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-    if(nm==null||!bildirimIzniVarMi())return false;
-    if(Build.VERSION.SDK_INT>=26&&nm.getNotificationChannel(kanalId)==null){
-      NotificationChannel ch=new NotificationChannel(kanalId,kanalAdi,NotificationManager.IMPORTANCE_HIGH);
-      ch.enableVibration(true);
-      ch.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build());
-      nm.createNotificationChannel(ch);
+    if(value==JSONObject.NULL)return "";
+    return value;
+  }
+
+  private YailDictionary bildirimJsonuYail(JSONObject value){
+    YailDictionary result=new YailDictionary();
+    if(value==null)return result;
+    java.util.Iterator<String> keys=value.keys();
+    while(keys.hasNext()){
+      String key=keys.next();
+      result.put(key,bildirimJsonDegeriniYailaCevir(value.opt(key)));
     }
-    String satir=mesajBildirimSatiri(t,mesajMetni,medyaAdresi,dosyaAdi,aciklama);
-    String baslik=giden?"Gönderildi · "+ad:ad;
-    // Mesaj kimligi API tarafindan verilmedigi icin icerik hash'iyle tekrar engelleme yapilmaz.
-    // Ayni metne sahip iki farkli gercek mesajin yanlislikla kaybolmasi, olasi tekrar bildiriminden daha kotudur.
-    // Kararlı mesaj kimliği API'de bulunmadığından içerik özetiyle dedupe yapılmaz.
-    // Her çağrı ayrı bildirim alır; böylece aynı içeriğe sahip iki gerçek mesaj kaybolmaz.
-    String kimlik=sabitMesajKimligi==null?UUID.randomUUID().toString():sabitMesajKimligi.trim();
-    String etiket=mesajBildirimEtiketi(kimlik);
-    int numara=mesajBildirimSabitNumarasi(kimlik);
-    if(etiket.length()==0||numara==0)return false;
-    return GelismisBildirimGoster(etiket,numara,kanalId,baslik,satir,true);
+    return result;
   }
 
-  // Sunucudan gelen kalici mesaj kimligi ile idempotent bildirim. Metin/icerik hash'i kullanilmaz.
-  private synchronized boolean mesajBildirimKimligiKayitliMi(String mesajKimligi){
-    if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256)return true;
-    try{
-      String key=hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));
-      SharedPreferences p=context.getSharedPreferences("haydutlar_message_notification_ids",Context.MODE_PRIVATE);
-      JSONArray old=new JSONArray(p.getString("ids","[]"));
-      long now=System.currentTimeMillis(),cut=now-7L*24L*60L*60L*1000L;
-      for(int i=0;i<old.length();i++){
-        JSONObject item=old.optJSONObject(i);if(item==null)continue;
-        long at=item.optLong("at",0L);
-        if(at>=cut&&key.equals(item.optString("id",""))&&now-at<24L*60L*60L*1000L)return true;
-      }
-      return false;
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Mesaj bildirim kimligi kontrol edilemedi",e);return true;}
-  }
-  private synchronized boolean mesajBildirimKimliginiKaydet(String mesajKimligi){
-    try{
-      String key=hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));
-      SharedPreferences p=context.getSharedPreferences("haydutlar_message_notification_ids",Context.MODE_PRIVATE);
-      JSONArray old=new JSONArray(p.getString("ids","[]")),next=new JSONArray();
-      long now=System.currentTimeMillis(),cut=now-7L*24L*60L*60L*1000L;
-      for(int i=0;i<old.length();i++){
-        JSONObject item=old.optJSONObject(i);if(item==null)continue;
-        if(item.optLong("at",0L)>=cut)next.put(item);
-      }
-      JSONObject fresh=new JSONObject();fresh.put("id",key);fresh.put("at",now);next.put(fresh);
-      while(next.length()>2000){JSONArray trimmed=new JSONArray();for(int i=next.length()-1999;i<next.length();i++)trimmed.put(next.get(i));next=trimmed;}
-      return p.edit().putString("ids",next.toString()).commit();
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Mesaj bildirim kimligi kaydedilemedi",e);return false;}
+  @SimpleFunction(description="Yeni bildirim için HCN- önekli benzersiz UUID v4 kimliği oluşturur ve yerel olarak ayırır.")
+  public String BenzersizBildirimKimligiOlustur(){
+    return bildirimMotoru==null?"HCN-"+UUID.randomUUID().toString():bildirimMotoru.yeniKimlik();
   }
 
-  @SimpleFunction(description="Sunucunun sabit ve benzersiz mesaj kimliğiyle en fazla bir bildirim gösterir. Sabit Android bildirim kimliği kullanılır; kayıt öncesi çökmede aynı bildirim güncellenir ve setOnlyAlertOnce yeniden uyarıyı önler. Bildirimden sonra kalıcı kayıt yapılır; süreç çökmesi tekrar çağrıda yeni bildirim yığını oluşturmaz. Aynı metinli farklı kimlikler engellenmez.")
-  public synchronized void MesajBildiriminiKimlikleGoster(boolean giden,String mesajKimligi,String mesajTuru,String kisi,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
-    String tur=mesajTuru==null?"":mesajTuru.trim().toLowerCase(Locale.ROOT);
-    if(!bildirimIzniVarMi()||!("metin".equals(tur)||"text".equals(tur)||"message".equals(tur)||
-       "resim".equals(tur)||"resimler".equals(tur)||"image".equals(tur)||"photo".equals(tur)||
-       "dosya".equals(tur)||"dosyalar".equals(tur)||"file".equals(tur)||"document".equals(tur)||
-       "ses".equals(tur)||"sesler".equals(tur)||"audio".equals(tur)||"voice".equals(tur)||
-       "muzik".equals(tur)||"müzik".equals(tur)||"music".equals(tur)||
-       "video".equals(tur)||"videolar".equals(tur)))return;
-    if(mesajKimligi==null||mesajKimligi.trim().length()==0||mesajKimligi.length()>256||mesajBildirimKimligiKayitliMi(mesajKimligi)){
-      android.util.Log.d("HaydutlarChat","Tekrarlanan veya gecersiz mesaj kimligi; bildirim atlandi");return;
-    }
-    // Android bildirimi ve SharedPreferences tek atomik işlem değildir.
-    // Sabit notification ID + setOnlyAlertOnce sayesinde kayıt öncesi çökmede tekrar çağrı
-    // aynı bildirimi günceller; yeni bir bildirim yığını oluşturmaz ve yeniden ses çıkarmaz.
-    if(mesajBildiriminiGoster(giden,mesajTuru,kisi,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi,mesajKimligi)){
-      if(!mesajBildirimKimliginiKaydet(mesajKimligi))
-        android.util.Log.e("HaydutlarChat","Bildirim gösterildi ancak tekrar kimliği kaydedilemedi; sabit Android bildirim kimliği tekrar yığılmayı önler");
-    }
+  @SimpleFunction(description="Yerel bildirim motoruyla bildirim gösterir. Öncelik 1-9 arasındadır; 1 en düşük, 9 kritiktir. Tarih yyyy-MM-dd, saat HH:mm veya HH:mm:ss biçimindedir. Boş/geçersiz tarih veya saat için cihazın ilgili mevcut değeri kullanılır.")
+  public void BildirimGoster(String BildirimKimligi,String Baslik,String Icerik,int Oncelik,String Tarih,String Saat,String SablonAdi,YailDictionary VeriPaketi){
+    if(bildirimMotoru!=null)bildirimMotoru.goster(BildirimKimligi,Baslik,Icerik,Oncelik,Tarih,Saat,SablonAdi,bildirimYailiJsonaCevir(VeriPaketi));
   }
 
-  private synchronized void mesajBildirimKimligiKaydiniSil(String mesajKimligi){
-    try{
-      String key=hexDizisi(MessageDigest.getInstance("SHA-256").digest(mesajKimligi.trim().getBytes("UTF-8")));
-      SharedPreferences p=context.getSharedPreferences("haydutlar_message_notification_ids",Context.MODE_PRIVATE);
-      JSONArray old=new JSONArray(p.getString("ids","[]")),next=new JSONArray();
-      for(int i=0;i<old.length();i++){JSONObject item=old.optJSONObject(i);if(item!=null&&!key.equals(item.optString("id","")))next.put(item);}
-      p.edit().putString("ids",next.toString()).commit();
-    }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim kimligi geri alinmadi",e);}
+  @SimpleFunction(description="Daha önce oluşturulmuş bildirimin başlık, içerik, öncelik ve veri paketini günceller; mevcut tarih ve saat korunur.")
+  public void BildirimGuncelle(String BildirimKimligi,String Baslik,String Icerik,int Oncelik,YailDictionary VeriPaketi){
+    if(bildirimMotoru!=null)bildirimMotoru.guncelle(BildirimKimligi,Baslik,Icerik,Oncelik,bildirimYailiJsonaCevir(VeriPaketi));
   }
 
-  // ALAN KISI: Bu bloklar gelen mesaj alindiginda/alici cihazda cagrilir.
-  @SimpleFunction(description="Gelen metin mesajı için göndereni ve mesajın tam metnini bildirimde gösterir.")
-  public void MetinMesajiBildir(String gonderen,String mesajMetni){mesajBildiriminiGoster(false,"metin",gonderen,mesajMetni,"","","");}
-  @SimpleFunction(description="Gelen resim mesajı için isteğe bağlı dosya adı, medya adresi ve bildirim açıklaması alır. URL zorunlu değildir.")
-  public void ResimMesajiBildir(String gonderen,String dosyaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"resim",gonderen,"",medyaAdresi,dosyaAdi,bildirimAciklamasi);}
-  @SimpleFunction(description="Gelen dosya mesajı için isteğe bağlı dosya adı, medya adresi ve bildirim açıklaması alır. URL zorunlu değildir.")
-  public void DosyaMesajiBildir(String gonderen,String dosyaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"dosya",gonderen,"",medyaAdresi,dosyaAdi,bildirimAciklamasi);}
-  @SimpleFunction(description="Gelen ses mesajı için sesin metin içeriğini/açıklamasını ve isteğe bağlı medya adresini alır. URL zorunlu değildir.")
-  public void SesMesajiBildir(String gonderen,String sesIcerigi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"ses",gonderen,sesIcerigi,medyaAdresi,"",bildirimAciklamasi);}
-  @SimpleFunction(description="Gelen müzik mesajı için parça adı, isteğe bağlı medya adresi ve bildirim açıklaması alır.")
-  public void MuzikMesajiBildir(String gonderen,String parcaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"muzik",gonderen,"",medyaAdresi,parcaAdi,bildirimAciklamasi);}
-  @SimpleFunction(description="Gelen video mesajı için dosya adı, isteğe bağlı medya adresi ve bildirim açıklaması alır.")
-  public void VideoMesajiBildir(String gonderen,String dosyaAdi,String medyaAdresi,String bildirimAciklamasi){mesajBildiriminiGoster(false,"video",gonderen,"",medyaAdresi,dosyaAdi,bildirimAciklamasi);}
+  @SimpleFunction(description="Yerel bildirim motorunu etkinleştirir ve gerekli Android bildirim kanallarını otomatik hazırlar.")
+  public void BildirimMotorunuEtkinlestir(){if(bildirimMotoru!=null)bildirimMotoru.etkinlestir();}
 
-  @SimpleFunction(description="Gelen mesajı türüne göre alıcı cihazda otomatik bildirir. Parametreler: tür, gönderen, mesaj metni, medya adresi, dosya adı ve bildirim açıklaması. URL ve diğer medya alanları zorunlu değildir.")
-  public void GelenMesajBildiriminiOtomatikGoster(String mesajTuru,String gonderen,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
-    mesajBildiriminiGoster(false,mesajTuru,gonderen,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi);
+  @SimpleFunction(description="Yerel bildirim motorunun etkin olup olmadığını döndürür.")
+  public boolean BildirimMotoruDurumunuGetir(){return bildirimMotoru!=null&&bildirimMotoru.etkinMi();}
+
+  @SimpleFunction(description="Bildirim şablonunu kaydeder. Aynı isimli şablon büyük/küçük harf farkı gözetmeden güncellenir.")
+  public void BildirimSablonuKaydet(String SablonAdi,String BaslikSablonu,String IcerikSablonu){
+    if(bildirimMotoru!=null)bildirimMotoru.sablonKaydet(SablonAdi,BaslikSablonu,IcerikSablonu);
   }
 
-  // GONDEREN: Yalnizca mesaj sunucuya basariyla gonderildikten sonra cagirilir; aliciya ait gelen bildirimden bagimsizdir.
-  @SimpleFunction(description="Gönderen cihazda gönderim durumunu ayrı bir yerel bildirim olarak gösterir. Mesaj gönderimi başarılı olduktan sonra çağır; otomatik gönderim yapmaz.")
-  public void GonderilenMesajDurumBildiriminiGoster(String mesajTuru,String alici,String mesajMetni,String medyaAdresi,String dosyaAdi,String bildirimAciklamasi){
-    mesajBildiriminiGoster(true,mesajTuru,alici,mesajMetni,medyaAdresi,dosyaAdi,bildirimAciklamasi);
+  @SimpleFunction(description="Yalnızca belirtilen bildirim şablonunu siler; aktif bildirimleri silmez.")
+  public void BildirimSablonunuSil(String SablonAdi){if(bildirimMotoru!=null)bildirimMotoru.sablonSil(SablonAdi);}
+
+  @SimpleFunction(description="Kullanıcı tarafından temizlenmemiş yerel bildirim geçmişini JSON metni olarak getirir.")
+  public String BildirimGecmisiniGetir(){return bildirimMotoru==null?"[]":bildirimMotoru.gecmisGetir();}
+
+  @SimpleFunction(description="Yerel bildirim geçmişini temizler; Android bildirim çubuğundaki aktif bildirimleri kaldırmaz.")
+  public void BildirimGecmisiniTemizle(){if(bildirimMotoru!=null)bildirimMotoru.gecmisTemizle();}
+
+  @SimpleFunction(description="Android tarafından hâlen aktif tutulan bildirimleri JSON metni olarak getirir.")
+  public String AktifBildirimleriGetir(){return bildirimMotoru==null?"[]":bildirimMotoru.aktifGetir();}
+
+  @SimpleFunction(description="Android bildirim merkezindeki aktif bildirim sayısını döndürür; okunmamış mesaj sayısından bağımsızdır.")
+  public int AktifBildirimSayisiniGetir(){return bildirimMotoru==null?0:bildirimMotoru.aktifSayisi();}
+
+  @SimpleFunction(description="Yalnızca bu bildirim motoruna ait tercihleri Dictionary üzerinden kaydeder.")
+  public void BildirimAyarlariniKaydet(YailDictionary Ayarlar){if(bildirimMotoru!=null)bildirimMotoru.ayarKaydet(bildirimYailiJsonaCevir(Ayarlar));}
+
+  @SimpleFunction(description="Bu bildirim motoruna ait kayıtlı tercihleri Dictionary olarak getirir.")
+  public YailDictionary BildirimAyarlariniGetir(){return bildirimMotoru==null?new YailDictionary():bildirimJsonuYail(bildirimMotoru.ayarGetir());}
+
+  @SimpleFunction(description="Yalnızca bildirim motorunun kendi tercihlerini varsayılana döndürür; sohbet, hesap, şablon ve Android kanal kayıtlarını silmez.")
+  public void BildirimAyarlariniSifirla(){if(bildirimMotoru!=null)bildirimMotoru.ayarSifirla();}
+
+  @SimpleFunction(description="Bildirim motorunun izin, Android sürümü, aktif bildirim ve yerel geçmiş durumunu JSON metni olarak tanılar.")
+  public String BildirimTanilamaYap(){return bildirimMotoru==null?"{}":bildirimMotoru.tanilama();}
+
+  @SimpleFunction(description="Genel bildirim sesini açar veya kapatır. Android 8+ kanal tercihleri sistem ayarlarına tabidir.")
+  public void BildirimSesiniAyarla(boolean Etkin){if(bildirimMotoru!=null)bildirimMotoru.sesAyarla(Etkin);}
+
+  @SimpleFunction(description="Bildirim titreşimini açar veya kapatır. Android 8+ kanal tercihleri sistem ayarlarına tabidir.")
+  public void BildirimTitresiminiAyarla(boolean Etkin){if(bildirimMotoru!=null)bildirimMotoru.titresimAyarla(Etkin);}
+
+  @SimpleFunction(description="Sessiz saatleri ayarlar. Bildirimler görünür kalır ancak bu aralıkta ses ve titreşim kullanılmaz. Saat biçimi HH:mm.")
+  public void BildirimSessizSaatleriAyarla(boolean Etkin,String BaslangicSaati,String BitisSaati){
+    if(bildirimMotoru!=null)bildirimMotoru.sessizSaatAyarla(Etkin,BaslangicSaati,BitisSaati);
   }
 
-      private void turBildirimGoster(int numara, String tur, String baslik, String icerik, boolean kapat) {
-    String kanal = "haydutlar_" + tur;
-    if(Build.VERSION.SDK_INT>=26) {
-      NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
-      if(nm == null) return;
-      if(nm.getNotificationChannel(kanal)==null) {
-        NotificationChannel ch=new NotificationChannel(kanal, tur.equals("sesli")?"Sesli mesajlar":tur.equals("resim")?"Resimli mesajlar":tur.equals("sistem")?"Sistem duyurulari":"Normal mesajlar", NotificationManager.IMPORTANCE_HIGH);
-        ch.enableVibration(true);
-        if(!tur.equals("sessiz")) ch.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build());
-        nm.createNotificationChannel(ch);
-      }
-    }
-    GelismisBildirimGoster(numara,kanal,baslik,icerik,kapat);
+  @SimpleFunction(description="Bir sohbetin bildirimlerini susturur. SureDakika sıfırsa kalıcı, pozitifse belirtilen dakika kadar susturur.")
+  public void BildirimSohbetiniSustur(String HesapID,String SohbetID,long SureDakika){
+    if(bildirimMotoru!=null)bildirimMotoru.sustur(HesapID,"sohbet",SohbetID,SureDakika);
+  }
+
+  @SimpleFunction(description="Bir kişinin bildirimlerini diğer kişilerden bağımsız susturur. SureDakika sıfırsa kalıcıdır.")
+  public void BildirimKisiniSustur(String HesapID,String KisiID,long SureDakika){
+    if(bildirimMotoru!=null)bildirimMotoru.sustur(HesapID,"kisi",KisiID,SureDakika);
+  }
+
+  @SimpleFunction(description="Bir grubun bildirimlerini diğer gruplardan bağımsız susturur. SureDakika sıfırsa kalıcıdır.")
+  public void BildirimGrubunuSustur(String HesapID,String GrupID,long SureDakika){
+    if(bildirimMotoru!=null)bildirimMotoru.sustur(HesapID,"grup",GrupID,SureDakika);
+  }
+
+  @SimpleFunction(description="Belirtilen sohbet, kişi veya grup için daha önce ayarlanmış susturmayı kaldırır. HedefTuru sohbet, kisi veya grup olabilir.")
+  public void BildirimSusturmayiKaldir(String HedefTuru,String HesapID,String HedefID){
+    if(bildirimMotoru!=null)bildirimMotoru.susturmayiKaldir(HesapID,HedefTuru,HedefID);
+  }
+
+  @SimpleFunction(description="Bir sohbeti öncelikli olarak işaretler veya öncelik işaretini kaldırır.")
+  public void BildirimOncelikliSohbetAyarla(String HesapID,String SohbetID,boolean Oncelikli){
+    if(bildirimMotoru!=null)bildirimMotoru.oncelikliSohbetAyarla(HesapID,SohbetID,Oncelikli);
+  }
+
+  @SimpleFunction(description="Belirtilen bildirim kategorisini açar veya kapatır. Kategori filtreleri yerel olarak saklanır.")
+  public void BildirimKategoriFiltresiAyarla(String Kategori,boolean Etkin){
+    if(bildirimMotoru!=null)bildirimMotoru.kategoriAyarla(Kategori,Etkin);
+  }
+
+  @SimpleFunction(description="Uygulamada o anda açık olan sohbeti bildirimsiz tutmak için hesap ve sohbet kimliğini ayarlar; aktif değilse kayıt temizlenir.")
+  public void BildirimAktifSohbetiAyarla(String HesapID,String SohbetID,boolean Aktif){
+    if(bildirimMotoru!=null)bildirimMotoru.aktifSohbetAyarla(HesapID,SohbetID,Aktif);
+  }
+
+  @SimpleFunction(description="Uygulamanın çevrimiçi/aktif durumunu bildirim motoruna bildirir; aktif sohbet denetiminde kullanılır.")
+  public void BildirimCevrimiciDurumunuAyarla(boolean Cevrimici){if(bildirimMotoru!=null)bildirimMotoru.cevrimiciAyarla(Cevrimici);}
+
+  @SimpleFunction(description="Bir sohbetin okunmamış mesaj sayısını günceller. Bu değer Android aktif bildirim sayısından ayrıdır.")
+  public void BildirimOkunmamisSayisiniGuncelle(String HesapID,String SohbetID,int OkunmamisSayisi){
+    if(bildirimMotoru!=null)bildirimMotoru.okunmamisSayisiniGuncelle(HesapID,SohbetID,OkunmamisSayisi);
+  }
+
+  @SimpleFunction(description="Bildirim üzerinden alınan işlemin uygulama tarafından tamamlanma sonucunu bildirir.")
+  public void BildirimIslemSonucunuBildir(String BildirimKimligi,String IslemAdi,boolean Basarili){
+    if(bildirimMotoru!=null)bildirimMotoru.islemSonucunuBildir(BildirimKimligi,IslemAdi,Basarili);
+  }
+
+  @SimpleEvent(description="Android bildirim yöneticisi bildirimi kabul ettiğinde çalışır; kullanıcının gördüğünü garanti etmez.")
+  public void BildirimGonderildi(String BildirimKimligi){EventDispatcher.dispatchEvent(this,"BildirimGonderildi",BildirimKimligi);}
+
+  @SimpleEvent(description="Bildirim isteği uygulama tarafında başarısız olduğunda hata kodu ve açıklamasıyla çalışır.")
+  public void BildirimGonderilemedi(String BildirimKimligi,String HataKodu,String HataAciklamasi){
+    EventDispatcher.dispatchEvent(this,"BildirimGonderilemedi",BildirimKimligi,HataKodu,HataAciklamasi);
+  }
+
+  @SimpleEvent(description="Bildirim gövdesine veya bir bildirim eylemine dokunulduğunda çalışır. VeriPaketi içinde EylemAdi ve varsa HizliYanitMetni bulunur.")
+  public void BildirimTiklandi(String BildirimKimligi,YailDictionary VeriPaketi){
+    EventDispatcher.dispatchEvent(this,"BildirimTiklandi",BildirimKimligi,VeriPaketi);
+  }
+
+  @SimpleEvent(description="Android kullanıcının bildirimi kapattığını algıladığında çalışır.")
+  public void BildirimKapatildi(String BildirimKimligi){EventDispatcher.dispatchEvent(this,"BildirimKapatildi",BildirimKimligi);}
+
+  @SimpleEvent(description="Bildirim üzerinden yapılan veya uygulama tarafından sonucu bildirilen işlemin sonucunu verir.")
+  public void BildirimIslemSonucu(String BildirimKimligi,String IslemAdi,boolean Basarili){
+    EventDispatcher.dispatchEvent(this,"BildirimIslemSonucu",BildirimKimligi,IslemAdi,Basarili);
+  }
+
+  @SimpleEvent(description="Yalnızca ayrıca onaylanmış başka bir mekanizma planlı bir bildirimi tetiklerse çalışır; bu uzantı yeni zamanlayıcı oluşturmaz.")
+  public void PlanliBildirimCalisti(String BildirimKimligi){
+    EventDispatcher.dispatchEvent(this,"PlanliBildirimCalisti",BildirimKimligi);
   }
 
   // MESAJ TURU SINIFLANDIRMA: ag istegi yapmaz, yalnizca URL/dosya adi uzantisini inceler; URL sorgu parametrelerini dosya adina katmaz.
