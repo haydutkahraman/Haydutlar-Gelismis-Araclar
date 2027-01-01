@@ -402,7 +402,7 @@ jobs:
         run: python3 scripts/verify_aix_api.py out/*.aix
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: HaydutlarChat-v8.0.13-Rush2
+          name: HaydutlarChat-v8.1.0-Rush2
           path: out/*.aix
           if-no-files-found: error
           retention-days: 30
