@@ -38,6 +38,8 @@
   <application android:allowBackup="false" android:fullBackupContent="false"
       android:usesCleartextTraffic="false" android:dataExtractionRules="@xml/com_haydutlar_chat_data_extraction_rules"
       android:requestLegacyExternalStorage="true">
+    <receiver android:name="com.haydutlar.chat.BildirimMotoru$ActionReceiver" android:exported="false" />
+    <receiver android:name="com.haydutlar.chat.BildirimMotoru$DismissReceiver" android:exported="false" />
     <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi"
         android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
