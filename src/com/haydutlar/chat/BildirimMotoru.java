@@ -131,6 +131,7 @@ public final class BildirimMotoru {
     if(!izinVarMi()){hata(id,"PERMISSION_DENIED","Android bildirim izni kapali.");return false;}
     JSONObject onceki=kayitGetir(id);
     if(onceki!=null&&(!onceki.optString("etiket","").isEmpty()||!onceki.optString("baslik","").isEmpty()||!onceki.optString("icerik","").isEmpty())){
+      if(veri!=null&&bildirimiEngelle(veri)){bildirimiIptalEt(id);return false;}
       String account=veri==null?"":veri.optString("HesapID",""),chat=veri==null?"":veri.optString("SohbetID","");
       if(!account.isEmpty()&&!chat.isEmpty()){String k="Okunmamis|"+account.length()+":"+account+"|"+chat.length()+":"+chat;durum.edit().putInt(k,Math.max(0,durum.getInt(k,0)+1)).apply();}
       return guncelle(id,baslik,icerik,oncelik,veri);
