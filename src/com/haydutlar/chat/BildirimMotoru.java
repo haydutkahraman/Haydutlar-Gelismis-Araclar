@@ -624,6 +624,7 @@ public final class BildirimMotoru {
       }
       boolean quick=ACTION_QUICK_REPLY.equals(action);JSONArray saved=hizliYanitlariOku();for(int n=0;n<saved.length();n++)if(value.equals(saved.optString(n,""))){quick=true;break;}
       if(dinleyici!=null)dinleyici.cevapAlindi(id,value,quick);
+      return;
     }
     if(ACTION_IMPORTANT.equals(action)){
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID",""),type=packet.optString("SohbetTuru","ozel");
