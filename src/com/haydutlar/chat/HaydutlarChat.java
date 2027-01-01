@@ -3257,13 +3257,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Yalnızca belirtilen bildirim şablonunu siler; aktif bildirimleri silmez.")
   public void BildirimSablonunuSil(String SablonAdi){if(bildirimMotoru!=null)bildirimMotoru.sablonSil(SablonAdi);}
 
-  @SimpleFunction(description="Kullanıcı tarafından temizlenmemiş yerel bildirim geçmişini JSON metni olarak getirir.")
+  @SimpleFunction(description="Kullanıcı tarafından temizlenmemiş yerel bildirim geçmişini metin biçiminde getirir.")
   public String BildirimGecmisiniGetir(){return bildirimMotoru==null?"[]":bildirimMotoru.gecmisGetir();}
 
   @SimpleFunction(description="Yerel bildirim geçmişini temizler; Android bildirim çubuğundaki aktif bildirimleri kaldırmaz.")
   public void BildirimGecmisiniTemizle(){if(bildirimMotoru!=null)bildirimMotoru.gecmisTemizle();}
 
-  @SimpleFunction(description="Android tarafından hâlen aktif tutulan bildirimleri JSON metni olarak getirir.")
+  @SimpleFunction(description="Android tarafından hâlen aktif tutulan bildirimleri metin biçiminde getirir.")
   public String AktifBildirimleriGetir(){return bildirimMotoru==null?"[]":bildirimMotoru.aktifGetir();}
 
   @SimpleFunction(description="Android bildirim merkezindeki aktif bildirim sayısını döndürür; okunmamış mesaj sayısından bağımsızdır.")
