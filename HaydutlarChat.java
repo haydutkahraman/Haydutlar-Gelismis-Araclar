@@ -264,9 +264,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     bildirimMotoru = new BildirimMotoru(context,new BildirimMotoru.Dinleyici(){
       public void gonderildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderildi(id);}});}
       public void gonderilemedi(final String id,final String kod,final String aciklama){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderilemedi(id,kod,aciklama);}});}
-      public void tiklandi(final String id,final String veri){form.runOnUiThread(new Runnable(){public void run(){try{BildirimTiklandi(id,bildirimJsonuYail(new JSONObject(veri)));}catch(Exception ignored){BildirimTiklandi(id,new YailDictionary());}}});}
+      public void tiklandi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimTiklandi(id);}});}
+      public void cevapAlindi(final String id,final String yanit,final boolean hizli){form.runOnUiThread(new Runnable(){public void run(){if(hizli)HizliYanitSecildi(id,yanit);else BildirimCevabiAlindi(id,yanit);}});}
+      public void eylemSecildi(final String id,final String eylem){form.runOnUiThread(new Runnable(){public void run(){BildirimEylemiSecildi(id,eylem);}});}
+      public void onemDurumuDegisti(final String id,final boolean onemli){form.runOnUiThread(new Runnable(){public void run(){BildirimOnemDurumuDegisti(id,onemli);}});}
+      public void sessizeAlindi(final String id,final String hesap,final String sohbet){form.runOnUiThread(new Runnable(){public void run(){BildirimSessizeAlindi(id,hesap,sohbet);}});}
       public void kapatildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimKapatildi(id);}});}
-      public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);}});}
+      public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);if("Okundu".equals(islem))BildirimOkunduIsaretlendi(id,basarili);}});}
     });
     bildirimMotoru.bekleyenleriIsle();
     otomatikOkumaKesilenleriniIsaretle(context);
@@ -3228,6 +3232,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return result;
   }
 
+  @SimpleFunction(description="Özel sohbet için hesap ve sohbet kimliğine bağlı, sonraki mesajlarda yeniden kullanılan benzersiz bildirim kimliği getirir.")
+  public String OzelSohbetBildirimKimliginiGetir(String hesapID,String sohbetID){return bildirimMotoru==null?"":bildirimMotoru.sohbetBildirimKimliginiGetir(hesapID,sohbetID,false);}
+
+  @SimpleFunction(description="Grup sohbeti için hesap ve grup kimliğine bağlı, özel sohbetlerden ayrı ve sonraki mesajlarda yeniden kullanılan benzersiz bildirim kimliği getirir.")
+  public String GrupBildirimKimliginiGetir(String hesapID,String grupSohbetID){return bildirimMotoru==null?"":bildirimMotoru.sohbetBildirimKimliginiGetir(hesapID,grupSohbetID,true);}
+
   @SimpleFunction(description="Yeni bildirim için HCN- önekli benzersiz UUID v4 kimliği oluşturur ve yerel olarak ayırır.")
   public String BenzersizBildirimKimligiOlustur(){
     return bildirimMotoru==null?"HCN-"+UUID.randomUUID().toString():bildirimMotoru.yeniKimlik();
@@ -3243,10 +3253,42 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return bildirimMotoru==null?"":bildirimMotoru.veriyiMetinOlarakGetir(bildirimKimligi);
   }
 
-  @SimpleFunction(description="Daha önce oluşturulmuş bildirimin başlık, içerik, öncelik ve veri paketini günceller; mevcut tarih ve saat korunur.")
-  public void BildirimGuncelle(String bildirimKimligi,String baslik,String icerik,int oncelik,YailDictionary veriPaketi){
-    if(bildirimMotoru!=null)bildirimMotoru.guncelle(bildirimKimligi,baslik,icerik,oncelik,bildirimYailiJsonaCevir(veriPaketi));
+  @SimpleFunction(description="Özel/grup sohbeti ve resim, video, ses, müzik veya dosya bildirimlerini tek ayrıntılı bloktan gösterir. sohbetTuru: ozel/grup; medyaTuru: bos/resim/video/ses/muzik/dosya. MedyaURI ve profilIkonuURI yerel içerik URI veya dosya yolu olabilir.")
+  public void BildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String grupID,String grupAdi,String medyaTuru,String medyaURI,String profilIkonuURI){
+    if(bildirimMotoru==null)return;
+    JSONObject paket=new JSONObject();
+    try{
+      paket.put("HesapID",hesapID==null?"":hesapID);paket.put("SohbetID",sohbetID==null?"":sohbetID);
+      paket.put("KisiAdi",kisiAdi==null?"":kisiAdi);paket.put("SohbetTuru","grup".equalsIgnoreCase(sohbetTuru)?"grup":"ozel");
+      paket.put("KisiID",kisiID==null?"":kisiID);paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
+      paket.put("MedyaTuru",medyaTuru==null?"":medyaTuru);paket.put("MedyaURI",medyaURI==null?"":medyaURI);
+      paket.put("ProfilIkonuURI",profilIkonuURI==null?"":profilIkonuURI);
+    }catch(Exception e){return;}
+    bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
   }
+
+  @SimpleFunction(description="Yedekleme, dosya aktarımı, güncelleme, bağlantı, eşitleme ve kritik hata gibi sistem bildirimlerini yerel bildirim motoruyla gösterir.")
+  public void BildirimSistemGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String kategori,String sistemTuru){
+    if(bildirimMotoru==null)return;
+    JSONObject paket=new JSONObject();
+    try{paket.put("BildirimTuru","sistem");paket.put("Kategori",kategori==null||kategori.isEmpty()?"Sistem":kategori);paket.put("SistemTuru",sistemTuru==null?"":sistemTuru);}
+    catch(Exception e){return;}
+    bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
+  }
+
+  @SimpleFunction(description="Daha önce oluşturulmuş bildirimin başlık, içerik ve önceliğini günceller. Hesap, sohbet, kişi, medya ve diğer kayıtlı veriler otomatik korunur; VeriPaketi girişi yoktur.")
+  public void BildirimGuncelle(String bildirimKimligi,String baslik,String icerik,int oncelik){
+    if(bildirimMotoru!=null)bildirimMotoru.guncelle(bildirimKimligi,baslik,icerik,oncelik,(JSONObject)null);
+  }
+
+  @SimpleFunction(description="Kullanıcıya ait hızlı yanıt metnini listeye ekler; aynı metin ikinci kez eklenmez.")
+  public void BildirimHizliYanitEkle(String yanit){if(bildirimMotoru!=null)bildirimMotoru.hizliYanitEkle(yanit);}
+  @SimpleFunction(description="Belirtilen hızlı yanıt metnini listeden siler.")
+  public void BildirimHizliYanitSil(String yanit){if(bildirimMotoru!=null)bildirimMotoru.hizliYanitSil(yanit);}
+  @SimpleFunction(description="Kayıtlı hızlı yanıtları satır satır metin olarak getirir.")
+  public String BildirimHizliYanitlariGetir(){return bildirimMotoru==null?"":bildirimMotoru.hizliYanitlariMetinOlarakGetir();}
+  @SimpleFunction(description="Kullanıcının kayıtlı hızlı yanıt listesini temizler.")
+  public void BildirimHizliYanitlariTemizle(){if(bildirimMotoru!=null)bildirimMotoru.hizliYanitlariTemizle();}
 
   @SimpleFunction(description="Yerel bildirim motorunu etkinleştirir ve gerekli Android bildirim kanallarını otomatik hazırlar.")
   public void BildirimMotorunuEtkinlestir(){if(bildirimMotoru!=null)bildirimMotoru.etkinlestir();}
@@ -3333,6 +3375,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(bildirimMotoru!=null)bildirimMotoru.susturmayiKaldir(hesapID,hedefTuru,hedefID);
   }
 
+  @SimpleFunction(description="Bir sohbeti sayısal öncelikten bağımsız olarak önemli işaretler veya işareti kaldırır.")
+  public void BildirimSohbetininOneminiAyarla(String hesapID,String sohbetID,String sohbetTuru,boolean onemli){if(bildirimMotoru!=null)bildirimMotoru.sohbetOneminiAyarla(hesapID,sohbetID,sohbetTuru,onemli);}
+
   @SimpleFunction(description="Bir sohbeti öncelikli olarak işaretler veya öncelik işaretini kaldırır.")
   public void BildirimOncelikliSohbetAyarla(String hesapID,String sohbetID,boolean oncelikli){
     if(bildirimMotoru!=null)bildirimMotoru.oncelikliSohbetAyarla(hesapID,sohbetID,oncelikli);
@@ -3369,10 +3414,24 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     EventDispatcher.dispatchEvent(this,"BildirimGonderilemedi",bildirimKimligi,hataKodu,hataAciklamasi);
   }
 
-  @SimpleEvent(description="Bildirim gövdesine veya bir bildirim eylemine dokunulduğunda çalışır. veriPaketi içinde EylemAdi ve varsa HizliYanitMetni bulunur.")
-  public void BildirimTiklandi(String bildirimKimligi,YailDictionary veriPaketi){
-    EventDispatcher.dispatchEvent(this,"BildirimTiklandi",bildirimKimligi,veriPaketi);
-  }
+  @SimpleEvent(description="Yalnızca bildirimin gövdesine dokunulduğunda çalışır. Diğer alanlar BildirimVerisiniMetinOlarakGetir metodu ile kimlik üzerinden alınır.")
+  public void BildirimTiklandi(String bildirimKimligi){EventDispatcher.dispatchEvent(this,"BildirimTiklandi",bildirimKimligi);}
+
+  @SimpleEvent(description="Bildirim üzerindeki bir eylem seçildiğinde eylem adıyla çalışır.")
+  public void BildirimEylemiSecildi(String bildirimKimligi,String eylemAdi){EventDispatcher.dispatchEvent(this,"BildirimEylemiSecildi",bildirimKimligi,eylemAdi);}
+  @SimpleEvent(description="Bildirimden serbest metin yanıtı girildiğinde çalışır. Mesajın gönderilmesi uygulamanın mevcut sohbet gönderim akışına bırakılır.")
+  public void BildirimCevabiAlindi(String bildirimKimligi,String yanitMetni){EventDispatcher.dispatchEvent(this,"BildirimCevabiAlindi",bildirimKimligi,yanitMetni);}
+  @SimpleEvent(description="Kayıtlı hızlı yanıt seçeneklerinden biri seçildiğinde çalışır. Mesajın gönderilmesi uygulamanın mevcut sohbet gönderim akışına bırakılır.")
+  public void HizliYanitSecildi(String bildirimKimligi,String yanitMetni){EventDispatcher.dispatchEvent(this,"HizliYanitSecildi",bildirimKimligi,yanitMetni);}
+
+  @SimpleEvent(description="Bir sohbetin önemli işareti bildirim üzerinden değiştirildiğinde çalışır.")
+  public void BildirimOnemDurumuDegisti(String bildirimKimligi,boolean onemliMi){EventDispatcher.dispatchEvent(this,"BildirimOnemDurumuDegisti",bildirimKimligi,onemliMi);}
+
+  @SimpleEvent(description="Bildirim üzerinden bir sohbet sessize alındığında çalışır.")
+  public void BildirimSessizeAlindi(String bildirimKimligi,String hesapID,String sohbetID){EventDispatcher.dispatchEvent(this,"BildirimSessizeAlindi",bildirimKimligi,hesapID,sohbetID);}
+
+  @SimpleEvent(description="Bildirim üzerinden okundu olarak işaretleme tamamlandığında çalışır.")
+  public void BildirimOkunduIsaretlendi(String bildirimKimligi,boolean basarili){EventDispatcher.dispatchEvent(this,"BildirimOkunduIsaretlendi",bildirimKimligi,basarili);}
 
   @SimpleEvent(description="Android kullanıcının bildirimi kapattığını algıladığında çalışır.")
   public void BildirimKapatildi(String bildirimKimligi){EventDispatcher.dispatchEvent(this,"BildirimKapatildi",bildirimKimligi);}
