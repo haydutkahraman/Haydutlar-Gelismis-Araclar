@@ -674,7 +674,7 @@ for legacy in (
 ):
     require(legacy not in source, "Legacy notification implementation remains: " + legacy)
 for marker in (
-    "class BildirimMotoru", "UUID.randomUUID()", "HCN-", "priority<1||priority>9",
+    "class BildirimMotoru", "UUID.randomUUID()", "HCN-",
     "tarihSaatCoz", "RemoteInput", "SQLiteOpenHelper", "oncelik<1||oncelik>9",
     "HesapID", "SohbetID", "getActiveNotifications",
 ):
