@@ -172,13 +172,21 @@ public final class BildirimMotoruTest {
   }
 
   @Test public void sameChatNotificationsMergeButDifferentChatsStaySeparate()throws Exception{
-    JSONObject first=chatPacket("account-a","chat-a");
+    JSONObject first=chatPacket("account-a","chat-a");first.put("KisiAdi","Ece");
+    JSONObject latest=chatPacket("account-a","chat-a");latest.put("KisiAdi","Deniz");
     JSONObject second=chatPacket("account-a","chat-b");
-    assertTrue(motor.goster(newId(),"A","ilk",5,"","","",first));
-    assertTrue(motor.goster(newId(),"A","ikinci",5,"","","",first));
+    String stable=motor.sohbetBildirimKimliginiGetir("account-a","chat-a",false);
+    assertTrue(motor.goster(stable,"A","ilk",5,"","","",first));
+    assertTrue(motor.goster(stable,"A","ikinci",5,"","","",latest));
     assertEquals(1,new JSONArray(motor.aktifGetir()).length());
-    assertEquals(2,new JSONArray(motor.gecmisGetir()).length());
-    assertTrue(motor.goster(newId(),"B","başka sohbet",5,"","","",second));
+    assertEquals(1,new JSONArray(motor.gecmisGetir()).length());
+    String tag=(String)callPrivate("bildirimEtiketi",new Class[]{String.class,JSONObject.class},stable,latest);
+    CharSequence[] lines=null;
+    for(StatusBarNotification n:notifications.getActiveNotifications())if(tag.equals(n.getTag()))lines=n.getNotification().extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+    assertNotNull(lines);assertEquals(2,lines.length);
+    assertTrue(lines[0].toString().contains("Ece"));assertTrue(lines[1].toString().contains("Deniz"));
+    String other=motor.sohbetBildirimKimliginiGetir("account-a","chat-b",false);
+    assertTrue(motor.goster(other,"B","başka sohbet",5,"","","",second));
     assertEquals(2,new JSONArray(motor.aktifGetir()).length());
   }
 
