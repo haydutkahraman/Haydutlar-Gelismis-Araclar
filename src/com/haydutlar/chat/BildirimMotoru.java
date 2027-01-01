@@ -493,6 +493,9 @@ public final class BildirimMotoru {
   private JSONObject kayitGetir(String id){
     Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,etiket,aktif,olusturma,kapatma FROM bildirimler WHERE id=?",new String[]{id});if(!c.moveToFirst())return null;JSONObject o=new JSONObject();o.put("id",c.getString(0));o.put("baslik",c.getString(1));o.put("icerik",c.getString(2));o.put("oncelik",c.getInt(3));o.put("tarih",c.getString(4));o.put("saat",c.getString(5));o.put("zaman",c.getLong(6));o.put("sablon",c.getString(7));o.put("veri",new JSONObject(c.getString(8)));o.put("etiket",c.getString(9));o.put("aktif",c.getInt(10));o.put("olusturma",c.getLong(11));o.put("kapatma",c.getLong(12));return o;}catch(Exception e){return null;}finally{if(c!=null)c.close();}
   }
+  public String sohbetTurunuGetir(String id){JSONObject row=kayitGetir(id);if(row==null)return "";JSONObject p=row.optJSONObject("veri");return p==null?"":p.optString("SohbetTuru","ozel");}
+  public String profilKimliginiGetir(String id){JSONObject row=kayitGetir(id);if(row==null)return "";JSONObject p=row.optJSONObject("veri");return p==null?"":p.optString("ProfilID","");}
+
   public String veriyiMetinOlarakGetir(String id){
     if(id==null||id.trim().isEmpty())return "";
     JSONObject row=kayitGetir(id.trim());
