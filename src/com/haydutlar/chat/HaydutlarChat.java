@@ -3238,7 +3238,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     if(bildirimMotoru!=null)bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,kisiAdi);
   }
 
-  @SimpleFunction(description="Bildirim kimliğine ait kayıtlı on alanı JSON veya sözlük yerine normal, satır satır metin olarak verir. Çıktı Etiket ve metin girişli bloklara doğrudan bağlanabilir.")
+  @SimpleFunction(description="Bildirim kimliğine ait kayıtlı on alanı normal, satır satır metin olarak verir. Çıktı Etiket ve metin girişli bloklara doğrudan bağlanabilir.")
   public String BildirimVerisiniMetinOlarakGetir(String bildirimKimligi){
     return bildirimMotoru==null?"":bildirimMotoru.veriyiMetinOlarakGetir(bildirimKimligi);
   }
