@@ -3233,9 +3233,14 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return bildirimMotoru==null?"HCN-"+UUID.randomUUID().toString():bildirimMotoru.yeniKimlik();
   }
 
-  @SimpleFunction(description="Yerel bildirim motoruyla bildirim gösterir. Öncelik 1-9 arasındadır; 1 en düşük, 9 kritiktir. tarih yyyy-MM-dd, saat HH:mm veya HH:mm:ss biçimindedir. Boş/geçersiz alan için cihazın ilgili mevcut değeri kullanılır. Sohbet eylemleri için VeriPaketi içine mevcut HesapID ve SohbetID alanlarını ekleyin; SusturmaDakikasi alanı eklenirse bildirimde susturma eylemi de sunulur.")
-  public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,YailDictionary veriPaketi){
-    if(bildirimMotoru!=null)bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,bildirimYailiJsonaCevir(veriPaketi));
+  @SimpleFunction(description="Yerel bildirim motoruyla bildirim gösterir. Bildirim kimliği, başlık, mesaj, öncelik, tarih, saat ve şablon adı mevcut parametrelerdir; HesapID, SohbetID ve KisiAdi ayrı metin girişleridir. VeriPaketi AIX tarafından otomatik oluşturulur. Tarih gg-AA-yyyy, saat 24 saat HH:mm veya HH:mm:ss biçimindedir.")
+  public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi){
+    if(bildirimMotoru!=null)bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,kisiAdi);
+  }
+
+  @SimpleFunction(description="Bildirim kimliğine ait kayıtlı on alanı JSON veya sözlük yerine normal, satır satır metin olarak verir. Çıktı Etiket ve metin girişli bloklara doğrudan bağlanabilir.")
+  public String BildirimVerisiniMetinOlarakGetir(String bildirimKimligi){
+    return bildirimMotoru==null?"":bildirimMotoru.veriyiMetinOlarakGetir(bildirimKimligi);
   }
 
   @SimpleFunction(description="Daha önce oluşturulmuş bildirimin başlık, içerik, öncelik ve veri paketini günceller; mevcut tarih ve saat korunur.")
