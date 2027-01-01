@@ -260,7 +260,8 @@ public final class BildirimMotoruTest {
         if(n.getTag()!=null&&n.getTag().startsWith("HCN-"))targetNotification=n.getNotification();
       assertNotNull(targetNotification);
       assertNotNull(targetNotification.actions);
-      assertEquals(3,targetNotification.actions.length);
+      assertEquals(4,targetNotification.actions.length);
+      assertEquals("Önemli",targetNotification.actions[3].title.toString());
       assertEquals("Yanıtla",targetNotification.actions[0].title.toString());
       if(Build.VERSION.SDK_INT>=24){assertNotNull(targetNotification.actions[0].getRemoteInputs());assertEquals(1,targetNotification.actions[0].getRemoteInputs().length);}
       else assertNull(targetNotification.actions[0].getRemoteInputs());
