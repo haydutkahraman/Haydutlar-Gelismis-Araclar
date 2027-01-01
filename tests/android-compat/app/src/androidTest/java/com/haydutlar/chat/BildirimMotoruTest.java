@@ -114,18 +114,18 @@ public final class BildirimMotoruTest {
   }
 
   @Test public void dateAndTimeAreSeparateStrictLocalInputsWithDeviceFallback()throws Exception{
-    long valid=((Long)callPrivate("tarihSaatCoz",new Class[]{String.class,String.class},"2027-01-15","12:34:56")).longValue();
+    long valid=((Long)callPrivate("tarihSaatCoz",new Class[]{String.class,String.class},"15-01-2027","12:34:56")).longValue();
     Calendar c=Calendar.getInstance();c.setTimeInMillis(valid);
     assertEquals(2027,c.get(Calendar.YEAR));assertEquals(Calendar.JANUARY,c.get(Calendar.MONTH));
     assertEquals(15,c.get(Calendar.DAY_OF_MONTH));assertEquals(12,c.get(Calendar.HOUR_OF_DAY));
     assertEquals(34,c.get(Calendar.MINUTE));assertEquals(56,c.get(Calendar.SECOND));
 
     long now=System.currentTimeMillis();
-    long invalid=((Long)callPrivate("tarihSaatCoz",new Class[]{String.class,String.class},"2027-02-30","99:99")).longValue();
+    long invalid=((Long)callPrivate("tarihSaatCoz",new Class[]{String.class,String.class},"30-02-2027","99:99")).longValue();
     assertTrue(Math.abs(invalid-now)<3000L);
 
     Calendar before=Calendar.getInstance();
-    long partial=((Long)callPrivate("tarihSaatCoz",new Class[]{String.class,String.class},"2027-01-15","gecersiz")).longValue();
+    long partial=((Long)callPrivate("tarihSaatCoz",new Class[]{String.class,String.class},"15-01-2027","gecersiz")).longValue();
     Calendar p=Calendar.getInstance();p.setTimeInMillis(partial);
     assertEquals(2027,p.get(Calendar.YEAR));assertEquals(Calendar.JANUARY,p.get(Calendar.MONTH));
     assertEquals(15,p.get(Calendar.DAY_OF_MONTH));
@@ -140,13 +140,23 @@ public final class BildirimMotoruTest {
     assertEquals(10,t.get(Calendar.HOUR_OF_DAY));assertEquals(20,t.get(Calendar.MINUTE));
   }
 
+  @Test public void automaticPacketFieldsAreReturnedAsOrderedPlainText()throws Exception{
+    String id=newId();
+    assertTrue(motor.goster(id,"Baslik","Mesaj metni",6,"02-01-2027","23:14:15","OzelMesaj","account-7","chat-9","Ayse"));
+    String output=motor.veriyiMetinOlarakGetir(id);
+    String[] fields={"Bildirim Kimliği: "+id,"Hesap ID: account-7","Sohbet ID: chat-9","Kişi Adı: Ayse","Başlık: Baslik","Mesaj: Mesaj metni","Öncelik: 6","Tarih: 02-01-2027","Saat: 23:14:15","Şablon Adı: OzelMesaj"};
+    int previous=-1;
+    for(String field:fields){int at=output.indexOf(field);assertTrue("Missing or out-of-order field: "+field,at>previous);previous=at;}
+    assertFalse(output.trim().startsWith("{"));
+  }
+
   @Test public void historyStoresDateAndTimeInsteadOfPublicUnixTimestamp()throws Exception{
     String id=newId();JSONObject packet=chatPacket("account-a","chat-a");
-    assertTrue(motor.goster(id,"Başlık","İçerik",5,"2027-01-01","22:45:30","",packet));
+    assertTrue(motor.goster(id,"Başlık","İçerik",5,"01-01-2027","22:45:30","",packet));
     JSONArray history=new JSONArray(motor.gecmisGetir());
     assertEquals(1,history.length());
     JSONObject row=history.getJSONObject(0);
-    assertEquals("2027-01-01",row.getString("Tarih"));
+    assertEquals("01-01-2027",row.getString("Tarih"));
     assertEquals("22:45:30",row.getString("Saat"));
     assertFalse(row.has("Zaman"));
     assertFalse(row.has("Olusturma"));
