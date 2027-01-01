@@ -28,7 +28,13 @@ jobs:
         include:
           - api-level: 21
             arch: x86
+          - api-level: 22
+            arch: x86
           - api-level: 23
+            arch: x86
+          - api-level: 24
+            arch: x86
+          - api-level: 25
             arch: x86
           - api-level: 26
             arch: x86
