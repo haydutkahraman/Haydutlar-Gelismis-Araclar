@@ -132,9 +132,11 @@ public final class BildirimMotoru {
     JSONObject onceki=kayitGetir(id);
     if(onceki!=null&&(!onceki.optString("etiket","").isEmpty()||!onceki.optString("baslik","").isEmpty()||!onceki.optString("icerik","").isEmpty())){
       if(veri!=null&&bildirimiEngelle(veri)){bildirimiIptalEt(id);return false;}
+      if(veri!=null&&bildirimiEngelle(veri)){bildirimiIptalEt(id);return false;}
       String account=veri==null?"":veri.optString("HesapID",""),chat=veri==null?"":veri.optString("SohbetID","");
       if(!account.isEmpty()&&!chat.isEmpty()){String k="Okunmamis|"+account.length()+":"+account+"|"+chat.length()+":"+chat;durum.edit().putInt(k,Math.max(0,durum.getInt(k,0)+1)).apply();}
-      return guncelle(id,baslik,icerik,oncelik,veri);
+      JSONObject updatePacket=new JSONObject();try{if(veri!=null){java.util.Iterator<String> keys=veri.keys();while(keys.hasNext()){String k=keys.next();updatePacket.put(k,veri.opt(k));}}updatePacket.put("YeniMesajGuncellemesi",true);}catch(Exception ignored){}
+      return guncelle(id,baslik,icerik,oncelik,updatePacket);
     }
     JSONObject packet=veri==null?new JSONObject():veri;
     try{
@@ -144,6 +146,7 @@ public final class BildirimMotoru {
       if(!packet.has("HesapID"))packet.put("HesapID","");
       if(!packet.has("SohbetID"))packet.put("SohbetID","");
       if(!packet.has("KisiAdi"))packet.put("KisiAdi","");
+      if(!packet.has("Mesajlar")){JSONArray messages=new JSONArray();JSONObject first=new JSONObject();first.put("Gonderen",packet.optString("KisiAdi",""));first.put("Icerik",icerik==null?"":icerik);first.put("Zaman",System.currentTimeMillis());messages.put(first);packet.put("Mesajlar",messages);}
     }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Bildirim veri paketi hazirlanamadi.");return false;}
     if(duzMetinMesajiMi(packet,sablonAdi))return false;
     if(bildirimiEngelle(packet))return false;
@@ -206,13 +209,19 @@ public final class BildirimMotoru {
       packet.put("BildirimKimligi",id);
       packet.put("HesapID",oldPacket==null?"":oldPacket.optString("HesapID",""));
       packet.put("SohbetID",oldPacket==null?"":oldPacket.optString("SohbetID",""));
-      packet.put("KisiAdi",oldPacket==null?"":oldPacket.optString("KisiAdi",""));
+      if(veri==null||!veri.has("KisiAdi"))packet.put("KisiAdi",oldPacket==null?"":oldPacket.optString("KisiAdi",""));
       packet.put("Baslik",baslik==null?"":baslik);
       packet.put("Mesaj",icerik==null?"":icerik);
       packet.put("Oncelik",oncelik);
       packet.put("Tarih",old.optString("tarih",""));
       packet.put("Saat",old.optString("saat",""));
       packet.put("SablonAdi",old.optString("sablon",""));
+      if(veri!=null&&veri.optBoolean("YeniMesajGuncellemesi",false)){
+        JSONArray messages=new JSONArray();JSONArray oldMessages=oldPacket==null?null:oldPacket.optJSONArray("Mesajlar");
+        if(oldMessages!=null){try{messages=new JSONArray(oldMessages.toString());}catch(Exception ignored){}}
+        if(messages.length()==0){JSONObject previous=new JSONObject();previous.put("Gonderen",oldPacket==null?"":oldPacket.optString("KisiAdi",""));previous.put("Icerik",old.optString("icerik",""));previous.put("Zaman",old.optLong("zaman",System.currentTimeMillis()));messages.put(previous);}
+        JSONObject latest=new JSONObject();latest.put("Gonderen",packet.optString("KisiAdi",""));latest.put("Icerik",icerik==null?"":icerik);latest.put("Zaman",System.currentTimeMillis());messages.put(latest);packet.put("Mesajlar",messages);packet.remove("YeniMesajGuncellemesi");
+      }
     }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Guncel bildirim veri paketi hazirlanamadi.");return false;}
     String kullanilanSablon=old.optString("sablon","");
     if(kullanilanSablon.isEmpty())kullanilanSablon=otomatikSablonAdi(packet);
@@ -251,7 +260,9 @@ public final class BildirimMotoru {
       Bitmap avatar=bitmapGetir(packet.optString("ProfilIkonuURI",""));
       if(avatar!=null)b.setLargeIcon(avatar);
       Bitmap picture=bitmapGetir(packet.optString("MedyaURI",""));
+      JSONArray messages=packet.optJSONArray("Mesajlar");
       if(picture!=null&&resimTuru(packet))b.setStyle(new Notification.BigPictureStyle().bigPicture(picture).setBigContentTitle(title).setSummaryText(body));
+      else if(messages!=null&&messages.length()>1){Notification.InboxStyle inbox=new Notification.InboxStyle().setBigContentTitle(title).setSummaryText(body);int start=Math.max(0,messages.length()-5);for(int n=start;n<messages.length();n++){JSONObject line=messages.optJSONObject(n);if(line!=null){String sender=line.optString("Gonderen","");String content=line.optString("Icerik","");inbox.addLine((sender.isEmpty()?"":sender+": ")+content);}}b.setStyle(inbox);}
       Intent tap=new Intent(context,ActionReceiver.class);tap.setAction(ACTION_TAP);tap.putExtra(EXTRA_ID,id);
       int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
       b.setContentIntent(PendingIntent.getBroadcast(context,istekKodu(id,ACTION_TAP),tap,flags));
