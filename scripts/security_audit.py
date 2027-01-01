@@ -491,6 +491,10 @@ try:
             "Exact AlarmManager receiver missing from manifest.")
     require("com.haydutlar.chat.HaydutlarChat$OtomatikYedekBaslatmaAlicisi" in receiver_names,
             "Backup reboot/time/permission receiver missing from manifest.")
+    require("com.haydutlar.chat.BildirimMotoru$ActionReceiver" in receiver_names,
+            "Notification action receiver missing from manifest.")
+    require("com.haydutlar.chat.BildirimMotoru$DismissReceiver" in receiver_names,
+            "Notification dismissal receiver missing from manifest.")
     service = next((x for x in services if x.get(ns + "name", "").endswith("$AgTakipServisi")), None)
     require(service is not None and service.get(ns + "foregroundServiceType") == "specialUse",
             "Android 14+ specialUse service type missing.")
@@ -657,13 +661,30 @@ require("HCHAT02" in source and "sifreciHcbV2" in source and "PBKDF2-HMAC-SHA256
         "New HCB SHA-256 format missing.")
 require("HCHAT01" in source and "PBKDF2WithHmacSHA1" in source,
         "Legacy HCHAT01 read compatibility missing.")
-require('MessageDigest.getInstance("SHA-256")' in source, "SHA-256 notification digest missing.")
-require("mesajBildirimEtiketi" in source and "mesajBildirimSabitNumarasi" in source,
-        "Unified SHA-256 notification ID pipeline missing.")
-require("mesajBildirimNumarasi" not in source and "mesajKimligi.hashCode()" not in source
-        and "parmakIzi.hashCode()" not in source, "Legacy notification hash fallback remains.")
-require("MesajBildiriminiKimlikleGoster(giden,UUID.randomUUID().toString()" in source,
-        "Legacy message blocks do not route through unified notification flow.")
+# Notification v2 is a new local engine; all nine legacy message-notification entry points are removed.
+notification_source = (ROOT / "src/com/haydutlar/chat/BildirimMotoru.java").read_text(encoding="utf-8")
+for legacy in (
+    "MesajBildiriminiKimlikleGoster", "MetinMesajiBildir", "ResimMesajiBildir",
+    "DosyaMesajiBildir", "SesMesajiBildir", "MuzikMesajiBildir", "VideoMesajiBildir",
+    "GelenMesajBildiriminiOtomatikGoster", "GonderilenMesajDurumBildiriminiGoster",
+    "GelismisBildirimGoster", "turBildirimGoster", "mesajBildiriminiGoster",
+):
+    require(legacy not in source, "Legacy notification implementation remains: " + legacy)
+for marker in (
+    "class BildirimMotoru", "UUID.randomUUID()", "HCN-", "priority<1||priority>9",
+    "tarihSaatCoz", "RemoteInput", "SQLiteOpenHelper", "BildirimTiklandi",
+    "HesapID", "SohbetID", "getActiveNotifications",
+):
+    require(marker in notification_source, "Notification v2 engine marker missing: " + marker)
+for block in (
+    "BenzersizBildirimKimligiOlustur", "BildirimGoster", "BildirimGuncelle",
+    "BildirimMotorunuEtkinlestir", "BildirimMotoruDurumunuGetir",
+    "BildirimSablonuKaydet", "BildirimSablonunuSil", "BildirimGecmisiniGetir",
+    "BildirimGecmisiniTemizle", "AktifBildirimleriGetir", "AktifBildirimSayisiniGetir",
+    "BildirimAyarlariniKaydet", "BildirimAyarlariniGetir", "BildirimAyarlariniSifirla",
+    "BildirimIslemSonucunuBildir",
+):
+    require(block in source, "Notification v2 public API missing: " + block)
 
 # Temporary HCA import manifests must not pin orphan chunks after a process crash.
 require('manifestAdi.startsWith("hca2_import_")' in source and
