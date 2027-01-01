@@ -70,6 +70,7 @@ public final class BildirimMotoruTest {
       public void tiklandi(String id){lastAction=id;}
       public void cevapAlindi(String id,String reply,boolean quick){lastReply=reply;lastReplyQuick=quick;}
       public void eylemSecildi(String id,String action){lastAction=action;}
+      public void onemDurumuDegisti(String id,boolean important){lastAction=important?"Onemli":"Normal";}
       public void kapatildi(String id){dismissed.incrementAndGet();}
       public void islemSonucu(String id,String action,boolean success){actionResults.incrementAndGet();lastAction=action;lastActionSuccess=success;}
     });
