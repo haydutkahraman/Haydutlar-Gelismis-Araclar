@@ -3252,6 +3252,29 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return bildirimMotoru==null?"":bildirimMotoru.veriyiMetinOlarakGetir(bildirimKimligi);
   }
 
+  @SimpleFunction(description="Özel/grup sohbeti ve resim, video, ses, müzik veya dosya bildirimlerini tek ayrıntılı bloktan gösterir. sohbetTuru: ozel/grup; medyaTuru: bos/resim/video/ses/muzik/dosya. MedyaURI ve profilIkonuURI yerel içerik URI veya dosya yolu olabilir.")
+  public void BildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String grupID,String grupAdi,String medyaTuru,String medyaURI,String profilIkonuURI){
+    if(bildirimMotoru==null)return;
+    JSONObject paket=new JSONObject();
+    try{
+      paket.put("HesapID",hesapID==null?"":hesapID);paket.put("SohbetID",sohbetID==null?"":sohbetID);
+      paket.put("KisiAdi",kisiAdi==null?"":kisiAdi);paket.put("SohbetTuru","grup".equalsIgnoreCase(sohbetTuru)?"grup":"ozel");
+      paket.put("KisiID",kisiID==null?"":kisiID);paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
+      paket.put("MedyaTuru",medyaTuru==null?"":medyaTuru);paket.put("MedyaURI",medyaURI==null?"":medyaURI);
+      paket.put("ProfilIkonuURI",profilIkonuURI==null?"":profilIkonuURI);
+    }catch(Exception e){return;}
+    bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
+  }
+
+  @SimpleFunction(description="Yedekleme, dosya aktarımı, güncelleme, bağlantı, eşitleme ve kritik hata gibi sistem bildirimlerini yerel bildirim motoruyla gösterir.")
+  public void BildirimSistemGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String kategori,String sistemTuru){
+    if(bildirimMotoru==null)return;
+    JSONObject paket=new JSONObject();
+    try{paket.put("BildirimTuru","sistem");paket.put("Kategori",kategori==null||kategori.isEmpty()?"Sistem":kategori);paket.put("SistemTuru",sistemTuru==null?"":sistemTuru);}
+    catch(Exception e){return;}
+    bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
+  }
+
   @SimpleFunction(description="Daha önce oluşturulmuş bildirimin başlık, içerik ve önceliğini günceller. Hesap, sohbet, kişi, medya ve diğer kayıtlı veriler otomatik korunur; VeriPaketi girişi yoktur.")
   public void BildirimGuncelle(String bildirimKimligi,String baslik,String icerik,int oncelik){
     if(bildirimMotoru!=null)bildirimMotoru.guncelle(bildirimKimligi,baslik,icerik,oncelik,(JSONObject)null);
