@@ -227,6 +227,7 @@ public final class BildirimMotoru {
         NotificationChannel c=new NotificationChannel(id,"Haydutlar Chat – Oncelik "+priority,importance(priority));
         c.setDescription("Haydutlar Chat yerel bildirimleri");
         c.setShowBadge(ayarlar.getBoolean("RozetEtkin",true));
+        c.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         c.enableVibration(vibrate);
         c.setSound(sound?Settings.System.DEFAULT_NOTIFICATION_URI:null,
           sound?new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build():null);
@@ -346,6 +347,7 @@ public final class BildirimMotoru {
     String person=p.optString("KisiID","");
     if(!account.isEmpty()&&!person.isEmpty()&&susturulmusMu(account,"kisi",person))return true;
     String group=p.optString("GrupID","");
+    if(group.isEmpty()&&"grup".equalsIgnoreCase(p.optString("SohbetTuru","")))group=chat;
     if(!account.isEmpty()&&!group.isEmpty()&&susturulmusMu(account,"grup",group))return true;
     return false;
   }
