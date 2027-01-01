@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 121
-EXPECTED_EVENTS = 35
+EXPECTED_FUNCTIONS = 140
+EXPECTED_EVENTS = 41
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -21,6 +21,7 @@ TYPE_MAP = {
     "number": {"byte", "short", "int", "long", "float", "double"},
     "boolean": {"boolean"},
     "list": {"com.google.appinventor.components.runtime.util.YailList"},
+    "dictionary": {"com.google.appinventor.components.runtime.util.YailDictionary"},
 }
 
 
