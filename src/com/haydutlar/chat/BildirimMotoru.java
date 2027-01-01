@@ -14,7 +14,6 @@ import android.provider.Settings;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.InputStream;
-import java.security.MessageDigest;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.UUID;
@@ -113,7 +112,7 @@ public final class BildirimMotoru {
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
     int unread=1;
     if(!hesap.isEmpty()&&!sohbet.isEmpty()){
-      String unreadKey="Okunmamis_"+sha256(hesap+"|"+sohbet);
+      String unreadKey="Okunmamis|"+hesap.length()+":"+hesap+"|"+sohbet.length()+":"+sohbet;
       unread=packet.has("OkunmamisSayisi")?Math.max(0,packet.optInt("OkunmamisSayisi",0)):Math.max(0,durum.getInt(unreadKey,0)+1);
       durum.edit().putInt(unreadKey,unread).apply();
     }
@@ -152,7 +151,7 @@ public final class BildirimMotoru {
     if(tag.isEmpty())tag="HCN-ID-"+id;
     String kanal=kanalOlustur(oncelik,sessizSaatMi());
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
-    int unread=(!hesap.isEmpty()&&!sohbet.isEmpty())?Math.max(1,durum.getInt("Okunmamis_"+sha256(hesap+"|"+sohbet),1)):Math.max(1,okunmamisSayisi(tag));
+    int unread=(!hesap.isEmpty()&&!sohbet.isEmpty())?Math.max(1,durum.getInt("Okunmamis|"+hesap.length()+":"+hesap+"|"+sohbet.length()+":"+sohbet,1)):Math.max(1,okunmamisSayisi(tag));
     Notification.Builder b=bildirimOlustur(id,tag,kanal,metin[0],metin[1],oncelik,old.optLong("zaman",System.currentTimeMillis()),packet,unread,true);
     if(b==null){hata(id,"BUILD_FAILED","Bildirim guncellenemedi.");return false;}
     try{
@@ -334,7 +333,7 @@ public final class BildirimMotoru {
   }
   private boolean oncelikliSohbetMi(JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
-    return !account.isEmpty()&&!chat.isEmpty()&&ayarlar.getBoolean("Oncelikli_"+sha256(account+"|"+chat),false);
+    return !account.isEmpty()&&!chat.isEmpty()&&ayarlar.getBoolean("Oncelikli|"+account.length()+":"+account+"|"+chat.length()+":"+chat,false);
   }
   private boolean bildirimiEngelle(JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
@@ -353,9 +352,11 @@ public final class BildirimMotoru {
   private String bildirimEtiketi(String id,JSONObject p){
     String account=p.optString("HesapID",""),chat=p.optString("SohbetID","");
     if(account.isEmpty()||chat.isEmpty())return "HCN-ID-"+id;
-    return "HCN-CHAT-"+sha256(account+"|"+chat).substring(0,32);
+    String key="SohbetEtiketi|"+account.length()+":"+account+"|"+chat.length()+":"+chat;
+    String tag=sohbetKimlikleri.getString(key,"");
+    if(tag.isEmpty()){tag="HCN-CHAT-"+UUID.randomUUID().toString();sohbetKimlikleri.edit().putString(key,tag).apply();}
+    return tag;
   }
-  private String sha256(String s){try{byte[] b=MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));StringBuilder x=new StringBuilder();for(byte v:b)x.append(String.format(Locale.US,"%02x",v&255));return x.toString();}catch(Exception e){return UUID.randomUUID().toString().replace("-","");}}
   private int istekKodu(String id,String action){return (id+"|"+action).hashCode()&0x7fffffff;}
   private boolean resimTuru(JSONObject p){String t=p.optString("MedyaTuru",p.optString("MesajTuru",""));return t.equalsIgnoreCase("resim")||t.equalsIgnoreCase("image");}
   private InputStream bitmapAkisiAc(String value)throws Exception{
@@ -450,11 +451,11 @@ public final class BildirimMotoru {
   public void islemSonucunuBildir(String id,String action,boolean success){if(dinleyici!=null)dinleyici.islemSonucu(id,action,success);}
   public void aktifSohbetAyarla(String account,String chat,boolean active){durum.edit().putString("AktifSohbet",active?(account+"|"+chat):"").apply();}
   public void cevrimiciAyarla(boolean online){durum.edit().putBoolean("Cevrimici",online).apply();}
-  public void oncelikliSohbetAyarla(String account,String chat,boolean priority){String key="Oncelikli_"+sha256(account+"|"+chat);ayarlar.edit().putBoolean(key,priority).apply();}
+  public void oncelikliSohbetAyarla(String account,String chat,boolean priority){String key="Oncelikli|"+account.length()+":"+account+"|"+chat.length()+":"+chat;ayarlar.edit().putBoolean(key,priority).apply();}
   public void okunmamisSayisiniGuncelle(String account,String chat,int count){
     if(account==null||chat==null||account.isEmpty()||chat.isEmpty())return;
     int safe=Math.max(0,count);
-    durum.edit().putInt("Okunmamis_"+sha256(account+"|"+chat),safe).apply();
+    durum.edit().putInt("Okunmamis|"+account.length()+":"+account+"|"+chat.length()+":"+chat,safe).apply();
     if(safe==0){
       JSONObject packet=new JSONObject();try{packet.put("HesapID",account);packet.put("SohbetID",chat);}catch(Exception ignored){}
       String tag=bildirimEtiketi("",packet);
