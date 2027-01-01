@@ -145,7 +145,8 @@ public final class BildirimMotoru {
     if(packet==null)packet=new JSONObject();
     String[] metin=sablonuUygula(baslik,icerik,old.optString("sablon",""),packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
-    String tag=old.optString("etiket","HCN-ID-"+id);
+    String tag=old.optString("etiket","");
+    if(tag.isEmpty())tag="HCN-ID-"+id;
     String kanal=kanalOlustur(oncelik,sessizSaatMi());
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
     int unread=(!hesap.isEmpty()&&!sohbet.isEmpty())?Math.max(1,durum.getInt("Okunmamis_"+sha256(hesap+"|"+sohbet),1)):Math.max(1,okunmamisSayisi(tag));
@@ -475,6 +476,43 @@ public final class BildirimMotoru {
     android.content.SharedPreferences p=context.getSharedPreferences("haydutlar_bildirim_v2_bekleyen",Context.MODE_PRIVATE);
     String raw=p.getString("Kuyruk","[]");p.edit().remove("Kuyruk").apply();
     try{JSONArray a=new JSONArray(raw);for(int n=0;n<a.length();n++){JSONObject x=a.optJSONObject(n);if(x==null)continue;String id=x.optString("id","");if(x.optBoolean("dismiss",false)){kayitDismiss(id,x.optString("tag",""));continue;}Intent i=new Intent(context,ActionReceiver.class);i.setAction(x.optString("action",""));i.putExtra(EXTRA_ID,id);if(x.has("reply")){Bundle b=new Bundle();b.putCharSequence(REPLY_KEY,x.optString("reply",""));android.app.RemoteInput.addResultsToIntent(new android.app.RemoteInput[]{new android.app.RemoteInput.Builder(REPLY_KEY).build()},i,b);}eylemiIsle(context,i);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bekleyen bildirim eylemleri okunamadi",e);}
+  }
+
+  private void bildirimiIptalEt(String id){
+    JSONObject row=kayitGetir(id);if(row==null)return;
+    String tag=row.optString("etiket","");
+    NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+    if(nm!=null&&!tag.isEmpty())nm.cancel(tag,1);
+    aktifDurum(id,false);
+  }
+
+  public static void otomatikYedeklemeBildirimi(Context c,int legacyId,String title,String message){
+    try{
+      BildirimMotoru motor=etkinMotor;
+      if(motor==null)motor=new BildirimMotoru(c,null);
+      android.content.SharedPreferences state=c.getSharedPreferences("haydutlar_bildirim_v2_durum",Context.MODE_PRIVATE);
+      String current=state.getString("OtomatikYedeklemeBildirimKimligi","");
+      boolean yeniIslem=(legacyId==74111||current.isEmpty());
+      if(yeniIslem){
+        if(legacyId==74111&&!current.isEmpty())motor.bildirimiIptalEt(current);
+        current=motor.yeniKimlik();
+        if(current.isEmpty())return;
+        state.edit().putString("OtomatikYedeklemeBildirimKimligi",current).apply();
+      }
+      motor.etkinlestir();
+      JSONObject packet=new JSONObject();
+      packet.put("Kategori","Yedekleme");
+      packet.put("Kaynak","OtomatikYedekleme");
+      packet.put("SistemIslemID",legacyId);
+      if(yeniIslem)motor.goster(current,title,message,5,"","", "",packet);
+      else{
+        JSONObject row=motor.kayitGetir(current);
+        if(row==null||row.optString("baslik","").isEmpty())motor.goster(current,title,message,5,"","", "",packet);
+        else motor.guncelle(current,title,message,5,packet);
+      }
+      NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+      if(nm!=null){nm.cancel(74111);nm.cancel(74112);nm.cancel(74113);}
+    }catch(Exception e){android.util.Log.w("HaydutlarChat","Yeni motorla otomatik yedek bildirimi gosterilemedi",e);}
   }
 
   private void hata(String id,String code,String description){if(dinleyici!=null)dinleyici.gonderilemedi(id,code,description==null?"Bilinmeyen hata":description);}
