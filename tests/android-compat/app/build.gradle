@@ -30,7 +30,8 @@ android {
 def helperSources = [
   rootProject.file("../../src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java"),
   rootProject.file("../../src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java"),
-  rootProject.file("../../src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java")
+  rootProject.file("../../src/com/haydutlar/chat/OtomatikYedeklemeSecicisi.java"),
+  rootProject.file("../../src/com/haydutlar/chat/BildirimMotoru.java")
 ]
 def generatedHelpersDir = layout.buildDirectory.dir("generated/productionHelpers/com/haydutlar/chat")
 tasks.register("copyProductionHelpers", Copy) {
