@@ -51,8 +51,8 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 151 and len(set(method_names)) == 142,
-        "Public API must contain exactly 151 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(method_names) == 153 and len(set(method_names)) == 142,
+        "Public API must contain exactly 153 unique SimpleFunction methods; found " + str(len(method_names)))
 require(len(event_names) == 47 and len(set(event_names)) == 41,
         "Public API must contain exactly 47 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
@@ -711,7 +711,7 @@ for block in (
     "BildirimCevrimiciDurumunuAyarla", "BildirimOkunmamisSayisiniGuncelle",
     "BildirimIslemSonucunuBildir", "BildirimUygulamaAyarlariniAc",
     "BildirimVerisiniMetinOlarakGetir", "OzelSohbetBildirimKimliginiGetir", "GrupBildirimKimliginiGetir",
-    "BildirimHizliYanitEkle", "BildirimHizliYanitSil", "BildirimHizliYanitlariGetir", "BildirimHizliYanitlariTemizle", "BildirimSohbetininOneminiAyarla", "BildirimDetayliGoster", "BildirimSistemGoster",
+    "BildirimHizliYanitEkle", "BildirimHizliYanitSil", "BildirimHizliYanitlariGetir", "BildirimHizliYanitlariTemizle", "BildirimSohbetininOneminiAyarla", "BildirimDetayliGoster", "BildirimSistemGoster", "BildirimSohbetTurunuGetir", "BildirimProfilKimliginiGetir",
 ):
     require(block in source, "Notification v2 public API missing: " + block)
 
