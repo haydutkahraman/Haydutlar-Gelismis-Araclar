@@ -3254,13 +3254,13 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   }
 
   @SimpleFunction(description="Özel/grup sohbeti ve resim, video, ses, müzik veya dosya bildirimlerini tek ayrıntılı bloktan gösterir. sohbetTuru: ozel/grup; medyaTuru: bos/resim/video/ses/muzik/dosya. MedyaURI ve profilIkonuURI yerel içerik URI veya dosya yolu olabilir.")
-  public void BildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String grupID,String grupAdi,String medyaTuru,String medyaURI,String profilIkonuURI){
+  public void BildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String profilID,String grupID,String grupAdi,String medyaTuru,String medyaURI,String profilIkonuURI){
     if(bildirimMotoru==null)return;
     JSONObject paket=new JSONObject();
     try{
       paket.put("HesapID",hesapID==null?"":hesapID);paket.put("SohbetID",sohbetID==null?"":sohbetID);
       paket.put("KisiAdi",kisiAdi==null?"":kisiAdi);paket.put("SohbetTuru","grup".equalsIgnoreCase(sohbetTuru)?"grup":"ozel");
-      paket.put("KisiID",kisiID==null?"":kisiID);paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
+      paket.put("KisiID",kisiID==null?"":kisiID);paket.put("ProfilID",profilID==null?"":profilID);paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
       paket.put("MedyaTuru",medyaTuru==null?"":medyaTuru);paket.put("MedyaURI",medyaURI==null?"":medyaURI);
       paket.put("ProfilIkonuURI",profilIkonuURI==null?"":profilIkonuURI);
     }catch(Exception e){return;}
