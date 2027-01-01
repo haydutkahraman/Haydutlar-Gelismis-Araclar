@@ -3278,7 +3278,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Yalnızca bildirim motorunun kendi tercihlerini varsayılana döndürür; sohbet, hesap, şablon ve Android kanal kayıtlarını silmez.")
   public void BildirimAyarlariniSifirla(){if(bildirimMotoru!=null)bildirimMotoru.ayarSifirla();}
 
-  @SimpleFunction(description="Bildirim motorunun izin, Android sürümü, aktif bildirim ve yerel geçmiş durumunu JSON metni olarak tanılar.")
+  @SimpleFunction(description="Bildirim motorunun izin, Android sürümü, aktif bildirim ve yerel geçmiş durumunu metin biçiminde tanılar.")
   public String BildirimTanilamaYap(){return bildirimMotoru==null?"{}":bildirimMotoru.tanilama();}
 
   @SimpleFunction(description="Kullanıcının bildirim izinlerini ve uygulama bildirim tercihlerini Android sistem ayarlarında açar.")
