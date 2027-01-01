@@ -3233,7 +3233,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return bildirimMotoru==null?"HCN-"+UUID.randomUUID().toString():bildirimMotoru.yeniKimlik();
   }
 
-  @SimpleFunction(description="Yerel bildirim motoruyla bildirim gösterir. Öncelik 1-9 arasındadır; 1 en düşük, 9 kritiktir. tarih yyyy-MM-dd, saat HH:mm veya HH:mm:ss biçimindedir. Boş/geçersiz tarih veya saat için cihazın ilgili mevcut değeri kullanılır.")
+  @SimpleFunction(description="Yerel bildirim motoruyla bildirim gösterir. Öncelik 1-9 arasındadır; 1 en düşük, 9 kritiktir. tarih yyyy-MM-dd, saat HH:mm veya HH:mm:ss biçimindedir. Boş/geçersiz alan için cihazın ilgili mevcut değeri kullanılır. Sohbet eylemleri için VeriPaketi içine mevcut HesapID ve SohbetID alanlarını ekleyin; SusturmaDakikasi alanı eklenirse bildirimde susturma eylemi de sunulur.")
   public void BildirimGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,YailDictionary veriPaketi){
     if(bildirimMotoru!=null)bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,bildirimYailiJsonaCevir(veriPaketi));
   }
