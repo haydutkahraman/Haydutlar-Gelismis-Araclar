@@ -71,6 +71,7 @@ public final class BildirimMotoruTest {
       public void cevapAlindi(String id,String reply,boolean quick){lastReply=reply;lastReplyQuick=quick;}
       public void eylemSecildi(String id,String action){lastAction=action;}
       public void onemDurumuDegisti(String id,boolean important){lastAction=important?"Onemli":"Normal";}
+      public void sessizeAlindi(String id,String account,String chat){lastAction=account+"/"+chat;}
       public void kapatildi(String id){dismissed.incrementAndGet();}
       public void islemSonucu(String id,String action,boolean success){actionResults.incrementAndGet();lastAction=action;lastActionSuccess=success;}
     });
