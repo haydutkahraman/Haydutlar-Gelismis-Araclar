@@ -268,8 +268,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       public void cevapAlindi(final String id,final String yanit,final boolean hizli){form.runOnUiThread(new Runnable(){public void run(){if(hizli)HizliYanitSecildi(id,yanit);else BildirimCevabiAlindi(id,yanit);}});}
       public void eylemSecildi(final String id,final String eylem){form.runOnUiThread(new Runnable(){public void run(){BildirimEylemiSecildi(id,eylem);}});}
       public void onemDurumuDegisti(final String id,final boolean onemli){form.runOnUiThread(new Runnable(){public void run(){BildirimOnemDurumuDegisti(id,onemli);}});}
+      public void sessizeAlindi(final String id,final String hesap,final String sohbet){form.runOnUiThread(new Runnable(){public void run(){BildirimSessizeAlindi(id,hesap,sohbet);}});}
       public void kapatildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimKapatildi(id);}});}
-      public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);}});}
+      public void islemSonucu(final String id,final String islem,final boolean basarili){form.runOnUiThread(new Runnable(){public void run(){BildirimIslemSonucu(id,islem,basarili);if("Okundu".equals(islem))BildirimOkunduIsaretlendi(id,basarili);}});}
     });
     bildirimMotoru.bekleyenleriIsle();
     otomatikOkumaKesilenleriniIsaretle(context);
@@ -3425,6 +3426,12 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleEvent(description="Bir sohbetin önemli işareti bildirim üzerinden değiştirildiğinde çalışır.")
   public void BildirimOnemDurumuDegisti(String bildirimKimligi,boolean onemliMi){EventDispatcher.dispatchEvent(this,"BildirimOnemDurumuDegisti",bildirimKimligi,onemliMi);}
+
+  @SimpleEvent(description="Bildirim üzerinden bir sohbet sessize alındığında çalışır.")
+  public void BildirimSessizeAlindi(String bildirimKimligi,String hesapID,String sohbetID){EventDispatcher.dispatchEvent(this,"BildirimSessizeAlindi",bildirimKimligi,hesapID,sohbetID);}
+
+  @SimpleEvent(description="Bildirim üzerinden okundu olarak işaretleme tamamlandığında çalışır.")
+  public void BildirimOkunduIsaretlendi(String bildirimKimligi,boolean basarili){EventDispatcher.dispatchEvent(this,"BildirimOkunduIsaretlendi",bildirimKimligi,basarili);}
 
   @SimpleEvent(description="Android kullanıcının bildirimi kapattığını algıladığında çalışır.")
   public void BildirimKapatildi(String bildirimKimligi){EventDispatcher.dispatchEvent(this,"BildirimKapatildi",bildirimKimligi);}
