@@ -89,6 +89,16 @@ public final class BildirimMotoru {
     return "";
   }
 
+  public boolean goster(String id,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapId,String sohbetId,String kisiAdi){
+    JSONObject packet=new JSONObject();
+    try{
+      packet.put("HesapID",hesapId==null?"":hesapId);
+      packet.put("SohbetID",sohbetId==null?"":sohbetId);
+      packet.put("KisiAdi",kisiAdi==null?"":kisiAdi);
+    }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Bildirim veri paketi olusturulamadi.");return false;}
+    return goster(id,baslik,icerik,oncelik,tarih,saat,sablonAdi,packet);
+  }
+
   public boolean goster(String id,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,JSONObject veri){
     if(id==null||!id.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")){
       hata(id,"INVALID_ID","Bildirim kimligi HCN- UUID biçiminde olmalidir.");return false;
@@ -101,15 +111,32 @@ public final class BildirimMotoru {
       hata(id,"ID_ALREADY_USED","Bu bildirim kimligi daha once kullanilmis; guncelleme icin BildirimGuncelle kullanin.");return false;
     }
     JSONObject packet=veri==null?new JSONObject():veri;
+    try{
+      packet.put("BildirimKimligi",id);
+      packet.put("Baslik",baslik==null?"":baslik);
+      packet.put("Mesaj",icerik==null?"":icerik);
+      if(!packet.has("HesapID"))packet.put("HesapID","");
+      if(!packet.has("SohbetID"))packet.put("SohbetID","");
+      if(!packet.has("KisiAdi"))packet.put("KisiAdi","");
+    }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Bildirim veri paketi hazirlanamadi.");return false;}
     if(duzMetinMesajiMi(packet,sablonAdi))return false;
     if(bildirimiEngelle(packet))return false;
     String kullanilanSablon=(sablonAdi==null||sablonAdi.trim().isEmpty())?otomatikSablonAdi(packet):sablonAdi;
     long zaman=tarihSaatCoz(tarih,saat);
     java.util.Date tarihNesnesi=new java.util.Date(zaman);
-    String kayitTarihi=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(tarihNesnesi);
+    String kayitTarihi=new java.text.SimpleDateFormat("dd-MM-yyyy",Locale.US).format(tarihNesnesi);
     String kayitSaati=new java.text.SimpleDateFormat("HH:mm:ss",Locale.US).format(tarihNesnesi);
-    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
+    try{
+      packet.put("BildirimKimligi",id);
+      packet.put("Baslik",baslik==null?"":baslik);
+      packet.put("Mesaj",icerik==null?"":icerik);
+      packet.put("Oncelik",oncelik);
+      packet.put("Tarih",kayitTarihi);
+      packet.put("Saat",kayitSaati);
+      packet.put("SablonAdi",kullanilanSablon==null?"":kullanilanSablon);
+    }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Bildirim veri paketi kaydedilemedi.");return false;}
+    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     String etiket=bildirimEtiketi(id,packet);
     String hesap=packet.optString("HesapID",""),sohbet=packet.optString("SohbetID","");
     int unread=1;
@@ -145,10 +172,24 @@ public final class BildirimMotoru {
     if(old==null){hata(id,"NOT_FOUND","Guncellenecek bildirim kaydi bulunamadi.");return false;}
     JSONObject packet=veri==null?old.optJSONObject("veri"):veri;
     if(packet==null)packet=new JSONObject();
+    JSONObject oldPacket=old.optJSONObject("veri");
+    try{
+      packet.put("BildirimKimligi",id);
+      packet.put("HesapID",oldPacket==null?"":oldPacket.optString("HesapID",""));
+      packet.put("SohbetID",oldPacket==null?"":oldPacket.optString("SohbetID",""));
+      packet.put("KisiAdi",oldPacket==null?"":oldPacket.optString("KisiAdi",""));
+      packet.put("Baslik",baslik==null?"":baslik);
+      packet.put("Mesaj",icerik==null?"":icerik);
+      packet.put("Oncelik",oncelik);
+      packet.put("Tarih",old.optString("tarih",""));
+      packet.put("Saat",old.optString("saat",""));
+      packet.put("SablonAdi",old.optString("sablon",""));
+    }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Guncel bildirim veri paketi hazirlanamadi.");return false;}
     String kullanilanSablon=old.optString("sablon","");
     if(kullanilanSablon.isEmpty())kullanilanSablon=otomatikSablonAdi(packet);
     String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
+    try{packet.put("Oncelik",oncelik);}catch(Exception ignored){}
     String tag=old.optString("etiket","");
     if(tag.isEmpty())tag="HCN-ID-"+id;
     String kanal=kanalOlustur(oncelik,sessizSaatMi());
@@ -260,7 +301,8 @@ public final class BildirimMotoru {
   }
   private long tarihSaatCoz(String date,String time){
     Calendar now=Calendar.getInstance(),out=(Calendar)now.clone();
-    java.util.Date d=kesinTarihCoz("yyyy-MM-dd",date);
+    java.util.Date d=kesinTarihCoz("dd-MM-yyyy",date);
+    if(d==null)d=kesinTarihCoz("yyyy-MM-dd",date);
     java.util.Date t=kesinTarihCoz(time!=null&&time.trim().length()==5?"HH:mm":"HH:mm:ss",time);
     if(d!=null){Calendar x=Calendar.getInstance();x.setTime(d);out.set(Calendar.YEAR,x.get(Calendar.YEAR));out.set(Calendar.MONTH,x.get(Calendar.MONTH));out.set(Calendar.DAY_OF_MONTH,x.get(Calendar.DAY_OF_MONTH));}
     if(t!=null){Calendar x=Calendar.getInstance();x.setTime(t);out.set(Calendar.HOUR_OF_DAY,x.get(Calendar.HOUR_OF_DAY));out.set(Calendar.MINUTE,x.get(Calendar.MINUTE));out.set(Calendar.SECOND,x.get(Calendar.SECOND));out.set(Calendar.MILLISECOND,0);}
@@ -402,6 +444,26 @@ public final class BildirimMotoru {
   private JSONObject kayitGetir(String id){
     Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,etiket,aktif,olusturma,kapatma FROM bildirimler WHERE id=?",new String[]{id});if(!c.moveToFirst())return null;JSONObject o=new JSONObject();o.put("id",c.getString(0));o.put("baslik",c.getString(1));o.put("icerik",c.getString(2));o.put("oncelik",c.getInt(3));o.put("tarih",c.getString(4));o.put("saat",c.getString(5));o.put("zaman",c.getLong(6));o.put("sablon",c.getString(7));o.put("veri",new JSONObject(c.getString(8)));o.put("etiket",c.getString(9));o.put("aktif",c.getInt(10));o.put("olusturma",c.getLong(11));o.put("kapatma",c.getLong(12));return o;}catch(Exception e){return null;}finally{if(c!=null)c.close();}
   }
+  public String veriyiMetinOlarakGetir(String id){
+    if(id==null||id.trim().isEmpty())return "";
+    JSONObject row=kayitGetir(id.trim());
+    if(row==null)return "";
+    JSONObject packet=row.optJSONObject("veri");
+    if(packet==null)packet=new JSONObject();
+    StringBuilder out=new StringBuilder();
+    out.append("Bildirim Kimliği: ").append(packet.optString("BildirimKimligi",row.optString("id",""))).append("\n");
+    out.append("Hesap ID: ").append(packet.optString("HesapID","")).append("\n");
+    out.append("Sohbet ID: ").append(packet.optString("SohbetID","")).append("\n");
+    out.append("Kişi Adı: ").append(packet.optString("KisiAdi","")).append("\n");
+    out.append("Başlık: ").append(packet.optString("Baslik",row.optString("baslik",""))).append("\n");
+    out.append("Mesaj: ").append(packet.optString("Mesaj",row.optString("icerik",""))).append("\n");
+    out.append("Öncelik: ").append(packet.has("Oncelik")?packet.optInt("Oncelik",row.optInt("oncelik",5)):row.optInt("oncelik",5)).append("\n");
+    out.append("Tarih: ").append(packet.optString("Tarih",row.optString("tarih",""))).append("\n");
+    out.append("Saat: ").append(packet.optString("Saat",row.optString("saat",""))).append("\n");
+    out.append("Şablon Adı: ").append(packet.optString("SablonAdi",row.optString("sablon","")));
+    return out.toString();
+  }
+
   private void aktifDurum(String id,boolean active){db.getWritableDatabase().execSQL("UPDATE bildirimler SET aktif=?,kapatma=? WHERE id=?",new Object[]{active?1:0,active?0:System.currentTimeMillis(),id});}
   private int okunmamisSayisi(String tag){Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM bildirimler WHERE etiket=? AND aktif=1",new String[]{tag});return c.moveToFirst()?c.getInt(0):0;}catch(Exception e){return 0;}finally{if(c!=null)c.close();}}
   public String gecmisGetir(){return sorguJson("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,aktif,olusturma,kapatma FROM bildirimler WHERE baslik<>'' OR icerik<>'' ORDER BY olusturma DESC");}
