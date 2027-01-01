@@ -54,6 +54,7 @@ public final class BildirimMotoruTest {
     clearPrefs("haydutlar_bildirim_v2_susturmalar");
     clearPrefs("haydutlar_bildirim_v2_durum");
     clearPrefs("haydutlar_bildirim_v2_bekleyen");
+    clearPrefs("haydutlar_bildirim_v2_backup");
     if(Build.VERSION.SDK_INT>=26){
       for(NotificationChannel c:notifications.getNotificationChannels())
         if(c.getId().startsWith("hcn_"))notifications.deleteNotificationChannel(c.getId());
@@ -266,6 +267,20 @@ public final class BildirimMotoruTest {
     assertEquals(1,dismissed.get());
     assertEquals(0,new JSONArray(motor.aktifGetir()).length());
     assertEquals(1,new JSONArray(motor.gecmisGetir()).length());
+  }
+
+  @Test public void automaticBackupStartAndTerminalNoticeUpdateOneNotification()throws Exception{
+    BildirimMotoru.otomatikYedeklemeBildirimi(target,74111,"Yedekleme başladı","Yedek hazırlanıyor");
+    String id=target.getSharedPreferences("haydutlar_bildirim_v2_backup",Context.MODE_PRIVATE)
+      .getString("OtomatikYedeklemeBildirimKimligi","");
+    assertTrue(id.startsWith("HCN-"));
+    assertEquals(1,new JSONArray(motor.aktifGetir()).length());
+    BildirimMotoru.otomatikYedeklemeBildirimi(target,74112,"Yedekleme tamamlandı","Dosya kaydedildi");
+    JSONArray history=new JSONArray(motor.gecmisGetir());
+    assertEquals(1,history.length());
+    assertEquals(id,history.getJSONObject(0).getString("BildirimKimligi"));
+    assertEquals("Yedekleme tamamlandı",history.getJSONObject(0).getString("Baslik"));
+    assertEquals(1,new JSONArray(motor.aktifGetir()).length());
   }
 
   @Test public void diagnosticsReportLocalEngineAndNotificationPermission()throws Exception{
