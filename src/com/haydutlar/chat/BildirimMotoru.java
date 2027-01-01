@@ -544,7 +544,6 @@ public final class BildirimMotoru {
         if(current.isEmpty())return;
         state.edit().putString("OtomatikYedeklemeBildirimKimligi",current).apply();
       }
-      motor.etkinlestir();
       JSONObject packet=new JSONObject();
       packet.put("Kategori","Yedekleme");
       packet.put("Kaynak","OtomatikYedekleme");
