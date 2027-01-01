@@ -55,6 +55,7 @@ public final class BildirimMotoruTest {
     clearPrefs("haydutlar_bildirim_v2_durum");
     clearPrefs("haydutlar_bildirim_v2_bekleyen");
     clearPrefs("haydutlar_bildirim_v2_backup");
+    clearPrefs("haydutlar_bildirim_v2_sohbetler");
     if(Build.VERSION.SDK_INT>=26){
       for(NotificationChannel c:notifications.getNotificationChannels())
         if(c.getId().startsWith("hcn_"))notifications.deleteNotificationChannel(c.getId());
