@@ -67,7 +67,7 @@ public final class BildirimMotoru {
     sablonlar=context.getSharedPreferences("haydutlar_bildirim_v2_sablonlar",Context.MODE_PRIVATE);
     susturmalar=context.getSharedPreferences("haydutlar_bildirim_v2_susturmalar",Context.MODE_PRIVATE);
     durum=context.getSharedPreferences("haydutlar_bildirim_v2_durum",Context.MODE_PRIVATE);
-    etkinMotor=this;
+    if(callback!=null)etkinMotor=this;
   }
 
   public void etkinlestir(){ayarlar.edit().putBoolean("Etkin",true).apply();kanallariHazirla();}
@@ -98,7 +98,8 @@ public final class BildirimMotoru {
     long zaman=tarihSaatCoz(tarih,saat);
     String[] metin=sablonuUygula(baslik,icerik,sablonAdi,packet);
     String etiket=bildirimEtiketi(id,packet);
-    int unread=okunmamisSayisi(etiket)+1;
+    JSONObject existing=kayitGetir(id);
+    int unread=okunmamisSayisi(etiket)+((existing!=null&&existing.optInt("aktif",0)==1&&etiket.equals(existing.optString("etiket","")))?0:1);
     if(packet.has("OkunmamisSayisi"))unread=Math.max(1,packet.optInt("OkunmamisSayisi",unread));
     boolean quiet=sessizSaatMi();
     String kanal=kanalOlustur(oncelik,quiet);
@@ -158,10 +159,19 @@ public final class BildirimMotoru {
       b.setContentIntent(PendingIntent.getBroadcast(context,istekKodu(id,ACTION_TAP),tap,flags));
       Intent dismiss=new Intent(context,DismissReceiver.class);dismiss.setAction(ACTION_DISMISS);dismiss.putExtra(EXTRA_ID,id);dismiss.putExtra(EXTRA_TAG,tag);
       b.setDeleteIntent(PendingIntent.getBroadcast(context,istekKodu(id,ACTION_DISMISS),dismiss,flags));
-      eylemEkle(b,id,ACTION_REPLY,"Yanıtla",true);
-      eylemEkle(b,id,ACTION_READ,"Okundu",false);
-      eylemEkle(b,id,ACTION_MUTE,"Sustur",false);
-      if(packet.has("ProfilID"))eylemEkle(b,id,ACTION_PROFILE,"Profili aç",false);
+      if(!packet.optString("HesapID","").isEmpty()&&!packet.optString("SohbetID","").isEmpty()){
+        eylemEkle(b,id,ACTION_REPLY,"Yanıtla",true);
+        eylemEkle(b,id,ACTION_READ,"Okundu",false);
+        eylemEkle(b,id,ACTION_MUTE,"Sustur",false);
+      }
+      if(!packet.optString("HesapID","").isEmpty()&&packet.has("ProfilID"))eylemEkle(b,id,ACTION_PROFILE,"Profili aç",false);
+      if(Build.VERSION.SDK_INT<26){
+        boolean quiet=sessizSaatMi();
+        int defaults=0;
+        if(ayarlar.getBoolean("SesEtkin",true)&&!quiet)defaults|=Notification.DEFAULT_SOUND;
+        if(ayarlar.getBoolean("TitreSimEtkin",true)&&!quiet)defaults|=Notification.DEFAULT_VIBRATE;
+        b.setDefaults(defaults);
+      }
       return b;
     }catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim gorunumu olusturulamadi",e);return null;}
   }
@@ -178,7 +188,7 @@ public final class BildirimMotoru {
         title,pi);
       if(reply&&Build.VERSION.SDK_INT>=20){
         android.app.RemoteInput ri=new android.app.RemoteInput.Builder(REPLY_KEY).setLabel("Mesaj yaz...").build();
-        a.addRemoteInput(ri).setAllowGeneratedReplies(true);
+        a.addRemoteInput(ri);if(Build.VERSION.SDK_INT>=24)a.setAllowGeneratedReplies(true);
       }
       b.addAction(a.build());
     }catch(Exception e){android.util.Log.w("HaydutlarChat","Bildirim eylemi eklenemedi: "+action,e);}
@@ -311,7 +321,7 @@ public final class BildirimMotoru {
   }
   private void aktifDurum(String id,boolean active){db.getWritableDatabase().execSQL("UPDATE bildirimler SET aktif=?,kapatma=? WHERE id=?",new Object[]{active?1:0,active?0:System.currentTimeMillis(),id});}
   private int okunmamisSayisi(String tag){Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM bildirimler WHERE etiket=? AND aktif=1",new String[]{tag});return c.moveToFirst()?c.getInt(0):0;}catch(Exception e){return 0;}finally{if(c!=null)c.close();}}
-  public String gecmisGetir(){return sorguJson("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,aktif,olusturma,kapatma FROM bildirimler ORDER BY olusturma DESC");}
+  public String gecmisGetir(){return sorguJson("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,aktif,olusturma,kapatma FROM bildirimler WHERE baslik<>'' OR icerik<>'' ORDER BY olusturma DESC");}
   public String aktifGetir(){return sorguJson("SELECT id,baslik,icerik,oncelik,tarih,saat,zaman,sablon,veri,aktif,olusturma,kapatma FROM bildirimler WHERE aktif=1 ORDER BY olusturma DESC");}
   private String sorguJson(String sql){JSONArray a=new JSONArray();Cursor c=null;try{c=db.getReadableDatabase().rawQuery(sql,null);while(c.moveToNext()){JSONObject o=new JSONObject();o.put("BildirimKimligi",c.getString(0));o.put("Baslik",c.getString(1));o.put("Icerik",c.getString(2));o.put("Oncelik",c.getInt(3));o.put("Tarih",c.getString(4));o.put("Saat",c.getString(5));o.put("Zaman",c.getLong(6));o.put("SablonAdi",c.getString(7));o.put("VeriPaketi",new JSONObject(c.getString(8)));o.put("Aktif",c.getInt(9)==1);o.put("Olusturma",c.getLong(10));o.put("Kapatma",c.getLong(11));a.put(o);}}catch(Exception e){android.util.Log.e("HaydutlarChat","Bildirim listesi okunamadi",e);}finally{if(c!=null)c.close();}return a.toString();}
   public void gecmisTemizle(){db.getWritableDatabase().delete("bildirimler","aktif=0",null);}
@@ -325,7 +335,7 @@ public final class BildirimMotoru {
   private int kayitSayisi(){Cursor c=null;try{c=db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM bildirimler",null);return c.moveToFirst()?c.getInt(0):0;}catch(Exception e){return 0;}finally{if(c!=null)c.close();}}
   public void ayarKaydet(JSONObject values){if(values==null)return;java.util.Iterator<String> it=values.keys();android.content.SharedPreferences.Editor e=ayarlar.edit();while(it.hasNext()){String k=it.next();Object v=values.opt(k);if(v instanceof Boolean)e.putBoolean(k,((Boolean)v).booleanValue());else if(v instanceof Integer)e.putInt(k,((Integer)v).intValue());else if(v instanceof Long)e.putLong(k,((Long)v).longValue());else if(v!=null)e.putString(k,String.valueOf(v));}e.apply();}
   public JSONObject ayarGetir(){JSONObject o=new JSONObject();try{java.util.Map<String,?> all=ayarlar.getAll();for(String k:all.keySet())o.put(k,all.get(k));}catch(Exception ignored){}return o;}
-  public void ayarSifirla(){ayarlar.edit().clear().putBoolean("Etkin",true).putBoolean("SesEtkin",true).putBoolean("TitreSimEtkin",true).putBoolean("RozetEtkin",true).apply();}
+  public void ayarSifirla(){ayarlar.edit().clear().putBoolean("Etkin",true).putBoolean("SesEtkin",true).putBoolean("TitreSimEtkin",true).putBoolean("RozetEtkin",true).apply();susturmalar.edit().clear().apply();durum.edit().clear().apply();}
   public void sesAyarla(boolean enabled){ayarlar.edit().putBoolean("SesEtkin",enabled).apply();}
   public void titresimAyarla(boolean enabled){ayarlar.edit().putBoolean("TitreSimEtkin",enabled).apply();}
   public void sessizSaatAyarla(boolean enabled,String start,String end){ayarlar.edit().putBoolean("SessizSaatEtkin",enabled).putString("SessizBaslangic",start==null?"22:00":start).putString("SessizBitis",end==null?"08:00":end).apply();}
@@ -339,6 +349,7 @@ public final class BildirimMotoru {
   private int dakika(int h,int m){return h*60+m;}
   private int saatDakika(String value){try{String[] p=value.split(":");int h=Integer.parseInt(p[0]),m=Integer.parseInt(p[1]);if(h<0||h>23||m<0||m>59)return -1;return h*60+m;}catch(Exception e){return -1;}}
   public void kategoriAyarla(String category,boolean enabled){if(category!=null)ayarlar.edit().putBoolean("Kategori_"+category,enabled).apply();}
+  public void islemSonucunuBildir(String id,String action,boolean success){if(dinleyici!=null)dinleyici.islemSonucu(id,action,success);}
   public void aktifSohbetAyarla(String account,String chat,boolean active){durum.edit().putString("AktifSohbet",active?(account+"|"+chat):"").apply();}
   public void cevrimiciAyarla(boolean online){durum.edit().putBoolean("Cevrimici",online).apply();}
   public void oncelikliSohbetAyarla(String account,String chat,boolean priority){String key="Oncelikli_"+sha256(account+"|"+chat);ayarlar.edit().putBoolean(key,priority).apply();}
@@ -349,7 +360,7 @@ public final class BildirimMotoru {
     JSONObject entry=new JSONObject();try{entry.put("until",until);entry.put("previous",susturmalar.getString(key,""));}catch(Exception ignored){}
     susturmalar.edit().putString(key,entry.toString()).apply();
   }
-  public void susturmayiKaldir(String account,String type,String target){if(account!=null&&type!=null&&target!=null)susturmalar.edit().remove(account+"|"+type+"|"+target).apply();}
+  public void susturmayiKaldir(String account,String type,String target){if(account!=null&&type!=null&&target!=null)susturmalar.edit().remove(account+"|"+type.toLowerCase(Locale.ROOT)+"|"+target).apply();}
   private boolean susturulmusMu(String account,String type,String target){
     String key=account+"|"+type+"|"+target,value=susturmalar.getString(key,"");if(value.isEmpty())return false;
     try{JSONObject o=new JSONObject(value);long until=o.optLong("until",0);if(until==0||until>System.currentTimeMillis())return true;String previous=o.optString("previous","");if(previous.isEmpty())susturmalar.edit().remove(key).apply();else susturmalar.edit().putString(key,previous).apply();return susturulmusMu(account,type,target);}catch(Exception e){susturmalar.edit().remove(key).apply();return false;}
@@ -405,9 +416,9 @@ public final class BildirimMotoru {
 
   private void hata(String id,String code,String description){if(dinleyici!=null)dinleyici.gonderilemedi(id,code,description==null?"Bilinmeyen hata":description);}
   public static final class ActionReceiver extends BroadcastReceiver {
-    public void onReceive(Context c,Intent i){BildirimMotoru m=etkinMotor;if(m!=null){m.eylemiIsle(c,i);return;}BildirimMotoru temp=new BildirimMotoru(c,null);temp.pendingEkle(c,i,false);String a=i.getAction();if(!ACTION_MUTE.equals(a))temp.uygulamayiAc(c);}
+    public void onReceive(Context c,Intent i){BildirimMotoru m=etkinMotor;if(m!=null&&m.dinleyici!=null){m.eylemiIsle(c,i);return;}BildirimMotoru temp=new BildirimMotoru(c,null);temp.pendingEkle(c,i,false);String a=i.getAction();if(!ACTION_MUTE.equals(a))temp.uygulamayiAc(c);}
   }
   public static final class DismissReceiver extends BroadcastReceiver {
-    public void onReceive(Context c,Intent i){BildirimMotoru m=etkinMotor;if(m!=null){m.kayitDismiss(i.getStringExtra(EXTRA_ID),i.getStringExtra(EXTRA_TAG));return;}BildirimMotoru temp=new BildirimMotoru(c,null);temp.pendingEkle(c,i,true);}
+    public void onReceive(Context c,Intent i){BildirimMotoru m=etkinMotor;if(m!=null&&m.dinleyici!=null){m.kayitDismiss(i.getStringExtra(EXTRA_ID),i.getStringExtra(EXTRA_TAG));return;}BildirimMotoru temp=new BildirimMotoru(c,null);temp.pendingEkle(c,i,true);}
   }
 }
