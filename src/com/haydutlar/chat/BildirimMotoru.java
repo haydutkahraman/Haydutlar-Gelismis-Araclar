@@ -518,7 +518,7 @@ public final class BildirimMotoru {
     try{
       BildirimMotoru motor=etkinMotor;
       if(motor==null)motor=new BildirimMotoru(c,null);
-      android.content.SharedPreferences state=c.getSharedPreferences("haydutlar_bildirim_v2_durum",Context.MODE_PRIVATE);
+      android.content.SharedPreferences state=c.getSharedPreferences("haydutlar_bildirim_v2_backup",Context.MODE_PRIVATE);
       String current=state.getString("OtomatikYedeklemeBildirimKimligi","");
       boolean yeniIslem=(legacyId==74111||current.isEmpty());
       if(yeniIslem){
