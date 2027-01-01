@@ -5322,24 +5322,7 @@ private static String txtYedekAnahtarKimliginiGetir(Context c,String dosyaYolu){
   }
 
   private static void otomatikYedekBildirimGoster(Context c,int id,String title,String message){
-    try{
-      NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(manager==null)return;
-      if(id!=74111)manager.cancel(74111);
-      if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
-      String channel="haydutlar_auto_backup";
-      if(Build.VERSION.SDK_INT>=26&&manager.getNotificationChannel(channel)==null){
-        NotificationChannel ch=new NotificationChannel(channel,"Otomatik yedekleme",NotificationManager.IMPORTANCE_DEFAULT);
-        ch.setDescription("Otomatik yedekleme başlangıç, tamamlanma ve hata bildirimleri");manager.createNotificationChannel(ch);
-      }
-      Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
-      int icon=c.getApplicationInfo().icon;if(icon==0)icon=android.R.drawable.stat_sys_download_done;
-      Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-      int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);
-      builder.setSmallIcon(icon).setContentTitle(title).setContentText(message)
-        .setStyle(new Notification.BigTextStyle().bigText(message)).setAutoCancel(true);
-      if(launch!=null)builder.setContentIntent(PendingIntent.getActivity(c,id,launch,flags));
-      manager.notify(id,builder.build());
-    }catch(Exception e){android.util.Log.w("HaydutlarChat","Otomatik yedek bildirimi gosterilemedi",e);}
+    BildirimMotoru.otomatikYedeklemeBildirimi(c,id,title,message);
   }
 
   private static int otomatikIsoHaftaGunu(Calendar value){return OtomatikYedeklemeTakvimMotoru.isoHaftaGunu(value);}
@@ -9567,7 +9550,7 @@ synchronized(hcaIslemKilidi){
       JSONObject veri=new JSONObject();
       try { veri.put("Kategori","Yedekleme"); veri.put("Kaynak","YerelYedekleme"); veri.put("EskiIslemKimligi",id); }
       catch(Exception ignored) {}
-      bildirimMotoru.goster(kimlik,baslik,icerik,5,"","","Sistem",veri);
+      bildirimMotoru.goster(kimlik,baslik,icerik,5,"","","",veri);
     }
   }
   private void akilliYedekBildirimi(String ad){akilliBildirim("akilli_bildirim_yedek",74032,"Yedekleme tamamlandi",ad);}
