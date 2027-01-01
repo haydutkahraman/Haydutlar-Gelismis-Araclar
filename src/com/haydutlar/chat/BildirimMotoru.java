@@ -207,10 +207,10 @@ public final class BildirimMotoru {
     }catch(Exception e){hata(id,"DATA_PACKAGE_FAILED","Guncel bildirim veri paketi hazirlanamadi.");return false;}
     String kullanilanSablon=old.optString("sablon","");
     if(kullanilanSablon.isEmpty())kullanilanSablon=otomatikSablonAdi(packet);
-    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);
     if(oncelikliSohbetMi(packet))oncelik=Math.max(oncelik,7);
     baslik=oncelikEtiketliBaslik(baslik,oncelik);
-    try{packet.put("Oncelik",oncelik);}catch(Exception ignored){}
+    try{packet.put("Baslik",baslik);packet.put("Oncelik",oncelik);}catch(Exception ignored){}
+    String[] metin=sablonuUygula(baslik,icerik,kullanilanSablon,packet);catch(Exception ignored){}
     String tag=old.optString("etiket","");
     if(tag.isEmpty())tag="HCN-ID-"+id;
     String kanal=kanalOlustur(oncelik,sessizSaatMi()||sohbetSessizMi(packet));
@@ -273,7 +273,7 @@ public final class BildirimMotoru {
       Notification.Action.Builder a=new Notification.Action.Builder(
         reply?android.R.drawable.ic_menu_send:action.equals(ACTION_READ)?android.R.drawable.ic_menu_view:android.R.drawable.ic_lock_silent_mode,
         title,pi);
-      if(reply&&Build.VERSION.SDK_INT>=20){
+      if(reply&&Build.VERSION.SDK_INT>=24){
         android.app.RemoteInput.Builder rb=new android.app.RemoteInput.Builder(REPLY_KEY).setLabel("Mesaj yaz...");
         if(Build.VERSION.SDK_INT>=24){String[] choices=hizliYanitDizisi();if(choices.length>0)rb.setChoices(choices);}
         android.app.RemoteInput ri=rb.build();
@@ -612,8 +612,8 @@ public final class BildirimMotoru {
     if(ACTION_MUTE.equals(action)){
       String account=packet.optString("HesapID",""),chat=packet.optString("SohbetID","");
       String type=packet.optString("SohbetTuru","ozel").equalsIgnoreCase("grup")?"grup":"sohbet";
-      long minutes=packet.optLong("SusturmaDakikasi",0);
-      if(!account.isEmpty()&&!chat.isEmpty()){sustur(account,type,chat,minutes);if(dinleyici!=null)dinleyici.islemSonucu(id,"Sustur",true);}
+      long minutes=packet.optLong("SusturmaDakikasi",120);
+      if(!account.isEmpty()&&!chat.isEmpty()){sustur(account,type,chat,minutes);if(dinleyici!=null){dinleyici.eylemSecildi(id,"SessizeAl");dinleyici.islemSonucu(id,"Sustur",true);}}
       else if(dinleyici!=null)dinleyici.islemSonucu(id,"Sustur",false);
       return;
     }
