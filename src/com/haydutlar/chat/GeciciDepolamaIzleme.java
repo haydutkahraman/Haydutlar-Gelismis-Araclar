@@ -151,7 +151,7 @@ final class GeciciDepolamaIzleme {
 
   static void kontrolEt(final Context context,final Dinleyici callback) {
     if(!prefs(context).getBoolean("enabled",false))return;
-    if(!RUNNING.compareAndSet(false,true)) { hata(callback,"TARAMA_DEVAM_EDIYOR","Önceki depolama taraması henüz tamamlanmadı."); return; }
+    if(!RUNNING.compareAndSet(false,true)) { hata(callback,"TARAMA_DEVAM_EDIYOR","Önceki depolama taraması henüz tamamlanmadı."); if(callback!=null)callback.taramaBitti(); return; }
     final Context app=context.getApplicationContext();
     final Handler main=new Handler(Looper.getMainLooper());
     new Thread(new Runnable(){public void run(){
