@@ -10069,6 +10069,7 @@ synchronized(hcaIslemKilidi){
       boolean depolamaErisimi=GeciciDepolamaIzleme.depolamaErisimiVar(context);
       sonuc.put("bildirimIzniKontrolEdildi",true);
       sonuc.put("bildirimIzniVar",izinVar);
+      sonuc.put("bildirimIzniGerekli",!izinVar);
       sonuc.put("bildirimGosterilebilir",izinVar);
       sonuc.put("bildirimIzniAciklamasi",izinVar?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı.");
       sonuc.put("depolamaErisimiVar",depolamaErisimi);
