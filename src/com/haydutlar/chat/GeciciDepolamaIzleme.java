@@ -80,7 +80,7 @@ final class GeciciDepolamaIzleme {
   }
 
   static void varsayilanlariUygula(Context c) throws Exception {
-    String defaults="{\\"bildirimEtkin\\":true,\\"otomatikKontrolEtkin\\":true,\\"gorunum\\":\\"Big Text\\",\\"kilitEkraniGizliligi\\":0}";
+    String defaults="{\"bildirimEtkin\":true,\"otomatikKontrolEtkin\":true,\"gorunum\":\"Big Text\",\"kilitEkraniGizliligi\":0}";
     if(!prefs(c).edit().putString("settings",defaults).commit())
       throw new IOException("Geçici depolama varsayılan ayarları kaydedilemedi.");
     zamanlamayiUygula(c);
