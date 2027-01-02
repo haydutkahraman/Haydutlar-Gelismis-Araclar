@@ -73,6 +73,9 @@ final class GeciciDepolamaIzleme {
     if(!saved.optBoolean("bildirimEtkin",true)) {
       NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
       if(nm!=null){for(int id:IDS)nm.cancel(id);nm.cancel(SUMMARY_ID);}
+      SharedPreferences.Editor reset=prefs(c).edit();
+      for(String folder:FOLDERS) reset.putBoolean("notified_"+folder,false);
+      reset.apply();
     }
     zamanlamayiUygula(c);
   }
@@ -160,7 +163,10 @@ final class GeciciDepolamaIzleme {
     boolean notifications=settings.optBoolean("bildirimEtkin",true);
     NotificationManager notificationManager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
     boolean notificationAllowed=!(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED) && (Build.VERSION.SDK_INT<24 || (notificationManager!=null && notificationManager.areNotificationsEnabled()));
-    if(notifications && !notificationAllowed && listener!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){listener.bildirimIzniGerekli();}});
+    if(notifications && !notificationAllowed && !p.getBoolean("permissionNotified",false)) {
+      p.edit().putBoolean("permissionNotified",true).apply();
+      if(listener!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){listener.bildirimIzniGerekli();}});
+    } else if(notificationAllowed && p.getBoolean("permissionNotified",false)) p.edit().putBoolean("permissionNotified",false).apply();
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
       File dir=new File(root,name);
@@ -182,7 +188,11 @@ final class GeciciDepolamaIzleme {
       folders.put(item);
       if(exceeded) {
         p.edit().putBoolean("alarm_"+name,true).apply();
-        if(notifications && notificationAllowed && !dismissed) bildirimGoster(c,i,totals[0],totals[1],LIMITS[i],settings);
+        if(notifications && notificationAllowed && !dismissed) {
+          boolean firstNotice=!p.getBoolean("notified_"+name,false);
+          bildirimGoster(c,i,totals[0],totals[1],LIMITS[i],settings,firstNotice);
+          p.edit().putBoolean("notified_"+name,true).apply();
+        }
         if(!was && listener!=null) {
           final String n=name, payload=item.toString();
           final Dinleyici d=listener;
@@ -190,7 +200,7 @@ final class GeciciDepolamaIzleme {
         }
       } else {
         if(was) {
-          p.edit().putBoolean("alarm_"+name,false).putBoolean("dismissed_"+name,false).apply();
+          p.edit().putBoolean("alarm_"+name,false).putBoolean("dismissed_"+name,false).putBoolean("notified_"+name,false).apply();
           bildirimKaldir(c,i);
           if(listener!=null) {
             final String n=name; final Dinleyici d=listener;
@@ -226,7 +236,7 @@ final class GeciciDepolamaIzleme {
     }
   }
 
-  private static void bildirimGoster(Context c,int index,long count,long bytes,long limit,JSONObject settings) {
+  private static void bildirimGoster(Context c,int index,long count,long bytes,long limit,JSONObject settings,boolean firstNotice) {
     NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
     if(nm==null) return;
     String channel="haydutlar_gecici_depolama_"+FOLDERS[index].toLowerCase(Locale.ROOT);
@@ -264,7 +274,7 @@ final class GeciciDepolamaIzleme {
     Intent dismiss=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_DISMISS).putExtra("folder",folder);
     b.setDeleteIntent(PendingIntent.getBroadcast(c,9000+index,dismiss,pendingFlags()));
     nm.notify(IDS[index],b.build());
-    final Dinleyici d=listener; if(d!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){d.bildirimOlusturuldu(folder,String.valueOf(IDS[index]));}});
+    final Dinleyici d=listener; if(firstNotice && d!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){d.bildirimOlusturuldu(folder,String.valueOf(IDS[index]));}});
   }
 
   private static void bildirimOzetiGoster(Context c,java.util.List<String> folders) {
