@@ -10080,7 +10080,7 @@ synchronized(hcaIslemKilidi){
     GeciciDepolamaIzleme.kontrolEt(context,d);
   }
 
-  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini metin biçimindeki ayarlarla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri.")
+  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini metin biçimindeki ayarlarla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri ile eylemKodlari.")
   public void GeciciDepolamaBildirimleriniYapilandir(String ayarMetni) {
     try { GeciciDepolamaIzleme.yapilandir(context,ayarMetni); }
     catch(Exception e) { DepolamaKontrolHatasi("AYAR_HATASI",e.getMessage()==null?"Bildirim ayarı kaydedilemedi.":e.getMessage()); }
