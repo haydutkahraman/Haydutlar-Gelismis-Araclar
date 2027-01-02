@@ -10073,25 +10073,25 @@ synchronized(hcaIslemKilidi){
   }
 
   // Independent temporary-storage monitor API. Existing blocks above remain untouched.
-  @SimpleFunction(description="HaydutlarChat/GeciciMedya altındaki Dosya, Ses, Muzik ve Video klasörlerini arka planda yalnızca okur. Dosya silmez, taşımaz veya kopyalama akışını engellemez. Sonuç DepolamaKontroluTamamlandi olayında JSON olarak verilir.")
+  @SimpleFunction(description="HaydutlarChat/GeciciMedya altındaki Dosya, Ses, Muzik ve Video klasörlerini arka planda yalnızca okur. Dosya silmez, taşımaz veya kopyalama akışını engellemez. Sonuç DepolamaKontroluTamamlandi olayında metin biçiminde verilir.")
   public void GeciciDepolamaAlaniniKontrolEt() {
     GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
     GeciciDepolamaIzleme.dinleyiciAyarla(d);
     GeciciDepolamaIzleme.kontrolEt(context,d);
   }
 
-  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini JSON ayarlarıyla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri.")
-  public void GeciciDepolamaBildirimleriniYapilandir(String ayarlarJson) {
-    try { GeciciDepolamaIzleme.yapilandir(context,ayarlarJson); }
+  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini metin biçimindeki ayarlarla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri.")
+  public void GeciciDepolamaBildirimleriniYapilandir(String ayarMetni) {
+    try { GeciciDepolamaIzleme.yapilandir(context,ayarMetni); }
     catch(Exception e) { DepolamaKontrolHatasi("AYAR_HATASI",e.getMessage()==null?"Bildirim ayarı kaydedilemedi.":e.getMessage()); }
   }
 
-  @SimpleFunction(description="Bağımsız geçici depolama izleme sisteminin alarm ve son kontrol durumunu JSON olarak verir.")
+  @SimpleFunction(description="Bağımsız geçici depolama izleme sisteminin alarm ve son kontrol durumunu metin biçiminde verir.")
   public String GeciciDepolamaBildirimDurumunuGetir() {
     return GeciciDepolamaIzleme.durumGetir(context);
   }
 
-  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında klasör istatistiklerini JSON olarak verir.")
+  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında klasör istatistiklerini metin biçiminde verir.")
   public void DepolamaKontroluTamamlandi(String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaKontroluTamamlandi",sonuc); }
 
   @SimpleEvent(description="Bir klasörün depolama eşiği ilk kez aşıldığında tetiklenir.")
