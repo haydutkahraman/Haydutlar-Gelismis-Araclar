@@ -10,11 +10,14 @@ import android.content.Context;
 /** OS-managed periodic scanner; no permanent foreground service is kept alive. */
 public final class GeciciDepolamaTaramaServisi extends JobService {
   static final int JOB_ID=0x48434710;
-  static void zamanla(Context context) {
+  static void zamanla(Context context){zamanla(context,15);}
+  static void zamanla(Context context,int dakika) {
     JobScheduler scheduler=(JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
     if(scheduler==null)return;
+    int interval=Math.max(15,Math.min(10080,dakika));
     JobInfo job=new JobInfo.Builder(JOB_ID,new ComponentName(context,GeciciDepolamaTaramaServisi.class))
-      .setPersisted(true).setPeriodic(15L*60L*1000L).build();
+      .setPersisted(true).setPeriodic(interval*60L*1000L).build();
+    scheduler.cancel(JOB_ID);
     scheduler.schedule(job);
   }
   static void durdur(Context context) {
@@ -22,16 +25,23 @@ public final class GeciciDepolamaTaramaServisi extends JobService {
     if(scheduler!=null)scheduler.cancel(JOB_ID);
   }
   @Override public boolean onStartJob(final JobParameters params) {
+    if(!GeciciDepolamaIzleme.prefs(getApplicationContext()).getBoolean("enabled",false)){
+      jobFinished(params,false);return false;
+    }
     GeciciDepolamaIzleme.kontrolEt(getApplicationContext(),new GeciciDepolamaIzleme.Dinleyici(){
       private void finish(){jobFinished(params,false);}
-      public void kontrolTamamlandi(String sonuc){finish();}
-      public void esikAsildi(String klasor,String sonuc){}
-      public void esikAltinaInildi(String klasor){}
-      public void kontrolHatasi(String kod,String aciklama){finish();}
-      public void bildirimTiklandi(String klasor){}
-      public void bildirimEylemiTiklandi(String klasor,String eylem){}
-      public void bildirimOlusturuldu(String klasor,String bildirimId){}
-      public void bildirimIzniGerekli(){}
+      public void sistemBaslatildi(boolean ok,String message){}
+      public void taramaTamamlandi(String result){finish();}
+      public void bilgilerHazir(String result){}
+      public void esikKontrolEdildi(String result){}
+      public void esikAsildi(String folder,String result){}
+      public void esikNormaleDondu(String folder,String result){}
+      public void uyariOlusturuldu(String folder,String id){}
+      public void ekranBelirlendi(String folder,String screen,boolean ok,String message){}
+      public void ekranAcildi(String folder,String screen,boolean ok,String message){}
+      public void zamanlamaAyarlandi(int minutes,boolean ok,String message){}
+      public void sistemDurduruldu(boolean ok,String message){}
+      public void hata(String code,String message){finish();}
     });
     return true;
   }
