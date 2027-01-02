@@ -262,7 +262,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_wrapped_key").remove("nfc_peer_code").remove("nfc_peer_fingerprint").remove("nfc_peer_approved").remove("ortakSifreliOturum").remove("aktarimYuzdesi").remove("aktarimTamamlanmaZamani").apply();
     GeciciDepolamaIzleme.dinleyiciAyarla(geciciDepolamaDinleyicisiOlustur());
     GeciciDepolamaIzleme.bekleyenOlayiGonder(context);
-    GeciciDepolamaTaramaServisi.zamanla(context);
+    GeciciDepolamaIzleme.zamanlamayiUygula(context);
     etkinBilesen = this;
     bildirimMotoru = new BildirimMotoru(context,new BildirimMotoru.Dinleyici(){
       public void gonderildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderildi(id);}});}
