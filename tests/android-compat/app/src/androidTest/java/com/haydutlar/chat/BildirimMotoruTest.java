@@ -195,11 +195,13 @@ public final class BildirimMotoruTest {
   @Test public void privateProfileIdentityUsesAllFourFieldsAndPersistsAcrossMotorInstances(){
     String first=motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Mehmet");
     assertTrue(first.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"));
+    assertNull("Profil kimligi bildirim gecmisine sahte kayit eklememeli",motor.kayitGetir(first));
     assertEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur(" account-a ","chat-1","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-b","chat-1","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-2","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Kaplan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Ahmet"));
+    assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","aslan","Mehmet"));
     BildirimMotoru reopened=new BildirimMotoru(target,null);
     assertEquals(first,reopened.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Mehmet"));
     assertEquals("",motor.ozelSohbetBildirimProfilKimligiOlustur("","chat-1","Aslan","Mehmet"));
@@ -210,6 +212,7 @@ public final class BildirimMotoruTest {
   @Test public void groupProfileIdentityUsesAllFourFieldsAndIsIndependentFromPrivatePool(){
     String first=motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet");
     assertTrue(first.startsWith("HCN-"));
+    assertNull("Grup profil kimligi bildirim gecmisine sahte kayit eklememeli",motor.kayitGetir(first));
     assertEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet"));
     assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-b","group-1","Haydutlar","Mehmet"));
     assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-2","Haydutlar","Mehmet"));
