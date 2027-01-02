@@ -46,5 +46,5 @@ public final class GeciciDepolamaTaramaServisi extends JobService {
     });
     return true;
   }
-  @Override public boolean onStopJob(JobParameters params){return true;}
+  @Override public boolean onStopJob(JobParameters params){return GeciciDepolamaIzleme.prefs(getApplicationContext()).getBoolean("enabled",false);}
 }
