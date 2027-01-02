@@ -10065,7 +10065,11 @@ synchronized(hcaIslemKilidi){
       sonuc.put("basarili",false);
       sonuc.put("hataKodu",kod==null?"DEPOLAMA_HATASI":kod);
       sonuc.put("aciklama",aciklama==null?"Depolama işlemi tamamlanamadı.":aciklama);
+      boolean izinVar=GeciciDepolamaIzleme.bildirimIzniVar(context);
       sonuc.put("bildirimIzniKontrolEdildi",true);
+      sonuc.put("bildirimIzniVar",izinVar);
+      sonuc.put("bildirimGosterilebilir",izinVar);
+      sonuc.put("bildirimIzniAciklamasi",izinVar?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı.");
     } catch(Exception ignored) {}
     return sonuc.toString();
   }
