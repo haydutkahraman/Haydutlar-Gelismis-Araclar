@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 178
-EXPECTED_EVENTS = 57
+EXPECTED_FUNCTIONS = 177
+EXPECTED_EVENTS = 50
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -123,14 +123,16 @@ if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_
 # New temporary-storage monitor is additive; the pre-existing 175 functions and
 # 49 events remain the baseline. Its implementation is isolated in its own classes.
 for required in (
+    "GeciciDepolamaBildirimleriniBaslat",
     "GeciciDepolamaAlaniniKontrolEt",
-    "GeciciDepolamaBildirimleriniYapilandir",
-    "GeciciDepolamaBildirimDurumunuGetir",
 ):
     if required not in source_functions:
-        fail("temporary-storage monitor function is missing: " + required)
-for required in (
-    "DepolamaKontroluTamamlandi",
+        fail("simplified temporary-storage monitor function is missing: " + required)
+if "DepolamaKontroluTamamlandi" not in source_events:
+    fail("single temporary-storage completion event is missing")
+obsolete_storage_api = (
+    "GeciciDepolamaBildirimleriniYapilandir",
+    "GeciciDepolamaBildirimDurumunuGetir",
     "DepolamaEsigiAsildi",
     "DepolamaEsigiAltinaInildi",
     "DepolamaKontrolHatasi",
@@ -138,9 +140,9 @@ for required in (
     "DepolamaBildirimiTiklandi",
     "DepolamaBildirimiEylemiTiklandi",
     "DepolamaBildirimIzniGerekli",
-):
-    if required not in source_events:
-        fail("temporary-storage monitor event is missing: " + required)
+)
+if any(name in source_functions or name in source_events for name in obsolete_storage_api):
+    fail("obsolete separate temporary-storage blocks remain in the public API")
 for marker in (
     'public String OzelSohbetBildirimProfilKimligiOlustur(String hesapID,String sohbetID,String sohbetAdi,String gonderenKisiAdi)',
     'public String GrupSohbetBildirimProfilKimligiOlustur(String hesapID,String grupID,String grupAdi,String gonderenKisiAdi)',
