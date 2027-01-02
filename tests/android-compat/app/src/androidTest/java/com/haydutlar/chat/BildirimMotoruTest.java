@@ -190,6 +190,24 @@ public final class BildirimMotoruTest {
     assertEquals(2,new JSONArray(motor.aktifGetir()).length());
   }
 
+  @Test public void detailedGroupIdentityReusesOnlyWhenEveryFieldIncludingAccountMatches(){
+    String first=motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar","group-1","profile-1","content://group/image-1");
+    assertTrue(first.startsWith("HCN-"));
+    assertEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar","group-1","profile-1","content://group/image-1"));
+    assertNotEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-b","Haydutlar","group-1","profile-1","content://group/image-1"));
+    assertNotEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar Yeni","group-1","profile-1","content://group/image-1"));
+    assertNotEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar","group-2","profile-1","content://group/image-1"));
+    assertNotEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar","group-1","profile-2","content://group/image-1"));
+    assertNotEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar","group-1","profile-1","content://group/image-2"));
+  }
+
+  @Test public void detailedGroupIdentityAllowsEmptyOptionalProfileAndImage(){
+    String first=motor.benzersizGrupBildirimKimligiOlustur("account-a","Metin Grubu","group-empty","","");
+    assertTrue(first.startsWith("HCN-"));
+    assertEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Metin Grubu","group-empty","",""));
+    assertNotEquals(first,motor.benzersizGrupBildirimKimligiOlustur("account-a","Metin Grubu","group-empty","profile-added",""));
+  }
+
   @Test public void notificationUpdateReusesIdAndHistoryClearDoesNotCancelActiveNotification()throws Exception{
     String id=newId();JSONObject packet=chatPacket("account-a","chat-a");
     assertTrue(motor.goster(id,"İlk","İçerik",9,"2027-01-01","10:00:00","",packet));

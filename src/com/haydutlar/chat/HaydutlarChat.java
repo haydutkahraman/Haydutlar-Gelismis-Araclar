@@ -3238,6 +3238,11 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Grup sohbeti için hesap ve grup kimliğine bağlı, özel sohbetlerden ayrı ve sonraki mesajlarda yeniden kullanılan benzersiz bildirim kimliği getirir.")
   public String GrupBildirimKimliginiGetir(String hesapID,String grupSohbetID){return bildirimMotoru==null?"":bildirimMotoru.sohbetBildirimKimliginiGetir(hesapID,grupSohbetID,true);}
 
+  @SimpleFunction(description="Hesap ID, grup adı, grup ID, grup profil kimliği ve grup resmi URI'sini birlikte karşılaştırır. Beş bilgi eşleşirse önceden oluşturulan kimliği getirir; herhangi biri farklıysa yeni ve kalıcı benzersiz kimlik oluşturur. Profil ve resim URI'si boş olabilir.")
+  public String BenzersizGrupBildirimKimligiOlustur(String hesapID,String grupAdi,String grupID,String grupProfilKimligi,String grupResmiURI){
+    return bildirimMotoru==null?"":bildirimMotoru.benzersizGrupBildirimKimligiOlustur(hesapID,grupAdi,grupID,grupProfilKimligi,grupResmiURI);
+  }
+
   @SimpleFunction(description="Yeni bildirim için HCN- önekli benzersiz UUID v4 kimliği oluşturur ve yerel olarak ayırır.")
   public String BenzersizBildirimKimligiOlustur(){
     return bildirimMotoru==null?"HCN-"+UUID.randomUUID().toString():bildirimMotoru.yeniKimlik();
@@ -3253,27 +3258,192 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return bildirimMotoru==null?"":bildirimMotoru.veriyiMetinOlarakGetir(bildirimKimligi);
   }
 
-  @SimpleFunction(description="Özel/grup sohbeti ve resim, video, ses, müzik veya dosya bildirimlerini tek ayrıntılı bloktan gösterir. sohbetTuru: ozel/grup; medyaTuru: bos/resim/video/ses/muzik/dosya. MedyaURI ve profilIkonuURI yerel içerik URI veya dosya yolu olabilir.")
-  public void BildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String profilID,String grupID,String grupAdi,String medyaTuru,String medyaURI,String profilIkonuURI){
+  private void bildirimDetayPaketiniGoster(String id,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,
+      String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String profilID,String grupID,String grupAdi,
+      String medyaTuru,String medyaURI,String profilIkonuURI,String dosyaAdi,String dosyaYolu){
     if(bildirimMotoru==null)return;
     JSONObject paket=new JSONObject();
     try{
       paket.put("HesapID",hesapID==null?"":hesapID);paket.put("SohbetID",sohbetID==null?"":sohbetID);
       paket.put("KisiAdi",kisiAdi==null?"":kisiAdi);paket.put("SohbetTuru","grup".equalsIgnoreCase(sohbetTuru)?"grup":"ozel");
-      paket.put("KisiID",kisiID==null?"":kisiID);paket.put("ProfilID",profilID==null?"":profilID);paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
+      paket.put("KisiID",kisiID==null?"":kisiID);paket.put("ProfilID",profilID==null?"":profilID);
+      paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
       paket.put("MedyaTuru",medyaTuru==null?"":medyaTuru);paket.put("MedyaURI",medyaURI==null?"":medyaURI);
       paket.put("ProfilIkonuURI",profilIkonuURI==null?"":profilIkonuURI);
+      paket.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);paket.put("DosyaYolu",dosyaYolu==null?"":dosyaYolu);
+      paket.put("BildirimTuru","sohbet");
     }catch(Exception e){return;}
-    bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
+    bildirimMotoru.goster(id,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
   }
 
-  @SimpleFunction(description="Yedekleme, dosya aktarımı, güncelleme, bağlantı, eşitleme ve kritik hata gibi sistem bildirimlerini yerel bildirim motoruyla gösterir.")
-  public void BildirimSistemGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String kategori,String sistemTuru){
+  private void sistemBildirimPaketiniGoster(String id,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,
+      String kategori,String sistemTuru,JSONObject ekVeri){
     if(bildirimMotoru==null)return;
     JSONObject paket=new JSONObject();
-    try{paket.put("BildirimTuru","sistem");paket.put("Kategori",kategori==null||kategori.isEmpty()?"Sistem":kategori);paket.put("SistemTuru",sistemTuru==null?"":sistemTuru);}
-    catch(Exception e){return;}
-    bildirimMotoru.goster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
+    try{
+      paket.put("BildirimTuru","sistem");paket.put("Kategori",kategori==null?"Sistem":kategori);
+      paket.put("SistemTuru",sistemTuru==null?"":sistemTuru);
+      if(ekVeri!=null){java.util.Iterator<String> it=ekVeri.keys();while(it.hasNext()){String k=it.next();paket.put(k,ekVeri.opt(k));}}
+    }catch(Exception e){return;}
+    bildirimMotoru.goster(id,baslik,icerik,oncelik,tarih,saat,sablonAdi,paket);
+  }
+
+  // Geriye dönük Java uyumluluğu; Designer'da artık tek birleşik blok olarak sunulmaz.
+  public void BildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String sohbetTuru,String kisiID,String profilID,String grupID,String grupAdi,String medyaTuru,String medyaURI,String profilIkonuURI){
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,kisiAdi,sohbetTuru,kisiID,profilID,grupID,grupAdi,medyaTuru,medyaURI,profilIkonuURI,"","");
+  }
+
+  // Geriye dönük Java uyumluluğu; yeni Designer blokları kategoriye göre ayrıdır.
+  public void BildirimSistemGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String kategori,String sistemTuru){
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,kategori,sistemTuru,null);
+  }
+
+  @SimpleFunction(description="Özel sohbet bildiriminin ayrıntılarını gösterir. Profil kimliği, profil resmi URI'si, medya türü ve medya URI'si isteğe bağlıdır; boş bırakılabilir.")
+  public void OzelSohbetBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String kisiAdi,String kisiID,String profilID,String profilResmiURI,String medyaTuru,String medyaURI){
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,kisiAdi,"ozel",kisiID,profilID,"","",medyaTuru,medyaURI,profilResmiURI,"","");
+  }
+
+  @SimpleFunction(description="Grup sohbeti bildirim ayrıntılarını gösterir. Grup profil kimliği, grup resmi URI'si, medya türü ve medya URI'si isteğe bağlıdır.")
+  public void GrupSohbetBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String grupID,String grupAdi,String gonderenAdi,String grupProfilKimligi,String grupResmiURI,String medyaTuru,String medyaURI){
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,grupID,gonderenAdi,"grup",grupProfilKimligi,grupProfilKimligi,grupID,grupAdi,medyaTuru,medyaURI,grupResmiURI,"","");
+  }
+
+  @SimpleFunction(description="Resim içeren özel veya grup sohbeti bildirimini gösterir. Medya URI'si ve profil bilgileri boş bırakılabilir; URI varsa resim önizlemesi kullanılır.")
+  public void ResimBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String sohbetTuru,String gonderenAdi,String profilID,String profilResmiURI,String resimURI){
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,gonderenAdi,sohbetTuru,"",profilID,"","", "resim",resimURI,profilResmiURI,"","");
+  }
+
+  @SimpleFunction(description="Video içeren özel veya grup sohbeti bildirimini gösterir. Video URI'si ve profil bilgileri isteğe bağlıdır.")
+  public void VideoBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String sohbetTuru,String gonderenAdi,String profilID,String profilResmiURI,String videoURI){
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,gonderenAdi,sohbetTuru,"",profilID,"","", "video",videoURI,profilResmiURI,"","");
+  }
+
+  @SimpleFunction(description="Ses veya müzik içeren özel ya da grup sohbeti bildirimini gösterir. Medya türü 'ses' veya 'muzik' olabilir; URI boş bırakılabilir.")
+  public void SesBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String sohbetTuru,String gonderenAdi,String profilID,String profilResmiURI,String medyaTuru,String sesURI){
+    String tur=medyaTuru==null||medyaTuru.trim().isEmpty()?"ses":medyaTuru;
+    if(!"muzik".equalsIgnoreCase(tur))tur="ses";
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,gonderenAdi,sohbetTuru,"",profilID,"","",tur,sesURI,profilResmiURI,"","");
+  }
+
+  @SimpleFunction(description="Dosya içeren özel veya grup sohbeti bildirimini gösterir. Dosya adı, dosya yolu/URI ve profil bilgileri isteğe bağlıdır.")
+  public void DosyaBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String sohbetID,String sohbetTuru,String gonderenAdi,String profilID,String profilResmiURI,String dosyaAdi,String dosyaYolu){
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,sohbetID,gonderenAdi,sohbetTuru,"",profilID,"","", "dosya",dosyaYolu,profilResmiURI,dosyaAdi,dosyaYolu);
+  }
+
+  @SimpleFunction(description="Yedekleme işleminin başladığını yerel bildirim olarak gösterir.")
+  public void YedeklemeBasladi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String yedeklemeTuru){
+    JSONObject p=new JSONObject();try{p.put("YedeklemeTuru",yedeklemeTuru==null?"":yedeklemeTuru);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Yedekleme","YedeklemeBasladi",p);
+  }
+
+  @SimpleFunction(description="Yedeklemenin tamamlandığını bildirir; dosya adı, boyutu, kayıt tarihi/saati ve dosya yolu isteğe bağlıdır.")
+  public void YedeklemeTamamlandi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String dosyaAdi,String dosyaBoyutu,String kayitTarihi,String kayitSaati,String dosyaYolu){
+    JSONObject p=new JSONObject();try{p.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);p.put("DosyaBoyutu",dosyaBoyutu==null?"":dosyaBoyutu);p.put("KayitTarihi",kayitTarihi==null?"":kayitTarihi);p.put("KayitSaati",kayitSaati==null?"":kayitSaati);p.put("DosyaYolu",dosyaYolu==null?"":dosyaYolu);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Yedekleme","YedeklemeTamamlandi",p);
+  }
+
+  @SimpleFunction(description="Yedekleme başarısız olduğunda hata kodu ve açıklamasıyla bildirim gösterir.")
+  public void YedeklemeBasarisiz(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hataKodu,String hataAciklamasi){
+    JSONObject p=new JSONObject();try{p.put("HataKodu",hataKodu==null?"":hataKodu);p.put("HataAciklamasi",hataAciklamasi==null?"":hataAciklamasi);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Yedekleme","YedeklemeBasarisiz",p);
+  }
+
+  @SimpleFunction(description="Yedekleme kontrolünde değişiklik bulunmadığında bildirim gösterir.")
+  public void YedeklemeDegisiklikBulunamadi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi){
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Yedekleme","DegisiklikBulunamadi",null);
+  }
+
+  @SimpleFunction(description="Yerel dosya yolu veya content URI üzerinden yedek dosyası adını, boyutunu ve kayıt tarih/saatini sorgular; sonucu YedekDosyaBilgisiHazir olayında verir.")
+  public void YedekDosyaBilgisiniGetir(String dosyaURI){
+    if(dosyaURI==null||dosyaURI.trim().isEmpty()){YedekDosyaBilgisiAlinamadi("", "Dosya URI veya yolu boş.");return;}
+    String ad="",yol=dosyaURI;long boyut=-1L,degisim=0L;
+    try{
+      Uri uri=Uri.parse(dosyaURI);
+      if("content".equalsIgnoreCase(uri.getScheme())){
+        Cursor c=null;
+        try{
+          c=context.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE,"last_modified","date_modified"},null,null,null);
+          if(c!=null&&c.moveToFirst()){
+            int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)ad=c.getString(i);
+            i=c.getColumnIndex(OpenableColumns.SIZE);if(i>=0&&!c.isNull(i))boyut=c.getLong(i);
+            i=c.getColumnIndex("last_modified");if(i<0)i=c.getColumnIndex("date_modified");
+            if(i>=0&&!c.isNull(i)){degisim=c.getLong(i);if(degisim>0&&degisim<100000000000L)degisim*=1000L;}
+          }
+        }finally{if(c!=null)c.close();}
+      }else{
+        String path="file".equalsIgnoreCase(uri.getScheme())?uri.getPath():dosyaURI;
+        File f=new File(path);if(!f.exists()||!f.isFile()){YedekDosyaBilgisiAlinamadi(dosyaURI,"Dosya bulunamadı veya normal bir dosya değil.");return;}
+        ad=f.getName();boyut=f.length();degisim=f.lastModified();yol=f.getAbsolutePath();
+      }
+      if(ad==null||ad.isEmpty())ad=uri.getLastPathSegment()==null?"":uri.getLastPathSegment();
+      if(boyut<0){YedekDosyaBilgisiAlinamadi(dosyaURI,"Dosya boyutu sağlayıcıdan alınamadı.");return;}
+      String boyutMetni=agBaytMetniniBicimlendir(boyut);
+      java.text.SimpleDateFormat df=new java.text.SimpleDateFormat("dd-MM-yyyy",java.util.Locale.US);
+      java.text.SimpleDateFormat tf=new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.US);
+      String dt=degisim>0?df.format(new java.util.Date(degisim)):"";
+      String tm=degisim>0?tf.format(new java.util.Date(degisim)):"";
+      YedekDosyaBilgisiHazir(ad,boyutMetni,boyut,dt,tm,yol);
+    }catch(Exception e){YedekDosyaBilgisiAlinamadi(dosyaURI,e.getMessage()==null?"Dosya bilgisi okunamadı.":e.getMessage());}
+  }
+
+  @SimpleFunction(description="Dosyanın yüklenmekte olduğunu bildirir; dosya adı, boyutu ve URI isteğe bağlıdır.")
+  public void DosyaYukleniyor(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String dosyaAdi,String dosyaBoyutu,String dosyaURI){
+    JSONObject p=new JSONObject();try{p.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);p.put("DosyaBoyutu",dosyaBoyutu==null?"":dosyaBoyutu);p.put("DosyaURI",dosyaURI==null?"":dosyaURI);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"DosyaAktarimi","DosyaYukleniyor",p);
+  }
+
+  @SimpleFunction(description="Dosya yüklemesinin tamamlandığını bildirir; dosya bilgileri isteğe bağlıdır.")
+  public void DosyaYuklemeTamamlandi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String dosyaAdi,String dosyaBoyutu,String dosyaURI){
+    JSONObject p=new JSONObject();try{p.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);p.put("DosyaBoyutu",dosyaBoyutu==null?"":dosyaBoyutu);p.put("DosyaURI",dosyaURI==null?"":dosyaURI);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"DosyaAktarimi","DosyaYuklemeTamamlandi",p);
+  }
+
+  @SimpleFunction(description="Dosyanın indirildiğini/indirilmekte olduğunu bildirir; dosya bilgileri isteğe bağlıdır.")
+  public void DosyaIndiriliyor(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String dosyaAdi,String dosyaBoyutu,String dosyaURI){
+    JSONObject p=new JSONObject();try{p.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);p.put("DosyaBoyutu",dosyaBoyutu==null?"":dosyaBoyutu);p.put("DosyaURI",dosyaURI==null?"":dosyaURI);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"DosyaAktarimi","DosyaIndiriliyor",p);
+  }
+
+  @SimpleFunction(description="Dosya indirmesinin tamamlandığını bildirir; dosya bilgileri isteğe bağlıdır.")
+  public void DosyaIndirmeTamamlandi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String dosyaAdi,String dosyaBoyutu,String dosyaURI){
+    JSONObject p=new JSONObject();try{p.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);p.put("DosyaBoyutu",dosyaBoyutu==null?"":dosyaBoyutu);p.put("DosyaURI",dosyaURI==null?"":dosyaURI);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"DosyaAktarimi","DosyaIndirmeTamamlandi",p);
+  }
+
+  @SimpleFunction(description="Yeni uygulama sürümünün hazır olduğunu bildirir. Sürüm numarası, açıklama ve indirme bağlantısı boş bırakılabilir.")
+  public void UygulamaGuncellemesiSurumHazir(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String surumNumarasi,String surumAciklamasi,String indirmeBaglantisi){
+    JSONObject p=new JSONObject();try{p.put("SurumNumarasi",surumNumarasi==null?"":surumNumarasi);p.put("SurumAciklamasi",surumAciklamasi==null?"":surumAciklamasi);p.put("IndirmeBaglantisi",indirmeBaglantisi==null?"":indirmeBaglantisi);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Guncelleme","SurumHazir",p);
+  }
+
+  @SimpleFunction(description="Kritik hata oluştuğunda yüksek öncelikli yerel bildirim gösterir.")
+  public void KritikHataOlustu(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hataKodu,String hataKaynagi){
+    JSONObject p=new JSONObject();try{p.put("HataKodu",hataKodu==null?"":hataKodu);p.put("HataKaynagi",hataKaynagi==null?"":hataKaynagi);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,Math.max(8,oncelik),tarih,saat,sablonAdi,"Kritik","KritikHata",p);
+  }
+
+  @SimpleFunction(description="İnternet bağlantısı kesildiğinde bildirim gösterir.")
+  public void InternetBaglantisiKesildi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String baglantiTuru){
+    JSONObject p=new JSONObject();try{p.put("BaglantiTuru",baglantiTuru==null?"":baglantiTuru);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Baglanti","InternetKesildi",p);
+  }
+
+  @SimpleFunction(description="İnternet bağlantısı yeniden kurulduğunda bildirim gösterir.")
+  public void BaglantiYenidenKuruldu(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String baglantiTuru){
+    JSONObject p=new JSONObject();try{p.put("BaglantiTuru",baglantiTuru==null?"":baglantiTuru);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Baglanti","YenidenKuruldu",p);
+  }
+
+  @SimpleFunction(description="Senkronizasyon durumunu bildirir. Durum ve ilerleme bilgisi isteğe bağlıdır.")
+  public void SenkronizasyonDurumu(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String durum,String ilerleme){
+    JSONObject p=new JSONObject();try{p.put("SenkronizasyonDurumu",durum==null?"":durum);p.put("Ilerleme",ilerleme==null?"":ilerleme);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"Senkronizasyon","Durum",p);
+  }
+
+  @SimpleFunction(description="Kullanıcı aktiflik durumunu bildirir; kullanıcı kimliği, adı ve durumu isteğe bağlıdır.")
+  public void KullaniciAktifligi(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String kullaniciID,String kullaniciAdi,String aktiflikDurumu){
+    JSONObject p=new JSONObject();try{p.put("KullaniciID",kullaniciID==null?"":kullaniciID);p.put("KullaniciAdi",kullaniciAdi==null?"":kullaniciAdi);p.put("AktiflikDurumu",aktiflikDurumu==null?"":aktiflikDurumu);}catch(Exception ignored){}
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,"KullaniciAktifligi","Durum",p);
   }
 
   @SimpleFunction(description="Daha önce oluşturulmuş bildirimin başlık, içerik ve önceliğini günceller. Hesap, sohbet, kişi, medya ve diğer kayıtlı veriler otomatik korunur; VeriPaketi girişi yoktur.")
@@ -3445,6 +3615,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleEvent(description="Bildirim üzerinden yapılan veya uygulama tarafından sonucu bildirilen işlemin sonucunu verir.")
   public void BildirimIslemSonucu(String bildirimKimligi,String islemAdi,boolean basarili){
     EventDispatcher.dispatchEvent(this,"BildirimIslemSonucu",bildirimKimligi,islemAdi,basarili);
+  }
+
+  @SimpleEvent(description="YedekDosyaBilgisiniGetir başarılı olduğunda dosya adı, okunabilir boyut, bayt cinsinden boyut, kayıt tarihi/saati ve URI/yolu verir.")
+  public void YedekDosyaBilgisiHazir(String dosyaAdi,String dosyaBoyutu,long dosyaBoyutuBayt,String kayitTarihi,String kayitSaati,String dosyaURI){
+    EventDispatcher.dispatchEvent(this,"YedekDosyaBilgisiHazir",dosyaAdi,dosyaBoyutu,dosyaBoyutuBayt,kayitTarihi,kayitSaati,dosyaURI);
+  }
+
+  @SimpleEvent(description="Yedek dosyasının metadata bilgileri okunamadığında hata açıklamasıyla çalışır.")
+  public void YedekDosyaBilgisiAlinamadi(String dosyaURI,String hataAciklamasi){
+    EventDispatcher.dispatchEvent(this,"YedekDosyaBilgisiAlinamadi",dosyaURI,hataAciklamasi);
   }
 
   @SimpleEvent(description="Yalnızca ayrıca onaylanmış başka bir mekanizma planlı bir bildirimi tetiklerse çalışır; bu uzantı yeni zamanlayıcı oluşturmaz.")
