@@ -10073,6 +10073,7 @@ synchronized(hcaIslemKilidi){
       public void zamanlamaAyarlandi(int dakika,boolean basarili,String aciklama) { GeciciDepolamaZamanlamasiAyarlandi(dakika,basarili,aciklama); }
       public void sistemDurduruldu(boolean basarili,String aciklama) { GeciciDepolamaSistemiDurduruldu(basarili,aciklama); }
       public void hata(String kod,String aciklama) { GeciciDepolamaHatasi(kod,aciklama); }
+      public void taramaBitti() { }
     };
   }
 
