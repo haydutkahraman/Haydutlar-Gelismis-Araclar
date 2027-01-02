@@ -93,8 +93,13 @@ final class GeciciDepolamaIzleme {
   }
 
   static void bilgileriGetir(Context c,Dinleyici d) {
-    String report=prefs(c).getString("lastReport","");
-    if(report.length()==0) { hata(d,"TARAMA_VERISI_YOK","Henüz başarılı bir geçici depolama taraması bulunmuyor."); return; }
+    String raw=prefs(c).getString("lastReport","");
+    if(raw.length()==0) { hata(d,"TARAMA_VERISI_YOK","Henüz başarılı bir geçici depolama taraması bulunmuyor."); return; }
+    try {
+      JSONObject report=new JSONObject(raw);
+      klasorTaramasiOlaylariniGonder(report,d);
+      altKlasorOlaylariniGonder(c,report,d);
+    } catch(Exception e) { hata(d,"RAPOR_OKUMA_HATASI",e.getMessage()); }
   }
 
   static void esikleriKontrolEt(Context c,Dinleyici d) {
