@@ -401,7 +401,7 @@ jobs:
               temp_media=pathlib.Path("src/com/haydutlar/chat/GeciciMedyaDeposu.java").read_text(encoding="utf-8")
               for marker in ["HaydutlarChat/GeciciMedya","cumulativeCleanedCount","totalCleanupOperations","ALL_FILES_ACCESS_REQUIRED","ANDROID10_LEGACY_STORAGE_UNAVAILABLE"]:
                   if marker not in temp_media: raise SystemExit("Geçici medya deposu güvenlik denetimi eksik: "+marker)
-              for required in ("GeciciDepolamaBildirimleriniBaslat","GeciciDepolamaAlaniniKontrolEt"):
+              for required in ("GeciciDepolamaIzlemesiniBaslat","GeciciDepolamaAlaniniKontrolEt"):
                   if required not in source_methods: raise SystemExit("Sade gecici depolama baslaticisi eksik: "+required)
               if "DepolamaKontroluTamamlandi" not in source_events: raise SystemExit("Tek depolama tamamlanma olayi eksik")
               obsolete_storage=["GeciciDepolamaBildirimleriniYapilandir","GeciciDepolamaBildirimDurumunuGetir","DepolamaEsigiAsildi","DepolamaEsigiAltinaInildi","DepolamaKontrolHatasi","DepolamaBildirimiOlusturuldu","DepolamaBildirimiTiklandi","DepolamaBildirimiEylemiTiklandi","DepolamaBildirimIzniGerekli"]
