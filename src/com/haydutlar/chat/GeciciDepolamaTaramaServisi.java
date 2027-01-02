@@ -31,11 +31,6 @@ public final class GeciciDepolamaTaramaServisi extends JobService {
     GeciciDepolamaIzleme.kontrolEt(getApplicationContext(),new GeciciDepolamaIzleme.Dinleyici(){
       private void finish(){jobFinished(params,false);}
       public void sistemBaslatildi(boolean ok,String message){}
-      public void taramaTamamlandi(String result){}
-      public void bilgilerHazir(String result){}
-      public void esikKontrolEdildi(String result){}
-      public void esikAsildi(String folder,String result){}
-      public void esikNormaleDondu(String folder,String result){}
       public void uyariOlusturuldu(String folder,String id){}
       public void ekranBelirlendi(String folder,String screen,boolean ok,String message){}
       public void ekranAcildi(String folder,String screen,boolean ok,String message){}
