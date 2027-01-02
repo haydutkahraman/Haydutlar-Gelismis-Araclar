@@ -205,7 +205,7 @@ public final class BildirimMotoruTest {
   @Test public void privateProfileIdentityUsesAllFourFieldsAndPersistsAcrossMotorInstances(){
     String first=motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Mehmet");
     assertTrue(first.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"));
-    assertNull("Profil kimligi bildirim gecmisine sahte kayit eklememeli",bildirimKaydiVarMi(first));
+    assertFalse("Profil kimligi bildirim gecmisine sahte kayit eklememeli",bildirimKaydiVarMi(first));
     assertEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur(" account-a ","chat-1","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-b","chat-1","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-2","Aslan","Mehmet"));
