@@ -115,7 +115,7 @@ for marker in (
     'profilAnahtarinaAlanEkle(keyBuilder,adNorm)',
     'profilAnahtarinaAlanEkle(keyBuilder,gonderenNorm)',
 ):
-    if marker not in source:
+    if marker not in source and marker not in Path("src/com/haydutlar/chat/BildirimMotoru.java").read_text(encoding="utf-8"):
         fail("Persistent private/group notification profile identity guard is missing: " + marker)
 
 for required in (
