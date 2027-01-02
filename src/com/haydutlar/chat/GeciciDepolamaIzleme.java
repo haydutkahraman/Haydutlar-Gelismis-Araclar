@@ -158,9 +158,13 @@ final class GeciciDepolamaIzleme {
             if(callback!=null)callback.taramaTamamlandi(report.toString());
             if(callback!=null)callback.bilgilerHazir(report.toString());
             if(report.optBoolean("tamTarama",false)) {
-              JSONObject checks=esikRaporu(report);
-              if(callback!=null)callback.esikKontrolEdildi(checks.toString());
-              uyarilariOlustur(app,report,callback);
+              try {
+                JSONObject checks=esikRaporu(report);
+                if(callback!=null)callback.esikKontrolEdildi(checks.toString());
+                uyarilariOlustur(app,report,callback);
+              } catch(Exception e) {
+                hata(callback,"ESIK_KONTROL_HATASI",e.getMessage());
+              }
             }
           } finally { RUNNING.set(false); }
         }});
