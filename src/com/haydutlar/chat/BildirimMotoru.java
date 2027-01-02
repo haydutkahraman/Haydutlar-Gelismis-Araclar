@@ -33,6 +33,8 @@ public final class BildirimMotoru {
 
   private static volatile BildirimMotoru etkinMotor;
   private static final Object KUYRUK_KILIDI=new Object();
+  private static final Object PROFIL_KIMLIK_ESLESTIRME_KILIDI=new Object();
+  private static final String PROFIL_KIMLIK_DESEN="HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}";
   private static final String ACTION_TAP="com.haydutlar.chat.HCN_TAP";
   private static final String ACTION_REPLY="com.haydutlar.chat.HCN_REPLY";
   private static final String ACTION_QUICK_REPLY="com.haydutlar.chat.HCN_QUICK_REPLY";
@@ -120,6 +122,53 @@ public final class BildirimMotoru {
       if(!id.isEmpty())sohbetBildirimKimlikleri.edit().putString(key,id).commit();
       return id;
     }
+  }
+
+  private static String profilAlaniniNormalizeEt(String value){return value==null?"":value.trim();}
+
+  private static void profilAnahtarinaAlanEkle(StringBuilder key,String value){
+    key.append(value.length()).append(':').append(value).append('|');
+  }
+
+  private boolean profilKimligiBaskaAnahtardaVarMi(String id,String currentKey){
+    if(id==null||id.isEmpty())return false;
+    java.util.Map<String,?> all=sohbetBildirimKimlikleri.getAll();
+    for(java.util.Map.Entry<String,?> entry:all.entrySet()){
+      if(currentKey.equals(entry.getKey()))continue;
+      Object value=entry.getValue();
+      if(value instanceof String&&id.equals(value))return true;
+    }
+    return false;
+  }
+
+  private String profilKimligiOlustur(String tur,String hesap,String sohbetVeyaGrupId,String ad,String gonderen){
+    String h=profilAlaniniNormalizeEt(hesap);
+    String hedef=profilAlaniniNormalizeEt(sohbetVeyaGrupId);
+    String adNorm=profilAlaniniNormalizeEt(ad);
+    String gonderenNorm=profilAlaniniNormalizeEt(gonderen);
+    if(h.isEmpty()||hedef.isEmpty()||adNorm.isEmpty()||gonderenNorm.isEmpty())return "";
+    StringBuilder keyBuilder=new StringBuilder("profil_v1|").append(tur).append('|');
+    profilAnahtarinaAlanEkle(keyBuilder,h);
+    profilAnahtarinaAlanEkle(keyBuilder,hedef);
+    profilAnahtarinaAlanEkle(keyBuilder,adNorm);
+    profilAnahtarinaAlanEkle(keyBuilder,gonderenNorm);
+    String key=keyBuilder.toString();
+    synchronized(PROFIL_KIMLIK_ESLESTIRME_KILIDI){
+      String existing=sohbetBildirimKimlikleri.getString(key,"");
+      if(existing.matches(PROFIL_KIMLIK_DESEN)&&!profilKimligiBaskaAnahtardaVarMi(existing,key))return existing;
+      String id=yeniKimlik();
+      if(id.isEmpty()||!id.matches(PROFIL_KIMLIK_DESEN))return "";
+      if(!sohbetBildirimKimlikleri.edit().putString(key,id).commit())return "";
+      return id;
+    }
+  }
+
+  public String ozelSohbetBildirimProfilKimligiOlustur(String hesap,String sohbetId,String sohbetAdi,String gonderenKisiAdi){
+    return profilKimligiOlustur("ozel",hesap,sohbetId,sohbetAdi,gonderenKisiAdi);
+  }
+
+  public String grupSohbetBildirimProfilKimligiOlustur(String hesap,String grupId,String grupAdi,String gonderenKisiAdi){
+    return profilKimligiOlustur("grup",hesap,grupId,grupAdi,gonderenKisiAdi);
   }
 
   public String benzersizGrupBildirimKimligiOlustur(String hesap,String grupAdi,String grupId,String profilKimligi,String resimUri){
