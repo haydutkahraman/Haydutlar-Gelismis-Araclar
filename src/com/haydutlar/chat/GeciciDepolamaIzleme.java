@@ -160,6 +160,17 @@ final class GeciciDepolamaIzleme {
     long now=System.currentTimeMillis();
     SharedPreferences p=prefs(c);
     JSONObject settings=new JSONObject(p.getString("settings","{}"));
+    // Complete the read-only filesystem pass before mutating any alarm state.
+    long[][] allTotals=new long[FOLDERS.length][2];
+    for(int i=0;i<FOLDERS.length;i++) {
+      File dir=new File(root,FOLDERS[i]);
+      if(dir.exists()) {
+        if(!dir.isDirectory()||!dir.canRead()) throw new IOException(FOLDERS[i]+" klasörü okunamıyor.");
+        String dirPath=dir.getCanonicalPath();
+        if(!dirPath.startsWith(rootPath+File.separator)) throw new SecurityException(FOLDERS[i]+" klasörü izin verilen kökün dışında.");
+        say(dir,dirPath,allTotals[i],new HashSet<String>());
+      }
+    }
     boolean notifications=settings.optBoolean("bildirimEtkin",true);
     NotificationManager notificationManager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
     boolean notificationAllowed=!(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED) && (Build.VERSION.SDK_INT<24 || (notificationManager!=null && notificationManager.areNotificationsEnabled()));
@@ -169,14 +180,7 @@ final class GeciciDepolamaIzleme {
     } else if(notificationAllowed && p.getBoolean("permissionNotified",false)) p.edit().putBoolean("permissionNotified",false).apply();
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
-      File dir=new File(root,name);
-      long[] totals={0L,0L};
-      if(dir.exists()) {
-        if(!dir.isDirectory()||!dir.canRead()) throw new IOException(name+" klasörü okunamıyor.");
-        String dirPath=dir.getCanonicalPath();
-        if(!dirPath.startsWith(rootPath+File.separator)) throw new SecurityException(name+" klasörü izin verilen kökün dışında.");
-        say(dir,dirPath,totals,new HashSet<String>());
-      }
+      long[] totals=allTotals[i];
       boolean exceeded=totals[1]>=LIMITS[i];
       boolean was=p.getBoolean("alarm_"+name,false);
       boolean dismissed=p.getBoolean("dismissed_"+name,false);
