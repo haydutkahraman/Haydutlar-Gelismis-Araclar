@@ -14,7 +14,7 @@ Yapılandırma, durum sorgusu, eşik, bildirim oluşturma, bildirim tıklama ve 
 
 - Varsayılanlar: bildirim açık, otomatik kontrol açık, Big Text görünümü, özel kilit ekranı görünürlüğü.
 - JobScheduler en erken 15 dakikalık periyodik kontrolü yürütür; uygulama yeniden açıldığında kayıtlı plan yeniden uygulanır.
-- Android 13+ bildirim izni ve Android depolama erişimi her taramada kontrol edilir. AIX izin penceresi açmaz; eksik izin/erişim tek sonuç metninde raporlanır. Bildirim izni yoksa tarama sürer, yalnızca bildirim gösterilemez.
+- Android 13+ bildirim izni ve Android depolama erişimi her taramada kontrol edilir. AIX izin penceresi açmaz; eksik izin/erişim tek sonuç metninde raporlanır. Bildirim izni yoksa tarama sürer, yalnızca bildirim gösterilemez. Ortak depolama/tüm dosyalara erişim izni de ayrıca kontrol edilir; eksikse tarama hata kodu ve tek sonuç metninde `depolamaErisimiVar`, `depolamaIzniGerekli`, `depolamaErisimDurumu` ve açıklama alanlarıyla raporlanır. AIX kendiliğinden izin penceresi açmaz.
 - Bildirimler ana bildirim motorundan ve FCM'den bağımsızdır.
 - Aynı eşik alarmı sürerken bildirim güncellenir; eşik altına inince ilgili bildirim iptal edilir.
 - Bildirim tıklaması uygulamayı açar; kullanıcıya ayrı Kodular tıklama olayı sunulmaz.
