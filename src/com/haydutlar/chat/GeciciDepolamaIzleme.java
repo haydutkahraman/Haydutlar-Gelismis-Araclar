@@ -74,8 +74,15 @@ final class GeciciDepolamaIzleme {
       NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
       if(nm!=null){for(int id:IDS)nm.cancel(id);nm.cancel(SUMMARY_ID);}
     }
-    if(saved.optBoolean("otomatikKontrolEtkin",true)) GeciciDepolamaTaramaServisi.zamanla(c);
-    else GeciciDepolamaTaramaServisi.durdur(c);
+    zamanlamayiUygula(c);
+  }
+
+  static void zamanlamayiUygula(Context c) {
+    try {
+      JSONObject settings=new JSONObject(prefs(c).getString("settings","{}"));
+      if(settings.optBoolean("otomatikKontrolEtkin",true)) GeciciDepolamaTaramaServisi.zamanla(c);
+      else GeciciDepolamaTaramaServisi.durdur(c);
+    } catch(Exception e) { android.util.Log.e("GeciciDepolamaIzleme","Tarama zamanlaması uygulanamadı.",e); }
   }
 
   static String durumGetir(Context c) {
@@ -212,7 +219,10 @@ final class GeciciDepolamaIzleme {
       String path=f.getCanonicalPath();
       if(!path.startsWith(boundary+File.separator)) continue;
       if(f.isDirectory()) say(f,boundary,totals,visited);
-      else if(f.isFile()) { totals[0]++; totals[1]+=Math.max(0L,f.length()); }
+      else if(f.isFile()) {
+        if(!f.canRead()) throw new IOException("Dosya okunamıyor: "+f.getName());
+        totals[0]++; totals[1]+=Math.max(0L,f.length());
+      }
     }
   }
 
