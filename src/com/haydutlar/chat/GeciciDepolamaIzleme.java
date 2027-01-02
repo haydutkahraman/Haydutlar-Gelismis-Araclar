@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.app.Activity;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -33,6 +35,8 @@ final class GeciciDepolamaIzleme {
     void kontrolHatasi(String kod, String aciklama);
     void bildirimTiklandi(String klasor);
     void bildirimEylemiTiklandi(String klasor, String eylem);
+    void bildirimOlusturuldu(String klasor, String bildirimId);
+    void bildirimIzniGerekli();
   }
 
   static final String PREFS = "haydutlar_gecici_depolama_izleme_v1";
@@ -93,18 +97,16 @@ final class GeciciDepolamaIzleme {
       return;
     }
     final Context app=context.getApplicationContext();
+    final Handler main=new Handler(Looper.getMainLooper());
     new Thread(new Runnable(){ public void run(){
       try {
         final JSONObject result=tara(app);
         final Dinleyici d=callback;
-        if(context instanceof Activity) ((Activity)context).runOnUiThread(new Runnable(){public void run(){
-          try { if(d!=null) d.kontrolTamamlandi(result.toString()); } finally { RUNNING.set(false); }
-        }});
-        else { if(d!=null) d.kontrolTamamlandi(result.toString()); RUNNING.set(false); }
+        main.post(new Runnable(){public void run(){try { if(d!=null) d.kontrolTamamlandi(result.toString()); } finally { RUNNING.set(false); }}});
       } catch(final Exception e) {
         final Dinleyici d=callback;
         Runnable deliver=new Runnable(){public void run(){try{if(d!=null)d.kontrolHatasi(hataKodu(e),e.getMessage()==null?"Tarama başarısız.":e.getMessage());}finally{RUNNING.set(false);}}};
-        if(context instanceof Activity) ((Activity)context).runOnUiThread(deliver); else deliver.run();
+        main.post(deliver);
       }
     }},"GeciciDepolamaIzleme").start();
   }
@@ -138,6 +140,9 @@ final class GeciciDepolamaIzleme {
     SharedPreferences p=prefs(c);
     JSONObject settings=new JSONObject(p.getString("settings","{}"));
     boolean notifications=settings.optBoolean("bildirimEtkin",true);
+    NotificationManager notificationManager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+    boolean notificationAllowed=!(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED) && (Build.VERSION.SDK_INT<24 || (notificationManager!=null && notificationManager.areNotificationsEnabled()));
+    if(notifications && !notificationAllowed && listener!=null) listener.bildirimIzniGerekli();
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
       File dir=new File(root,name);
@@ -159,12 +164,11 @@ final class GeciciDepolamaIzleme {
       folders.put(item);
       if(exceeded) {
         p.edit().putBoolean("alarm_"+name,true).apply();
-        if(notifications && !dismissed) bildirimGoster(c,i,totals[0],totals[1],LIMITS[i],settings);
+        if(notifications && notificationAllowed && !dismissed) bildirimGoster(c,i,totals[0],totals[1],LIMITS[i],settings);
         if(!was && listener!=null) {
           final String n=name, payload=item.toString();
           final Dinleyici d=listener;
-          if(c instanceof Activity) ((Activity)c).runOnUiThread(new Runnable(){public void run(){d.esikAsildi(n,payload);}});
-          else d.esikAsildi(n,payload);
+          new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){d.esikAsildi(n,payload);}});
         }
       } else {
         if(was) {
@@ -172,12 +176,14 @@ final class GeciciDepolamaIzleme {
           bildirimKaldir(c,i);
           if(listener!=null) {
             final String n=name; final Dinleyici d=listener;
-            if(c instanceof Activity) ((Activity)c).runOnUiThread(new Runnable(){public void run(){d.esikAltinaInildi(n);}});
-            else d.esikAltinaInildi(n);
+            new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){d.esikAltinaInildi(n);}});
           }
         }
       }
     }
+    boolean anyAlarm=false;
+    for(String name:FOLDERS) if(p.getBoolean("alarm_"+name,false)) anyAlarm=true;
+    if(!anyAlarm && notificationManager!=null) notificationManager.cancel(SUMMARY_ID);
     p.edit().putLong("lastScan",now).apply();
     result.put("basarili",true);result.put("kontrolZamani",now);result.put("klasorler",folders);
     return result;
@@ -216,9 +222,11 @@ final class GeciciDepolamaIzleme {
     String expanded=sablon(settings.optString("genisletilmisSablon","{dosya_sayisi} dosya · {asim} eşik aşımı"),folder,count,bytes,limit);
     String style=settings.optString("gorunum","Big Text");
     Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
+    int visibility=settings.optInt("kilitEkraniGizliligi",Notification.VISIBILITY_PRIVATE);
+    if(visibility!=Notification.VISIBILITY_PUBLIC && visibility!=Notification.VISIBILITY_PRIVATE && visibility!=Notification.VISIBILITY_SECRET) visibility=Notification.VISIBILITY_PRIVATE;
     b.setSmallIcon(c.getApplicationInfo().icon==0?android.R.drawable.stat_notify_error:c.getApplicationInfo().icon)
       .setContentTitle(title).setContentText(body).setAutoCancel(true).setGroup(GROUP).setOnlyAlertOnce(true)
-      .setPriority(Notification.PRIORITY_HIGH);
+      .setVisibility(visibility).setPriority(Notification.PRIORITY_HIGH);
     if("Big Text".equals(style)||"Big Picture".equals(style)||"Messaging".equals(style)||"Custom Layout".equals(style))
       b.setStyle(new Notification.BigTextStyle().bigText(expanded));
     else if("Inbox".equals(style))
@@ -232,6 +240,7 @@ final class GeciciDepolamaIzleme {
     Intent dismiss=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_DISMISS).putExtra("folder",folder);
     b.setDeleteIntent(PendingIntent.getBroadcast(c,9000+index,dismiss,pendingFlags()));
     nm.notify(IDS[index],b.build());
+    final Dinleyici d=listener; if(d!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){d.bildirimOlusturuldu(folder,String.valueOf(IDS[index]));}});
     Notification.Builder summary=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"haydutlar_gecici_depolama_genel"):new Notification.Builder(c);
     summary.setSmallIcon(c.getApplicationInfo().icon==0?android.R.drawable.stat_notify_error:c.getApplicationInfo().icon)
       .setContentTitle("Geçici depolama uyarısı").setContentText("Bir veya daha fazla klasör eşiği aştı.")
