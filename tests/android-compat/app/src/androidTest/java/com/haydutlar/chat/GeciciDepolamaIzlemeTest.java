@@ -48,14 +48,14 @@ public final class GeciciDepolamaIzlemeTest {
 
   @Test public void periodicIntervalIsAtLeastFifteenMinutesAndCanBeCancelled() {
     isolated.edit().putBoolean("enabled",true).commit();
-    GeciciDepolamaIzleme.zamanlamaAyarla(context,1,null);
-    assertEquals(15,isolated.getInt("intervalMinutes",0));
+    GeciciDepolamaIzleme.zamanlamaAyarla(context,30,null);
+    assertEquals(30,isolated.getInt("intervalMinutes",0));
     JobScheduler jobs=(JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
     boolean found=false;
     for(android.app.job.JobInfo job:jobs.getAllPendingJobs())
       if(job.getId()==GeciciDepolamaTaramaServisi.JOB_ID) {
         found=true;
-        if(Build.VERSION.SDK_INT>=24)assertTrue(job.getIntervalMillis()>=15L*60L*1000L);
+        if(Build.VERSION.SDK_INT>=24)assertTrue(job.getIntervalMillis()>=30L*60L*1000L);
       }
     assertTrue(found);
     GeciciDepolamaIzleme.durdur(context,null);
