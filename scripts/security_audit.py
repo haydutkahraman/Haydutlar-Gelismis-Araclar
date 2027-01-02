@@ -51,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 178 and len(set(method_names)) == 178,
-        "Public API must contain exactly 178 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 57 and len(set(event_names)) == 57,
-        "Public API must contain exactly 57 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 183 and len(set(method_names)) == 183,
+        "Public API must contain exactly 183 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 61 and len(set(event_names)) == 61,
+        "Public API must contain exactly 61 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -734,7 +734,7 @@ require("hcbSifreVeyaDosyaHatasi(e)" in source and "javax.crypto.BadPaddingExcep
 # CI supply-chain and path coverage.
 for sha in [
     "d23441a48e516b6c34aea4fa41551a30e30af803",
-    "8d9d79cc0573ac01bf56cb676ddf476323e10385",
+    "8d9d79cc0613ac01bf56cb676ddf476323e10385",
     "330a01c490aca151604b8cf639adc76d48f6c5d4",
 ]:
     require(sha in workflow and sha in build_workflow, "A workflow action is not pinned to its reviewed full commit SHA: " + sha[:8])
