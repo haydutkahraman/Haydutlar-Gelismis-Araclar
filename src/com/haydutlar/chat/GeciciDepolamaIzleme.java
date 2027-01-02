@@ -142,7 +142,7 @@ final class GeciciDepolamaIzleme {
     boolean notifications=settings.optBoolean("bildirimEtkin",true);
     NotificationManager notificationManager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
     boolean notificationAllowed=!(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED) && (Build.VERSION.SDK_INT<24 || (notificationManager!=null && notificationManager.areNotificationsEnabled()));
-    if(notifications && !notificationAllowed && listener!=null) listener.bildirimIzniGerekli();
+    if(notifications && !notificationAllowed && listener!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){listener.bildirimIzniGerekli();}});
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
       File dir=new File(root,name);
@@ -181,9 +181,10 @@ final class GeciciDepolamaIzleme {
         }
       }
     }
-    boolean anyAlarm=false;
-    for(String name:FOLDERS) if(p.getBoolean("alarm_"+name,false)) anyAlarm=true;
-    if(!anyAlarm && notificationManager!=null) notificationManager.cancel(SUMMARY_ID);
+    java.util.ArrayList<String> activeFolders=new java.util.ArrayList<String>();
+    for(String name:FOLDERS) if(p.getBoolean("alarm_"+name,false)) activeFolders.add(name);
+    if(!activeFolders.isEmpty() && notifications && notificationAllowed) bildirimOzetiGoster(c,activeFolders);
+    else if(activeFolders.isEmpty() && notificationManager!=null) notificationManager.cancel(SUMMARY_ID);
     p.edit().putLong("lastScan",now).apply();
     result.put("basarili",true);result.put("kontrolZamani",now);result.put("klasorler",folders);
     return result;
@@ -241,9 +242,14 @@ final class GeciciDepolamaIzleme {
     b.setDeleteIntent(PendingIntent.getBroadcast(c,9000+index,dismiss,pendingFlags()));
     nm.notify(IDS[index],b.build());
     final Dinleyici d=listener; if(d!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){d.bildirimOlusturuldu(folder,String.valueOf(IDS[index]));}});
+  }
+
+  private static void bildirimOzetiGoster(Context c,java.util.List<String> folders) {
+    NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+    if(nm==null)return;
     Notification.Builder summary=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"haydutlar_gecici_depolama_genel"):new Notification.Builder(c);
     summary.setSmallIcon(c.getApplicationInfo().icon==0?android.R.drawable.stat_notify_error:c.getApplicationInfo().icon)
-      .setContentTitle("Geçici depolama uyarısı").setContentText("Bir veya daha fazla klasör eşiği aştı.")
+      .setContentTitle("Geçici depolama uyarısı").setContentText("Eşik aşan klasörler: "+android.text.TextUtils.join(", ",folders))
       .setGroup(GROUP).setGroupSummary(true).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_HIGH);
     nm.notify(SUMMARY_ID,summary.build());
   }
