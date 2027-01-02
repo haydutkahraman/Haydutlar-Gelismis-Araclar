@@ -16,6 +16,7 @@ import static org.junit.Assert.*;
 public final class GeciciDepolamaIzlemeTest {
   private Context context;
   private SharedPreferences isolated;
+
   @Before public void setUp() {
     context=InstrumentationRegistry.getInstrumentation().getTargetContext();
     isolated=context.getSharedPreferences(GeciciDepolamaIzleme.PREFS,Context.MODE_PRIVATE);
@@ -65,5 +66,41 @@ public final class GeciciDepolamaIzlemeTest {
     assertTrue(first.getBoolean("bildirimKapatildi"));
     assertFalse(context.getSharedPreferences("haydutlar_bildirim_v2_ayarlar",Context.MODE_PRIVATE)
       .contains("alarm_Dosya"));
+  }
+
+  @Test public void internalStartDefaultsEnableNotificationsAndPeriodicChecks() throws Exception {
+    GeciciDepolamaIzleme.varsayilanlariUygula(context);
+    JSONObject settings=new JSONObject(isolated.getString("settings","{}"));
+    assertTrue(settings.getBoolean("bildirimEtkin"));
+    assertTrue(settings.getBoolean("otomatikKontrolEtkin"));
+    assertEquals("Big Text",settings.getString("gorunum"));
+    assertEquals(0,settings.getInt("kilitEkraniGizliligi"));
+    JobScheduler jobs=(JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+    boolean found=false;
+    for(android.app.job.JobInfo job:jobs.getAllPendingJobs())
+      if(job.getId()==GeciciDepolamaTaramaServisi.JOB_ID) found=true;
+    assertTrue(found);
+  }
+
+  @Test public void storageAccessCheckMatchesAndroidRuntimePermissionState() {
+    boolean expected=android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState());
+    if(expected && Build.VERSION.SDK_INT>=30)
+      expected=android.os.Environment.isExternalStorageManager() || android.os.Environment.isExternalStorageLegacy();
+    else if(expected && Build.VERSION.SDK_INT==29)
+      expected=context.getApplicationInfo().targetSdkVersion<=29 && android.os.Environment.isExternalStorageLegacy();
+    else if(expected && Build.VERSION.SDK_INT>=23)
+      expected=context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    assertEquals(expected,GeciciDepolamaIzleme.depolamaErisimiVar(context));
+  }
+
+  @Test public void notificationPermissionCheckMatchesAndroidRuntimeStateWithoutRequestingIt() {
+    boolean expected=true;
+    if(Build.VERSION.SDK_INT>=33)
+      expected=context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if(Build.VERSION.SDK_INT>=24) {
+      android.app.NotificationManager manager=(android.app.NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+      expected=expected && manager!=null && manager.areNotificationsEnabled();
+    }
+    assertEquals(expected,GeciciDepolamaIzleme.bildirimIzniVar(context));
   }
 }

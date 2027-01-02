@@ -79,10 +79,27 @@ final class GeciciDepolamaIzleme {
     zamanlamayiUygula(c);
   }
 
+  static void varsayilanlariUygula(Context c) throws Exception {
+    String defaults="{\"bildirimEtkin\":true,\"otomatikKontrolEtkin\":true,\"gorunum\":\"Big Text\",\"kilitEkraniGizliligi\":0}";
+    if(!prefs(c).edit().putString("settings",defaults).commit())
+      throw new IOException("Geçici depolama varsayılan ayarları kaydedilemedi.");
+    zamanlamayiUygula(c);
+  }
+
+  static void izlemeyiBaslat(Context c, Dinleyici d) {
+    dinleyiciAyarla(d);
+    try {
+      varsayilanlariUygula(c);
+      kontrolEt(c,d);
+    } catch(Exception e) {
+      if(d!=null) d.kontrolHatasi("BASLATMA_HATASI",e.getMessage()==null?"Geçici depolama izleme başlatılamadı.":e.getMessage());
+    }
+  }
+
   static void zamanlamayiUygula(Context c) {
     try {
       JSONObject settings=new JSONObject(prefs(c).getString("settings","{}"));
-      if(settings.optBoolean("otomatikKontrolEtkin",true)) GeciciDepolamaTaramaServisi.zamanla(c);
+      if(settings.optBoolean("otomatikKontrolEtkin",false)) GeciciDepolamaTaramaServisi.zamanla(c);
       else GeciciDepolamaTaramaServisi.durdur(c);
     } catch(Exception e) { android.util.Log.e("GeciciDepolamaIzleme","Tarama zamanlaması uygulanamadı.",e); }
   }
@@ -107,6 +124,20 @@ final class GeciciDepolamaIzleme {
       result.put("alarmlar",alarms);
     } catch(Exception ignored) {}
     return result.toString();
+  }
+
+  static boolean depolamaErisimiVar(Context c) {
+    if(!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) return false;
+    if(Build.VERSION.SDK_INT>=30) return Environment.isExternalStorageManager() || Environment.isExternalStorageLegacy();
+    if(Build.VERSION.SDK_INT==29) return c.getApplicationInfo().targetSdkVersion<=29 && Environment.isExternalStorageLegacy();
+    if(Build.VERSION.SDK_INT>=23) return c.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    return true;
+  }
+
+  static boolean bildirimIzniVar(Context c) {
+    NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+    return !(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+      && (Build.VERSION.SDK_INT<24 || (nm!=null && nm.areNotificationsEnabled()));
   }
 
   static void kontrolEt(final Context context, final Dinleyici callback) {
@@ -172,11 +203,8 @@ final class GeciciDepolamaIzleme {
     }
     boolean notifications=settings.optBoolean("bildirimEtkin",true);
     NotificationManager notificationManager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
-    boolean notificationAllowed=!(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED) && (Build.VERSION.SDK_INT<24 || (notificationManager!=null && notificationManager.areNotificationsEnabled()));
-    if(notifications && !notificationAllowed && !p.getBoolean("permissionNotified",false)) {
-      p.edit().putBoolean("permissionNotified",true).apply();
-      if(listener!=null) new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){listener.bildirimIzniGerekli();}});
-    } else if(notificationAllowed && p.getBoolean("permissionNotified",false)) p.edit().putBoolean("permissionNotified",false).apply();
+    boolean notificationAllowed=bildirimIzniVar(c);
+    // Bildirim izni yalnızca burada kontrol edilir; kullanıcıya ayrı bir olay veya izin penceresi sunulmaz.
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
       long[] totals=allTotals[i];
@@ -218,6 +246,14 @@ final class GeciciDepolamaIzleme {
     else if(activeFolders.isEmpty() && notificationManager!=null) notificationManager.cancel(SUMMARY_ID);
     p.edit().putLong("lastScan",now).apply();
     result.put("basarili",true);result.put("kontrolZamani",now);result.put("klasorler",folders);
+    result.put("bildirimIzniVar",notificationAllowed);
+    result.put("bildirimIzniGerekli",!notificationAllowed);
+    result.put("bildirimGosterilebilir",notifications && notificationAllowed);
+    result.put("bildirimIzniAciklamasi",notificationAllowed?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı; tarama yapıldı ancak bildirim gösterilemedi.");
+    result.put("depolamaErisimiVar",true);
+    result.put("depolamaIzniGerekli",false);
+    result.put("depolamaErisimDurumu","ERISIM_VAR");
+    result.put("depolamaErisimAciklamasi","Geçici medya klasörlerini okuma erişimi kullanılabilir.");
     return result;
   }
 

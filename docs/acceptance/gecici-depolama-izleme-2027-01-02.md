@@ -1,70 +1,30 @@
-# Geçici Depolama İzleme — 2 Ocak 2027
+# Geçici Depolama İzleme — Sade Blok API
 
-## İzolasyon garantisi
+## Kullanıcıya açık bloklar
 
-Bu modül yalnızca `HaydutlarChat/GeciciMedya/` yolunu okur. `GeciciMedyaDeposu` kayıt kataloğunu çağırmaz; `BildirimMotoru` ile veri, kanal, kimlik veya olay paylaşmaz. Kendi `SharedPreferences` alanı (`haydutlar_gecici_depolama_izleme_v1`), bildirim kanalları, bildirim kimlikleri, receiver ve JobScheduler işi vardır.
+Yalnızca iki başlatıcı ve bir olay bulunur:
 
-Mevcut 175 metot ve 49 olayın kaynak satırları değiştirilmemiştir. Yeni API yalnızca 3 metot ve 8 olay ekler. CI, 1a4afaf828a8a2906d088d0fd210638849f433d7 kaynak tabanına göre ana extension Java dosyasında silme/değiştirme yapılmasını reddeder. Beklenen toplam API: 178 metot ve 57 olay.
+- `GeciciDepolamaIzlemesiniBaslat()`: Varsayılan bildirim ayarlarını uygular, depolama ve bildirim izinlerini kontrol eder, OS yönetimli otomatik taramayı planlar ve ilk taramayı başlatır.
+- `GeciciDepolamaAlaniniKontrolEt()`: Kullanıcının istediği anda taramayı yeniden başlatır. Dört klasörü okur, dosya sayısı ve boyutları hesaplar, eşikleri denetler ve gerekli bildirimleri oluşturur/günceller.
+- `DepolamaKontroluTamamlandi(sonuc)`: Başarı veya hata durumunu tek JSON/metin yükünde verir. Klasör istatistikleri, eşik durumu ve bildirim izni kullanılabilirliği aynı sonuç içindedir.
 
-## İzlenen klasörler ve eşikler
+Yapılandırma, durum sorgusu, eşik, bildirim oluşturma, bildirim tıklama ve izin olayları için ayrı Kodular blokları yoktur. Bunların tümü AIX içinde yürütülür.
 
-| Klasör | Eşik |
-|---|---:|
-| Dosya | 400 MB |
-| Ses | 500 MB |
-| Muzik | 5 GB |
-| Video | 10 GB |
+## Arka plan davranışı
 
-Eşikler yalnızca uyarı seviyesidir. Kopyalama işlemini engellemez. Eksik alt klasör boş kabul edilir. Okunamayan klasör/dosya hata üretir. Tarama klasör oluşturmaz, dosya yazmaz, taşımaz veya silmez.
+- Varsayılanlar: bildirim açık, otomatik kontrol açık, Big Text görünümü, özel kilit ekranı görünürlüğü.
+- JobScheduler en erken 15 dakikalık periyodik kontrolü yürütür; uygulama yeniden açıldığında kayıtlı plan yeniden uygulanır.
+- Android 13+ bildirim izni ve Android depolama erişimi her taramada kontrol edilir. AIX izin penceresi açmaz; eksik izin/erişim tek sonuç metninde raporlanır. Bildirim izni yoksa tarama sürer, yalnızca bildirim gösterilemez. Ortak depolama/tüm dosyalara erişim izni de ayrıca kontrol edilir; eksikse tarama hata kodu ve tek sonuç metninde `depolamaErisimiVar`, `depolamaIzniGerekli`, `depolamaErisimDurumu` ve açıklama alanlarıyla raporlanır. AIX kendiliğinden izin penceresi açmaz.
+- Bildirimler ana bildirim motorundan ve FCM'den bağımsızdır.
+- Aynı eşik alarmı sürerken bildirim güncellenir; eşik altına inince ilgili bildirim iptal edilir.
+- Bildirim tıklaması uygulamayı açar; kullanıcıya ayrı Kodular tıklama olayı sunulmaz.
 
-## Blok API
+## İzolasyon ve veri güvenliği
 
-- `GeciciDepolamaAlaniniKontrolEt`: Dört klasörü arka planda tarar.
-- `GeciciDepolamaBildirimleriniYapilandir`: JSON ayarlarını kaydeder.
-- `GeciciDepolamaBildirimDurumunuGetir`: Alarm ve son kontrol durumunu JSON verir.
+Yalnızca `HaydutlarChat/GeciciMedya/` altındaki `Dosya/`, `Ses/`, `Muzik/` ve `Video/` klasörleri okunur. Eksik klasör boş kabul edilir. Tarama klasör oluşturmaz, dosya yazmaz, taşımaz veya silmez. Mevcut medya seçme/kopyalama/silme akışları kullanılmaz ve değiştirilmez.
 
-Olaylar: `DepolamaKontroluTamamlandi`, `DepolamaEsigiAsildi`, `DepolamaEsigiAltinaInildi`, `DepolamaKontrolHatasi`, `DepolamaBildirimiOlusturuldu`, `DepolamaBildirimiTiklandi`, `DepolamaBildirimiEylemiTiklandi`, `DepolamaBildirimIzniGerekli`.
+Eşikler: Dosya 400 MB, Ses 500 MB, Muzik 5 GB, Video 10 GB. Bunlar kota veya engel değil, yalnızca uyarı seviyesidir.
 
-## Otomatik kontrol ve bildirim davranışı
+## Değişmez API
 
-- OS yönetimli JobScheduler, varsayılan olarak en erken 15 dakikalık periyodik aralıkla tarama yapar. Kalıcı iş yeniden başlatma sonrasında da sistem tarafından sürdürülebilir.
-- `otomatikKontrolEtkin:false` otomatik işi iptal eder; elle kontrol bloğu çalışmaya devam eder.
-- `bildirimEtkin:false` bildirimleri iptal eder; alarm durumu ve tarama devam eder.
-- Aynı alarm sürerken aynı klasör bildirim kimliği güncellenir; panelden kapatılan alarm tekrar gönderilmez.
-- Eşik altına inince alarm ve kapatılma durumu sessizce sıfırlanır.
-- Bildirim kanalları genel özet + klasör başınadır; önem yüksek, ses/titreşim sistem varsayılanıdır. Heads-up Android ve kullanıcı kanal ayarlarına bağlıdır.
-- Bildirim tıklaması uygulamayı açar ve olay üretir. Kodular ekran yönlendirmesi olay bloklarında yapılır.
-- Android 13+ bildirim izni verilmemişse modül izin istemez; `DepolamaBildirimIzniGerekli` olayını üretir.
-- Big Picture, Messaging ve Custom Layout için içerik/RemoteViews sağlanmadığından güvenli Big Text görünümüne geri dönüş yapılır. Basic, Big Text ve Inbox doğrudan desteklenir.
-
-## Örnek yapılandırma
-
-```json
-{
-  "bildirimEtkin": true,
-  "otomatikKontrolEtkin": true,
-  "gorunum": "Big Text",
-  "kilitEkraniGizliligi": 0,
-  "baslikSablonu": "Depolama eşiği: {klasor}",
-  "metinSablonu": "{kullanilan} / {esik}",
-  "genisletilmisSablon": "{dosya_sayisi} dosya, aşım {asim}",
-  "butonMetinleri": {
-    "Dosya": "Dosyaları yönet",
-    "Ses": "Sesleri yönet",
-    "Muzik": "Müziği yönet",
-    "Video": "Videoları yönet"
-  },
-  "eylemKodlari": {
-    "Dosya": "dosya_yonet",
-    "Ses": "ses_yonet",
-    "Muzik": "muzik_yonet",
-    "Video": "video_yonet"
-  }
-}
-```
-
-Şablon değişkenleri: `{uygulama}`, `{klasor}`, `{dosya_sayisi}`, `{kullanilan}`, `{esik}`, `{asim}`, `{tarih}`, `{saat}`, `{durum}`.
-
-## Test kapsamı
-
-Android uyumluluk projesine helper, receiver ve JobService dahil edildi. En azından yapılandırmanın ayrı depoda tutulması, otomatik işin kapatılması, geçersiz görünümün reddedilmesi ve alarm durumunun ayrı namespace'te kalması için enstrümantasyon testleri eklendi. CI ve gerçek cihaz sonuçları ayrıca doğrulanmalıdır.
+Mevcut 175 metot ve 49 olayın adları, parametreleri ve davranışları korunur. Yeni sade API toplamda 2 metot ve 1 olay ekler. Beklenen toplam: 177 metot ve 50 olay. Önceki geçici depolama taslağındaki yapılandırma/durum metotları ve yedi ayrı olay artık dış API olarak sunulmaz.

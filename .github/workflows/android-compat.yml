@@ -4,7 +4,7 @@ name: Haydutlar Chat Android Emülatör Uyumluluk Testleri
 
 on:
   push:
-    branches: [feature/gecici-depolama-izleme-2027-01-02, feature/bildirim-sistemi-v2-2027-01-01, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30]
+    branches: [feature/gecici-depolama-sade-arayuz-2027-01-02, feature/gecici-depolama-izleme-2027-01-02, feature/bildirim-sistemi-v2-2027-01-01, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30]
     paths:
       - 'src/com/haydutlar/chat/KullaniciEtkilesimTakipcisi.java'
       - 'src/com/haydutlar/chat/OtomatikYedeklemeTakvimMotoru.java'

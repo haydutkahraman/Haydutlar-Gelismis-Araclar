@@ -51,10 +51,20 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 178 and len(set(method_names)) == 178,
-        "Public API must contain exactly 178 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 57 and len(set(event_names)) == 57,
-        "Public API must contain exactly 57 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 177 and len(set(method_names)) == 177,
+        "Public API must contain exactly 177 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 50 and len(set(event_names)) == 50,
+        "Public API must contain exactly 50 unique SimpleEvent events; found " + str(len(event_names)))
+require("public void GeciciDepolamaIzlemesiniBaslat()" in source and
+        "public void GeciciDepolamaAlaniniKontrolEt()" in source and
+        "public void DepolamaKontroluTamamlandi(String sonuc)" in source,
+        "Simplified temporary-storage API must expose two starters and one completion event.")
+for obsolete in ("GeciciDepolamaBildirimleriniYapilandir","GeciciDepolamaBildirimDurumunuGetir",
+                 "DepolamaEsigiAsildi","DepolamaEsigiAltinaInildi","DepolamaKontrolHatasi",
+                 "DepolamaBildirimiOlusturuldu","DepolamaBildirimiTiklandi",
+                 "DepolamaBildirimiEylemiTiklandi","DepolamaBildirimIzniGerekli"):
+    require(not re.search(r"public\s+(?:void|String)\s+"+obsolete+r"\s*\(", source),
+            "Obsolete temporary-storage UI block remains: " + obsolete)
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
@@ -906,5 +916,5 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print("PUBLIC API VERIFIED: 121 unique methods and 35 unique events.")
+print("PUBLIC API VERIFIED: 177 unique methods and 50 unique events.")
 print("SECURITY AUDIT PASSED (static source checks only; Android runtime tests remain separate).")
