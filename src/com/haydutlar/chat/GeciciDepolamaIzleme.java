@@ -124,6 +124,12 @@ final class GeciciDepolamaIzleme {
     return result.toString();
   }
 
+  static boolean bildirimIzniVar(Context c) {
+    NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+    return !(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+      && (Build.VERSION.SDK_INT<24 || (nm!=null && nm.areNotificationsEnabled()));
+  }
+
   static void kontrolEt(final Context context, final Dinleyici callback) {
     if(!RUNNING.compareAndSet(false,true)) {
       if(callback!=null) callback.kontrolHatasi("TARAMA_DEVAM_EDIYOR","Önceki depolama taraması henüz tamamlanmadı.");
@@ -187,7 +193,7 @@ final class GeciciDepolamaIzleme {
     }
     boolean notifications=settings.optBoolean("bildirimEtkin",true);
     NotificationManager notificationManager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
-    boolean notificationAllowed=!(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED) && (Build.VERSION.SDK_INT<24 || (notificationManager!=null && notificationManager.areNotificationsEnabled()));
+    boolean notificationAllowed=bildirimIzniVar(c);
     // Bildirim izni yalnızca burada kontrol edilir; kullanıcıya ayrı bir olay veya izin penceresi sunulmaz.
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
