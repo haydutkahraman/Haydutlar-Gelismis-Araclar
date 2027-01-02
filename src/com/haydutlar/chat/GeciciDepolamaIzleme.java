@@ -81,7 +81,9 @@ final class GeciciDepolamaIzleme {
 
   static void varsayilanlariUygula(Context c) throws Exception {
     String defaults="{\\"bildirimEtkin\\":true,\\"otomatikKontrolEtkin\\":true,\\"gorunum\\":\\"Big Text\\",\\"kilitEkraniGizliligi\\":0}";
-    yapilandir(c,defaults);
+    if(!prefs(c).edit().putString("settings",defaults).commit())
+      throw new IOException("Geçici depolama varsayılan ayarları kaydedilemedi.");
+    zamanlamayiUygula(c);
   }
 
   static void izlemeyiBaslat(Context c, Dinleyici d) {
