@@ -55,7 +55,7 @@ require(len(method_names) == 177 and len(set(method_names)) == 177,
         "Public API must contain exactly 177 unique SimpleFunction methods; found " + str(len(method_names)))
 require(len(event_names) == 50 and len(set(event_names)) == 50,
         "Public API must contain exactly 50 unique SimpleEvent events; found " + str(len(event_names)))
-require("public void GeciciDepolamaBildirimleriniBaslat()" in source and
+require("public void GeciciDepolamaIzlemesiniBaslat()" in source and
         "public void GeciciDepolamaAlaniniKontrolEt()" in source and
         "public void DepolamaKontroluTamamlandi(String sonuc)" in source,
         "Simplified temporary-storage API must expose two starters and one completion event.")
