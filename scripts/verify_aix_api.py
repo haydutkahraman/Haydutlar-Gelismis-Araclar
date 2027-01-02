@@ -12,7 +12,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 173
+EXPECTED_FUNCTIONS = 175
 EXPECTED_EVENTS = 49
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
@@ -111,6 +111,8 @@ for required in (
     "OtomatikYedeklemeOkumaIceriginiGetir",
     "OtomatikYedeklemeOkumaIsleminiDurdur",
     "OtomatikYedeklemeOkumasiniSurdur",
+    "OzelSohbetBildirimProfilKimligiOlustur",
+    "GrupSohbetBildirimProfilKimligiOlustur",
 ):
     if required not in source_functions:
         fail("asynchronous backup reader function is missing: " + required)
