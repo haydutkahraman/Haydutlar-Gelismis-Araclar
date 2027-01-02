@@ -10142,21 +10142,6 @@ synchronized(hcaIslemKilidi){
   @SimpleEvent(description="Geçici depolama sistemi başlatıldığında veya başlatılamadığında sonucu verir.")
   public void GeciciDepolamaSistemiBaslatildi(boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaSistemiBaslatildi",basarili,aciklama); }
 
-  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında ayrıntılı tarama raporunu verir.")
-  public void GeciciDepolamaTaramasiTamamlandi(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaTaramasiTamamlandi",sonuc); }
-
-  @SimpleEvent(description="Klasör bazlı dosya sayısı, kullanılan alan, genel toplam ve son tarama zamanını metin raporu olarak verir. Bu bir uygulama içi istatistik sonucudur, Android bildirimi değildir.")
-  public void GeciciDepolamaBilgileriHazir(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaBilgileriHazir",sonuc); }
-
-  @SimpleEvent(description="Dört klasörün eşik kontrolü sonucunu metin raporu olarak verir.")
-  public void DepolamaEsigiKontrolEdildi(String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiKontrolEdildi",sonuc); }
-
-  @SimpleEvent(description="Bir klasörün depolama eşiği ilk kez aşıldığında klasör adı ve ayrıntılı sonuçla tetiklenir.")
-  public void DepolamaEsigiAsildi(String klasor,String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiAsildi",klasor,sonuc); }
-
-  @SimpleEvent(description="Klasör kullanımı eşik değerine eşit veya altına indiğinde tetiklenir.")
-  public void DepolamaEsigiNormaleDondu(String klasor,String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiNormaleDondu",klasor,sonuc); }
-
   @SimpleEvent(description="Android sistem bildirimi oluşturulduğunda klasör ve bildirim kimliğini verir.")
   public void DepolamaUyarisiOlusturuldu(String klasor,String bildirimKimligi) { EventDispatcher.dispatchEvent(this,"DepolamaUyarisiOlusturuldu",klasor,bildirimKimligi); }
 
