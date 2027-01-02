@@ -10062,11 +10062,6 @@ synchronized(hcaIslemKilidi){
   private GeciciDepolamaIzleme.Dinleyici geciciDepolamaDinleyicisiOlustur() {
     return new GeciciDepolamaIzleme.Dinleyici() {
       public void sistemBaslatildi(boolean basarili,String aciklama) { GeciciDepolamaSistemiBaslatildi(basarili,aciklama); }
-      public void taramaTamamlandi(String sonuc) { GeciciDepolamaTaramasiTamamlandi(sonuc); }
-      public void bilgilerHazir(String sonuc) { GeciciDepolamaBilgileriHazir(sonuc); }
-      public void esikKontrolEdildi(String sonuc) { DepolamaEsigiKontrolEdildi(sonuc); }
-      public void esikAsildi(String klasor,String sonuc) { DepolamaEsigiAsildi(klasor,sonuc); }
-      public void esikNormaleDondu(String klasor,String sonuc) { DepolamaEsigiNormaleDondu(klasor,sonuc); }
       public void uyariOlusturuldu(String klasor,String bildirimKimligi) { DepolamaUyarisiOlusturuldu(klasor,bildirimKimligi); }
       public void ekranBelirlendi(String klasor,String ekranAdi,boolean basarili,String aciklama) { BildirimEkraniBelirlendi(klasor,ekranAdi,basarili,aciklama); }
       public void ekranAcildi(String klasor,String ekranAdi,boolean basarili,String aciklama) { BildirimEkraniAcildi(klasor,ekranAdi,basarili,aciklama); }
