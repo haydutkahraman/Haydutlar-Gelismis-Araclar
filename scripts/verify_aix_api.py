@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 183
-EXPECTED_EVENTS = 67
+EXPECTED_EVENTS = 62
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -120,8 +120,7 @@ if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != 
 if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
 
-# The old three-block/eight-event monitor interface is replaced by the approved
-# independent eight-method/twelve-event API. The original 175/49 API remains immutable.
+# Temporary-storage scan and threshold results use six typed V2 events; other monitor events remain exposed.
 for required in (
     "GeciciDepolamaSisteminiBaslat",
     "GeciciDepolamaTaramasiniBaslat",
@@ -136,11 +135,6 @@ for required in (
         fail("temporary-storage monitor function is missing: " + required)
 for required in (
     "GeciciDepolamaSistemiBaslatildi",
-    "GeciciDepolamaTaramasiTamamlandi",
-    "GeciciDepolamaBilgileriHazir",
-    "DepolamaEsigiKontrolEdildi",
-    "DepolamaEsigiAsildi",
-    "DepolamaEsigiNormaleDondu",
     "DepolamaUyarisiOlusturuldu",
     "BildirimEkraniBelirlendi",
     "BildirimEkraniAcildi",
