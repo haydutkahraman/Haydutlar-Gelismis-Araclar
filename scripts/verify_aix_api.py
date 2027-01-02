@@ -123,7 +123,7 @@ if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_
 # New temporary-storage monitor is additive; the pre-existing 175 functions and
 # 49 events remain the baseline. Its implementation is isolated in its own classes.
 for required in (
-    "GeciciDepolamaBildirimleriniBaslat",
+    "GeciciDepolamaIzlemesiniBaslat",
     "GeciciDepolamaAlaniniKontrolEt",
 ):
     if required not in source_functions:
