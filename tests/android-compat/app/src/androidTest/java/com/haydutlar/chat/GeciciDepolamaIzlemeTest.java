@@ -82,6 +82,17 @@ public final class GeciciDepolamaIzlemeTest {
     assertTrue(found);
   }
 
+  @Test public void storageAccessCheckMatchesAndroidRuntimePermissionState() {
+    boolean expected=android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState());
+    if(expected && Build.VERSION.SDK_INT>=30)
+      expected=android.os.Environment.isExternalStorageManager() || android.os.Environment.isExternalStorageLegacy();
+    else if(expected && Build.VERSION.SDK_INT==29)
+      expected=context.getApplicationInfo().targetSdkVersion<=29 && android.os.Environment.isExternalStorageLegacy();
+    else if(expected && Build.VERSION.SDK_INT>=23)
+      expected=context.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    assertEquals(expected,GeciciDepolamaIzleme.depolamaErisimiVar(context));
+  }
+
   @Test public void notificationPermissionCheckMatchesAndroidRuntimeStateWithoutRequestingIt() {
     boolean expected=true;
     if(Build.VERSION.SDK_INT>=33)
