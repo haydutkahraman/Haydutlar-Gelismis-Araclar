@@ -57,6 +57,11 @@ final class GeciciDepolamaIzleme {
   static void baslat(final Context c,final Dinleyici d) {
     dinleyiciAyarla(d);
     try {
+      SharedPreferences p=prefs(c);
+      if(p.getBoolean("enabled",false)) {
+        if(d!=null)d.sistemBaslatildi(true,"Geçici depolama sistemi zaten çalışıyor.");
+        return;
+      }
       File root=kokDizini(c,true);
       for(String name:FOLDERS) {
         File dir=new File(root,name);
@@ -64,7 +69,6 @@ final class GeciciDepolamaIzleme {
         guvenliAltKlasor(root,dir);
         if(!dir.canRead()) throw new IOException("Geçici medya alt klasörü okunamıyor: "+name);
       }
-      SharedPreferences p=prefs(c);
       p.edit().putBoolean("enabled",true).apply();
       zamanlamayiUygula(c);
       if(d!=null)d.sistemBaslatildi(true,"Geçici depolama sistemi başlatıldı.");
