@@ -114,6 +114,7 @@ final class GeciciDepolamaIzleme {
     try {
       if(!klasorGecerli(folder))throw new IllegalArgumentException("Klasör Dosya, Ses, Muzik veya Video olmalıdır.");
       String value=ekranAdiDogrula(screen);
+      ekranEtkinliginiDogrula(c,value);
       JSONObject routes=new JSONObject(prefs(c).getString("screenRoutes","{}"));
       routes.put(folder,value);
       if(!prefs(c).edit().putString("screenRoutes",routes.toString()).commit())throw new IOException("Bildirim ekranı kalıcı olarak kaydedilemedi.");
@@ -268,13 +269,23 @@ final class GeciciDepolamaIzleme {
         JSONObject item=folders.getJSONObject(i);String name=FOLDERS[i];
         long bytes=item.optLong("kullanilanBayt",0L);boolean exceeded=item.optBoolean("basarili",false)&&bytes>LIMITS[i];
         boolean was=p.getBoolean("alarm_"+name,false);
-        if(exceeded&&!was) {
-          p.edit().putBoolean("alarm_"+name,true).apply();
-          if(permission&&enabled)bildirimGoster(c,i,item,d);
-          else hata(d,"BILDIRIM_IZNI_YOK","Android sistem bildirim izni kapalı veya bildirimler devre dışı: "+name);
-          if(d!=null)d.esikAsildi(name,item.toString());
-        } else if(!exceeded&&was) {
-          p.edit().putBoolean("alarm_"+name,false).apply();
+        if(exceeded) {
+          if(!was) {
+            p.edit().putBoolean("alarm_"+name,true).apply();
+            if(d!=null)d.esikAsildi(name,item.toString());
+          }
+          if(permission&&enabled&&!p.getBoolean("notified_"+name,false)) {
+            bildirimGoster(c,i,item,d);
+            p.edit().putBoolean("notified_"+name,true).apply();
+          } else if(!permission||!enabled) {
+            if(!p.getBoolean("permissionNotice_"+name,false)) {
+              hata(d,"BILDIRIM_IZNI_YOK","Android sistem bildirim izni kapalı veya bildirimler devre dışı: "+name);
+              p.edit().putBoolean("permissionNotice_"+name,true).apply();
+            }
+          }
+        } else if(was) {
+          p.edit().putBoolean("alarm_"+name,false).putBoolean("notified_"+name,false)
+            .putBoolean("permissionNotice_"+name,false).apply();
           if(nm!=null)nm.cancel(IDS[i]);
           if(d!=null)d.esikNormaleDondu(name,item.toString());
         }
@@ -363,6 +374,16 @@ final class GeciciDepolamaIzleme {
     if(!value.matches("[A-Za-z][A-Za-z0-9_]{0,63}"))throw new IllegalArgumentException("Geçersiz ekran adı.");
     return value;
   }
+  private static void ekranEtkinliginiDogrula(Context c,String screen)throws Exception {
+    if("Screen1".equals(screen)) {
+      if(c.getPackageManager().getLaunchIntentForPackage(c.getPackageName())==null)
+        throw new IOException("Uygulamanın başlangıç ekranı bulunamadı.");
+      return;
+    }
+    ComponentName component=new ComponentName(c.getPackageName(),c.getPackageName()+"."+screen);
+    c.getPackageManager().getActivityInfo(component,0);
+  }
+
   private static boolean klasorGecerli(String folder) {
     if(folder==null)return false;for(String value:FOLDERS)if(value.equals(folder.trim()))return true;return false;
   }
