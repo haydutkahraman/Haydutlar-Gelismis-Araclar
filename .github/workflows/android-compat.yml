@@ -1,5 +1,7 @@
 name: Haydutlar Chat Android Emülatör Uyumluluk Testleri
 
+# Android compatibility matrix includes the independent temporary-storage monitor.
+
 on:
   push:
     branches: [feature/gecici-depolama-izleme-2027-01-02, feature/bildirim-sistemi-v2-2027-01-01, fix/otomatik-yedekleme-izin-takvim-hkey-2026-12-30]
