@@ -53,6 +53,12 @@ Olaylar: `DepolamaKontroluTamamlandi`, `DepolamaEsigiAsildi`, `DepolamaEsigiAlti
     "Ses": "Sesleri yönet",
     "Muzik": "Müziği yönet",
     "Video": "Videoları yönet"
+  },
+  "eylemKodlari": {
+    "Dosya": "dosya_yonet",
+    "Ses": "ses_yonet",
+    "Muzik": "muzik_yonet",
+    "Video": "video_yonet"
   }
 }
 ```
