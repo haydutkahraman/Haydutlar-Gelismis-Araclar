@@ -57,6 +57,8 @@ public final class BildirimMotoru {
   private final android.content.SharedPreferences durum;
   private final android.content.SharedPreferences sohbetKimlikleri;
   private final android.content.SharedPreferences sohbetBildirimKimlikleri;
+  private final android.content.SharedPreferences ozelProfilKimlikleri;
+  private final android.content.SharedPreferences grupProfilKimlikleri;
   private final android.content.SharedPreferences hizliYanitlar;
 
   private static final class DB extends SQLiteOpenHelper {
@@ -79,6 +81,8 @@ public final class BildirimMotoru {
     durum=context.getSharedPreferences("haydutlar_bildirim_v2_durum",Context.MODE_PRIVATE);
     sohbetKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_sohbetler",Context.MODE_PRIVATE);
     sohbetBildirimKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_sohbet_bildirim_kimlikleri",Context.MODE_PRIVATE);
+    ozelProfilKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_ozel_profil_kimlikleri",Context.MODE_PRIVATE);
+    grupProfilKimlikleri=context.getSharedPreferences("haydutlar_bildirim_v2_grup_profil_kimlikleri",Context.MODE_PRIVATE);
     hizliYanitlar=context.getSharedPreferences("haydutlar_bildirim_v2_hizli_yanitlar",Context.MODE_PRIVATE);
     if(callback!=null)etkinMotor=this;
   }
@@ -130,9 +134,9 @@ public final class BildirimMotoru {
     key.append(value.length()).append(':').append(value).append('|');
   }
 
-  private boolean profilKimligiBaskaAnahtardaVarMi(String id,String currentKey){
+  private boolean profilKimligiBaskaAnahtardaVarMi(android.content.SharedPreferences depo,String id,String currentKey){
     if(id==null||id.isEmpty())return false;
-    java.util.Map<String,?> all=sohbetBildirimKimlikleri.getAll();
+    java.util.Map<String,?> all=depo.getAll();
     for(java.util.Map.Entry<String,?> entry:all.entrySet()){
       if(currentKey.equals(entry.getKey()))continue;
       Object value=entry.getValue();
@@ -153,12 +157,13 @@ public final class BildirimMotoru {
     profilAnahtarinaAlanEkle(keyBuilder,adNorm);
     profilAnahtarinaAlanEkle(keyBuilder,gonderenNorm);
     String key=keyBuilder.toString();
+    android.content.SharedPreferences depo="grup".equals(tur)?grupProfilKimlikleri:ozelProfilKimlikleri;
     synchronized(PROFIL_KIMLIK_ESLESTIRME_KILIDI){
-      String existing=sohbetBildirimKimlikleri.getString(key,"");
-      if(existing.matches(PROFIL_KIMLIK_DESEN)&&!profilKimligiBaskaAnahtardaVarMi(existing,key))return existing;
+      String existing=depo.getString(key,"");
+      if(existing.matches(PROFIL_KIMLIK_DESEN)&&!profilKimligiBaskaAnahtardaVarMi(depo,existing,key))return existing;
       String id=yeniKimlik();
       if(id.isEmpty()||!id.matches(PROFIL_KIMLIK_DESEN))return "";
-      if(!sohbetBildirimKimlikleri.edit().putString(key,id).commit())return "";
+      if(!depo.edit().putString(key,id).commit())return "";
       return id;
     }
   }
