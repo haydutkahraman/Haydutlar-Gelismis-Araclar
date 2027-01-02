@@ -484,7 +484,8 @@ try:
     names = {x.get(ns + "name", "") for x in services}
     required = {"com.haydutlar.chat.HaydutlarChat$AgTakipServisi",
                 "com.haydutlar.chat.HaydutlarChat$AgTakipZamanlanmisIs",
-                "com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi"}
+                "com.haydutlar.chat.HaydutlarChat$OtomatikYedekServisi",
+                "com.haydutlar.chat.GeciciDepolamaTaramaServisi"}
     require(required.issubset(names), "Required Android services missing from manifest.")
     receivers = app.findall("receiver") if app is not None else []
     require(any(x.get(ns + "name") == "com.haydutlar.chat.HaydutlarChat$AgTakipBaslatmaAlicisi"
@@ -498,6 +499,8 @@ try:
             "Notification action receiver missing from manifest.")
     require("com.haydutlar.chat.BildirimMotoru$DismissReceiver" in receiver_names,
             "Notification dismissal receiver missing from manifest.")
+    require("com.haydutlar.chat.GeciciDepolamaBildirimAlicisi" in receiver_names,
+            "Independent temporary-storage notification receiver missing from manifest.")
     service = next((x for x in services if x.get(ns + "name", "").endswith("$AgTakipServisi")), None)
     require(service is not None and service.get(ns + "foregroundServiceType") == "specialUse",
             "Android 14+ specialUse service type missing.")
