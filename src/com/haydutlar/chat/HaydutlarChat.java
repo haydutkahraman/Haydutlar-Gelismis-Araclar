@@ -10141,7 +10141,7 @@ synchronized(hcaIslemKilidi){
   @SimpleEvent(description="Klasör bazlı dosya sayısı, kullanılan alan, genel toplam ve son tarama zamanını metin raporu olarak verir. Bu bir uygulama içi istatistik sonucudur, Android bildirimi değildir.")
   public void GeciciDepolamaBilgileriHazir(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaBilgileriHazir",sonuc); }
 
-  @SimpleEvent(description="Dört klasörün eşik kontrolü sonucunu JSON olarak verir.")
+  @SimpleEvent(description="Dört klasörün eşik kontrolü sonucunu metin raporu olarak verir.")
   public void DepolamaEsigiKontrolEdildi(String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiKontrolEdildi",sonuc); }
 
   @SimpleEvent(description="Bir klasörün depolama eşiği ilk kez aşıldığında klasör adı ve ayrıntılı sonuçla tetiklenir.")
