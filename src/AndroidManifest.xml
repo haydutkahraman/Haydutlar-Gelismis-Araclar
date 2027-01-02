@@ -40,6 +40,7 @@
       android:requestLegacyExternalStorage="true">
     <receiver android:name="com.haydutlar.chat.BildirimMotoru$ActionReceiver" android:exported="false" />
     <receiver android:name="com.haydutlar.chat.BildirimMotoru$DismissReceiver" android:exported="false" />
+    <receiver android:name="com.haydutlar.chat.GeciciDepolamaBildirimAlicisi" android:exported="false" />
     <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi"
         android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
