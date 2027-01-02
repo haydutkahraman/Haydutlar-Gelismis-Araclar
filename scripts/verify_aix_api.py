@@ -12,8 +12,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-EXPECTED_FUNCTIONS = 178
-EXPECTED_EVENTS = 57
+EXPECTED_FUNCTIONS = 183
+EXPECTED_EVENTS = 61
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -120,27 +120,55 @@ if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != 
 if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
 
-# New temporary-storage monitor is additive; the pre-existing 175 functions and
-# 49 events remain the baseline. Its implementation is isolated in its own classes.
+# The old three-block/eight-event monitor interface is replaced by the approved
+# independent eight-method/twelve-event API. The original 175/49 API remains immutable.
 for required in (
-    "GeciciDepolamaAlaniniKontrolEt",
-    "GeciciDepolamaBildirimleriniYapilandir",
-    "GeciciDepolamaBildirimDurumunuGetir",
+    "GeciciDepolamaSisteminiBaslat",
+    "GeciciDepolamaTaramasiniBaslat",
+    "GeciciDepolamaBilgileriniGetir",
+    "DepolamaEsikleriniKontrolEt",
+    "DepolamaUyarisiOlustur",
+    "BildirimEkraniniBelirle",
+    "GeciciDepolamaZamanlamasiniAyarla",
+    "GeciciDepolamaSisteminiDurdur",
 ):
     if required not in source_functions:
         fail("temporary-storage monitor function is missing: " + required)
 for required in (
-    "DepolamaKontroluTamamlandi",
+    "GeciciDepolamaSistemiBaslatildi",
+    "GeciciDepolamaTaramasiTamamlandi",
+    "GeciciDepolamaBilgileriHazir",
+    "DepolamaEsigiKontrolEdildi",
     "DepolamaEsigiAsildi",
-    "DepolamaEsigiAltinaInildi",
-    "DepolamaKontrolHatasi",
-    "DepolamaBildirimiOlusturuldu",
-    "DepolamaBildirimiTiklandi",
-    "DepolamaBildirimiEylemiTiklandi",
-    "DepolamaBildirimIzniGerekli",
+    "DepolamaEsigiNormaleDondu",
+    "DepolamaUyarisiOlusturuldu",
+    "BildirimEkraniBelirlendi",
+    "BildirimEkraniAcildi",
+    "GeciciDepolamaZamanlamasiAyarlandi",
+    "GeciciDepolamaSistemiDurduruldu",
+    "GeciciDepolamaHatasi",
 ):
     if required not in source_events:
         fail("temporary-storage monitor event is missing: " + required)
+monitor = Path("src/com/haydutlar/chat/GeciciDepolamaIzleme.java").read_text(encoding="utf-8")
+for marker in (
+    'new File(base,"HaydutlarChat/GeciciMedya")',
+    'String[] FOLDERS = {"Dosya","Ses","Muzik","Video"}',
+    'bytes>LIMITS[i]',
+    'NotificationManager.IMPORTANCE_LOW',
+    'Notification.PRIORITY_LOW',
+    'setPeriodic(interval*60L*1000L)',
+    'routes.optString(folder,"Screen1")',
+    'setContentIntent(openPi)',
+    'b.addAction(0,"Geçici Dosyaları Yönet",actionPi)',
+    'private static void taraDizin(',
+    'report.put("toplamKullanilanBayt",totalBytes)',
+):
+    if marker not in monitor:
+        fail("temporary-storage monitor implementation requirement is missing: " + marker)
+if "BildirimMotoru" in monitor or "GeciciMedyaDeposu" in monitor:
+    fail("temporary-storage monitor must remain isolated from the main notification and media-storage engines")
+
 for marker in (
     'public String OzelSohbetBildirimProfilKimligiOlustur(String hesapID,String sohbetID,String sohbetAdi,String gonderenKisiAdi)',
     'public String GrupSohbetBildirimProfilKimligiOlustur(String hesapID,String grupID,String grupAdi,String gonderenKisiAdi)',
