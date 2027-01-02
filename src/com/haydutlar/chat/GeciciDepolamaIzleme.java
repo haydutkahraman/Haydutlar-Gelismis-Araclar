@@ -260,11 +260,6 @@ final class GeciciDepolamaIzleme {
 
   private static int pendingFlags(){return PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);}
   private static void bildirimKaldir(Context c,int index){NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(nm!=null)nm.cancel(IDS[index]);}
-  static void bekleyenOlayiGonder() {
-    Dinleyici d=listener;
-    if(d==null)return;
-    Context unused=null;
-  }
   static void bildirimOlayi(Context c,String action,String folder,String actionName) {
     SharedPreferences p=prefs(c);
     if(ACTION_DISMISS.equals(action)){p.edit().putBoolean("dismissed_"+folder,true).apply();return;}
