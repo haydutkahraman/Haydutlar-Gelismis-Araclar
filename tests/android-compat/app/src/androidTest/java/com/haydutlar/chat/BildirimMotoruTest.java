@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
@@ -100,6 +102,14 @@ public final class BildirimMotoruTest {
     JSONObject p=new JSONObject();p.put("HesapID",account);p.put("SohbetID",chat);p.put("SohbetTuru","ozel");p.put("SusturmaDakikasi",0);return p;
   }
   private String newId(){String id=motor.yeniKimlik();assertTrue(id.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"));return id;}
+  private boolean bildirimKaydiVarMi(String id){
+    java.io.File file=target.getDatabasePath("haydutlar_bildirim_v2.db");
+    if(!file.exists())return false;
+    SQLiteDatabase database=SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READONLY);
+    Cursor cursor=null;
+    try{cursor=database.rawQuery("SELECT 1 FROM bildirimler WHERE id=?",new String[]{id});return cursor.moveToFirst();}
+    finally{if(cursor!=null)cursor.close();database.close();}
+  }
 
   @Test public void generatedIdsAreUuidV4AndReservedLocally()throws Exception{
     String id=newId();
@@ -195,7 +205,7 @@ public final class BildirimMotoruTest {
   @Test public void privateProfileIdentityUsesAllFourFieldsAndPersistsAcrossMotorInstances(){
     String first=motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Mehmet");
     assertTrue(first.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"));
-    assertNull("Profil kimligi bildirim gecmisine sahte kayit eklememeli",motor.kayitGetir(first));
+    assertNull("Profil kimligi bildirim gecmisine sahte kayit eklememeli",bildirimKaydiVarMi(first));
     assertEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur(" account-a ","chat-1","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-b","chat-1","Aslan","Mehmet"));
     assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-2","Aslan","Mehmet"));
@@ -212,7 +222,7 @@ public final class BildirimMotoruTest {
   @Test public void groupProfileIdentityUsesAllFourFieldsAndIsIndependentFromPrivatePool(){
     String first=motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet");
     assertTrue(first.startsWith("HCN-"));
-    assertNull("Grup profil kimligi bildirim gecmisine sahte kayit eklememeli",motor.kayitGetir(first));
+    assertNull("Grup profil kimligi bildirim gecmisine sahte kayit eklememeli",bildirimKaydiVarMi(first));
     assertEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet"));
     assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-b","group-1","Haydutlar","Mehmet"));
     assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-2","Haydutlar","Mehmet"));
