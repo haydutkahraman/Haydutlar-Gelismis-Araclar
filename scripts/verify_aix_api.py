@@ -104,6 +104,20 @@ if len(source_functions) != EXPECTED_FUNCTIONS or len(set(source_functions)) != 
     fail(f"source function count/uniqueness mismatch: {len(source_functions)}")
 if len(source_events) != EXPECTED_EVENTS or len(set(source_events)) != EXPECTED_EVENTS:
     fail(f"source event count/uniqueness mismatch: {len(source_events)}")
+for marker in (
+    'public String OzelSohbetBildirimProfilKimligiOlustur(String hesapID,String sohbetID,String sohbetAdi,String gonderenKisiAdi)',
+    'public String GrupSohbetBildirimProfilKimligiOlustur(String hesapID,String grupID,String grupAdi,String gonderenKisiAdi)',
+    'if(h.isEmpty()||hedef.isEmpty()||adNorm.isEmpty()||gonderenNorm.isEmpty())return "";',
+    'synchronized(PROFIL_KIMLIK_ESLESTIRME_KILIDI)',
+    'sohbetBildirimKimlikleri.edit().putString(key,id).commit()',
+    'profilAnahtarinaAlanEkle(keyBuilder,h)',
+    'profilAnahtarinaAlanEkle(keyBuilder,hedef)',
+    'profilAnahtarinaAlanEkle(keyBuilder,adNorm)',
+    'profilAnahtarinaAlanEkle(keyBuilder,gonderenNorm)',
+):
+    if marker not in source:
+        fail("Persistent private/group notification profile identity guard is missing: " + marker)
+
 for required in (
     "OtomatikYedeklemeTXTiceriginiArkaPlandaGetir",
     "OtomatikYedeklemeIceriginiArkaPlandaGetir",
