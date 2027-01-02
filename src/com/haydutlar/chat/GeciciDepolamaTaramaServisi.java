@@ -43,6 +43,12 @@ public final class GeciciDepolamaTaramaServisi extends JobService {
       public void sistemDurduruldu(boolean ok,String message){}
       public void hata(String code,String message){}
       public void taramaBitti(){finish();}
+      public void klasorTaramasiTamamlandi(String folder,long count,long bytes,String size,boolean ok,boolean complete,long time,String error){}
+      public void genelTaramaTamamlandi(long total,int success,int failed,boolean complete,long time){}
+      public void altKlasorTaramasiTamamlandi(String parent,String child,long count,long bytes,String size,boolean ok,boolean complete,long time,String error){}
+      public void klasorEsigiKontrolEdildi(String folder,long count,long bytes,String size,long limit,String limitSize,long remaining,String remainingSize,long over,String overSize,boolean exceeded,boolean ok,long time,String error){}
+      public void klasorEsigiAsildi(String folder,long count,long bytes,String size,long limit,String limitSize,long over,String overSize,long time){}
+      public void klasorEsigiNormaleDondu(String folder,long count,long bytes,String size,long limit,String limitSize,long remaining,String remainingSize,long time){}
     });
     return true;
   }
