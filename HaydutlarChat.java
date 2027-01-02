@@ -3243,6 +3243,16 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     return bildirimMotoru==null?"":bildirimMotoru.benzersizGrupBildirimKimligiOlustur(hesapID,grupAdi,grupID,grupProfilKimligi,grupResmiURI);
   }
 
+  @SimpleFunction(description="HesapID, SohbetID, sohbet adı ve gönderen kişi adı eşleştiğinde daha önce oluşturulan profil kimliğini getirir. Bu dört alandan biri değişirse yeni ve kalıcı bir profil kimliği oluşturur. Tüm alanlar zorunludur.")
+  public String OzelSohbetBildirimProfilKimligiOlustur(String hesapID,String sohbetID,String sohbetAdi,String gonderenKisiAdi){
+    return bildirimMotoru==null?"":bildirimMotoru.ozelSohbetBildirimProfilKimligiOlustur(hesapID,sohbetID,sohbetAdi,gonderenKisiAdi);
+  }
+
+  @SimpleFunction(description="HesapID, GrupID, grup adı ve gönderen kişi adı eşleştiğinde daha önce oluşturulan profil kimliğini getirir. Bu dört alandan biri değişirse yeni ve kalıcı bir profil kimliği oluşturur. Tüm alanlar zorunludur.")
+  public String GrupSohbetBildirimProfilKimligiOlustur(String hesapID,String grupID,String grupAdi,String gonderenKisiAdi){
+    return bildirimMotoru==null?"":bildirimMotoru.grupSohbetBildirimProfilKimligiOlustur(hesapID,grupID,grupAdi,gonderenKisiAdi);
+  }
+
   @SimpleFunction(description="Yeni bildirim için HCN- önekli benzersiz UUID v4 kimliği oluşturur ve yerel olarak ayırır.")
   public String BenzersizBildirimKimligiOlustur(){
     return bildirimMotoru==null?"HCN-"+UUID.randomUUID().toString():bildirimMotoru.yeniKimlik();
