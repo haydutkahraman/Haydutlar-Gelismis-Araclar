@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -16,5 +19,7 @@
     </activity>
     <receiver android:name="com.haydutlar.chat.BildirimMotoru$ActionReceiver" android:exported="false" />
     <receiver android:name="com.haydutlar.chat.BildirimMotoru$DismissReceiver" android:exported="false" />
+    <receiver android:name="com.haydutlar.chat.GeciciDepolamaBildirimAlicisi" android:exported="false" />
+    <service android:name="com.haydutlar.chat.GeciciDepolamaTaramaServisi" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
   </application>
 </manifest>
