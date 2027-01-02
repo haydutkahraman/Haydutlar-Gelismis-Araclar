@@ -63,7 +63,7 @@ final class GeciciDepolamaIzleme {
     if (json == null || json.trim().length()==0) throw new IllegalArgumentException("Ayar JSON metni boş olamaz.");
     JSONObject input = new JSONObject(json);
     JSONObject saved = new JSONObject(prefs(c).getString("settings","{}"));
-    String[] keys={"bildirimEtkin","gorunum","kilitEkraniGizliligi","baslikSablonu","metinSablonu","genisletilmisSablon","butonMetni"};
+    String[] keys={"bildirimEtkin","otomatikKontrolEtkin","gorunum","kilitEkraniGizliligi","baslikSablonu","metinSablonu","genisletilmisSablon","butonMetni","butonMetinleri"};
     for(String key:keys) if(input.has(key)) saved.put(key,input.get(key));
     String style=saved.optString("gorunum","Big Text");
     if(!("Basic".equals(style)||"Big Text".equals(style)||"Inbox".equals(style)||
@@ -74,6 +74,8 @@ final class GeciciDepolamaIzleme {
       NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
       if(nm!=null){for(int id:IDS)nm.cancel(id);nm.cancel(SUMMARY_ID);}
     }
+    if(saved.optBoolean("otomatikKontrolEtkin",true)) GeciciDepolamaTaramaServisi.zamanla(c);
+    else GeciciDepolamaTaramaServisi.durdur(c);
   }
 
   static String durumGetir(Context c) {
@@ -136,6 +138,8 @@ final class GeciciDepolamaIzleme {
 
     File base=Environment.getExternalStorageDirectory();
     File root=new File(base,"HaydutlarChat/GeciciMedya");
+    if(root.exists() && (!root.isDirectory() || !root.canRead()))
+      throw new IOException("Geçici medya ana klasörü okunamıyor.");
     String basePath=base.getCanonicalPath(),rootPath=root.getCanonicalPath();
     if(!rootPath.startsWith(basePath+File.separator)) throw new SecurityException("Depolama kökü güvenli değil.");
     JSONObject result=new JSONObject();
@@ -240,6 +244,8 @@ final class GeciciDepolamaIzleme {
     PendingIntent pi=PendingIntent.getBroadcast(c,8800+index,open,pendingFlags());
     b.setContentIntent(pi);
     String actionText=settings.optString("butonMetni","Depolamayı yönet");
+    JSONObject perFolderActions=settings.optJSONObject("butonMetinleri");
+    if(perFolderActions!=null) actionText=perFolderActions.optString(folder,actionText);
     Intent action=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_ACTION).putExtra("folder",folder).putExtra("action","manage");
     b.addAction(0,actionText,PendingIntent.getBroadcast(c,8900+index,action,pendingFlags()));
     Intent dismiss=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_DISMISS).putExtra("folder",folder);
