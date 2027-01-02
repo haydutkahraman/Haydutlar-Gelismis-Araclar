@@ -28,11 +28,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class GeciciDepolamaIzleme {
   interface Dinleyici {
     void sistemBaslatildi(boolean basarili,String aciklama);
-    void taramaTamamlandi(String sonuc);
-    void bilgilerHazir(String sonuc);
-    void esikKontrolEdildi(String sonuc);
-    void esikAsildi(String klasor,String sonuc);
-    void esikNormaleDondu(String klasor,String sonuc);
     void uyariOlusturuldu(String klasor,String bildirimKimligi);
     void ekranBelirlendi(String klasor,String ekranAdi,boolean basarili,String aciklama);
     void ekranAcildi(String klasor,String ekranAdi,boolean basarili,String aciklama);
@@ -100,7 +95,6 @@ final class GeciciDepolamaIzleme {
   static void bilgileriGetir(Context c,Dinleyici d) {
     String report=prefs(c).getString("lastReport","");
     if(report.length()==0) { hata(d,"TARAMA_VERISI_YOK","Henüz başarılı bir geçici depolama taraması bulunmuyor."); return; }
-    if(d!=null)d.bilgilerHazir(report);
   }
 
   static void esikleriKontrolEt(Context c,Dinleyici d) {
@@ -109,7 +103,6 @@ final class GeciciDepolamaIzleme {
     try {
       JSONObject report=new JSONObject(raw);
       JSONObject checked=esikRaporu(report);
-      if(d!=null)d.esikKontrolEdildi(checked.toString());
       klasorEsikOlaylariniGonder(report,d);
       if(report.optBoolean("tamTarama",false))uyarilariOlustur(c,report,d);
     } catch(Exception e) { hata(d,"ESIK_KONTROL_HATASI",e.getMessage()); }
@@ -167,14 +160,11 @@ final class GeciciDepolamaIzleme {
         prefs(app).edit().putString("lastReport",report.toString()).putLong("lastScan",report.optLong("kontrolZamani",System.currentTimeMillis())).apply();
         main.post(new Runnable(){public void run(){
           try {
-            if(callback!=null)callback.taramaTamamlandi(report.toString());
-            if(callback!=null)callback.bilgilerHazir(report.toString());
             klasorTaramasiOlaylariniGonder(report,callback);
             altKlasorOlaylariniGonder(app,report,callback);
             if(report.optBoolean("tamTarama",false)) {
               try {
                 JSONObject checks=esikRaporu(report);
-                if(callback!=null)callback.esikKontrolEdildi(checks.toString());
                 klasorEsikOlaylariniGonder(report,callback);
                 uyarilariOlustur(app,report,callback);
               } catch(Exception e) {
@@ -447,7 +437,6 @@ final class GeciciDepolamaIzleme {
           if(!was) {
             p.edit().putBoolean("alarm_"+name,true).apply();
             if(d!=null) {
-              d.esikAsildi(name,item.toString());
               long used=item.optLong("kullanilanBayt",0L),limit=item.optLong("esikBayt",LIMITS[i]),over=Math.max(0L,used-limit);
               d.klasorEsigiAsildi(name,item.optLong("dosyaSayisi",0L),used,item.optString("kullanilanBoyut",boyut(used)),
                 limit,item.optString("esikBoyut",boyut(limit)),over,boyut(over),item.optLong("kontrolZamani",report.optLong("kontrolZamani",0L)));
@@ -467,7 +456,6 @@ final class GeciciDepolamaIzleme {
             .putBoolean("permissionNotice_"+name,false).apply();
           if(nm!=null)nm.cancel(IDS[i]);
           if(d!=null) {
-            d.esikNormaleDondu(name,item.toString());
             long used=item.optLong("kullanilanBayt",0L),limit=item.optLong("esikBayt",LIMITS[i]),remaining=Math.max(0L,limit-used);
             d.klasorEsigiNormaleDondu(name,item.optLong("dosyaSayisi",0L),used,item.optString("kullanilanBoyut",boyut(used)),
               limit,item.optString("esikBoyut",boyut(limit)),remaining,boyut(remaining),item.optLong("kontrolZamani",report.optLong("kontrolZamani",0L)));
