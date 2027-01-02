@@ -1,12 +1,15 @@
-# Geçici Depolama İzleme — 2 Ocak 2027
+# Geçici Depolama İzleme ve Uyarı Sistemi v2 — 2 Ocak 2027
 
-## İzolasyon garantisi
+## Değişmez sınırlar
 
-Bu modül yalnızca `HaydutlarChat/GeciciMedya/` yolunu okur. `GeciciMedyaDeposu` kayıt kataloğunu çağırmaz; `BildirimMotoru` ile veri, kanal, kimlik veya olay paylaşmaz. Kendi `SharedPreferences` alanı (`haydutlar_gecici_depolama_izleme_v1`), bildirim kanalları, bildirim kimlikleri, receiver ve JobScheduler işi vardır.
+- Tek izleme kökü, AIX'in mevcut medya kopyalama kodunun oluşturduğu `HaydutlarChat/GeciciMedya/` dizinidir. Yeni veya paralel bir kök klasör oluşturulmaz; mevcut yol yeniden adlandırılmaz.
+- İzlenen alt dizinler yalnızca `Dosya/`, `Ses/`, `Muzik/` ve `Video/` klasörleridir.
+- `ResimSec` ve `ResimSecildi` akışları ile diğer 175 mevcut metot ve 49 mevcut olayın kaynak imzaları ve davranışları korunur.
+- Eski bağımsız geçici depolama API'si kaldırılır ve yerine 8 metot ile 12 olay eklenir. Beklenen toplam AIX API'si 183 metot ve 61 olaydır.
+- Bu modül `BildirimMotoru`, FCM veya `GeciciMedyaDeposu` kayıt kataloğunu kullanmaz. Ayrı SharedPreferences alanı, JobScheduler işi, bildirim kanalları, kimlikler ve receiver kullanır.
+- Tarama dosya oluşturmaz, taşımaz, değiştirmez veya silmez. Otomatik temizlik yoktur. Medya kopyalama/gönderme işlemi eşik nedeniyle engellenmez.
 
-Mevcut 175 metot ve 49 olayın kaynak satırları değiştirilmemiştir. Yeni API yalnızca 3 metot ve 8 olay ekler. CI, 1a4afaf828a8a2906d088d0fd210638849f433d7 kaynak tabanına göre ana extension Java dosyasında silme/değiştirme yapılmasını reddeder. Beklenen toplam API: 178 metot ve 57 olay.
-
-## İzlenen klasörler ve eşikler
+## Klasörler ve eşikler
 
 | Klasör | Eşik |
 |---|---:|
@@ -15,56 +18,47 @@ Mevcut 175 metot ve 49 olayın kaynak satırları değiştirilmemiştir. Yeni AP
 | Muzik | 5 GB |
 | Video | 10 GB |
 
-Eşikler yalnızca uyarı seviyesidir. Kopyalama işlemini engellemez. Eksik alt klasör boş kabul edilir. Okunamayan klasör/dosya hata üretir. Tarama klasör oluşturmaz, dosya yazmaz, taşımaz veya silmez.
+Eşik aşımı kesin olarak `kullanılanBayt > esikBayt` koşuludur; tam eşitlik aşım sayılmaz. Bayt toplamları 1024 tabanlı KB/MB/GB gösterimine dönüştürülür. Her klasör ve genel toplam için dosya sayısı ile boyut ayrı hesaplanır. Alt dizinler özyinelemeli taranır. Sembolik bağlantı veya kanonik yol kök dışına çıkarsa tarama güvenlik hatası verir.
 
-## Blok API
+Klasör/dosya okunamazsa sonuç başarılı gösterilmez. Erişilemeyen klasör 0 byte varsayılmaz; kısmi tarama, hata listesi ve `tamTarama:false` bilgisi raporlanır. Eksik tarama sonucu üzerinden eşik alarmı üretilmez.
 
-- `GeciciDepolamaAlaniniKontrolEt`: Dört klasörü arka planda tarar.
-- `GeciciDepolamaBildirimleriniYapilandir`: JSON ayarlarını kaydeder.
-- `GeciciDepolamaBildirimDurumunuGetir`: Alarm ve son kontrol durumunu JSON verir.
+## Sekiz metot
 
-Olaylar: `DepolamaKontroluTamamlandi`, `DepolamaEsigiAsildi`, `DepolamaEsigiAltinaInildi`, `DepolamaKontrolHatasi`, `DepolamaBildirimiOlusturuldu`, `DepolamaBildirimiTiklandi`, `DepolamaBildirimiEylemiTiklandi`, `DepolamaBildirimIzniGerekli`.
+1. `GeciciDepolamaSisteminiBaslat` — mevcut AIX klasörlerini denetler, eksik alt klasörleri aynı kök altında hazırlar, zamanlamayı kurar ve ilk taramayı başlatır.
+2. `GeciciDepolamaTaramasiniBaslat` — hemen manuel tarama başlatır; eşzamanlı ikinci taramayı engeller.
+3. `GeciciDepolamaBilgileriniGetir` — son taramanın klasör istatistiklerini ve genel toplamını `GeciciDepolamaBilgileriHazir` olayıyla verir.
+4. `DepolamaEsikleriniKontrolEt` — son tam tarama sonuçlarında dört eşiği bağımsız kontrol eder.
+5. `DepolamaUyarisiOlustur` — yalnızca ilk eşik aşımında Android sistem bildirimi üretir.
+6. `BildirimEkraniniBelirle(klasor, ekranAdi)` — her klasörün bildirim işlem düğmesi için ayrı Kodular ekran hedefi kaydeder.
+7. `GeciciDepolamaZamanlamasiniAyarla(dakika)` — 15–10080 dakika aralığını kabul eder; varsayılan 15 dakikadır.
+8. `GeciciDepolamaSisteminiDurdur` — yeni/planlanmış taramaları durdurur; mevcut bildirimleri ve ekran hedeflerini silmez.
 
-## Otomatik kontrol ve bildirim davranışı
+## On iki olay
 
-- OS yönetimli JobScheduler, varsayılan olarak en erken 15 dakikalık periyodik aralıkla tarama yapar. Kalıcı iş yeniden başlatma sonrasında da sistem tarafından sürdürülebilir.
-- `otomatikKontrolEtkin:false` otomatik işi iptal eder; elle kontrol bloğu çalışmaya devam eder.
-- `bildirimEtkin:false` bildirimleri iptal eder; alarm durumu ve tarama devam eder.
-- Aynı alarm sürerken aynı klasör bildirim kimliği güncellenir; panelden kapatılan alarm tekrar gönderilmez.
-- Eşik altına inince alarm ve kapatılma durumu sessizce sıfırlanır.
-- Bildirim kanalları genel özet + klasör başınadır; önem yüksek, ses/titreşim sistem varsayılanıdır. Heads-up Android ve kullanıcı kanal ayarlarına bağlıdır.
-- Bildirim tıklaması uygulamayı açar ve olay üretir. Kodular ekran yönlendirmesi olay bloklarında yapılır.
-- Android 13+ bildirim izni verilmemişse modül izin istemez; `DepolamaBildirimIzniGerekli` olayını üretir.
-- Big Picture, Messaging ve Custom Layout için içerik/RemoteViews sağlanmadığından güvenli Big Text görünümüne geri dönüş yapılır. Basic, Big Text ve Inbox doğrudan desteklenir.
+- `GeciciDepolamaSistemiBaslatildi`
+- `GeciciDepolamaTaramasiTamamlandi`
+- `GeciciDepolamaBilgileriHazir`
+- `DepolamaEsigiKontrolEdildi`
+- `DepolamaEsigiAsildi`
+- `DepolamaEsigiNormaleDondu`
+- `DepolamaUyarisiOlusturuldu`
+- `BildirimEkraniBelirlendi`
+- `BildirimEkraniAcildi`
+- `GeciciDepolamaZamanlamasiAyarlandi`
+- `GeciciDepolamaSistemiDurduruldu`
+- `GeciciDepolamaHatasi`
 
-## Örnek yapılandırma
+Tarama tamamlandığında istatistik JSON'u uygulamaya olay üzerinden aktarılır; bu rapor için Android bildirimi gönderilmez ve uygulama içinde bildirim kartı/liste/panel oluşturulmaz.
 
-```json
-{
-  "bildirimEtkin": true,
-  "otomatikKontrolEtkin": true,
-  "gorunum": "Big Text",
-  "kilitEkraniGizliligi": 0,
-  "baslikSablonu": "Depolama eşiği: {klasor}",
-  "metinSablonu": "{kullanilan} / {esik}",
-  "genisletilmisSablon": "{dosya_sayisi} dosya, aşım {asim}",
-  "butonMetinleri": {
-    "Dosya": "Dosyaları yönet",
-    "Ses": "Sesleri yönet",
-    "Muzik": "Müziği yönet",
-    "Video": "Videoları yönet"
-  },
-  "eylemKodlari": {
-    "Dosya": "dosya_yonet",
-    "Ses": "ses_yonet",
-    "Muzik": "muzik_yonet",
-    "Video": "video_yonet"
-  }
-}
-```
+## Sistem bildirimi ve yönlendirme
 
-Şablon değişkenleri: `{uygulama}`, `{klasor}`, `{dosya_sayisi}`, `{kullanilan}`, `{esik}`, `{asim}`, `{tarih}`, `{saat}`, `{durum}`.
+- Bildirim yalnızca Android'in sistem bildirim kanalında görünür; düşük önem/öncelik kullanılır, ses ve titreşim kapatılır, heads-up gösterimi hedeflenmez.
+- Her klasör için ayrı bildirim kimliği ve kanal kullanılır. Genel özet bildirimi yoktur.
+- İlk aşımda bir bildirim gönderilir. Aşım sürdükçe yeniden gönderilmez; kullanıcı bildirimi çekmeceden silebilir. Kullanım eşik değerine eşit veya altına indiğinde alarm durumu sıfırlanır; sonraki yeni aşım yeni bildirim üretir.
+- Bildirim gövdesi ve “Geçici Dosyaları Yönet” işlem düğmesi, bildirim oluşturulduğu anda o klasör için kayıtlı ekran adını kendi PendingIntent verisine alır. Sonradan ekran hedefi değişse bile mevcut bildirim eski hedefini korur.
+- Android 13+ bildirim izni ve sistem bildirimlerinin açık olup olmadığı kontrol edilir. İzin yoksa sistem kendiliğinden izin istemez; `GeciciDepolamaHatasi` olayıyla bildirilir.
+- Android 5–16 uyumluluğu için JobScheduler kullanılır. Periyodik iş en az 15 dakikadır; Doze, pil tasarrufu ve üretici politikaları nedeniyle kesin çalışma zamanı garanti edilmez. Persisted job yeniden başlatma sonrasında Android tarafından sürdürülebilir.
 
-## Test kapsamı
+## Doğrulama
 
-Android uyumluluk projesine helper, receiver ve JobService dahil edildi. En azından yapılandırmanın ayrı depoda tutulması, otomatik işin kapatılması, geçersiz görünümün reddedilmesi ve alarm durumunun ayrı namespace'te kalması için enstrümantasyon testleri eklendi. CI ve gerçek cihaz sonuçları ayrıca doğrulanmalıdır.
+Statik API denetimi 183 benzersiz metot ve 61 benzersiz olay bekler. AIX metadata'sı Java kaynak imzalarıyla birebir karşılaştırılır. Gerçek cihaz doğrulaması; klasör izinleri, alt klasör taraması, kısmi tarama, bildirim izni, eşik sınırları, tekrar engelleme, ekran yönlendirmesi, uygulama kapalıyken receiver ve yeniden başlatma senaryolarını kapsamalıdır.
