@@ -134,15 +134,22 @@ public final class BildirimMotoru {
     key.append(value.length()).append(':').append(value).append('|');
   }
 
-  private boolean profilKimligiBaskaAnahtardaVarMi(android.content.SharedPreferences depo,String id,String currentKey){
+  private boolean profilKimligiDepodaVarMi(android.content.SharedPreferences depo,String id,String izinliAnahtar){
     if(id==null||id.isEmpty())return false;
     java.util.Map<String,?> all=depo.getAll();
     for(java.util.Map.Entry<String,?> entry:all.entrySet()){
-      if(currentKey.equals(entry.getKey()))continue;
+      if(izinliAnahtar!=null&&izinliAnahtar.equals(entry.getKey()))continue;
       Object value=entry.getValue();
       if(value instanceof String&&id.equals(value))return true;
     }
     return false;
+  }
+
+  private boolean profilKimligiBaskaKayittaVarMi(String id,android.content.SharedPreferences aktifDepo,String aktifAnahtar){
+    if(profilKimligiDepodaVarMi(ozelProfilKimlikleri,id,aktifDepo==ozelProfilKimlikleri?aktifAnahtar:null))return true;
+    if(profilKimligiDepodaVarMi(grupProfilKimlikleri,id,aktifDepo==grupProfilKimlikleri?aktifAnahtar:null))return true;
+    if(profilKimligiDepodaVarMi(sohbetBildirimKimlikleri,id,null))return true;
+    return kayitGetir(id)!=null;
   }
 
   private String profilKimligiOlustur(String tur,String hesap,String sohbetVeyaGrupId,String ad,String gonderen){
@@ -160,11 +167,14 @@ public final class BildirimMotoru {
     android.content.SharedPreferences depo="grup".equals(tur)?grupProfilKimlikleri:ozelProfilKimlikleri;
     synchronized(PROFIL_KIMLIK_ESLESTIRME_KILIDI){
       String existing=depo.getString(key,"");
-      if(existing.matches(PROFIL_KIMLIK_DESEN)&&!profilKimligiBaskaAnahtardaVarMi(depo,existing,key))return existing;
-      String id=yeniKimlik();
-      if(id.isEmpty()||!id.matches(PROFIL_KIMLIK_DESEN))return "";
-      if(!depo.edit().putString(key,id).commit())return "";
-      return id;
+      if(existing.matches(PROFIL_KIMLIK_DESEN)&&!profilKimligiBaskaKayittaVarMi(existing,depo,key))return existing;
+      for(int deneme=0;deneme<8;deneme++){
+        String id="HCN-"+java.util.UUID.randomUUID().toString();
+        if(!id.matches(PROFIL_KIMLIK_DESEN)||profilKimligiBaskaKayittaVarMi(id,depo,null))continue;
+        if(!depo.edit().putString(key,id).commit())return "";
+        return id;
+      }
+      return "";
     }
   }
 
