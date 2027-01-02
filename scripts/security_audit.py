@@ -711,7 +711,10 @@ for block in (
     "BildirimCevrimiciDurumunuAyarla", "BildirimOkunmamisSayisiniGuncelle",
     "BildirimIslemSonucunuBildir", "BildirimUygulamaAyarlariniAc",
     "BildirimVerisiniMetinOlarakGetir", "OzelSohbetBildirimKimliginiGetir", "GrupBildirimKimliginiGetir",
-    "BildirimHizliYanitEkle", "BildirimHizliYanitSil", "BildirimHizliYanitlariGetir", "BildirimHizliYanitlariTemizle", "BildirimSohbetininOneminiAyarla", "OzelSohbetBildirimDetayliGoster", "GrupSohbetBildirimDetayliGoster", "ResimBildirimDetayliGoster", "VideoBildirimDetayliGoster", "SesBildirimDetayliGoster", "DosyaBildirimDetayliGoster",\n    "YedeklemeBasladi", "YedeklemeTamamlandi", "YedeklemeBasarisiz", "YedeklemeDegisiklikBulunamadi", "YedekDosyaBilgisiniGetir",\n    "DosyaYukleniyor", "DosyaYuklemeTamamlandi", "DosyaIndiriliyor", "DosyaIndirmeTamamlandi", "UygulamaGuncellemesiSurumHazir", "KritikHataOlustu",\n    "InternetBaglantisiKesildi", "BaglantiYenidenKuruldu", "SenkronizasyonDurumu", "KullaniciAktifligi", "BenzersizGrupBildirimKimligiOlustur", "BildirimSohbetTurunuGetir", "BildirimProfilKimliginiGetir",
+    "BildirimHizliYanitEkle", "BildirimHizliYanitSil", "BildirimHizliYanitlariGetir", "BildirimHizliYanitlariTemizle", "BildirimSohbetininOneminiAyarla", "OzelSohbetBildirimDetayliGoster", "GrupSohbetBildirimDetayliGoster", "ResimBildirimDetayliGoster", "VideoBildirimDetayliGoster", "SesBildirimDetayliGoster", "DosyaBildirimDetayliGoster",
+    "YedeklemeBasladi", "YedeklemeTamamlandi", "YedeklemeBasarisiz", "YedeklemeDegisiklikBulunamadi", "YedekDosyaBilgisiniGetir",
+    "DosyaYukleniyor", "DosyaYuklemeTamamlandi", "DosyaIndiriliyor", "DosyaIndirmeTamamlandi", "UygulamaGuncellemesiSurumHazir", "KritikHataOlustu",
+    "InternetBaglantisiKesildi", "BaglantiYenidenKuruldu", "SenkronizasyonDurumu", "KullaniciAktifligi", "BenzersizGrupBildirimKimligiOlustur", "BildirimSohbetTurunuGetir", "BildirimProfilKimliginiGetir",
 ):
     require(block in source, "Notification v2 public API missing: " + block)
 
