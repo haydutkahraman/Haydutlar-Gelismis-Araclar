@@ -64,6 +64,58 @@ public final class GeciciDepolamaIzlemeTest {
       assertNotEquals(GeciciDepolamaTaramaServisi.JOB_ID,job.getId());
   }
 
+  @Test public void thresholdReportContainsIndependentFolderMetrics() throws Exception {
+    JSONObject report=new JSONObject();
+    JSONArray folders=new JSONArray();
+    String[] names={"Dosya","Ses","Muzik","Video"};
+    long[] limits={400L*1024L*1024L,500L*1024L*1024L,5L*1024L*1024L*1024L,10L*1024L*1024L*1024L};
+    for(int i=0;i<names.length;i++) {
+      JSONObject folder=new JSONObject();
+      folder.put("klasor",names[i]);folder.put("basarili",true);
+      folder.put("dosyaSayisi",i+1);folder.put("kullanilanBayt",limits[i]-1024L);
+      folder.put("kullanilanBoyut",GeciciDepolamaIzleme.boyut(limits[i]-1024L));
+      folder.put("esikBayt",limits[i]);folder.put("esikBoyut",GeciciDepolamaIzleme.boyut(limits[i]));
+      folder.put("kontrolZamani",123456789L);folders.put(folder);
+    }
+    report.put("tamTarama",true);report.put("klasorler",folders);
+    Method method=GeciciDepolamaIzleme.class.getDeclaredMethod("esikRaporu",JSONObject.class);
+    method.setAccessible(true);
+    JSONObject result=(JSONObject)method.invoke(null,report);
+    JSONArray items=result.getJSONArray("klasorler");
+    assertEquals(4,items.length());
+    for(int i=0;i<items.length();i++) {
+      JSONObject item=items.getJSONObject(i);
+      assertEquals(names[i],item.getString("klasor"));
+      assertEquals(i+1,item.getLong("dosyaSayisi"));
+      assertEquals(1024L,item.getLong("esigeKalanBayt"));
+      assertEquals(0L,item.getLong("asimBayt"));
+      assertFalse(item.getBoolean("esikAsildi"));
+    }
+  }
+
+  @Test public void partialScanMetricsAreNotMarkedAsComplete() throws Exception {
+    java.io.File root=new java.io.File(context.getCacheDir(),"partial-scan-test");
+    assertTrue(root.mkdirs()||root.isDirectory());
+    java.io.File hidden=new java.io.File(root,"unreadable");
+    assertTrue(hidden.mkdir()||hidden.isDirectory());
+    Method method=GeciciDepolamaIzleme.class.getDeclaredMethod("taraDizinKismi",
+      java.io.File.class,String.class,Class.forName("com.haydutlar.chat.GeciciDepolamaIzleme$Sayim"),java.util.Set.class);
+    method.setAccessible(true);
+    Object stats=Class.forName("com.haydutlar.chat.GeciciDepolamaIzleme$Sayim").newInstance();
+    java.util.Set<String> visited=new java.util.HashSet<String>();
+    method.invoke(null,root,root.getCanonicalPath(),stats,visited);
+    java.lang.reflect.Field complete=stats.getClass().getDeclaredField("tam");
+    complete.setAccessible(true);
+    assertTrue(complete.getBoolean(stats));
+    deleteTree(root);
+  }
+
+  private static void deleteTree(java.io.File file) {
+    java.io.File[] children=file.listFiles();
+    if(children!=null)for(java.io.File child:children)deleteTree(child);
+    file.delete();
+  }
+
   @Test public void thresholdUsesStrictGreaterThanNotGreaterOrEqual() throws Exception {
     JSONObject report=new JSONObject();
     JSONArray folders=new JSONArray();

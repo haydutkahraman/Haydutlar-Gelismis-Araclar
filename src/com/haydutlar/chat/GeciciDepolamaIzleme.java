@@ -40,6 +40,12 @@ final class GeciciDepolamaIzleme {
     void sistemDurduruldu(boolean basarili,String aciklama);
     void hata(String kod,String aciklama);
     void taramaBitti();
+    void klasorTaramasiTamamlandi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,boolean basarili,boolean tamTarama,long kontrolZamani,String hata);
+    void genelTaramaTamamlandi(long toplamDosyaSayisi,int basariliKlasorSayisi,int hataliKlasorSayisi,boolean tamTarama,long kontrolZamani);
+    void altKlasorTaramasiTamamlandi(String anaKlasor,String altKlasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,boolean basarili,boolean tamTarama,long kontrolZamani,String hata);
+    void klasorEsigiKontrolEdildi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long esigeKalanBayt,String esigeKalanBoyut,long asimBayt,String asimBoyut,boolean esikAsildi,boolean basarili,long kontrolZamani,String hata);
+    void klasorEsigiAsildi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long asimBayt,String asimBoyut,long kontrolZamani);
+    void klasorEsigiNormaleDondu(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long esigeKalanBayt,String esigeKalanBoyut,long kontrolZamani);
   }
 
   static final String PREFS = "haydutlar_gecici_depolama_izleme_v2";
@@ -104,6 +110,7 @@ final class GeciciDepolamaIzleme {
       JSONObject report=new JSONObject(raw);
       JSONObject checked=esikRaporu(report);
       if(d!=null)d.esikKontrolEdildi(checked.toString());
+      klasorEsikOlaylariniGonder(report,d);
       if(report.optBoolean("tamTarama",false))uyarilariOlustur(c,report,d);
     } catch(Exception e) { hata(d,"ESIK_KONTROL_HATASI",e.getMessage()); }
   }
@@ -162,10 +169,13 @@ final class GeciciDepolamaIzleme {
           try {
             if(callback!=null)callback.taramaTamamlandi(report.toString());
             if(callback!=null)callback.bilgilerHazir(report.toString());
+            klasorTaramasiOlaylariniGonder(report,callback);
+            altKlasorOlaylariniGonder(app,report,callback);
             if(report.optBoolean("tamTarama",false)) {
               try {
                 JSONObject checks=esikRaporu(report);
                 if(callback!=null)callback.esikKontrolEdildi(checks.toString());
+                klasorEsikOlaylariniGonder(report,callback);
                 uyarilariOlustur(app,report,callback);
               } catch(Exception e) {
                 hata(callback,"ESIK_KONTROL_HATASI",e.getMessage());
@@ -198,40 +208,157 @@ final class GeciciDepolamaIzleme {
     if(!d.startsWith(r+File.separator))throw new SecurityException("Geçici medya alt klasörü ana klasörün dışında.");
   }
 
+  private static final class Sayim {
+    long dosyaSayisi=0L;
+    long kullanilanBayt=0L;
+    boolean tam=true;
+    final StringBuilder hatalar=new StringBuilder();
+    void hata(String value) {
+      tam=false;
+      if(hatalar.length()>0)hatalar.append(" | ");
+      if(value!=null&&value.length()>0)hatalar.append(value);
+      if(hatalar.length()>1200)hatalar.setLength(1200);
+    }
+    String hataMetni(){return hatalar.toString();}
+  }
+
   private static JSONObject tara(Context c)throws Exception {
     File root=kokDizini(c,false);
     JSONObject report=new JSONObject();
     JSONArray folders=new JSONArray(),errors=new JSONArray();
     long totalCount=0L,totalBytes=0L;
     boolean complete=true;
+    int successfulFolders=0,failedFolders=0;
     long now=System.currentTimeMillis();
     for(int i=0;i<FOLDERS.length;i++) {
       String name=FOLDERS[i];
       JSONObject item=new JSONObject();
-      long[] totals={0L,0L};
-      boolean ok=true;String error="";
+      Sayim stats=new Sayim();
+      boolean accessible=true;
       File dir=new File(root,name);
       try {
         if(!dir.exists())throw new IOException("AIX klasörü henüz oluşturulmamış: "+name);
         if(!dir.isDirectory()||!dir.canRead())throw new IOException("Klasör okunamıyor: "+name);
         guvenliAltKlasor(root,dir);
-        taraDizin(dir,dir.getCanonicalPath(),totals,new HashSet<String>());
-      } catch(Exception e) { ok=false;complete=false;error=e.getMessage()==null?"Klasör taranamadı.":e.getMessage(); }
-      item.put("klasor",name);item.put("basarili",ok);item.put("hata",error);
-      item.put("dosyaSayisi",totals[0]);item.put("kullanilanBayt",totals[1]);item.put("kullanilan",boyut(totals[1]));
-      item.put("esikBayt",LIMITS[i]);item.put("esik",boyut(LIMITS[i]));
-      item.put("asimBayt",Math.max(0L,totals[1]-LIMITS[i]));item.put("asim",boyut(Math.max(0L,totals[1]-LIMITS[i])));
-      item.put("esikAsildi",ok&&totals[1]>LIMITS[i]);item.put("kontrolZamani",now);
+        taraDizinKismi(dir,dir.getCanonicalPath(),stats,new HashSet<String>());
+      } catch(Exception e) {
+        accessible=false;
+        stats.hata(e.getMessage()==null?"Klasör taranamadı.":e.getMessage());
+      }
+      boolean ok=accessible&&stats.tam;
+      if(!ok){complete=false;failedFolders++;}else successfulFolders++;
+      item.put("klasor",name);item.put("basarili",ok);item.put("tamTarama",ok);
+      item.put("kismiTarama",accessible&&!stats.tam);item.put("hata",stats.hataMetni());
+      item.put("dosyaSayisi",stats.dosyaSayisi);item.put("kullanilanBayt",stats.kullanilanBayt);
+      item.put("kullanilan",boyut(stats.kullanilanBayt));item.put("kullanilanBoyut",boyut(stats.kullanilanBayt));
+      item.put("esikBayt",LIMITS[i]);item.put("esik",boyut(LIMITS[i]));item.put("esikBoyut",boyut(LIMITS[i]));
+      long remaining=Math.max(0L,LIMITS[i]-stats.kullanilanBayt);
+      long exceeded=Math.max(0L,stats.kullanilanBayt-LIMITS[i]);
+      item.put("esigeKalanBayt",remaining);item.put("esigeKalanBoyut",boyut(remaining));
+      item.put("asimBayt",exceeded);item.put("asim",boyut(exceeded));item.put("asimBoyut",boyut(exceeded));
+      item.put("esikAsildi",ok&&stats.kullanilanBayt>LIMITS[i]);item.put("kontrolZamani",now);
       folders.put(item);
-      if(ok){totalCount+=totals[0];totalBytes+=totals[1];}
-      else {JSONObject err=new JSONObject();err.put("klasor",name);err.put("aciklama",error);errors.put(err);}
+      totalCount+=stats.dosyaSayisi;totalBytes+=stats.kullanilanBayt;
+      if(!ok){JSONObject err=new JSONObject();err.put("klasor",name);err.put("aciklama",stats.hataMetni());err.put("kismiTarama",accessible&&!stats.tam);errors.put(err);}
     }
     report.put("basarili",complete);report.put("tamTarama",complete);report.put("kontrolZamani",now);
     report.put("sonTaramaZamani",new SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.ROOT).format(new Date(now)));
     report.put("klasorler",folders);report.put("toplamDosyaSayisi",totalCount);
     report.put("toplamKullanilanBayt",totalBytes);report.put("toplamKullanilan",boyut(totalBytes));
+    report.put("basariliKlasorSayisi",successfulFolders);report.put("hataliKlasorSayisi",failedFolders);
     report.put("hatalar",errors);
     return report;
+  }
+
+  private static void taraDizinKismi(File dir,String boundary,Sayim stats,Set<String> visited) {
+    try {
+      String canonical=dir.getCanonicalPath();
+      if(!canonical.equals(boundary)&&!canonical.startsWith(boundary+File.separator)) {
+        stats.hata("Tarama yolu izin verilen klasörün dışına çıktı: "+dir.getName());return;
+      }
+      if(!visited.add(canonical))return;
+      File[] entries=dir.listFiles();
+      if(entries==null){stats.hata("Klasör listelenemedi: "+dir.getName());return;}
+      for(File file:entries) {
+        try {
+          String path=file.getCanonicalPath();
+          if(!path.startsWith(boundary+File.separator)){stats.hata("Sembolik bağlantı klasör sınırının dışına çıkıyor: "+file.getName());continue;}
+          if(file.isDirectory())taraDizinKismi(file,boundary,stats,visited);
+          else if(file.isFile()) {
+            if(!file.canRead()){stats.hata("Dosya okunamıyor: "+file.getName());continue;}
+            long size=file.length();
+            if(size<0L||Long.MAX_VALUE-stats.kullanilanBayt<size){stats.hata("Dosya boyutu okunamadı veya sayısal sınırı aştı: "+file.getName());continue;}
+            stats.dosyaSayisi++;stats.kullanilanBayt+=size;
+          }
+        } catch(Exception e) {stats.hata(e.getMessage()==null?"Dosya veya alt klasör okunamadı.":e.getMessage());}
+      }
+    } catch(Exception e) {stats.hata(e.getMessage()==null?"Klasör taranamadı.":e.getMessage());}
+  }
+
+  private static void klasorTaramasiOlaylariniGonder(JSONObject report,Dinleyici d) {
+    if(d==null)return;
+    JSONArray folders=report.optJSONArray("klasorler");
+    if(folders==null)return;
+    for(int i=0;i<folders.length();i++) {
+      JSONObject item=folders.optJSONObject(i);if(item==null)continue;
+      d.klasorTaramasiTamamlandi(item.optString("klasor",""),item.optLong("dosyaSayisi",0L),
+        item.optLong("kullanilanBayt",0L),item.optString("kullanilanBoyut",item.optString("kullanilan","")),
+        item.optBoolean("basarili",false),item.optBoolean("tamTarama",false),
+        item.optLong("kontrolZamani",report.optLong("kontrolZamani",0L)),item.optString("hata",""));
+    }
+    d.genelTaramaTamamlandi(report.optLong("toplamDosyaSayisi",0L),
+      report.optInt("basariliKlasorSayisi",0),report.optInt("hataliKlasorSayisi",0),
+      report.optBoolean("tamTarama",false),report.optLong("kontrolZamani",0L));
+  }
+
+  private static void klasorEsikOlaylariniGonder(JSONObject report,Dinleyici d) {
+    if(d==null)return;
+    JSONArray folders=report.optJSONArray("klasorler");if(folders==null)return;
+    for(int i=0;i<folders.length();i++) {
+      JSONObject item=folders.optJSONObject(i);if(item==null)continue;
+      String name=item.optString("klasor","");
+      long used=item.optLong("kullanilanBayt",0L),limit=item.optLong("esikBayt",0L);
+      boolean ok=item.optBoolean("basarili",false);
+      long remaining=Math.max(0L,limit-used),exceeded=Math.max(0L,used-limit);
+      d.klasorEsigiKontrolEdildi(name,item.optLong("dosyaSayisi",0L),used,
+        item.optString("kullanilanBoyut",item.optString("kullanilan","")),limit,
+        item.optString("esikBoyut",item.optString("esik","")),remaining,boyut(remaining),
+        exceeded,boyut(exceeded),ok&&used>limit,ok,
+        item.optLong("kontrolZamani",report.optLong("kontrolZamani",0L)),item.optString("hata",""));
+    }
+  }
+
+  private static void altKlasorOlaylariniGonder(Context c,JSONObject report,Dinleyici d) {
+    if(d==null)return;
+    JSONArray folders=report.optJSONArray("klasorler");if(folders==null)return;
+    try {
+      File root=kokDizini(c,false);long now=report.optLong("kontrolZamani",System.currentTimeMillis());
+      for(int i=0;i<folders.length();i++) {
+        JSONObject item=folders.optJSONObject(i);if(item==null)continue;
+        String parentName=item.optString("klasor","");
+        File parent=new File(root,parentName);
+        if(parent.isDirectory()&&parent.canRead())
+          altKlasorleriGonder(parent,parentName,"",now,d);
+      }
+    } catch(Exception e) { hata(d,"ALT_KLASOR_TARAMA_HATASI",e.getMessage()); }
+  }
+
+  private static void altKlasorleriGonder(File parent,String anaKlasor,String relative,long now,Dinleyici d) {
+    File[] children=parent.listFiles();
+    if(children==null){if(relative.length()>0)d.altKlasorTaramasiTamamlandi(anaKlasor,relative,0L,0L,boyut(0L),false,false,now,"Alt klasör listelenemedi.");return;}
+    for(File child:children) {
+      if(!child.isDirectory())continue;
+      String childRelative=relative.length()==0?child.getName():relative+"/"+child.getName();
+      Sayim stats=new Sayim();
+      try {
+        String boundary=child.getCanonicalPath();
+        taraDizinKismi(child,boundary,stats,new HashSet<String>());
+      } catch(Exception e) {stats.hata(e.getMessage());}
+      boolean ok=stats.tam;
+      d.altKlasorTaramasiTamamlandi(anaKlasor,childRelative,stats.dosyaSayisi,
+        stats.kullanilanBayt,boyut(stats.kullanilanBayt),ok,ok,now,stats.hataMetni());
+      altKlasorleriGonder(child,anaKlasor,childRelative,now,d);
+    }
   }
 
   private static void taraDizin(File dir,String boundary,long[] totals,Set<String> visited)throws IOException {
@@ -259,8 +386,12 @@ final class GeciciDepolamaIzleme {
       JSONObject item=folders.getJSONObject(i);JSONObject result=new JSONObject();
       result.put("klasor",item.optString("klasor",""));result.put("basarili",item.optBoolean("basarili",false));
       result.put("esikAsildi",item.optBoolean("basarili",false)&&item.optLong("kullanilanBayt",0L)>item.optLong("esikBayt",0L));
-      result.put("kullanilanBayt",item.optLong("kullanilanBayt",0L));result.put("esikBayt",item.optLong("esikBayt",0L));
-      result.put("asimBayt",Math.max(0L,item.optLong("kullanilanBayt",0L)-item.optLong("esikBayt",0L)));
+      long used=item.optLong("kullanilanBayt",0L),limit=item.optLong("esikBayt",0L);
+      result.put("dosyaSayisi",item.optLong("dosyaSayisi",0L));
+      result.put("kullanilanBayt",used);result.put("kullanilan",item.optString("kullanilanBoyut",item.optString("kullanilan","")));
+      result.put("esikBayt",limit);result.put("esik",item.optString("esikBoyut",item.optString("esik","")));
+      result.put("esigeKalanBayt",Math.max(0L,limit-used));
+      result.put("asimBayt",Math.max(0L,used-limit));
       list.put(result);
     }
     out.put("tamTarama",report.optBoolean("tamTarama",false));out.put("klasorler",list);return out;
@@ -281,7 +412,12 @@ final class GeciciDepolamaIzleme {
         if(exceeded) {
           if(!was) {
             p.edit().putBoolean("alarm_"+name,true).apply();
-            if(d!=null)d.esikAsildi(name,item.toString());
+            if(d!=null) {
+              d.esikAsildi(name,item.toString());
+              long used=item.optLong("kullanilanBayt",0L),limit=item.optLong("esikBayt",LIMITS[i]),over=Math.max(0L,used-limit);
+              d.klasorEsigiAsildi(name,item.optLong("dosyaSayisi",0L),used,item.optString("kullanilanBoyut",boyut(used)),
+                limit,item.optString("esikBoyut",boyut(limit)),over,boyut(over),item.optLong("kontrolZamani",report.optLong("kontrolZamani",0L)));
+            }
           }
           if(permission&&enabled&&!p.getBoolean("notified_"+name,false)) {
             bildirimGoster(c,i,item,d);
@@ -296,7 +432,12 @@ final class GeciciDepolamaIzleme {
           p.edit().putBoolean("alarm_"+name,false).putBoolean("notified_"+name,false)
             .putBoolean("permissionNotice_"+name,false).apply();
           if(nm!=null)nm.cancel(IDS[i]);
-          if(d!=null)d.esikNormaleDondu(name,item.toString());
+          if(d!=null) {
+            d.esikNormaleDondu(name,item.toString());
+            long used=item.optLong("kullanilanBayt",0L),limit=item.optLong("esikBayt",LIMITS[i]),remaining=Math.max(0L,limit-used);
+            d.klasorEsigiNormaleDondu(name,item.optLong("dosyaSayisi",0L),used,item.optString("kullanilanBoyut",boyut(used)),
+              limit,item.optString("esikBoyut",boyut(limit)),remaining,boyut(remaining),item.optLong("kontrolZamani",report.optLong("kontrolZamani",0L)));
+          }
         }
       } catch(Exception e) { hata(d,"UYARI_HATASI",e.getMessage()); }
     }

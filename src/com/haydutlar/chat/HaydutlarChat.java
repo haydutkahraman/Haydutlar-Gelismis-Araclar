@@ -10074,6 +10074,12 @@ synchronized(hcaIslemKilidi){
       public void sistemDurduruldu(boolean basarili,String aciklama) { GeciciDepolamaSistemiDurduruldu(basarili,aciklama); }
       public void hata(String kod,String aciklama) { GeciciDepolamaHatasi(kod,aciklama); }
       public void taramaBitti() { }
+      public void klasorTaramasiTamamlandi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,boolean basarili,boolean tamTarama,long kontrolZamani,String hata) { GeciciDepolamaKlasorTaramasiTamamlandi(klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,basarili,tamTarama,kontrolZamani,hata); }
+      public void genelTaramaTamamlandi(long toplamDosyaSayisi,int basariliKlasorSayisi,int hataliKlasorSayisi,boolean tamTarama,long kontrolZamani) { GeciciDepolamaGenelTaramasiTamamlandi(toplamDosyaSayisi,basariliKlasorSayisi,hataliKlasorSayisi,tamTarama,kontrolZamani); }
+      public void altKlasorTaramasiTamamlandi(String anaKlasor,String altKlasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,boolean basarili,boolean tamTarama,long kontrolZamani,String hata) { GeciciDepolamaAltKlasorTaramasiTamamlandi(anaKlasor,altKlasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,basarili,tamTarama,kontrolZamani,hata); }
+      public void klasorEsigiKontrolEdildi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long esigeKalanBayt,String esigeKalanBoyut,long asimBayt,String asimBoyut,boolean esikAsildi,boolean basarili,long kontrolZamani,String hata) { DepolamaKlasorEsigiKontrolEdildi(klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,esikBayt,esikBoyut,esigeKalanBayt,esigeKalanBoyut,asimBayt,asimBoyut,esikAsildi,basarili,kontrolZamani,hata); }
+      public void klasorEsigiAsildi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long asimBayt,String asimBoyut,long kontrolZamani) { DepolamaKlasorEsigiAsildi(klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,esikBayt,esikBoyut,asimBayt,asimBoyut,kontrolZamani); }
+      public void klasorEsigiNormaleDondu(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long esigeKalanBayt,String esigeKalanBoyut,long kontrolZamani) { DepolamaKlasorEsigiNormaleDondu(klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,esikBayt,esikBoyut,esigeKalanBayt,esigeKalanBoyut,kontrolZamani); }
     };
   }
 
@@ -10168,6 +10174,24 @@ synchronized(hcaIslemKilidi){
 
   @SimpleEvent(description="Depolama izni, klasör erişimi, tarama, eşik, bildirim veya yönlendirme hatalarını kod ve açıklamayla verir.")
   public void GeciciDepolamaHatasi(String kod,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaHatasi",kod,aciklama); }
+
+  @SimpleEvent(description="Her izlenen klasörün tarama sonucunu ayrı parametrelerle verir.")
+  public void GeciciDepolamaKlasorTaramasiTamamlandi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,boolean basarili,boolean tamTarama,long kontrolZamani,String hata) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaKlasorTaramasiTamamlandi",klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,basarili,tamTarama,kontrolZamani,hata); }
+
+  @SimpleEvent(description="Dört ana klasörün taraması bittiğinde yalnızca genel durum sayaçlarını bir kez verir.")
+  public void GeciciDepolamaGenelTaramasiTamamlandi(long toplamDosyaSayisi,int basariliKlasorSayisi,int hataliKlasorSayisi,boolean tamTarama,long kontrolZamani) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaGenelTaramasiTamamlandi",toplamDosyaSayisi,basariliKlasorSayisi,hataliKlasorSayisi,tamTarama,kontrolZamani); }
+
+  @SimpleEvent(description="Her alt klasörün kendi alt ağacındaki dosya ve byte toplamını ayrı verir; ana klasör toplamına eklenmez.")
+  public void GeciciDepolamaAltKlasorTaramasiTamamlandi(String anaKlasor,String altKlasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,boolean basarili,boolean tamTarama,long kontrolZamani,String hata) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaAltKlasorTaramasiTamamlandi",anaKlasor,altKlasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,basarili,tamTarama,kontrolZamani,hata); }
+
+  @SimpleEvent(description="Her ana klasörün eşik kontrolünü byte ve okunabilir boyut alanlarıyla ayrı verir.")
+  public void DepolamaKlasorEsigiKontrolEdildi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long esigeKalanBayt,String esigeKalanBoyut,long asimBayt,String asimBoyut,boolean esikAsildi,boolean basarili,long kontrolZamani,String hata) { EventDispatcher.dispatchEvent(this,"DepolamaKlasorEsigiKontrolEdildi",klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,esikBayt,esikBoyut,esigeKalanBayt,esigeKalanBoyut,asimBayt,asimBoyut,esikAsildi,basarili,kontrolZamani,hata); }
+
+  @SimpleEvent(description="Bir klasör eşiği ilk kez aştığında yalnızca o klasörün ayrı metriklerini verir.")
+  public void DepolamaKlasorEsigiAsildi(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long asimBayt,String asimBoyut,long kontrolZamani) { EventDispatcher.dispatchEvent(this,"DepolamaKlasorEsigiAsildi",klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,esikBayt,esikBoyut,asimBayt,asimBoyut,kontrolZamani); }
+
+  @SimpleEvent(description="Önceden aşımda olan klasör normale döndüğünde yalnızca o klasörün ayrı metriklerini verir.")
+  public void DepolamaKlasorEsigiNormaleDondu(String klasor,long dosyaSayisi,long kullanilanBayt,String kullanilanBoyut,long esikBayt,String esikBoyut,long esigeKalanBayt,String esigeKalanBoyut,long kontrolZamani) { EventDispatcher.dispatchEvent(this,"DepolamaKlasorEsigiNormaleDondu",klasor,dosyaSayisi,kullanilanBayt,kullanilanBoyut,esikBayt,esikBoyut,esigeKalanBayt,esigeKalanBoyut,kontrolZamani); }
 
 }
 

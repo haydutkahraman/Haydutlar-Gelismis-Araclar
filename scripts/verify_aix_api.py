@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 EXPECTED_FUNCTIONS = 183
-EXPECTED_EVENTS = 61
+EXPECTED_EVENTS = 67
 NS = "{http://schemas.android.com/apk/res/android}"
 SOURCE = Path("src/com/haydutlar/chat/HaydutlarChat.java")
 TYPE_MAP = {
@@ -330,6 +330,14 @@ for required_event in (
 for required_temp_function in ("GeciciMedyaKayitlariniGetir","GeciciMedyalariTemizle","GeciciMedyaDurumunuAyarla"):
     if required_temp_function not in source_functions:
         fail("temporary media function is missing: " + required_temp_function)
+for required_temp_event in ("GeciciDepolamaKlasorTaramasiTamamlandi",
+                           "GeciciDepolamaGenelTaramasiTamamlandi",
+                           "GeciciDepolamaAltKlasorTaramasiTamamlandi",
+                           "DepolamaKlasorEsigiKontrolEdildi",
+                           "DepolamaKlasorEsigiAsildi",
+                           "DepolamaKlasorEsigiNormaleDondu"):
+    if required_temp_event not in source_events:
+        fail("independent temporary-storage result event is missing: " + required_temp_event)
 for required_temp_event in ("GeciciMedyaKaydi","TemizlemeBilgisi"):
     if required_temp_event not in source_events:
         fail("temporary media event is missing: " + required_temp_event)

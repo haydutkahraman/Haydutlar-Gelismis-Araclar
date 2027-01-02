@@ -62,3 +62,19 @@ Tarama tamamlandığında istatistik JSON'u uygulamaya olay üzerinden aktarıl�
 ## Doğrulama
 
 Statik API denetimi 183 benzersiz metot ve 61 benzersiz olay bekler. AIX metadata'sı Java kaynak imzalarıyla birebir karşılaştırılır. Gerçek cihaz doğrulaması; klasör izinleri, alt klasör taraması, kısmi tarama, bildirim izni, eşik sınırları, tekrar engelleme, ekran yönlendirmesi, uygulama kapalıyken receiver ve yeniden başlatma senaryolarını kapsamalıdır.
+
+
+## Sonuçların ayrıştırılması V2 — onaylı ek şartname (2 Ocak 2027)
+
+Eski 12 olayın ve 8 metodun adları, parametreleri ve davranışları korunur. Eski JSON sonuçları geriye dönük uyumluluk için aynı olaylarda sunulmaya devam eder. Aşağıdaki altı olay bunlara eklenir; mevcut metot sayısı değişmez, olay sayısı 61'den 67'ye çıkar.
+
+- `GeciciDepolamaKlasorTaramasiTamamlandi(klasor, dosyaSayisi, kullanilanBayt, kullanilanBoyut, basarili, tamTarama, kontrolZamani, hata)`: her ana klasör için ayrı tetiklenir.
+- `GeciciDepolamaGenelTaramasiTamamlandi(toplamDosyaSayisi, basariliKlasorSayisi, hataliKlasorSayisi, tamTarama, kontrolZamani)`: ana klasör sonuçları tamamlandığında bir kez tetiklenir; klasör detaylarını birleştirmez.
+- `GeciciDepolamaAltKlasorTaramasiTamamlandi(anaKlasor, altKlasor, dosyaSayisi, kullanilanBayt, kullanilanBoyut, basarili, tamTarama, kontrolZamani, hata)`: her alt dizin için kendi alt ağacının bağımsız toplamını verir. Alt dizin raporları ana klasör toplamına eklenmez.
+- `DepolamaKlasorEsigiKontrolEdildi`: klasör, dosya sayısı, kullanılan byte/metin, eşik byte/metin, eşiğe kalan byte/metin, aşım byte/metin, eşik durumu, başarı, zaman ve hata alanlarını ayrı parametrelerle verir.
+- `DepolamaKlasorEsigiAsildi`: yalnızca alarm durumuna ilk geçişte, aşan klasörün ayrı metriklerini verir.
+- `DepolamaKlasorEsigiNormaleDondu`: yalnızca önceki alarm durumu normale döndüğünde o klasörün ayrı metriklerini verir.
+
+Kısmi tarama: okunabilen dosyaların sayısı ve byte toplamı korunur; okunamayan öğeler hata metninde belirtilir, `basarili=false` ve `tamTarama=false` olur. Kısmi/başarısız tarama sonuçları eşik alarmı üretmez. Diğer ana klasörlerin taraması devam eder. Genel toplam gözlemlenebilen değerleri içerir; `tamTarama=false` iken kesin toplam olarak yorumlanmamalıdır.
+
+`esigeKalanBayt=max(0, esikBayt-kullanilanBayt)`, `asimBayt=max(0, kullanilanBayt-esikBayt)`. Alt dizin olayları her alt dizinin kendi alt ağacını kapsar; bu nedenle iç içe dizin raporları birbirinin alt kümesi olabilir ve birbirine eklenerek ana toplam oluşturulmamalıdır.
