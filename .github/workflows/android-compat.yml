@@ -12,6 +12,7 @@ on:
       - 'src/com/haydutlar/chat/BildirimMotoru.java'
       - 'src/com/haydutlar/chat/GeciciDepolamaIzleme.java'
       - 'src/com/haydutlar/chat/GeciciDepolamaBildirimAlicisi.java'
+      - 'src/com/haydutlar/chat/GeciciDepolamaTaramaServisi.java'
       - 'src/AndroidManifest.xml'
       - 'tests/android-compat/**'
       - '.github/workflows/android-compat.yml'
