@@ -4,7 +4,7 @@
 
 Yalnızca iki başlatıcı ve bir olay bulunur:
 
-- `GeciciDepolamaBildirimleriniBaslat()`: Varsayılan bildirim ayarlarını uygular, depolama ve bildirim izinlerini kontrol eder, OS yönetimli otomatik taramayı planlar ve ilk taramayı başlatır.
+- `GeciciDepolamaIzlemesiniBaslat()`: Varsayılan bildirim ayarlarını uygular, depolama ve bildirim izinlerini kontrol eder, OS yönetimli otomatik taramayı planlar ve ilk taramayı başlatır.
 - `GeciciDepolamaAlaniniKontrolEt()`: Kullanıcının istediği anda taramayı yeniden başlatır. Dört klasörü okur, dosya sayısı ve boyutları hesaplar, eşikleri denetler ve gerekli bildirimleri oluşturur/günceller.
 - `DepolamaKontroluTamamlandi(sonuc)`: Başarı veya hata durumunu tek JSON/metin yükünde verir. Klasör istatistikleri, eşik durumu ve bildirim izni kullanılabilirliği aynı sonuç içindedir.
 
