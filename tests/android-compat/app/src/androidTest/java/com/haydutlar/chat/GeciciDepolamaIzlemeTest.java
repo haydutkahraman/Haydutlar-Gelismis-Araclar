@@ -48,10 +48,10 @@ public final class GeciciDepolamaIzlemeTest {
   }
 
   @Test public void invalidNotificationStyleIsRejectedWithoutChangingSettings() throws Exception {
-    GeciciDepolamaIzleme.yapilandir(context,"{\\"gorunum\\":\\"Big Text\\"}");
+    GeciciDepolamaIzleme.yapilandir(context,"{\"gorunum\":\"Big Text\"}");
     String before=isolated.getString("settings","");
     try {
-      GeciciDepolamaIzleme.yapilandir(context,"{\\"gorunum\\":\\"Unknown\\"}");
+      GeciciDepolamaIzleme.yapilandir(context,"{\"gorunum\":\"Unknown\"}");
       fail("Unknown style must be rejected");
     } catch(IllegalArgumentException expected) {}
     assertEquals(before,isolated.getString("settings",""));
