@@ -93,11 +93,12 @@ public final class GeciciDepolamaIzlemeTest {
     }
   }
 
-  @Test public void partialScanMetricsAreNotMarkedAsComplete() throws Exception {
+  @Test public void unreadableSubfolderProducesPartialScanStatus() throws Exception {
     java.io.File root=new java.io.File(context.getCacheDir(),"partial-scan-test");
     assertTrue(root.mkdirs()||root.isDirectory());
     java.io.File hidden=new java.io.File(root,"unreadable");
     assertTrue(hidden.mkdir()||hidden.isDirectory());
+    assertTrue("Test requires removing read permission",hidden.setReadable(false,false));
     Method method=GeciciDepolamaIzleme.class.getDeclaredMethod("taraDizinKismi",
       java.io.File.class,String.class,Class.forName("com.haydutlar.chat.GeciciDepolamaIzleme$Sayim"),java.util.Set.class);
     method.setAccessible(true);
@@ -106,7 +107,11 @@ public final class GeciciDepolamaIzlemeTest {
     method.invoke(null,root,root.getCanonicalPath(),stats,visited);
     java.lang.reflect.Field complete=stats.getClass().getDeclaredField("tam");
     complete.setAccessible(true);
-    assertTrue(complete.getBoolean(stats));
+    assertFalse("Unreadable nested folder must mark the scan incomplete",complete.getBoolean(stats));
+    java.lang.reflect.Field errors=stats.getClass().getDeclaredField("hatalar");
+    errors.setAccessible(true);
+    assertTrue(((StringBuilder)errors.get(stats)).length()>0);
+    hidden.setReadable(true,false);
     deleteTree(root);
   }
 

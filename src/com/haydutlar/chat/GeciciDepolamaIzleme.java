@@ -339,31 +339,60 @@ final class GeciciDepolamaIzleme {
         JSONObject item=folders.optJSONObject(i);if(item==null)continue;
         String parentName=item.optString("klasor","");
         File parent=new File(root,parentName);
-        if(parent.isDirectory()&&parent.canRead())
-          altKlasorleriGonder(parent,parentName,"",parent.getCanonicalPath(),now,d);
+        if(parent.isDirectory()&&parent.canRead()) {
+          String boundary=parent.getCanonicalPath();
+          altKlasorleriGonder(parent,parentName,"",boundary,now,d,new HashSet<String>());
+        }
       }
     } catch(Exception e) { hata(d,"ALT_KLASOR_TARAMA_HATASI",e.getMessage()); }
   }
 
-  private static void altKlasorleriGonder(File parent,String anaKlasor,String relative,String rootBoundary,long now,Dinleyici d) {
-    File[] children=parent.listFiles();
-    if(children==null){if(relative.length()>0)d.altKlasorTaramasiTamamlandi(anaKlasor,relative,0L,0L,boyut(0L),false,false,now,"Alt klasör listelenemedi.");return;}
-    for(File child:children) {
-      if(!child.isDirectory())continue;
-      String childRelative=relative.length()==0?child.getName():relative+"/"+child.getName();
-      Sayim stats=new Sayim();
-      String boundary="";
-      try {
-        boundary=child.getCanonicalPath();
-        if(!boundary.startsWith(rootBoundary+File.separator))throw new SecurityException("Alt klasör ana klasörün dışına çıkıyor: "+child.getName());
-        taraDizinKismi(child,boundary,stats,new HashSet<String>());
-      } catch(Exception e) {stats.hata(e.getMessage());}
+  // One post-order traversal calculates every nested directory's subtree totals.
+  // This avoids rescanning the same large media tree once for every child folder.
+  private static Sayim altKlasorleriGonder(File directory,String anaKlasor,String relative,
+      String rootBoundary,long now,Dinleyici d,Set<String> visited) {
+    Sayim stats=new Sayim();
+    try {
+      String canonical=directory.getCanonicalPath();
+      if(!canonical.equals(rootBoundary)&&!canonical.startsWith(rootBoundary+File.separator)) {
+        stats.hata("Alt klasör ana klasörün dışına çıkıyor: "+directory.getName());
+        return stats;
+      }
+      if(!visited.add(canonical))return stats;
+      File[] children=directory.listFiles();
+      if(children==null) {
+        stats.hata("Alt klasör listelenemedi: "+(relative.length()==0?anaKlasor:relative));
+      } else {
+        for(File child:children) {
+          try {
+            String childPath=child.getCanonicalPath();
+            if(!childPath.startsWith(rootBoundary+File.separator)) {
+              stats.hata("Sembolik bağlantı ana klasörün dışına çıkıyor: "+child.getName());
+              continue;
+            }
+            if(child.isDirectory()) {
+              String childRelative=relative.length()==0?child.getName():relative+"/"+child.getName();
+              Sayim sub=altKlasorleriGonder(child,anaKlasor,childRelative,rootBoundary,now,d,visited);
+              stats.dosyaSayisi+=sub.dosyaSayisi;
+              if(Long.MAX_VALUE-stats.kullanilanBayt<sub.kullanilanBayt)stats.hata("Alt klasör byte toplamı sayısal sınırı aştı.");
+              else stats.kullanilanBayt+=sub.kullanilanBayt;
+              if(!sub.tam)stats.hata(sub.hataMetni());
+            } else if(child.isFile()) {
+              if(!child.canRead()){stats.hata("Dosya okunamıyor: "+child.getName());continue;}
+              long size=child.length();
+              if(size<0L||Long.MAX_VALUE-stats.kullanilanBayt<size){stats.hata("Dosya boyutu okunamadı veya sayısal sınırı aştı: "+child.getName());continue;}
+              stats.dosyaSayisi++;stats.kullanilanBayt+=size;
+            }
+          } catch(Exception e) {stats.hata(e.getMessage()==null?"Alt klasör öğesi okunamadı.":e.getMessage());}
+        }
+      }
+    } catch(Exception e) {stats.hata(e.getMessage()==null?"Alt klasör taranamadı.":e.getMessage());}
+    if(relative.length()>0) {
       boolean ok=stats.tam;
-      d.altKlasorTaramasiTamamlandi(anaKlasor,childRelative,stats.dosyaSayisi,
+      d.altKlasorTaramasiTamamlandi(anaKlasor,relative,stats.dosyaSayisi,
         stats.kullanilanBayt,boyut(stats.kullanilanBayt),ok,ok,now,stats.hataMetni());
-      if(boundary.startsWith(rootBoundary+File.separator))
-        altKlasorleriGonder(child,anaKlasor,childRelative,rootBoundary,now,d);
     }
+    return stats;
   }
 
   private static void taraDizin(File dir,String boundary,long[] totals,Set<String> visited)throws IOException {
