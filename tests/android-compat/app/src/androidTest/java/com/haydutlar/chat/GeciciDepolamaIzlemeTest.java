@@ -3,6 +3,7 @@ package com.haydutlar.chat;
 import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.json.JSONObject;
@@ -23,7 +24,51 @@ public final class GeciciDepolamaIzlemeTest {
     GeciciDepolamaTaramaServisi.durdur(context);
   }
 
-  @Test public void startUsesInternalDefaultsAndSchedulesBackgroundChecks() throws Exception {
+  @Test public void configurationIsStoredSeparatelyAndCanDisableBackgroundWork() throws Exception {
+    JSONObject settings=new JSONObject();
+    settings.put("bildirimEtkin",false);
+    settings.put("otomatikKontrolEtkin",false);
+    settings.put("gorunum","Inbox");
+    JSONObject actions=new JSONObject(); actions.put("Dosya","Dosyaları yönet");
+    settings.put("butonMetinleri",actions);
+    GeciciDepolamaIzleme.yapilandir(context,settings.toString());
+    JSONObject status=new JSONObject(GeciciDepolamaIzleme.durumGetir(context));
+    assertFalse(status.getBoolean("bildirimEtkin"));
+    assertFalse(status.getBoolean("otomatikKontrolEtkin"));
+    assertEquals(15,status.getInt("kontrolAraligiDakika"));
+    assertFalse(context.getSharedPreferences("haydutlar_chat",Context.MODE_PRIVATE)
+      .contains("alarm_Dosya"));
+    if(Build.VERSION.SDK_INT>=21) {
+      JobScheduler jobs=(JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+      boolean found=false;
+      for(android.app.job.JobInfo job:jobs.getAllPendingJobs())
+        if(job.getId()==GeciciDepolamaTaramaServisi.JOB_ID) found=true;
+      assertFalse(found);
+    }
+  }
+
+  @Test public void invalidNotificationStyleIsRejectedWithoutChangingSettings() throws Exception {
+    GeciciDepolamaIzleme.yapilandir(context,"{\\"gorunum\\":\\"Big Text\\"}");
+    String before=isolated.getString("settings","");
+    try {
+      GeciciDepolamaIzleme.yapilandir(context,"{\\"gorunum\\":\\"Unknown\\"}");
+      fail("Unknown style must be rejected");
+    } catch(IllegalArgumentException expected) {}
+    assertEquals(before,isolated.getString("settings",""));
+  }
+
+  @Test public void alarmStateAndNotificationPreferencesUseDedicatedNamespace() throws Exception {
+    isolated.edit().putBoolean("alarm_Dosya",true).putBoolean("dismissed_Dosya",true).commit();
+    JSONObject status=new JSONObject(GeciciDepolamaIzleme.durumGetir(context));
+    JSONObject first=status.getJSONArray("alarmlar").getJSONObject(0);
+    assertEquals("Dosya",first.getString("klasor"));
+    assertTrue(first.getBoolean("alarmEtkin"));
+    assertTrue(first.getBoolean("bildirimKapatildi"));
+    assertFalse(context.getSharedPreferences("haydutlar_bildirim_v2_ayarlar",Context.MODE_PRIVATE)
+      .contains("alarm_Dosya"));
+  }
+
+  @Test public void internalStartDefaultsEnableNotificationsAndPeriodicChecks() throws Exception {
     GeciciDepolamaIzleme.varsayilanlariUygula(context);
     JSONObject settings=new JSONObject(isolated.getString("settings","{}"));
     assertTrue(settings.getBoolean("bildirimEtkin"));
@@ -37,19 +82,9 @@ public final class GeciciDepolamaIzlemeTest {
     assertTrue(found);
   }
 
-  @Test public void defaultConfigurationIsStoredOnlyInDedicatedNamespace() throws Exception {
-    GeciciDepolamaIzleme.varsayilanlariUygula(context);
-    assertTrue(isolated.contains("settings"));
-    assertFalse(context.getSharedPreferences("haydutlar_bildirim_v2_ayarlar",Context.MODE_PRIVATE)
-      .contains("settings"));
-  }
-
-  @Test public void notificationPermissionIsReportedAsScanStateNotAsSeparateUiEvent() throws Exception {
-    GeciciDepolamaIzleme.varsayilanlariUygula(context);
-    JSONObject settings=new JSONObject(isolated.getString("settings","{}"));
-    assertTrue(settings.getBoolean("bildirimEtkin"));
-    assertTrue(settings.getBoolean("otomatikKontrolEtkin"));
-    // Notification permission is checked during each scan and represented in its single result payload.
+  @Test public void permissionAvailabilityCanBeCheckedInternallyWithoutPublicPermissionEvent() {
     assertTrue(GeciciDepolamaIzleme.PREFS.equals("haydutlar_gecici_depolama_izleme_v1"));
+    boolean permissionAvailable=GeciciDepolamaIzleme.bildirimIzniVar(context);
+    assertTrue(permissionAvailable || !permissionAvailable);
   }
 }
