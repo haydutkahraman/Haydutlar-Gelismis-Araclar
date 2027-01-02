@@ -10061,60 +10061,112 @@ synchronized(hcaIslemKilidi){
 
   private GeciciDepolamaIzleme.Dinleyici geciciDepolamaDinleyicisiOlustur() {
     return new GeciciDepolamaIzleme.Dinleyici() {
-      public void kontrolTamamlandi(String sonuc) { DepolamaKontroluTamamlandi(sonuc); }
+      public void sistemBaslatildi(boolean basarili,String aciklama) { GeciciDepolamaSistemiBaslatildi(basarili,aciklama); }
+      public void taramaTamamlandi(String sonuc) { GeciciDepolamaTaramasiTamamlandi(sonuc); }
+      public void bilgilerHazir(String sonuc) { GeciciDepolamaBilgileriHazir(sonuc); }
+      public void esikKontrolEdildi(String sonuc) { DepolamaEsigiKontrolEdildi(sonuc); }
       public void esikAsildi(String klasor,String sonuc) { DepolamaEsigiAsildi(klasor,sonuc); }
-      public void esikAltinaInildi(String klasor) { DepolamaEsigiAltinaInildi(klasor); }
-      public void kontrolHatasi(String kod,String aciklama) { DepolamaKontrolHatasi(kod,aciklama); }
-      public void bildirimTiklandi(String klasor) { DepolamaBildirimiTiklandi(klasor); }
-      public void bildirimEylemiTiklandi(String klasor,String eylem) { DepolamaBildirimiEylemiTiklandi(klasor,eylem); }
-      public void bildirimOlusturuldu(String klasor,String bildirimId) { DepolamaBildirimiOlusturuldu(klasor,bildirimId); }
-      public void bildirimIzniGerekli() { DepolamaBildirimIzniGerekli(); }
+      public void esikNormaleDondu(String klasor,String sonuc) { DepolamaEsigiNormaleDondu(klasor,sonuc); }
+      public void uyariOlusturuldu(String klasor,String bildirimKimligi) { DepolamaUyarisiOlusturuldu(klasor,bildirimKimligi); }
+      public void ekranBelirlendi(String klasor,String ekranAdi,boolean basarili,String aciklama) { BildirimEkraniBelirlendi(klasor,ekranAdi,basarili,aciklama); }
+      public void ekranAcildi(String klasor,String ekranAdi,boolean basarili,String aciklama) { BildirimEkraniAcildi(klasor,ekranAdi,basarili,aciklama); }
+      public void zamanlamaAyarlandi(int dakika,boolean basarili,String aciklama) { GeciciDepolamaZamanlamasiAyarlandi(dakika,basarili,aciklama); }
+      public void sistemDurduruldu(boolean basarili,String aciklama) { GeciciDepolamaSistemiDurduruldu(basarili,aciklama); }
+      public void hata(String kod,String aciklama) { GeciciDepolamaHatasi(kod,aciklama); }
     };
   }
 
-  // Independent temporary-storage monitor API. Existing blocks above remain untouched.
-  @SimpleFunction(description="HaydutlarChat/GeciciMedya altındaki Dosya, Ses, Muzik ve Video klasörlerini arka planda yalnızca okur. Dosya silmez, taşımaz veya kopyalama akışını engellemez. Sonuç DepolamaKontroluTamamlandi olayında metin biçiminde verilir.")
-  public void GeciciDepolamaAlaniniKontrolEt() {
+  @SimpleFunction(description="AIX tarafından oluşturulan HaydutlarChat/GeciciMedya klasöründeki Dosya, Ses, Muzik ve Video dizinleri için bağımsız izleme sistemini başlatır, zamanlamayı kurar ve ilk taramayı yapar.")
+  public void GeciciDepolamaSisteminiBaslat() {
     GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
     GeciciDepolamaIzleme.dinleyiciAyarla(d);
-    GeciciDepolamaIzleme.kontrolEt(context,d);
+    GeciciDepolamaIzleme.baslat(context,d);
   }
 
-  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini metin biçimindeki ayarlarla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri ile eylemKodlari.")
-  public void GeciciDepolamaBildirimleriniYapilandir(String ayarMetni) {
-    try { GeciciDepolamaIzleme.yapilandir(context,ayarMetni); }
-    catch(Exception e) { DepolamaKontrolHatasi("AYAR_HATASI",e.getMessage()==null?"Bildirim ayarı kaydedilemedi.":e.getMessage()); }
+  @SimpleFunction(description="Geçici medya klasörlerini hemen tarar. Sonuç uygulama içi rapor olaylarına aktarılır; bu işlem tek başına sistem bildirimi oluşturmaz.")
+  public void GeciciDepolamaTaramasiniBaslat() {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.taramayiBaslat(context,d);
   }
 
-  @SimpleFunction(description="Bağımsız geçici depolama izleme sisteminin alarm ve son kontrol durumunu metin biçiminde verir.")
-  public String GeciciDepolamaBildirimDurumunuGetir() {
-    return GeciciDepolamaIzleme.durumGetir(context);
+  @SimpleFunction(description="Son taramanın klasör bazlı dosya sayısı, kullanılan alanı, genel toplamı ve tarama zamanını GeciciDepolamaBilgileriHazir olayıyla verir.")
+  public void GeciciDepolamaBilgileriniGetir() {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.bilgileriGetir(context,d);
   }
 
-  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında klasör istatistiklerini metin biçiminde verir.")
-  public void DepolamaKontroluTamamlandi(String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaKontroluTamamlandi",sonuc); }
+  @SimpleFunction(description="Son tam tarama sonuçlarına göre Dosya, Ses, Muzik ve Video depolama eşiklerini ayrı ayrı kontrol eder.")
+  public void DepolamaEsikleriniKontrolEt() {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.esikleriKontrolEt(context,d);
+  }
 
-  @SimpleEvent(description="Bir klasörün depolama eşiği ilk kez aşıldığında tetiklenir.")
+  @SimpleFunction(description="Eşiği ilk kez aşan klasörler için yalnızca Android sistem bildirim alanında bağımsız uyarı oluşturur. Uygulama içi bildirim kartı veya liste oluşturmaz.")
+  public void DepolamaUyarisiOlustur() {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.uyarilariOlustur(context,d);
+  }
+
+  @SimpleFunction(description="Belirtilen geçici medya klasörüne ait sistem bildiriminin işlem düğmesinde açılacak Kodular ekranını belirler. Klasör: Dosya, Ses, Muzik veya Video.")
+  public void BildirimEkraniniBelirle(String klasor,String ekranAdi) {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.ekranBelirle(context,klasor,ekranAdi,d);
+  }
+
+  @SimpleFunction(description="Arka plan geçici depolama taramasının aralığını dakika olarak ayarlar. En düşük değer 15 dakikadır; Android gerçek çalışma zamanını pil ve sistem koşullarına göre belirleyebilir.")
+  public void GeciciDepolamaZamanlamasiniAyarla(int dakika) {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.zamanlamaAyarla(context,dakika,d);
+  }
+
+  @SimpleFunction(description="Geçici depolama izleme sistemini ve planlanmış taramaları durdurur. Mevcut Android sistem bildirimlerini ve ekran yönlendirme ayarlarını silmez.")
+  public void GeciciDepolamaSisteminiDurdur() {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.durdur(context,d);
+  }
+
+  @SimpleEvent(description="Geçici depolama sistemi başlatıldığında veya başlatılamadığında sonucu verir.")
+  public void GeciciDepolamaSistemiBaslatildi(boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaSistemiBaslatildi",basarili,aciklama); }
+
+  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında ayrıntılı JSON raporunu verir.")
+  public void GeciciDepolamaTaramasiTamamlandi(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaTaramasiTamamlandi",sonuc); }
+
+  @SimpleEvent(description="Klasör bazlı dosya sayısı, kullanılan alan, genel toplam ve son tarama zamanını JSON olarak verir. Bu bir uygulama içi istatistik sonucudur, Android bildirimi değildir.")
+  public void GeciciDepolamaBilgileriHazir(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaBilgileriHazir",sonuc); }
+
+  @SimpleEvent(description="Dört klasörün eşik kontrolü sonucunu JSON olarak verir.")
+  public void DepolamaEsigiKontrolEdildi(String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiKontrolEdildi",sonuc); }
+
+  @SimpleEvent(description="Bir klasörün depolama eşiği ilk kez aşıldığında klasör adı ve ayrıntılı sonuçla tetiklenir.")
   public void DepolamaEsigiAsildi(String klasor,String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiAsildi",klasor,sonuc); }
 
-  @SimpleEvent(description="Klasör kullanımı eşik altına indiğinde alarm sessizce sıfırlandığında tetiklenir.")
-  public void DepolamaEsigiAltinaInildi(String klasor) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiAltinaInildi",klasor); }
+  @SimpleEvent(description="Klasör kullanımı eşik değerine eşit veya altına indiğinde tetiklenir.")
+  public void DepolamaEsigiNormaleDondu(String klasor,String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiNormaleDondu",klasor,sonuc); }
 
-  @SimpleEvent(description="Geçici depolama taraması veya ayar işlemi hata verdiğinde tetiklenir.")
-  public void DepolamaKontrolHatasi(String kod,String aciklama) { EventDispatcher.dispatchEvent(this,"DepolamaKontrolHatasi",kod,aciklama); }
+  @SimpleEvent(description="Android sistem bildirimi oluşturulduğunda klasör ve bildirim kimliğini verir.")
+  public void DepolamaUyarisiOlusturuldu(String klasor,String bildirimKimligi) { EventDispatcher.dispatchEvent(this,"DepolamaUyarisiOlusturuldu",klasor,bildirimKimligi); }
 
-  @SimpleEvent(description="Bağımsız geçici depolama bildirimi oluşturulduğunda tetiklenir.")
-  public void DepolamaBildirimiOlusturuldu(String klasor,String bildirimKimligi) { EventDispatcher.dispatchEvent(this,"DepolamaBildirimiOlusturuldu",klasor,bildirimKimligi); }
+  @SimpleEvent(description="Klasör için bildirim hedef ekranı kaydedildiğinde veya geçersiz olduğunda sonucu verir.")
+  public void BildirimEkraniBelirlendi(String klasor,String ekranAdi,boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"BildirimEkraniBelirlendi",klasor,ekranAdi,basarili,aciklama); }
 
-  @SimpleEvent(description="Geçici depolama bildiriminin gövdesine dokunulduğunda tetiklenir. Uygulama açılır; istenen Kodular ekranına yönlendirme bu olayın bloklarında yapılabilir.")
-  public void DepolamaBildirimiTiklandi(String klasor) { EventDispatcher.dispatchEvent(this,"DepolamaBildirimiTiklandi",klasor); }
+  @SimpleEvent(description="Sistem bildiriminin işlem düğmesi seçilen uygulama ekranını açtığında veya açamadığında sonucu verir.")
+  public void BildirimEkraniAcildi(String klasor,String ekranAdi,boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"BildirimEkraniAcildi",klasor,ekranAdi,basarili,aciklama); }
 
-  @SimpleEvent(description="Geçici depolama bildirimindeki yönetim eylemi seçildiğinde tetiklenir.")
-  public void DepolamaBildirimiEylemiTiklandi(String klasor,String eylem) { EventDispatcher.dispatchEvent(this,"DepolamaBildirimiEylemiTiklandi",klasor,eylem); }
+  @SimpleEvent(description="Arka plan tarama aralığı kaydedildiğinde veya ayarlanamadığında sonucu verir.")
+  public void GeciciDepolamaZamanlamasiAyarlandi(int dakika,boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaZamanlamasiAyarlandi",dakika,basarili,aciklama); }
 
-  @SimpleEvent(description="Android bildirim izni verilmediğinde veya bildirimler sistem ayarlarından kapatıldığında tetiklenir. Bu sistem kendiliğinden izin penceresi açmaz.")
-  public void DepolamaBildirimIzniGerekli() { EventDispatcher.dispatchEvent(this,"DepolamaBildirimIzniGerekli"); }
+  @SimpleEvent(description="Geçici depolama izleme sistemi durdurulduğunda sonucu verir.")
+  public void GeciciDepolamaSistemiDurduruldu(boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaSistemiDurduruldu",basarili,aciklama); }
 
+  @SimpleEvent(description="Depolama izni, klasör erişimi, tarama, eşik, bildirim veya yönlendirme hatalarını kod ve açıklamayla verir.")
+  public void GeciciDepolamaHatasi(String kod,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaHatasi",kod,aciklama); }
 
 }
 
