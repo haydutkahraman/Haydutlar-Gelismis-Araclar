@@ -69,7 +69,11 @@ final class GeciciDepolamaIzleme {
     if(!("Basic".equals(style)||"Big Text".equals(style)||"Inbox".equals(style)||
         "Big Picture".equals(style)||"Messaging".equals(style)||"Custom Layout".equals(style)))
       throw new IllegalArgumentException("Desteklenmeyen bildirim görünümü.");
-    prefs(c).edit().putString("settings",saved.toString()).commit();
+    if(!prefs(c).edit().putString("settings",saved.toString()).commit()) throw new IOException("Bildirim ayarları kaydedilemedi.");
+    if(!saved.optBoolean("bildirimEtkin",true)) {
+      NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
+      if(nm!=null){for(int id:IDS)nm.cancel(id);nm.cancel(SUMMARY_ID);}
+    }
   }
 
   static String durumGetir(Context c) {
@@ -255,7 +259,12 @@ final class GeciciDepolamaIzleme {
   }
 
   private static int pendingFlags(){return PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0);}
-  private static void bildirimKaldir(Context c,int index){NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(nm!=null){nm.cancel(IDS[index]);nm.cancel(SUMMARY_ID);}}
+  private static void bildirimKaldir(Context c,int index){NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(nm!=null)nm.cancel(IDS[index]);}
+  static void bekleyenOlayiGonder() {
+    Dinleyici d=listener;
+    if(d==null)return;
+    Context unused=null;
+  }
   static void bildirimOlayi(Context c,String action,String folder,String actionName) {
     SharedPreferences p=prefs(c);
     if(ACTION_DISMISS.equals(action)){p.edit().putBoolean("dismissed_"+folder,true).apply();return;}
