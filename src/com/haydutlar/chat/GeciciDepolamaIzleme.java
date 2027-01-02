@@ -46,8 +46,8 @@ final class GeciciDepolamaIzleme {
   static final String GROUP = "haydutlar_gecici_depolama_group";
   private static final String[] FOLDERS = {"Dosya","Ses","Muzik","Video"};
   private static final long[] LIMITS = {400L*1024*1024,500L*1024*1024,5L*1024*1024*1024,10L*1024*1024*1024};
-  private static final int SUMMARY_ID = 8700;
-  private static final int[] IDS = {8701,8702,8703,8704};
+  private static final int SUMMARY_ID = 0x48434700;
+  private static final int[] IDS = {0x48434701,0x48434702,0x48434703,0x48434704};
   private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
   private static volatile Dinleyici listener;
 
