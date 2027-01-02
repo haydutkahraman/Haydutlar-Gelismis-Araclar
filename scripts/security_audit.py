@@ -51,10 +51,10 @@ require(source == mirror, "Root HaydutlarChat.java mirror differs from the compi
 import re
 method_names = re.findall(r"@SimpleFunction\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
 event_names = re.findall(r"@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(", source)
-require(len(method_names) == 175 and len(set(method_names)) == 175,
-        "Public API must contain exactly 175 unique SimpleFunction methods; found " + str(len(method_names)))
-require(len(event_names) == 49 and len(set(event_names)) == 49,
-        "Public API must contain exactly 49 unique SimpleEvent events; found " + str(len(event_names)))
+require(len(method_names) == 178 and len(set(method_names)) == 178,
+        "Public API must contain exactly 178 unique SimpleFunction methods; found " + str(len(method_names)))
+require(len(event_names) == 57 and len(set(event_names)) == 57,
+        "Public API must contain exactly 57 unique SimpleEvent events; found " + str(len(event_names)))
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
 require("public void KonumVeIPKonumunuGetir(" not in source,
