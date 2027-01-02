@@ -157,7 +157,6 @@ for marker in (
     'bytes>LIMITS[i]',
     'NotificationManager.IMPORTANCE_LOW',
     'Notification.PRIORITY_LOW',
-    'setPeriodic(interval*60L*1000L)',
     'routes.optString(folder,"Screen1")',
     'setContentIntent(openPi)',
     'b.addAction(0,"Geçici Dosyaları Yönet",actionPi)',
@@ -168,6 +167,9 @@ for marker in (
         fail("temporary-storage monitor implementation requirement is missing: " + marker)
 if "BildirimMotoru" in monitor or "GeciciMedyaDeposu" in monitor:
     fail("temporary-storage monitor must remain isolated from the main notification and media-storage engines")
+scheduler_source = Path("src/com/haydutlar/chat/GeciciDepolamaTaramaServisi.java").read_text(encoding="utf-8")
+if 'setPeriodic(interval*60L*1000L)' not in scheduler_source:
+    fail("temporary-storage monitor must use a configurable OS-managed periodic schedule")
 
 for marker in (
     'public String OzelSohbetBildirimProfilKimligiOlustur(String hesapID,String sohbetID,String sohbetAdi,String gonderenKisiAdi)',
