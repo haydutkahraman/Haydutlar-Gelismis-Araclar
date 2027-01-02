@@ -126,6 +126,14 @@ final class GeciciDepolamaIzleme {
     return result.toString();
   }
 
+  static boolean depolamaErisimiVar(Context c) {
+    if(!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) return false;
+    if(Build.VERSION.SDK_INT>=30) return Environment.isExternalStorageManager() || Environment.isExternalStorageLegacy();
+    if(Build.VERSION.SDK_INT==29) return c.getApplicationInfo().targetSdkVersion<=29 && Environment.isExternalStorageLegacy();
+    if(Build.VERSION.SDK_INT>=23) return c.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    return true;
+  }
+
   static boolean bildirimIzniVar(Context c) {
     NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
     return !(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -241,6 +249,10 @@ final class GeciciDepolamaIzleme {
     result.put("bildirimIzniVar",notificationAllowed);
     result.put("bildirimGosterilebilir",notifications && notificationAllowed);
     result.put("bildirimIzniAciklamasi",notificationAllowed?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı; tarama yapıldı ancak bildirim gösterilemedi.");
+    result.put("depolamaErisimiVar",true);
+    result.put("depolamaIzniGerekli",false);
+    result.put("depolamaErisimDurumu","ERISIM_VAR");
+    result.put("depolamaErisimAciklamasi","Geçici medya klasörlerini okuma erişimi kullanılabilir.");
     return result;
   }
 
