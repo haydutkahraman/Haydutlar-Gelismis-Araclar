@@ -223,7 +223,8 @@ final class GeciciDepolamaIzleme {
   }
 
   private static JSONObject tara(Context c)throws Exception {
-    File root=kokDizini(c,false);
+    File root=null;String rootError="";
+    try {root=kokDizini(c,false);} catch(Exception e) {rootError=e.getMessage()==null?"Geçici medya kök dizinine erişilemiyor.":e.getMessage();}
     JSONObject report=new JSONObject();
     JSONArray folders=new JSONArray(),errors=new JSONArray();
     long totalCount=0L,totalBytes=0L;
@@ -237,6 +238,7 @@ final class GeciciDepolamaIzleme {
       boolean accessible=true;
       File dir=new File(root,name);
       try {
+        if(root==null)throw new IOException(rootError);
         if(!dir.exists())throw new IOException("AIX klasörü henüz oluşturulmamış: "+name);
         if(!dir.isDirectory()||!dir.canRead())throw new IOException("Klasör okunamıyor: "+name);
         guvenliAltKlasor(root,dir);
@@ -338,26 +340,29 @@ final class GeciciDepolamaIzleme {
         String parentName=item.optString("klasor","");
         File parent=new File(root,parentName);
         if(parent.isDirectory()&&parent.canRead())
-          altKlasorleriGonder(parent,parentName,"",now,d);
+          altKlasorleriGonder(parent,parentName,"",parent.getCanonicalPath(),now,d);
       }
     } catch(Exception e) { hata(d,"ALT_KLASOR_TARAMA_HATASI",e.getMessage()); }
   }
 
-  private static void altKlasorleriGonder(File parent,String anaKlasor,String relative,long now,Dinleyici d) {
+  private static void altKlasorleriGonder(File parent,String anaKlasor,String relative,String rootBoundary,long now,Dinleyici d) {
     File[] children=parent.listFiles();
     if(children==null){if(relative.length()>0)d.altKlasorTaramasiTamamlandi(anaKlasor,relative,0L,0L,boyut(0L),false,false,now,"Alt klasör listelenemedi.");return;}
     for(File child:children) {
       if(!child.isDirectory())continue;
       String childRelative=relative.length()==0?child.getName():relative+"/"+child.getName();
       Sayim stats=new Sayim();
+      String boundary="";
       try {
-        String boundary=child.getCanonicalPath();
+        boundary=child.getCanonicalPath();
+        if(!boundary.startsWith(rootBoundary+File.separator))throw new SecurityException("Alt klasör ana klasörün dışına çıkıyor: "+child.getName());
         taraDizinKismi(child,boundary,stats,new HashSet<String>());
       } catch(Exception e) {stats.hata(e.getMessage());}
       boolean ok=stats.tam;
       d.altKlasorTaramasiTamamlandi(anaKlasor,childRelative,stats.dosyaSayisi,
         stats.kullanilanBayt,boyut(stats.kullanilanBayt),ok,ok,now,stats.hataMetni());
-      altKlasorleriGonder(child,anaKlasor,childRelative,now,d);
+      if(boundary.startsWith(rootBoundary+File.separator))
+        altKlasorleriGonder(child,anaKlasor,childRelative,rootBoundary,now,d);
     }
   }
 
