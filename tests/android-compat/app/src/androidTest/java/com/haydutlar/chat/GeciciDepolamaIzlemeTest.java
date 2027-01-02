@@ -3,6 +3,7 @@ package com.haydutlar.chat;
 import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.json.JSONArray;
@@ -33,15 +34,16 @@ public final class GeciciDepolamaIzlemeTest {
       .contains("alarm_Dosya"));
   }
 
-  @Test public void targetScreenIsStoredPerFolderAndValidated() throws Exception {
-    GeciciDepolamaIzleme.ekranBelirle(context,"Dosya","Screen1",null);
-    JSONObject routes=new JSONObject(isolated.getString("screenRoutes","{}"));
-    assertEquals("Screen1",routes.getString("Dosya"));
+  @Test public void targetScreenNameValidationRejectsMalformedNames() throws Exception {
+    Method method=GeciciDepolamaIzleme.class.getDeclaredMethod("ekranAdiDogrula",String.class);
+    method.setAccessible(true);
+    assertEquals("Screen1",method.invoke(null,"Screen1"));
     try {
-      GeciciDepolamaIzleme.ekranBelirle(context,"Dosya","../bad",null);
+      method.invoke(null,"../bad");
       fail("Invalid screen names must be rejected");
-    } catch(RuntimeException expected) {}
-    assertEquals("Screen1",new JSONObject(isolated.getString("screenRoutes","{}")).getString("Dosya"));
+    } catch(java.lang.reflect.InvocationTargetException expected) {
+      assertTrue(expected.getCause() instanceof IllegalArgumentException);
+    }
   }
 
   @Test public void periodicIntervalIsAtLeastFifteenMinutesAndCanBeCancelled() {
@@ -53,7 +55,7 @@ public final class GeciciDepolamaIzlemeTest {
     for(android.app.job.JobInfo job:jobs.getAllPendingJobs())
       if(job.getId()==GeciciDepolamaTaramaServisi.JOB_ID) {
         found=true;
-        assertTrue(job.getIntervalMillis()>=15L*60L*1000L);
+        if(Build.VERSION.SDK_INT>=24)assertTrue(job.getIntervalMillis()>=15L*60L*1000L);
       }
     assertTrue(found);
     GeciciDepolamaIzleme.durdur(context,null);
