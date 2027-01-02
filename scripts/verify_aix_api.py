@@ -51,6 +51,21 @@ if not aix_path.is_file():
 # The source audit checks that these annotations and the source mirror are consistent.
 if not SOURCE.is_file():
     fail("compiled Java source is missing")
+# The existing public API is immutable. The baseline is the exact source revision
+# from which this isolated feature branch was created. Any deletion or replacement
+# in the main extension source is rejected; only additive source changes are allowed.
+API_IMMUTABLE_BASELINE = "1a4afaf828a8a2906d088d0fd210638849f433d7"
+try:
+    subprocess.run(["git", "cat-file", "-e", API_IMMUTABLE_BASELINE + ":" + str(SOURCE)],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    source_diff = subprocess.check_output(
+        ["git", "diff", "--unified=0", API_IMMUTABLE_BASELINE, "--", str(SOURCE)],
+        text=True,
+    )
+except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+    fail("immutable 175-function/49-event baseline is unavailable: " + str(exc))
+if any(line.startswith("-") and not line.startswith("---") for line in source_diff.splitlines()):
+    fail("existing extension source contains a deletion/replacement; only additive changes are allowed")
 source = SOURCE.read_text(encoding="utf-8")
 # Automatic backups use one fixed shared-storage path. Android 10 is supported
 # only when the host app is actually running the legacy storage model; Android 11+
