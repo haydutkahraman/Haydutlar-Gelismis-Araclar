@@ -14,7 +14,7 @@ public final class GeciciDepolamaBildirimAlicisi extends BroadcastReceiver {
        !GeciciDepolamaIzleme.ACTION_DISMISS.equals(action))return;
     GeciciDepolamaIzleme.bildirimOlayi(context,action,
       intent.getStringExtra("folder"),intent.getStringExtra("action"));
-    if(GeciciDepolamaIzleme.ACTION_OPEN.equals(action)) {
+    if(GeciciDepolamaIzleme.ACTION_OPEN.equals(action) || GeciciDepolamaIzleme.ACTION_ACTION.equals(action)) {
       Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
       if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);context.startActivity(launch);}
     }
