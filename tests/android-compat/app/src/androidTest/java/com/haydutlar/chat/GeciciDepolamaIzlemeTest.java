@@ -39,7 +39,10 @@ public final class GeciciDepolamaIzlemeTest {
       .contains("alarm_Dosya"));
     if(Build.VERSION.SDK_INT>=21) {
       JobScheduler jobs=(JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-      assertNull(jobs.getPendingJob(GeciciDepolamaTaramaServisi.JOB_ID));
+      boolean found=false;
+      for(android.app.job.JobInfo job:jobs.getAllPendingJobs())
+        if(job.getId()==GeciciDepolamaTaramaServisi.JOB_ID) found=true;
+      assertFalse(found);
     }
   }
 
