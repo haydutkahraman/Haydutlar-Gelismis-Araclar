@@ -734,7 +734,7 @@ require("hcbSifreVeyaDosyaHatasi(e)" in source and "javax.crypto.BadPaddingExcep
 # CI supply-chain and path coverage.
 for sha in [
     "d23441a48e516b6c34aea4fa41551a30e30af803",
-    "8d9d79cc0613ac01bf56cb676ddf476323e10385",
+    "8d9d79cc0573ac01bf56cb676ddf476323e10385",
     "330a01c490aca151604b8cf639adc76d48f6c5d4",
 ]:
     require(sha in workflow and sha in build_workflow, "A workflow action is not pinned to its reviewed full commit SHA: " + sha[:8])
