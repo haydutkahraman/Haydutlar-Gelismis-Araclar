@@ -10091,7 +10091,7 @@ synchronized(hcaIslemKilidi){
 
   // Kullanıcıya açık API: yalnızca izlemeyi başlat ve gerektiğinde elle kontrol et.
   @SimpleFunction(description="Bağımsız geçici depolama izleme ve bildirim sistemini varsayılan ayarlarla başlatır. Bildirim iznini, depolama erişimini, otomatik tarama zamanlamasını ve bildirim altyapısını kendi içinde kontrol eder; ilk taramayı da başlatır.")
-  public void GeciciDepolamaBildirimleriniBaslat() {
+  public void GeciciDepolamaIzlemesiniBaslat() {
     GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
     GeciciDepolamaIzleme.izlemeyiBaslat(context,d);
   }
