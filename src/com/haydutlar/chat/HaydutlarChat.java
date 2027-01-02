@@ -10059,6 +10059,20 @@ synchronized(hcaIslemKilidi){
   // Trigger final source validator alignment.
 
 
+  private boolean geciciDepolamaIzniGerekliMi(String kod) {
+    return "ALL_FILES_ACCESS_REQUIRED".equals(kod) ||
+      "WRITE_EXTERNAL_STORAGE_REQUIRED".equals(kod) ||
+      "ANDROID10_LEGACY_STORAGE_UNAVAILABLE".equals(kod);
+  }
+
+  private String geciciDepolamaErisimAciklamasi(String kod,boolean erisimVar) {
+    if(erisimVar) return "Depolama erişimi kullanılabilir.";
+    if("ALL_FILES_ACCESS_REQUIRED".equals(kod)) return "Android tüm dosyalara erişim izni gerekli.";
+    if("WRITE_EXTERNAL_STORAGE_REQUIRED".equals(kod)) return "Android ortak depolama izni gerekli.";
+    if("ANDROID10_LEGACY_STORAGE_UNAVAILABLE".equals(kod)) return "Android 10 eski depolama erişim modu kullanılamıyor.";
+    return "Ortak depolama bağlı değil veya depolama klasörü okunamıyor.";
+  }
+
   private String geciciDepolamaHataSonucu(String kod,String aciklama) {
     JSONObject sonuc=new JSONObject();
     try {
@@ -10073,9 +10087,9 @@ synchronized(hcaIslemKilidi){
       sonuc.put("bildirimGosterilebilir",izinVar);
       sonuc.put("bildirimIzniAciklamasi",izinVar?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı.");
       sonuc.put("depolamaErisimiVar",depolamaErisimi);
-      sonuc.put("depolamaIzniGerekli",!depolamaErisimi);
+      sonuc.put("depolamaIzniGerekli",geciciDepolamaIzniGerekliMi(kod));
       sonuc.put("depolamaErisimDurumu",depolamaErisimi?"ERISIM_VAR":(kod==null?"DEPOLAMA_ERISIMI_YOK":kod));
-      sonuc.put("depolamaErisimAciklamasi",depolamaErisimi?"Depolama erişimi kullanılabilir.":"Depolama erişimi yok. Android depolama izni veya tüm dosyalara erişim ayarı gerekiyor.");
+      sonuc.put("depolamaErisimAciklamasi",geciciDepolamaErisimAciklamasi(kod,depolamaErisimi));
     } catch(Exception ignored) {}
     return sonuc.toString();
   }
