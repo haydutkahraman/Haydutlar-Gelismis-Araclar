@@ -3267,7 +3267,8 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       paket.put("HesapID",hesapID==null?"":hesapID);paket.put("SohbetID",sohbetID==null?"":sohbetID);
       paket.put("KisiAdi",kisiAdi==null?"":kisiAdi);paket.put("SohbetTuru","grup".equalsIgnoreCase(sohbetTuru)?"grup":"ozel");
       paket.put("KisiID",kisiID==null?"":kisiID);paket.put("ProfilID",profilID==null?"":profilID);
-      paket.put("GrupID",grupID==null?"":grupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
+      String gercekGrupID=(grupID==null||grupID.isEmpty())&&"grup".equalsIgnoreCase(sohbetTuru)?(sohbetID==null?"":sohbetID):(grupID==null?"":grupID);
+      paket.put("GrupID",gercekGrupID);paket.put("GrupAdi",grupAdi==null?"":grupAdi);
       paket.put("MedyaTuru",medyaTuru==null?"":medyaTuru);paket.put("MedyaURI",medyaURI==null?"":medyaURI);
       paket.put("ProfilIkonuURI",profilIkonuURI==null?"":profilIkonuURI);
       paket.put("DosyaAdi",dosyaAdi==null?"":dosyaAdi);paket.put("DosyaYolu",dosyaYolu==null?"":dosyaYolu);
@@ -3362,14 +3363,20 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
       if("content".equalsIgnoreCase(uri.getScheme())){
         Cursor c=null;
         try{
-          c=context.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE,"last_modified","date_modified"},null,null,null);
+          c=context.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null);
           if(c!=null&&c.moveToFirst()){
             int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)ad=c.getString(i);
             i=c.getColumnIndex(OpenableColumns.SIZE);if(i>=0&&!c.isNull(i))boyut=c.getLong(i);
-            i=c.getColumnIndex("last_modified");if(i<0)i=c.getColumnIndex("date_modified");
-            if(i>=0&&!c.isNull(i)){degisim=c.getLong(i);if(degisim>0&&degisim<100000000000L)degisim*=1000L;}
           }
         }finally{if(c!=null)c.close();}
+        Cursor tarihCursor=null;
+        try{
+          tarihCursor=context.getContentResolver().query(uri,new String[]{"last_modified"},null,null,null);
+          if(tarihCursor!=null&&tarihCursor.moveToFirst()){
+            int i=tarihCursor.getColumnIndex("last_modified");
+            if(i>=0&&!tarihCursor.isNull(i)){degisim=tarihCursor.getLong(i);if(degisim>0&&degisim<100000000000L)degisim*=1000L;}
+          }
+        }catch(Exception ignored){}finally{if(tarihCursor!=null)tarihCursor.close();}
       }else{
         String path="file".equalsIgnoreCase(uri.getScheme())?uri.getPath():dosyaURI;
         File f=new File(path);if(!f.exists()||!f.isFile()){YedekDosyaBilgisiAlinamadi(dosyaURI,"Dosya bulunamadı veya normal bir dosya değil.");return;}
@@ -3419,7 +3426,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
   @SimpleFunction(description="Kritik hata oluştuğunda yüksek öncelikli yerel bildirim gösterir.")
   public void KritikHataOlustu(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hataKodu,String hataKaynagi){
     JSONObject p=new JSONObject();try{p.put("HataKodu",hataKodu==null?"":hataKodu);p.put("HataKaynagi",hataKaynagi==null?"":hataKaynagi);}catch(Exception ignored){}
-    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,Math.max(8,oncelik),tarih,saat,sablonAdi,"Kritik","KritikHata",p);
+    sistemBildirimPaketiniGoster(bildirimKimligi,baslik,icerik,Math.min(9,Math.max(8,oncelik)),tarih,saat,sablonAdi,"Kritik","KritikHata",p);
   }
 
   @SimpleFunction(description="İnternet bağlantısı kesildiğinde bildirim gösterir.")

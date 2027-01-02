@@ -125,7 +125,7 @@ public final class BildirimMotoru {
   public String benzersizGrupBildirimKimligiOlustur(String hesap,String grupAdi,String grupId,String profilKimligi,String resimUri){
     if(hesap==null||hesap.trim().isEmpty()||grupId==null||grupId.trim().isEmpty())return "";
     String h=hesap,ad=grupAdi==null?"":grupAdi,g=grupId,p=profilKimligi==null?"":profilKimligi,r=resimUri==null?"":resimUri;
-    String key="grup_detay|"+h.length()+":"+h+"|"+ad.length()+":"+ad+"|"+g.length()+":"+g+"|"+p.length()+":"+p+"|"+r.length()+":"+r;
+    String key="grup_detay|"+ad.length()+":"+ad+"|"+g.length()+":"+g+"|"+p.length()+":"+p+"|"+r.length()+":"+r+"|"+h.length()+":"+h;
     synchronized(sohbetBildirimKimlikleri){
       String id=sohbetBildirimKimlikleri.getString(key,"");
       if(id.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")&&kayitGetir(id)!=null)return id;
