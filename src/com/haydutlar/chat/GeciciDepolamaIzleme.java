@@ -247,6 +247,7 @@ final class GeciciDepolamaIzleme {
     p.edit().putLong("lastScan",now).apply();
     result.put("basarili",true);result.put("kontrolZamani",now);result.put("klasorler",folders);
     result.put("bildirimIzniVar",notificationAllowed);
+    result.put("bildirimIzniGerekli",!notificationAllowed);
     result.put("bildirimGosterilebilir",notifications && notificationAllowed);
     result.put("bildirimIzniAciklamasi",notificationAllowed?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı; tarama yapıldı ancak bildirim gösterilemedi.");
     result.put("depolamaErisimiVar",true);
