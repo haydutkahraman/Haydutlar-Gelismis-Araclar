@@ -3306,7 +3306,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
 
   @SimpleFunction(description="Grup sohbeti bildirim ayrıntılarını gösterir. Grup profil kimliği, grup resmi URI'si, medya türü ve medya URI'si isteğe bağlıdır.")
   public void GrupSohbetBildirimDetayliGoster(String bildirimKimligi,String baslik,String icerik,int oncelik,String tarih,String saat,String sablonAdi,String hesapID,String grupID,String grupAdi,String gonderenAdi,String grupProfilKimligi,String grupResmiURI,String medyaTuru,String medyaURI){
-    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,grupID,gonderenAdi,"grup",grupProfilKimligi,grupProfilKimligi,grupID,grupAdi,medyaTuru,medyaURI,grupResmiURI,"","");
+    bildirimDetayPaketiniGoster(bildirimKimligi,baslik,icerik,oncelik,tarih,saat,sablonAdi,hesapID,grupID,gonderenAdi,"grup","",grupProfilKimligi,grupID,grupAdi,medyaTuru,medyaURI,grupResmiURI,"","");
   }
 
   @SimpleFunction(description="Resim içeren özel veya grup sohbeti bildirimini gösterir. Medya URI'si ve profil bilgileri boş bırakılabilir; URI varsa resim önizlemesi kullanılır.")
