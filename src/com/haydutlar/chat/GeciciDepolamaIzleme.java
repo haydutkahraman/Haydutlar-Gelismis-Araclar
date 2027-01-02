@@ -11,7 +11,6 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.app.Activity;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
@@ -63,7 +62,7 @@ final class GeciciDepolamaIzleme {
     if (json == null || json.trim().length()==0) throw new IllegalArgumentException("Ayar JSON metni boş olamaz.");
     JSONObject input = new JSONObject(json);
     JSONObject saved = new JSONObject(prefs(c).getString("settings","{}"));
-    String[] keys={"bildirimEtkin","otomatikKontrolEtkin","gorunum","kilitEkraniGizliligi","baslikSablonu","metinSablonu","genisletilmisSablon","butonMetni","butonMetinleri"};
+    String[] keys={"bildirimEtkin","otomatikKontrolEtkin","gorunum","kilitEkraniGizliligi","baslikSablonu","metinSablonu","genisletilmisSablon","butonMetni","butonMetinleri","eylemKodlari"};
     for(String key:keys) if(input.has(key)) saved.put(key,input.get(key));
     String style=saved.optString("gorunum","Big Text");
     if(!("Basic".equals(style)||"Big Text".equals(style)||"Inbox".equals(style)||
@@ -273,7 +272,10 @@ final class GeciciDepolamaIzleme {
     String actionText=settings.optString("butonMetni","Depolamayı yönet");
     JSONObject perFolderActions=settings.optJSONObject("butonMetinleri");
     if(perFolderActions!=null) actionText=perFolderActions.optString(folder,actionText);
-    Intent action=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_ACTION).putExtra("folder",folder).putExtra("action","manage");
+    String actionCode="manage";
+    JSONObject perFolderActionsCode=settings.optJSONObject("eylemKodlari");
+    if(perFolderActionsCode!=null) actionCode=perFolderActionsCode.optString(folder,actionCode);
+    Intent action=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_ACTION).putExtra("folder",folder).putExtra("action",actionCode);
     b.addAction(0,actionText,PendingIntent.getBroadcast(c,8900+index,action,pendingFlags()));
     Intent dismiss=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_DISMISS).putExtra("folder",folder);
     b.setDeleteIntent(PendingIntent.getBroadcast(c,9000+index,dismiss,pendingFlags()));
