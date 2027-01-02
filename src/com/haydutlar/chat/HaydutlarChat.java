@@ -262,6 +262,7 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_wrapped_key").remove("nfc_peer_code").remove("nfc_peer_fingerprint").remove("nfc_peer_approved").remove("ortakSifreliOturum").remove("aktarimYuzdesi").remove("aktarimTamamlanmaZamani").apply();
     GeciciDepolamaIzleme.dinleyiciAyarla(geciciDepolamaDinleyicisiOlustur());
     GeciciDepolamaIzleme.bekleyenOlayiGonder(context);
+    GeciciDepolamaTaramaServisi.zamanla(context);
     etkinBilesen = this;
     bildirimMotoru = new BildirimMotoru(context,new BildirimMotoru.Dinleyici(){
       public void gonderildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderildi(id);}});}
@@ -10079,7 +10080,7 @@ synchronized(hcaIslemKilidi){
     GeciciDepolamaIzleme.kontrolEt(context,d);
   }
 
-  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini JSON ayarlarıyla yapılandırır. Desteklenen alanlar: bildirimEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon ve butonMetni.")
+  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini JSON ayarlarıyla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri.")
   public void GeciciDepolamaBildirimleriniYapilandir(String ayarlarJson) {
     try { GeciciDepolamaIzleme.yapilandir(context,ayarlarJson); }
     catch(Exception e) { DepolamaKontrolHatasi("AYAR_HATASI",e.getMessage()==null?"Bildirim ayarı kaydedilemedi.":e.getMessage()); }
