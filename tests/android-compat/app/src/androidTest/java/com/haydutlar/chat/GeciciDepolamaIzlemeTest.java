@@ -82,9 +82,14 @@ public final class GeciciDepolamaIzlemeTest {
     assertTrue(found);
   }
 
-  @Test public void permissionAvailabilityCanBeCheckedInternallyWithoutPublicPermissionEvent() {
-    assertTrue(GeciciDepolamaIzleme.PREFS.equals("haydutlar_gecici_depolama_izleme_v1"));
-    boolean permissionAvailable=GeciciDepolamaIzleme.bildirimIzniVar(context);
-    assertTrue(permissionAvailable || !permissionAvailable);
+  @Test public void notificationPermissionCheckMatchesAndroidRuntimeStateWithoutRequestingIt() {
+    boolean expected=true;
+    if(Build.VERSION.SDK_INT>=33)
+      expected=context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if(Build.VERSION.SDK_INT>=24) {
+      android.app.NotificationManager manager=(android.app.NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+      expected=expected && manager!=null && manager.areNotificationsEnabled();
+    }
+    assertEquals(expected,GeciciDepolamaIzleme.bildirimIzniVar(context));
   }
 }
