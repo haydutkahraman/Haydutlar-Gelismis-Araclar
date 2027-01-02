@@ -107,8 +107,8 @@ jobs:
               source_events=set(re.findall(r'@SimpleEvent\b[\s\S]{0,1000}?public\s+(?:[\w<>\[\]]+\s+)+([A-Za-z_][A-Za-z0-9_]*)\s*\(', source))
               metadata_methods={m.get("name") for m in methods}
               metadata_events={e.get("name") for e in events}
-              if len(source_methods)!=153: raise SystemExit(f"Kaynakta 153 fonksiyon bekleniyordu: {len(source_methods)}")
-              if len(source_events)!=47: raise SystemExit(f"Kaynakta 47 olay bekleniyordu: {len(source_events)}")
+              if len(source_methods)!=173: raise SystemExit(f"Kaynakta 173 fonksiyon bekleniyordu: {len(source_methods)}")
+              if len(source_events)!=49: raise SystemExit(f"Kaynakta 49 olay bekleniyordu: {len(source_events)}")
               if source_methods!=metadata_methods:
                   raise SystemExit("Kaynak/AIX fonksiyon farki: kaynakta eksik="+str(sorted(source_methods-metadata_methods))+"; AIX'te eksik="+str(sorted(metadata_methods-source_methods)))
               if source_events!=metadata_events:
