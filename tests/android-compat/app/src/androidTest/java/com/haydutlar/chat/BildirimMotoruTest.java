@@ -190,6 +190,56 @@ public final class BildirimMotoruTest {
     assertEquals(2,new JSONArray(motor.aktifGetir()).length());
   }
 
+  @Test public void privateProfileIdentityUsesAllFourFieldsAndPersistsAcrossMotorInstances(){
+    String first=motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Mehmet");
+    assertTrue(first.matches("HCN-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"));
+    assertEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur(" account-a ","chat-1","Aslan","Mehmet"));
+    assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-b","chat-1","Aslan","Mehmet"));
+    assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-2","Aslan","Mehmet"));
+    assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Kaplan","Mehmet"));
+    assertNotEquals(first,motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Ahmet"));
+    BildirimMotoru reopened=new BildirimMotoru(target,null);
+    assertEquals(first,reopened.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan","Mehmet"));
+    assertEquals("",motor.ozelSohbetBildirimProfilKimligiOlustur("","chat-1","Aslan","Mehmet"));
+    assertEquals("",motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","","Mehmet"));
+    assertEquals("",motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","chat-1","Aslan"," "));
+  }
+
+  @Test public void groupProfileIdentityUsesAllFourFieldsAndIsIndependentFromPrivatePool(){
+    String first=motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet");
+    assertTrue(first.startsWith("HCN-"));
+    assertEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet"));
+    assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-b","group-1","Haydutlar","Mehmet"));
+    assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-2","Haydutlar","Mehmet"));
+    assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Yeni Haydutlar","Mehmet"));
+    assertNotEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Ahmet"));
+    String privateId=motor.ozelSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet");
+    assertNotEquals(first,privateId);
+    assertEquals(first,motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1","Haydutlar","Mehmet"));
+    assertEquals("",motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-1"," ","Mehmet"));
+  }
+
+  @Test public void simultaneousProfileIdentityCallsReturnOneStableId()throws Exception{
+    final int count=12;
+    final String[] ids=new String[count];
+    final java.util.concurrent.CountDownLatch ready=new java.util.concurrent.CountDownLatch(count);
+    final java.util.concurrent.CountDownLatch start=new java.util.concurrent.CountDownLatch(1);
+    Thread[] threads=new Thread[count];
+    for(int i=0;i<count;i++){
+      final int index=i;
+      threads[i]=new Thread(new Runnable(){public void run(){
+        ready.countDown();
+        try{start.await();ids[index]=motor.grupSohbetBildirimProfilKimligiOlustur("account-a","group-race","Race Group","Sender");}
+        catch(InterruptedException e){Thread.currentThread().interrupt();}
+      }});
+      threads[i].start();
+    }
+    ready.await();start.countDown();
+    for(Thread thread:threads)thread.join();
+    for(String id:ids)assertEquals(ids[0],id);
+    assertTrue(ids[0].startsWith("HCN-"));
+  }
+
   @Test public void detailedGroupIdentityReusesOnlyWhenEveryFieldIncludingAccountMatches(){
     String first=motor.benzersizGrupBildirimKimligiOlustur("account-a","Haydutlar","group-1","profile-1","content://group/image-1");
     assertTrue(first.startsWith("HCN-"));
