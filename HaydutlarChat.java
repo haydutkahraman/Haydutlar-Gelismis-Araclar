@@ -260,6 +260,9 @@ public class HaydutlarChat extends AndroidNonvisibleComponent implements Activit
     } catch(Exception e) { android.util.Log.e("HaydutlarChat","Otomatik klasorler olusturulamadi",e); }
     try { KeyStore old = androidKeyStore(); if (old.containsAlias("haydut_nfc_wrap_key")) old.deleteEntry("haydut_nfc_wrap_key"); } catch (Exception ignored) {}
     kayit.edit().remove("nfc_peer_alias").remove("nfc_peer_wrapped_key").remove("nfc_peer_code").remove("nfc_peer_fingerprint").remove("nfc_peer_approved").remove("ortakSifreliOturum").remove("aktarimYuzdesi").remove("aktarimTamamlanmaZamani").apply();
+    GeciciDepolamaIzleme.dinleyiciAyarla(geciciDepolamaDinleyicisiOlustur());
+    GeciciDepolamaIzleme.bekleyenOlayiGonder(context);
+    GeciciDepolamaIzleme.zamanlamayiUygula(context);
     etkinBilesen = this;
     bildirimMotoru = new BildirimMotoru(context,new BildirimMotoru.Dinleyici(){
       public void gonderildi(final String id){form.runOnUiThread(new Runnable(){public void run(){BildirimGonderildi(id);}});}
@@ -10054,6 +10057,64 @@ synchronized(hcaIslemKilidi){
   // Rebuild after HCB recovery path validation.
   // Trigger final A-Z verification after UUID/path checks.
   // Trigger final source validator alignment.
+
+
+  private GeciciDepolamaIzleme.Dinleyici geciciDepolamaDinleyicisiOlustur() {
+    return new GeciciDepolamaIzleme.Dinleyici() {
+      public void kontrolTamamlandi(String sonuc) { DepolamaKontroluTamamlandi(sonuc); }
+      public void esikAsildi(String klasor,String sonuc) { DepolamaEsigiAsildi(klasor,sonuc); }
+      public void esikAltinaInildi(String klasor) { DepolamaEsigiAltinaInildi(klasor); }
+      public void kontrolHatasi(String kod,String aciklama) { DepolamaKontrolHatasi(kod,aciklama); }
+      public void bildirimTiklandi(String klasor) { DepolamaBildirimiTiklandi(klasor); }
+      public void bildirimEylemiTiklandi(String klasor,String eylem) { DepolamaBildirimiEylemiTiklandi(klasor,eylem); }
+      public void bildirimOlusturuldu(String klasor,String bildirimId) { DepolamaBildirimiOlusturuldu(klasor,bildirimId); }
+      public void bildirimIzniGerekli() { DepolamaBildirimIzniGerekli(); }
+    };
+  }
+
+  // Independent temporary-storage monitor API. Existing blocks above remain untouched.
+  @SimpleFunction(description="HaydutlarChat/GeciciMedya altındaki Dosya, Ses, Muzik ve Video klasörlerini arka planda yalnızca okur. Dosya silmez, taşımaz veya kopyalama akışını engellemez. Sonuç DepolamaKontroluTamamlandi olayında JSON olarak verilir.")
+  public void GeciciDepolamaAlaniniKontrolEt() {
+    GeciciDepolamaIzleme.Dinleyici d=geciciDepolamaDinleyicisiOlustur();
+    GeciciDepolamaIzleme.dinleyiciAyarla(d);
+    GeciciDepolamaIzleme.kontrolEt(context,d);
+  }
+
+  @SimpleFunction(description="Bağımsız geçici depolama bildirimlerini JSON ayarlarıyla yapılandırır. Desteklenen alanlar: bildirimEtkin, otomatikKontrolEtkin, gorunum, kilitEkraniGizliligi, baslikSablonu, metinSablonu, genisletilmisSablon, butonMetni ve klasör bazlı butonMetinleri.")
+  public void GeciciDepolamaBildirimleriniYapilandir(String ayarlarJson) {
+    try { GeciciDepolamaIzleme.yapilandir(context,ayarlarJson); }
+    catch(Exception e) { DepolamaKontrolHatasi("AYAR_HATASI",e.getMessage()==null?"Bildirim ayarı kaydedilemedi.":e.getMessage()); }
+  }
+
+  @SimpleFunction(description="Bağımsız geçici depolama izleme sisteminin alarm ve son kontrol durumunu JSON olarak verir.")
+  public String GeciciDepolamaBildirimDurumunuGetir() {
+    return GeciciDepolamaIzleme.durumGetir(context);
+  }
+
+  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında klasör istatistiklerini JSON olarak verir.")
+  public void DepolamaKontroluTamamlandi(String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaKontroluTamamlandi",sonuc); }
+
+  @SimpleEvent(description="Bir klasörün depolama eşiği ilk kez aşıldığında tetiklenir.")
+  public void DepolamaEsigiAsildi(String klasor,String sonuc) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiAsildi",klasor,sonuc); }
+
+  @SimpleEvent(description="Klasör kullanımı eşik altına indiğinde alarm sessizce sıfırlandığında tetiklenir.")
+  public void DepolamaEsigiAltinaInildi(String klasor) { EventDispatcher.dispatchEvent(this,"DepolamaEsigiAltinaInildi",klasor); }
+
+  @SimpleEvent(description="Geçici depolama taraması veya ayar işlemi hata verdiğinde tetiklenir.")
+  public void DepolamaKontrolHatasi(String kod,String aciklama) { EventDispatcher.dispatchEvent(this,"DepolamaKontrolHatasi",kod,aciklama); }
+
+  @SimpleEvent(description="Bağımsız geçici depolama bildirimi oluşturulduğunda tetiklenir.")
+  public void DepolamaBildirimiOlusturuldu(String klasor,String bildirimKimligi) { EventDispatcher.dispatchEvent(this,"DepolamaBildirimiOlusturuldu",klasor,bildirimKimligi); }
+
+  @SimpleEvent(description="Geçici depolama bildiriminin gövdesine dokunulduğunda tetiklenir. Uygulama açılır; istenen Kodular ekranına yönlendirme bu olayın bloklarında yapılabilir.")
+  public void DepolamaBildirimiTiklandi(String klasor) { EventDispatcher.dispatchEvent(this,"DepolamaBildirimiTiklandi",klasor); }
+
+  @SimpleEvent(description="Geçici depolama bildirimindeki yönetim eylemi seçildiğinde tetiklenir.")
+  public void DepolamaBildirimiEylemiTiklandi(String klasor,String eylem) { EventDispatcher.dispatchEvent(this,"DepolamaBildirimiEylemiTiklandi",klasor,eylem); }
+
+  @SimpleEvent(description="Android bildirim izni verilmediğinde veya bildirimler sistem ayarlarından kapatıldığında tetiklenir. Bu sistem kendiliğinden izin penceresi açmaz.")
+  public void DepolamaBildirimIzniGerekli() { EventDispatcher.dispatchEvent(this,"DepolamaBildirimIzniGerekli"); }
+
 
 }
 
