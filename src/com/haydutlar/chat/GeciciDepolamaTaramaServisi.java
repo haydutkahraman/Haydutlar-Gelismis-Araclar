@@ -9,7 +9,7 @@ import android.content.Context;
 
 /** OS-managed periodic scanner; no permanent foreground service is kept alive. */
 public final class GeciciDepolamaTaramaServisi extends JobService {
-  static final int JOB_ID=8705;
+  static final int JOB_ID=0x48434710;
   static void zamanla(Context context) {
     JobScheduler scheduler=(JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
     if(scheduler==null)return;
