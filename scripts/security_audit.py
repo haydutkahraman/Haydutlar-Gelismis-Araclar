@@ -63,7 +63,7 @@ for obsolete in ("GeciciDepolamaBildirimleriniYapilandir","GeciciDepolamaBildiri
                  "DepolamaEsigiAsildi","DepolamaEsigiAltinaInildi","DepolamaKontrolHatasi",
                  "DepolamaBildirimiOlusturuldu","DepolamaBildirimiTiklandi",
                  "DepolamaBildirimiEylemiTiklandi","DepolamaBildirimIzniGerekli"):
-    require(not re.search(r"public\\s+(?:void|String)\\s+"+obsolete+r"\\s*\\(", source),
+    require(not re.search(r"public\s+(?:void|String)\s+"+obsolete+r"\s*\(", source),
             "Obsolete temporary-storage UI block remains: " + obsolete)
 require("public void KonumuGetir() { konumuGetir(true); }" in source,
         "KonumuGetir must start both device and IP location lookups.")
