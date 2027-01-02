@@ -10066,10 +10066,15 @@ synchronized(hcaIslemKilidi){
       sonuc.put("hataKodu",kod==null?"DEPOLAMA_HATASI":kod);
       sonuc.put("aciklama",aciklama==null?"Depolama işlemi tamamlanamadı.":aciklama);
       boolean izinVar=GeciciDepolamaIzleme.bildirimIzniVar(context);
+      boolean depolamaErisimi=GeciciDepolamaIzleme.depolamaErisimiVar(context);
       sonuc.put("bildirimIzniKontrolEdildi",true);
       sonuc.put("bildirimIzniVar",izinVar);
       sonuc.put("bildirimGosterilebilir",izinVar);
       sonuc.put("bildirimIzniAciklamasi",izinVar?"Bildirim izni kullanılabilir.":"Bildirim izni yok veya sistem bildirimleri kapalı.");
+      sonuc.put("depolamaErisimiVar",depolamaErisimi);
+      sonuc.put("depolamaIzniGerekli",!depolamaErisimi);
+      sonuc.put("depolamaErisimDurumu",depolamaErisimi?"ERISIM_VAR":(kod==null?"DEPOLAMA_ERISIMI_YOK":kod));
+      sonuc.put("depolamaErisimAciklamasi",depolamaErisimi?"Depolama erişimi kullanılabilir.":"Depolama erişimi yok. Android depolama izni veya tüm dosyalara erişim ayarı gerekiyor.");
     } catch(Exception ignored) {}
     return sonuc.toString();
   }
