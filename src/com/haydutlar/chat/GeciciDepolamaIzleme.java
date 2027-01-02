@@ -39,6 +39,7 @@ final class GeciciDepolamaIzleme {
     void zamanlamaAyarlandi(int dakika,boolean basarili,String aciklama);
     void sistemDurduruldu(boolean basarili,String aciklama);
     void hata(String kod,String aciklama);
+    void taramaBitti();
   }
 
   static final String PREFS = "haydutlar_gecici_depolama_izleme_v2";
@@ -170,10 +171,10 @@ final class GeciciDepolamaIzleme {
                 hata(callback,"ESIK_KONTROL_HATASI",e.getMessage());
               }
             }
-          } finally { RUNNING.set(false); }
+          } finally { if(callback!=null)callback.taramaBitti(); RUNNING.set(false); }
         }});
       } catch(final Exception e) {
-        main.post(new Runnable(){public void run(){try{hata(callback,hataKodu(e),e.getMessage());}finally{RUNNING.set(false);}}});
+        main.post(new Runnable(){public void run(){try{hata(callback,hataKodu(e),e.getMessage());}finally{if(callback!=null)callback.taramaBitti();RUNNING.set(false);}}});
       }
     }},"Haydutlar-GeciciDepolama-Tarama").start();
   }
