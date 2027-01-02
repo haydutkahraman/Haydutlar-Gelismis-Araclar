@@ -41,6 +41,7 @@
     <receiver android:name="com.haydutlar.chat.BildirimMotoru$ActionReceiver" android:exported="false" />
     <receiver android:name="com.haydutlar.chat.BildirimMotoru$DismissReceiver" android:exported="false" />
     <receiver android:name="com.haydutlar.chat.GeciciDepolamaBildirimAlicisi" android:exported="false" />
+    <service android:name="com.haydutlar.chat.GeciciDepolamaTaramaServisi" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     <service android:name="com.haydutlar.chat.HaydutlarChat$AgTakipServisi"
         android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
