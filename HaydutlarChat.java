@@ -10135,10 +10135,10 @@ synchronized(hcaIslemKilidi){
   @SimpleEvent(description="Geçici depolama sistemi başlatıldığında veya başlatılamadığında sonucu verir.")
   public void GeciciDepolamaSistemiBaslatildi(boolean basarili,String aciklama) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaSistemiBaslatildi",basarili,aciklama); }
 
-  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında ayrıntılı JSON raporunu verir.")
+  @SimpleEvent(description="Dört geçici medya klasörünün taraması tamamlandığında ayrıntılı tarama raporunu verir.")
   public void GeciciDepolamaTaramasiTamamlandi(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaTaramasiTamamlandi",sonuc); }
 
-  @SimpleEvent(description="Klasör bazlı dosya sayısı, kullanılan alan, genel toplam ve son tarama zamanını JSON olarak verir. Bu bir uygulama içi istatistik sonucudur, Android bildirimi değildir.")
+  @SimpleEvent(description="Klasör bazlı dosya sayısı, kullanılan alan, genel toplam ve son tarama zamanını metin raporu olarak verir. Bu bir uygulama içi istatistik sonucudur, Android bildirimi değildir.")
   public void GeciciDepolamaBilgileriHazir(String sonuc) { EventDispatcher.dispatchEvent(this,"GeciciDepolamaBilgileriHazir",sonuc); }
 
   @SimpleEvent(description="Dört klasörün eşik kontrolü sonucunu JSON olarak verir.")
