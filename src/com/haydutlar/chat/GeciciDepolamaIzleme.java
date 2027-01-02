@@ -82,7 +82,10 @@ final class GeciciDepolamaIzleme {
     SharedPreferences p=prefs(c);
     JSONObject result=new JSONObject();
     try {
-      result.put("bildirimEtkin",new JSONObject(p.getString("settings","{}")).optBoolean("bildirimEtkin",true));
+      JSONObject settings=new JSONObject(p.getString("settings","{}"));
+      result.put("bildirimEtkin",settings.optBoolean("bildirimEtkin",true));
+      result.put("otomatikKontrolEtkin",settings.optBoolean("otomatikKontrolEtkin",true));
+      result.put("kontrolAraligiDakika",15);
       result.put("sonKontrol",p.getLong("lastScan",0L));
       JSONArray alarms=new JSONArray();
       for(String folder:FOLDERS) {
@@ -257,7 +260,11 @@ final class GeciciDepolamaIzleme {
   private static void bildirimOzetiGoster(Context c,java.util.List<String> folders) {
     NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
     if(nm==null)return;
+    if(Build.VERSION.SDK_INT>=26 && nm.getNotificationChannel("haydutlar_gecici_depolama_genel")==null)
+      nm.createNotificationChannel(new NotificationChannel("haydutlar_gecici_depolama_genel","Geçici depolama özeti",NotificationManager.IMPORTANCE_HIGH));
     Notification.Builder summary=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"haydutlar_gecici_depolama_genel"):new Notification.Builder(c);
+    Intent open=new Intent(c,GeciciDepolamaBildirimAlicisi.class).setAction(ACTION_OPEN).putExtra("folder","Genel");
+    summary.setContentIntent(PendingIntent.getBroadcast(c,8799,open,pendingFlags()));
     summary.setSmallIcon(c.getApplicationInfo().icon==0?android.R.drawable.stat_notify_error:c.getApplicationInfo().icon)
       .setContentTitle("Geçici depolama uyarısı").setContentText("Eşik aşan klasörler: "+android.text.TextUtils.join(", ",folders))
       .setGroup(GROUP).setGroupSummary(true).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_HIGH);
